@@ -230,3 +230,5 @@
   .slot span { min-width: 0; overflow: hidden; }
   .slot::before { content: ''; position: absolute; top: calc(-1 * var(--hit-t, 0px)); right: calc(-1 * var(--hit-r, 0px)); bottom: calc(-1 * var(--hit-b, 0px)); left: calc(-1 * var(--hit-l, 0px)); }
 }
+.tool-ink-dots { gap: 7px; }
+.tool-ink-dots button { width: 14px; height: 14px; outline-offset: 1.5px; }
