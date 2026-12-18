@@ -75,7 +75,8 @@ export function relayout(content: Content, fields: Field[]): Content {
       const field = byId.get(it.fieldId);
       if (field && inkOnLine(it, field)) {
         const placed = inkForField(field, { src: it.src, aspect: it.w / it.h }, it.role);
-        out.push({ ...placed, id: it.id });
+        // Moving ink to the current layout is not signing again: keep when and by whom it was placed.
+        out.push({ ...placed, id: it.id, placedAt: it.placedAt, signer: it.signer });
         changed = true;
         continue;
       }

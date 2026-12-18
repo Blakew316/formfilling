@@ -8,6 +8,7 @@ import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
 import type { Field, ImageItem, Item } from '../engine/types';
 import { newId, useEditor, type Content } from '../state/editor';
 import { saveContent } from '../state/library';
+import { createAutosave, type SaveState } from '../state/autosave';
 import { datePatternOf } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
@@ -20,7 +21,8 @@ import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
 import { overflows } from './textMetrics';
-import { downloadPdf, finishedPdf, outputName, printPdf } from './output';
+import { deliver } from './output';
+import { RecordToggle } from './RecordToggle';
 
 interface Props {
   doc: OpenDocument;
@@ -69,36 +71,28 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Every change is saved to the document library shortly after it happens, and immediately on close.
-  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
-  const pending = useRef<Content | null>(null);
-  const flush = useCallback(async () => {
-    const content = pending.current;
-    if (!content) return;
-    pending.current = null;
-    try {
-      await saveContent(doc.id, content);
-      setSaveState('saved');
-    } catch {
-      setSaveState('error');
-    }
-  }, [doc.id]);
+  // Every change is saved to the document library shortly after it happens, and at once on close or when
+  // the page is hidden. Undoing back to what is stored cancels a waiting save instead of writing it.
+  const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [autosave] = useState(() =>
+    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, doc.bytes), delay: 400, onState: setSaveState }),
+  );
+  useEffect(() => autosave.change(state.present), [autosave, state.present]);
   useEffect(() => {
-    if (state.present === initial || (!initial && !state.past.length && !state.future.length)) return;
-    pending.current = state.present;
-    setSaveState('saving');
-    const timer = setTimeout(flush, 400);
-    return () => clearTimeout(timer);
-  }, [state.present, state.past.length, state.future.length, initial, flush]);
-  useEffect(() => {
-    const onHide = () => void flush();
-    window.addEventListener('pagehide', onHide);
-    return () => window.removeEventListener('pagehide', onHide);
-  }, [flush]);
+    const now = () => void autosave.flush();
+    const onVisibility = () => document.visibilityState === 'hidden' && now();
+    window.addEventListener('pagehide', now);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', now);
+      document.removeEventListener('visibilitychange', onVisibility);
+      now();
+    };
+  }, [autosave]);
   const close = useCallback(async () => {
-    await flush();
+    await autosave.flush();
     onClose();
-  }, [flush, onClose]);
+  }, [autosave, onClose]);
 
   const addItems = useCallback(
     (items: Item[], select?: string | null, editing?: string | null) =>
@@ -260,16 +254,14 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       const { state: s } = live.current;
       setSaving(true);
       try {
-        const bytes = await finishedPdf(doc.bytes, doc.pages, s.present);
-        if (mode === 'print') printPdf(bytes);
-        else downloadPdf(bytes, outputName(doc.name, s.present));
+        await deliver(mode, { bytes: doc.bytes, pages: doc.pages, content: s.present, name: doc.name, sealed: doc.sealed, password: doc.password });
       } catch (error) {
         setToast(error instanceof Error ? error.message : 'Couldn’t prepare the PDF.');
       } finally {
         setSaving(false);
       }
     },
-    [doc.bytes, doc.name, doc.pages],
+    [doc.bytes, doc.name, doc.pages, doc.sealed, doc.password],
   );
 
   useEffect(() => {
@@ -357,6 +349,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
                     Print
                   </button>
                 </div>
+                <RecordToggle sealed={doc.sealed} />
               </div>
             }
             open={panelOpen}

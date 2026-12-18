@@ -155,6 +155,10 @@ export interface ImageItem {
   src: string;
   role: 'signature' | 'initials';
   fieldId?: string;
+  /** When it was put on the page (ms since epoch); absent on items placed before this was recorded. */
+  placedAt?: number;
+  /** Name of the person whose signature or initials these are, when known. */
+  signer?: string;
 }
 
 export interface CheckItem {

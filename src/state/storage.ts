@@ -9,6 +9,8 @@ export interface SavedInk {
   src: string;
   /** Width divided by height. */
   aspect: number;
+  /** Whose ink this is; added when handed to the editor, never stored. */
+  signer?: string;
 }
 
 export interface Saved {

@@ -20,6 +20,8 @@ export interface OpenDocument {
   blocks: SignatureBlock[];
   widgets: FormWidget[];
   sealed: boolean;
+  /** Set for an encrypted file: the password that opened it, or '' when it needs none. Kept in memory only. */
+  password?: string;
 }
 
 export interface WorkspaceContext {

@@ -9,6 +9,7 @@ import { formatDate } from '../engine/profile';
 import type { Tool } from '../state/editor';
 import { useWorkspace } from './context';
 import { Icon, type IconName } from './Icons';
+import { ProfileSwitch } from './ProfileSwitch';
 
 const DETAILS: { key: keyof Omit<Profile, 'dateFormat'>; label: string; auto: string; half?: boolean; type?: string }[] = [
   { key: 'fullName', label: 'Full name', auto: 'name' },
@@ -68,6 +69,12 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
           <p>Digitally sealed PDF. Editing voids the seal.</p>
         </div>
       )}
+      {!!doc.password && (
+        <div className="notice is-info">
+          <Icon name="lock" size={16} />
+          <p>Password-protected. Downloads keep the same password; prints don’t need it.</p>
+        </div>
+      )}
 
       <section className="panel">
         <button className="button button-reactor button-wide" onClick={onAutofill}>
@@ -105,6 +112,7 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
 
       <section className="panel">
         <h3>Details</h3>
+        <ProfileSwitch />
         <div className="details">
           {DETAILS.map((d) => (
             <label key={d.key} className={`field${d.half ? ' is-half' : ''}`}>
