@@ -3,11 +3,12 @@
  * opened from disk or the library, and again after a page edit replaces the file.
  */
 import { detectFields } from '../engine/detect';
+import type { OpenedPdf } from '../pdf/pdfjs';
 import type { OpenDocument } from './context';
 
-export async function openDocument(id: string, name: string, bytes: Uint8Array): Promise<OpenDocument> {
-  const { openPdf } = await import('../pdf/pdfjs');
-  const pdf = await openPdf(bytes);
+/** `opened` is the same bytes already parsed by the caller, so a new file is read once. */
+export async function openDocument(id: string, name: string, bytes: Uint8Array, opened?: OpenedPdf): Promise<OpenDocument> {
+  const pdf = opened ?? (await (await import('../pdf/pdfjs')).openPdf(bytes));
   const { fields, blocks } = detectFields(pdf.texts);
   return { id, name, bytes, proxy: pdf.proxy, pages: pdf.pages, fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature };
 }

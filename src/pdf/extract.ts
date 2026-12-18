@@ -8,6 +8,7 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { classifyBlank } from '../engine/classify';
 import type { PageText } from '../engine/detect';
+import { joinChoice, toExportValue } from '../engine/choice';
 import { applyMatrix, multiply } from '../engine/geometry';
 import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rules } from '../engine/types';
 
@@ -156,6 +157,7 @@ interface WidgetAnnotation {
   exportValue?: string;
   buttonValue?: string;
   options?: { exportValue: string; displayValue: string }[];
+  multiSelect?: boolean;
   multiLine?: boolean;
   maxLen?: number;
   readOnly?: boolean;
@@ -169,7 +171,10 @@ function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: numbe
   if (!type) return null;
   const hint = a.alternativeText || a.fieldName.split('.').pop()!.replace(/\[\d+\]/g, '').replace(/[_-]+/g, ' ');
   const c = classifyBlank(hint.replace(/([a-z])([A-Z])/g, '$1 $2'), '');
-  const raw = Array.isArray(a.fieldValue) ? a.fieldValue[0] : a.fieldValue;
+  const options = a.options?.map((o) => ({ value: o.exportValue, label: o.displayValue }));
+  const raws = (Array.isArray(a.fieldValue) ? a.fieldValue : [a.fieldValue]).filter((v): v is string => typeof v === 'string');
+  const multiple = type === 'select' && !!a.multiSelect;
+  const value = type === 'select' ? joinChoice(raws.slice(0, multiple ? raws.length : 1).map((v) => toExportValue(options, v))) : raws[0] ?? '';
   return {
     id: `p${pageIndex}-w${n}`,
     page: pageIndex,
@@ -178,9 +183,10 @@ function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: numbe
     type,
     kind: type === 'text' ? c.kind : 'unknown',
     label: a.alternativeText || '',
-    value: typeof raw === 'string' ? raw : '',
+    value,
     exportValue: a.exportValue ?? a.buttonValue,
-    options: a.options?.map((o) => ({ value: o.exportValue, label: o.displayValue })),
+    options,
+    multiple: multiple || undefined,
     multiline: a.multiLine,
     maxLength: a.maxLen || undefined,
     readOnly: a.readOnly,

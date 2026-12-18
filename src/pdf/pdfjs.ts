@@ -53,6 +53,11 @@ export async function renderThumb(proxy: PDFDocumentProxy, width = 360, pageNumb
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(viewport.width);
   canvas.height = Math.round(viewport.height);
-  await page.render({ canvas, viewport }).promise;
-  return canvas.toDataURL('image/jpeg', 0.82);
+  try {
+    await page.render({ canvas, viewport }).promise;
+    return canvas.toDataURL('image/jpeg', 0.82);
+  } finally {
+    // iOS counts canvas memory until collection; a zero-size canvas gives it back now.
+    canvas.width = canvas.height = 0;
+  }
 }

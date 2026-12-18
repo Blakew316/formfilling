@@ -125,6 +125,8 @@ export interface FormWidget {
   /** For checkboxes and radio buttons: the value this particular widget stands for. */
   exportValue?: string;
   options?: { value: string; label: string }[];
+  /** A list that takes several picks; the value holds one export value per line (see choice.ts). */
+  multiple?: boolean;
   multiline?: boolean;
   maxLength?: number;
   readOnly?: boolean;

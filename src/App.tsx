@@ -9,6 +9,7 @@ import type { Content } from './state/editor';
 import { relayout } from './ui/relayout';
 import { createDoc, deleteDoc, listDocs, loadDoc, requestPersistence, setThumb, type SavedDocMeta } from './state/library';
 import { loadSaved, storeSaved, type Saved } from './state/storage';
+import type { OpenedPdf } from './pdf/pdfjs';
 import type { OpenDocument } from './ui/context';
 import { Landing } from './ui/Landing';
 import { openDocument } from './ui/openDocument';
@@ -71,8 +72,8 @@ export function App() {
   }, []);
 
   const openBytes = useCallback(
-    async (id: string, name: string, bytes: Uint8Array, content?: Content) => {
-      const open = await openDocument(id, name, bytes);
+    async (id: string, name: string, bytes: Uint8Array, content?: Content, opened?: OpenedPdf) => {
+      const open = await openDocument(id, name, bytes, opened);
       setDoc({ open, content: content && relayout(content, open.fields) });
     },
     [],
@@ -84,12 +85,17 @@ export function App() {
         if (file.size > MAX_BYTES) throw new Error('File is over 80 MB.');
         const bytes = new Uint8Array(await file.arrayBuffer());
         const { openPdf, renderThumb } = await import('./pdf/pdfjs');
+        // Parsed once: the same result makes the preview, the saved entry and the editor.
         const pdf = await openPdf(bytes);
-        const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
-        pdf.proxy.loadingTask.destroy();
-        requestPersistence();
-        const id = await createDoc(file.name, bytes, pdf.pages.length, thumb);
-        await openBytes(id, file.name, bytes);
+        try {
+          const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
+          requestPersistence();
+          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb);
+          await openBytes(id, file.name, bytes, undefined, pdf);
+        } catch (cause) {
+          pdf.proxy.loadingTask.destroy();
+          throw cause;
+        }
       }),
     [guarded, openBytes],
   );

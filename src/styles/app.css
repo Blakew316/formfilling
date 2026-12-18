@@ -277,6 +277,9 @@ button:disabled { cursor: default; }
 .widget:focus { background: rgba(22, 180, 232, 0.05); box-shadow: 0 0 0 2px #16b4e8; }
 .widget-checkbox, .widget-radio { accent-color: #16b4e8; padding: 0; }
 textarea.widget { resize: none; padding: 2px 3px; }
+select.widget[multiple] { padding: 0; overflow-y: auto; }
+/* Picks in a list read like the PDF's own highlight rather than the browser's grey. */
+select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 180, 232, 0.4), rgba(22, 180, 232, 0.4)); color: #0d0d12; }
 
 /* Page rail: navigator, thumbnails and page tools to the left of the document. */
 .pagebar { flex: none; width: 58px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--hair); background: var(--panel); }
