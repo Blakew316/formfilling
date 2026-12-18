@@ -18,7 +18,11 @@ import { isMarkupTool } from '../state/editor';
 import { useWorkspace } from './context';
 import { useMarkupDraw } from './Draw';
 import { isTap } from './markup';
+import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
+
+/** Touch screens get larger targets on small blanks. Read once: a device rarely changes how it points. */
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** Upper bound on canvas pixels; beyond this phones run out of memory. */
 const MAX_PIXELS = 9_000_000;
@@ -221,6 +225,8 @@ export function PageView({ page }: { page: PageInfo }) {
   const items = state.present.items.filter((it) => it.page === page.index);
   const taken = new Set(state.present.items.map((it) => it.fieldId));
   const fields = doc.fields.filter((f) => f.page === page.index && !taken.has(f.id));
+  // On touch screens a small blank gets an invisible margin that makes it easy to hit (src/ui/hitPads.ts).
+  const pads = TOUCH ? hitPads(fields.map((f) => ({ x: f.rect.x * zoom, y: f.rect.y * zoom, w: f.rect.w * zoom, h: f.rect.h * zoom })), 36) : null;
 
   return (
     <div
@@ -250,7 +256,7 @@ export function PageView({ page }: { page: PageInfo }) {
     >
       <div ref={sheet} className="page-sheet" />
       {!state.tool &&
-        fields.map((field) => {
+        fields.map((field, i) => {
           const owner = ownerOf(field, doc.blocks, saved.profile);
           const label = field.label || 'Fill';
           return (
@@ -258,7 +264,14 @@ export function PageView({ page }: { page: PageInfo }) {
               key={field.id}
               id={`slot-${field.id}`}
               className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}`}
-              style={{ left: field.rect.x * zoom, top: field.rect.y * zoom, width: field.rect.w * zoom, height: field.rect.h * zoom, fontSize: Math.min(10, field.rect.h * zoom * 0.6) }}
+              style={{
+                left: field.rect.x * zoom,
+                top: field.rect.y * zoom,
+                width: field.rect.w * zoom,
+                height: field.rect.h * zoom,
+                fontSize: Math.min(10, field.rect.h * zoom * 0.6),
+                ...(pads && { '--hit-t': `${pads[i].t}px`, '--hit-r': `${pads[i].r}px`, '--hit-b': `${pads[i].b}px`, '--hit-l': `${pads[i].l}px` }),
+              }}
               title={owner === 'other' ? 'Other party' : field.label || 'Fill'}
               onClick={() => fillField(field)}
             >

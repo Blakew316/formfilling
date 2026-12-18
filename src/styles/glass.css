@@ -222,3 +222,11 @@
 .tool-ink-dots .is-on { box-shadow: inset 0 0 0 1px var(--hair); outline: 2px solid var(--reactor); }
 .swatches button { box-shadow: inset 0 0 0 1px var(--hair); outline: 1px solid var(--hair-strong); }
 .swatches .is-on { box-shadow: inset 0 0 0 1px var(--hair); outline: 2px solid var(--reactor); }
+
+/* Touch targets for small blanks: an invisible margin sized in src/ui/hitPads.ts. The label is clipped
+   by its own box so the slot itself can stop clipping and let the margin take taps. */
+@media (pointer: coarse) {
+  .slot { overflow: visible; }
+  .slot span { min-width: 0; overflow: hidden; }
+  .slot::before { content: ''; position: absolute; top: calc(-1 * var(--hit-t, 0px)); right: calc(-1 * var(--hit-r, 0px)); bottom: calc(-1 * var(--hit-b, 0px)); left: calc(-1 * var(--hit-l, 0px)); }
+}

@@ -1,0 +1,45 @@
+/**
+ * Touch targets for blanks. A check box or initials box shrinks to a few pixels on a phone; each
+ * blank gets an invisible margin that brings it up to `target` pixels, but never more than half the
+ * gap to a neighbouring blank, so a tap always lands on the blank nearest to it.
+ */
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Pads {
+  t: number;
+  r: number;
+  b: number;
+  l: number;
+}
+
+const NONE: Pads = { t: 0, r: 0, b: 0, l: 0 };
+
+/** Margins for each rect, in the same units as the rects. */
+export function hitPads(rects: Rect[], target: number): Pads[] {
+  return rects.map((a, i) => {
+    const ex = Math.max(0, (target - a.w) / 2);
+    const ey = Math.max(0, (target - a.h) / 2);
+    if (!ex && !ey) return NONE;
+    let { t, r, b, l } = { t: ey, r: ex, b: ey, l: ex };
+    rects.forEach((o, j) => {
+      if (j === i) return;
+      // Side by side: the neighbour shares rows with the grown box.
+      if (o.y < a.y + a.h + ey && o.y + o.h > a.y - ey) {
+        if (o.x >= a.x + a.w) r = Math.min(r, (o.x - a.x - a.w) / 2);
+        else if (o.x + o.w <= a.x) l = Math.min(l, (a.x - o.x - o.w) / 2);
+      }
+      // Stacked: the neighbour shares columns with the grown box.
+      if (o.x < a.x + a.w + ex && o.x + o.w > a.x - ex) {
+        if (o.y >= a.y + a.h) b = Math.min(b, (o.y - a.y - a.h) / 2);
+        else if (o.y + o.h <= a.y) t = Math.min(t, (a.y - o.y - o.h) / 2);
+      }
+    });
+    return { t, r, b, l };
+  });
+}
