@@ -72,12 +72,19 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
       const ys = tp.map((p) => p[1]);
       const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
       const w = x2 - x1, h = y2 - y1;
-      if (w <= 2.5 && h > 6) rules.v.push({ x: (x1 + x2) / 2, y1, y2 });
+      // Short vertical strokes count too: comb boxes are often ticks standing on a line.
+      if (w <= 2.5 && h > 3) rules.v.push({ x: (x1 + x2) / 2, y1, y2 });
       else if (h <= 2.5 && w > 6) rules.h.push({ y: (y1 + y2) / 2, x1, x2 });
       else if (w >= 4 && w <= 14 && h >= 4 && h <= 14 && Math.abs(w - h) < 2.5) rules.boxes.push({ x: x1, y: y1, w, h });
-      else if (w > 14 && h > 6 && w < 2000) {
-        rules.h.push({ y: y1, x1, x2 }, { y: y2, x1, x2 });
-        rules.v.push({ x: x1, y1, y2 }, { x: x2, y1, y2 });
+      else {
+        // Other small rectangles are usually comb boxes (one character each). Every corner must be a
+        // corner of the box, so curved shapes such as logo lettering are not mistaken for one.
+        const corners = tp.every(([x, y]) => Math.min(Math.abs(x - x1), Math.abs(x - x2)) < 0.5 && Math.min(Math.abs(y - y1), Math.abs(y - y2)) < 0.5);
+        if (corners && tp.length >= 4 && w >= 4 && h >= 4 && w <= 30 && h <= 30) (rules.cells ??= []).push({ x: x1, y: y1, w, h });
+        if (w > 14 && h > 6 && w < 2000) {
+          rules.h.push({ y: y1, x1, x2 }, { y: y2, x1, x2 });
+          rules.v.push({ x: x1, y1, y2 }, { x: x2, y1, y2 });
+        }
       }
     };
     for (let i = 0; i < ops.fnArray.length; i++) {
@@ -158,6 +165,7 @@ interface WidgetAnnotation {
   options?: { exportValue: string; displayValue: string }[];
   multiLine?: boolean;
   maxLen?: number;
+  comb?: boolean;
   readOnly?: boolean;
   hidden?: boolean;
   defaultAppearanceData?: { fontSize?: number };
@@ -176,13 +184,15 @@ function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: numbe
     rect: { x: rect[0], y: rect[1], w: rect[2] - rect[0], h: rect[3] - rect[1] },
     name: a.fieldName,
     type,
-    kind: type === 'text' ? c.kind : 'unknown',
+    // Only a name that clearly asks for the signer's own detail is filled on its own; "Landlord Name" is not.
+    kind: type === 'text' && c.confidence === 'auto' ? c.kind : 'unknown',
     label: a.alternativeText || '',
     value: typeof raw === 'string' ? raw : '',
     exportValue: a.exportValue ?? a.buttonValue,
     options: a.options?.map((o) => ({ value: o.exportValue, label: o.displayValue })),
     multiline: a.multiLine,
     maxLength: a.maxLen || undefined,
+    comb: (type === 'text' && a.comb && !!a.maxLen) || undefined,
     readOnly: a.readOnly,
     fontSize: a.defaultAppearanceData?.fontSize || undefined,
   };
@@ -207,6 +217,19 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
     const transform = viewport.transform as Matrix;
     out.pages.push({ index: i, width: viewport.width, height: viewport.height, viewTransform: transform });
 
+    const annotations = (await page.getAnnotations()) as WidgetAnnotation[];
+    const widgets: FormWidget[] = [];
+    for (const a of annotations) {
+      if (a.subtype !== 'Widget') continue;
+      if (a.fieldType === 'Sig') continue;
+      const [x1, y1] = applyMatrix(transform, a.rect[0], a.rect[1]);
+      const [x2, y2] = applyMatrix(transform, a.rect[2], a.rect[3]);
+      const rect = [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
+      const widget = toWidget(a, i, out.widgets.length + widgets.length, rect);
+      if (widget) widgets.push(widget);
+    }
+    out.widgets.push(...widgets);
+
     const items = await extractText(pdfjs, page, transform);
     const needsWidths = items.some((it) => /_{3,}/.test(it.str) && /[^_\s]/.test(it.str));
     out.texts.push({
@@ -215,18 +238,8 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
       items,
       charWidth: needsWidths ? await glyphWidths(pdfjs, page) : undefined,
       rules: await extractRules(pdfjs, page, transform),
+      ...(widgets.length ? { widgets: widgets.map((w) => w.rect) } : {}),
     });
-
-    const annotations = (await page.getAnnotations()) as WidgetAnnotation[];
-    for (const a of annotations) {
-      if (a.subtype !== 'Widget') continue;
-      if (a.fieldType === 'Sig') continue;
-      const [x1, y1] = applyMatrix(transform, a.rect[0], a.rect[1]);
-      const [x2, y2] = applyMatrix(transform, a.rect[2], a.rect[3]);
-      const rect = [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
-      const widget = toWidget(a, i, out.widgets.length, rect);
-      if (widget) out.widgets.push(widget);
-    }
     page.cleanup();
   }
   return out;

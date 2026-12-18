@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ownerOf } from '../engine/autofill';
+import { fitCells } from '../engine/template';
 import type { FormWidget, PageInfo } from '../engine/types';
 import { pdfjs } from '../pdf/pdfjs';
 import { useWorkspace } from './context';
@@ -51,6 +52,13 @@ function Widget({ widget }: { widget: FormWidget }) {
     );
   }
   if (widget.multiline) return <textarea {...common} value={value} maxLength={widget.maxLength} onChange={(e) => set(e.target.value)} />;
+  if (widget.comb && widget.maxLength) {
+    // One character per printed cell: each digit is spaced to the centre of its cell, and a pasted
+    // value with separators ("123-45-6789") is fitted to the cells.
+    const cell = (widget.rect.w * zoom) / widget.maxLength;
+    const comb = { ...style, padding: 0, paddingLeft: `calc((${cell}px - 1ch) / 2)`, letterSpacing: `calc(${cell}px - 1ch)` };
+    return <input type="text" {...common} style={comb} value={value} onChange={(e) => set(fitCells(e.target.value, widget.maxLength!))} />;
+  }
   return <input type="text" {...common} value={value} maxLength={widget.maxLength} onChange={(e) => set(e.target.value)} />;
 }
 

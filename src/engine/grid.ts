@@ -11,8 +11,9 @@
  * name, or a previous address, is never filled with the signer's.
  */
 import { dateHintIn } from './dateHint';
-import { classifyBlank, kindLabel } from './classify';
+import { classifyBlank, kindLabel, OTHER_SECTION } from './classify';
 import type { Candidate } from './detect';
+import { cellTemplate, findCombs, marksIn } from './template';
 import type { Segment } from './textModel';
 import type { Confidence, FieldKind, Rect, Rules } from './types';
 
@@ -24,8 +25,6 @@ const CAPTION_MAX = 9.5;
 const DECORATION = /^[\s$()\-/.:#]*$/;
 /** Captions about someone other than the signer, or about things the profile cannot know. */
 const NOT_SIGNER = /work|landlord|supervisor|manager|emergency|reference|co-?applicant|spouse|guarantor|previous|prior|relationship|occupant|agent|referred|apartment|unit|rent\b|salary|income|employer|company|make|model|year|license|vehicle|pet|occupation|reason|birth|ssn|social|driver/i;
-/** Sections whose captions describe someone or something other than the signer. */
-const OTHER_SECTION = /previous|prior|emergency|reference|landlord|employment|income|vehicle|occupant|pet|background|co-?applicant|guarantor/i;
 const OWN_KINDS: FieldKind[] = ['fullName', 'firstName', 'lastName', 'middleInitial', 'email', 'phone', 'street', 'city', 'state', 'zip', 'cityStateZip', 'address'];
 
 function titleCase(text: string): string {
@@ -69,16 +68,23 @@ function overlaps(a: Rect, b: Rect): boolean {
 function judge(caption: string, section: string): { kind: FieldKind; confidence: Confidence; label: string } {
   const c = classifyBlank(`${caption.replace(/^\(|\)$/g, '')}:`, '');
   const own = !NOT_SIGNER.test(caption) && !OTHER_SECTION.test(section);
-  if (c.kind === 'signature' || c.kind === 'initials') return { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) };
+  // A witness's or co-applicant's line keeps its caption and is only signed when the person chooses to.
+  if (c.kind === 'signature' || c.kind === 'initials') return c.confidence === 'auto' ? { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) } : { kind: c.kind, confidence: 'suggest', label: titleCase(caption) };
   if (c.kind === 'date') return { kind: 'date', confidence: own ? 'auto' : 'none', label: 'Date' };
   if (own && OWN_KINDS.includes(c.kind)) return { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) };
   return { kind: 'unknown', confidence: 'none', label: titleCase(caption) };
 }
 
 export function detectGridFields(rules: Rules | undefined, segments: Segment[], existing: Candidate[], pageIndex: number, startId: number): Candidate[] {
-  if (!rules || (!rules.h.length && !rules.boxes.length)) return [];
-  const hs = mergeH(rules.h);
-  const vs = mergeV(rules.v);
+  if (!rules || (!rules.h.length && !rules.boxes.length && !rules.cells?.length)) return [];
+  const allH = mergeH(rules.h);
+  const allV = mergeV(rules.v);
+  const combs = findCombs(rules, segments, allH, allV);
+  // A comb's own outline is not a cell border.
+  const inComb = (x1: number, x2: number, y1: number, y2: number) =>
+    combs.some((c) => x1 >= c.rect.x - 2 && x2 <= c.rect.x + c.rect.w + 2 && y1 >= c.rect.y - 1.5 && y2 <= c.rect.y + c.rect.h + 1.5);
+  const hs = allH.filter((l) => !inComb(l.x1, l.x2, l.y, l.y));
+  const vs = allV.filter((l) => !inComb(l.x, l.x, l.y1, l.y2));
   const out: Candidate[] = [];
   let n = startId;
   const taken = (r: Rect) => [...existing, ...out].some((f) => overlaps(f.rect, r));
@@ -138,10 +144,9 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     const inside = textIn(cell, seg);
     if (inside.some((s) => !DECORATION.test(s.text))) continue;
     const deco = inside.filter((s) => s.left < left + 40);
-    // Printed "(   )" in a phone box: the box covers the brackets so the area code can go inside them.
-    const parens = deco.find((d) => d.text.includes('(') && d.text.includes(')'));
-    // Answers line up under the caption; other printed marks such as "$" push the answer past them.
-    const startX = Math.max(left + 1, seg.left - 2, ...deco.filter((d) => d !== parens).map((d) => d.right + 3));
+    // Answers line up under the caption; a printed "$" or "#" pushes the answer past it.
+    const prefixEnds = deco.flatMap((d) => [...d.text].flatMap((ch, i) => ('$#'.includes(ch) ? [d.x1[i] + 3] : [])));
+    const startX = Math.max(left + 1, seg.left - 2, ...prefixEnds);
     const rect: Rect = { x: startX, y: seg.baseline + 1.5, w: right - 3 - startX, h: bottom.y - 1 - (seg.baseline + 1.5) };
     if (rect.w < 14 || rect.h < 6) continue;
     const j = judge(seg.text, sectionOf(seg));
@@ -154,16 +159,58 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
       added.dateHint = dateHintIn(seg.text);
       if (/^st\.?$/i.test(seg.text.trim())) added.shortState = true;
     }
-    if (parens && added?.rect === rect) {
-      const open = parens.text.indexOf('(');
-      const close = parens.text.indexOf(')', open);
-      const x = parens.x1[open] + 1;
-      added.areaCode = { x, w: parens.x0[close] - 1 - x };
+    // Separators printed in the cell, such as "(   )" in a phone box or "/   /" for a date: each part
+    // of the answer goes in its own space. The box covers the template so its first part can go inside.
+    const template = added?.rect === rect ? cellTemplate(marksIn(inside), startX, right - 3) : null;
+    if (template) {
+      added.slots = template.slots;
+      added.marks = template.marks;
     }
   }
 
   // Tables in contracts and price lists also have captioned cells; only a page with several reads as a form.
   if (out.length < 4) out.length = 0;
+
+  // Comb boxes take one character each. A comb inside a captioned cell or on a "Label:" blank is
+  // that blank's template; any other comb is a blank of its own, named by the words beside it.
+  for (const comb of combs) {
+    const host = [...out, ...existing].find((f) => f.source !== 'box' && f.source !== 'line' && overlaps(f.rect, comb.rect));
+    if (host && host.slots?.some((s) => !s.boxes)) continue;
+    if (host) {
+      const slots = [...(host.slots ?? []), ...comb.slots].sort((a, b) => a.x - b.x);
+      const x = Math.min(...slots.map((s) => s.x));
+      const right = Math.max(...slots.map((s) => s.x + s.w));
+      Object.assign(host, {
+        rect: { x, y: Math.min(comb.rect.y, host.slots ? host.rect.y : Infinity), w: right - x, h: comb.rect.h },
+        baseline: comb.baseline,
+        fontSize: comb.fontSize,
+        slots,
+        marks: (host.marks ?? '') + comb.marks,
+      });
+      continue;
+    }
+    const r = comb.rect;
+    const midY = r.y + r.h / 2;
+    const label =
+      segments
+        .filter((s) => s.right <= r.x + 2 && r.x - s.right < 150 && Math.abs(s.baseline - s.fontSize * 0.35 - midY) < Math.max(r.h * 0.75, 6))
+        .sort((a, b) => b.right - a.right)[0] ??
+      segments
+        .filter((s) => s.baseline <= r.y + 1 && r.y - s.baseline < 14 && s.left < r.x + r.w && s.right > r.x - 4)
+        .sort((a, b) => b.baseline - a.baseline)[0] ??
+      segments
+        .filter((s) => s.baseline - s.fontSize * 0.75 >= r.y + r.h - 1 && s.baseline - s.fontSize * 0.75 - (r.y + r.h) < 10 && s.left < r.x + r.w && s.right > r.x - 4)
+        .sort((a, b) => a.baseline - b.baseline)[0];
+    const caption = label?.text.replace(/[\s:*]+$/, '') ?? '';
+    const j = caption ? judge(caption, sectionOf(label!)) : { kind: 'unknown' as FieldKind, confidence: 'none' as Confidence, label: '' };
+    push(r, comb.baseline, comb.fontSize, j.kind, j.confidence, j.label, 'comb', caption);
+    const added = out[out.length - 1];
+    if (added?.rect === r) {
+      added.slots = comb.slots;
+      added.marks = comb.marks;
+      added.dateHint = dateHintIn(caption);
+    }
+  }
 
   // 2. Free-standing lines with their caption underneath: "(Signed/Applicant)   Date".
   for (const seg of captions) {
@@ -210,6 +257,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     return '';
   };
   for (const box of rules.boxes) {
+    if (combs.some((c) => overlaps(c.rect, box))) continue;
     const word = wordAfter(box.x + box.w, box.y + box.h);
     if (!word) continue;
     push({ x: box.x, y: box.y, w: box.w, h: box.h }, box.y + box.h, box.h, 'check', 'none', titleCase(word), 'box', word);

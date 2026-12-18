@@ -7,11 +7,14 @@ import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 
 import type { Item, PageInfo } from '../engine/types';
 import { useWorkspace } from './context';
 import { Icon } from './Icons';
-import { DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
+import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
 
 function boxOf(item: Item): { w: number; h: number } {
   if (item.type === 'image') return { w: item.w, h: item.h };
   if (item.type === 'check') return { w: item.size, h: item.size };
+  if (item.spans?.length) {
+    return { w: Math.max(...item.spans.map((s) => s.dx + textWidth(s.text, s.fontSize ?? item.fontSize))), h: item.fontSize * DOC_LINE_HEIGHT };
+  }
   return { w: Math.max(textWidth(item.text || 'Text', item.fontSize), 12), h: item.fontSize * DOC_LINE_HEIGHT };
 }
 
@@ -101,7 +104,10 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
     >
       {item.type === 'text' &&
         (editing ? (
+          // Keys keep the editor, the template parts and plain text on separate DOM nodes: the editor
+          // writes its own text node, which React must never reuse for the parts.
           <div
+            key="edit"
             ref={editor}
             className="item-text"
             contentEditable
@@ -109,7 +115,8 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
             spellCheck={false}
             role="textbox"
             aria-label="Text on document"
-            style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` }}
+            // An answer laid into a template is edited as one run across the whole template, so a click anywhere on it stays in the editor.
+            style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}`, minWidth: item.spans?.length ? w * zoom : undefined }}
             onPointerDown={(e) => e.stopPropagation()}
             onInput={(e) => {
               const text = (e.currentTarget.textContent ?? '').replace(/\n/g, ' ');
@@ -124,8 +131,21 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
             }}
             onBlur={() => commitText(item.id)}
           />
+        ) : item.spans?.length ? (
+          // Parts laid into a printed template: each at its own offset, all on one baseline.
+          <div key="parts" className="item-text" style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}`, position: 'relative', width: w * zoom, height: h * zoom }}>
+            {item.spans.map((s, i) => {
+              const size = s.fontSize ?? item.fontSize;
+              const top = (item.fontSize - size) * baselineRatio() * zoom;
+              return (
+                <span key={i} style={{ position: 'absolute', left: s.dx * zoom, top, fontSize: size * zoom }}>
+                  {s.text}
+                </span>
+              );
+            })}
+          </div>
         ) : (
-          <div className={`item-text${item.text ? '' : ' is-empty'}`} style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` }}>
+          <div key="text" className={`item-text${item.text ? '' : ' is-empty'}`} style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` }}>
             {item.text || 'Text'}
           </div>
         ))}

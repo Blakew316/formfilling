@@ -26,6 +26,7 @@ import {
   type PDFPage,
 } from '@cantoo/pdf-lib';
 import { toUserSpace } from './geometry';
+import { fitCells } from './template';
 import type { Item, PageInfo, TextItem } from './types';
 
 export interface RasterText {
@@ -73,7 +74,11 @@ function applyFormValues(doc: PDFDocument, values: Record<string, string>): void
   for (const [name, value] of Object.entries(values)) {
     const field = form.getFieldMaybe(name);
     try {
-      if (field instanceof PDFTextField) field.setText(value || undefined);
+      if (field instanceof PDFTextField) {
+        // Comb fields take one character per cell; an answer with separators is fitted to the cells.
+        const cells = field.isCombed() ? field.getMaxLength() : undefined;
+        field.setText((cells && value ? fitCells(value, cells) : value) || undefined);
+      }
       else if (field instanceof PDFCheckBox) value ? field.check() : field.uncheck();
       else if (field instanceof PDFRadioGroup) value ? field.select(value) : field.clear();
       else if (field instanceof PDFDropdown || field instanceof PDFOptionList) value ? field.select(value) : field.clear();
@@ -143,6 +148,16 @@ async function drawItem(
         thickness: s * 0.12 * user[i].scale,
         color: INK,
       });
+    }
+    return;
+  }
+  if (item.spans?.length) {
+    // Parts laid into a printed template: each drawn at its own offset, all on the item's baseline.
+    const baseline = item.y + item.fontSize * input.baselineRatio;
+    for (const [i, span] of item.spans.entries()) {
+      const fontSize = span.fontSize ?? item.fontSize;
+      const part: TextItem = { ...item, id: `${item.id}:${i}`, x: item.x + span.dx, y: baseline - fontSize * input.baselineRatio, fontSize, text: span.text, spans: undefined };
+      await drawItem(part, page, info, font, images, input);
     }
     return;
   }

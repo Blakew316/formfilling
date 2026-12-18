@@ -2,7 +2,8 @@
  * Brings saved fill-ins up to the current layout rules when a document is reopened or exported
  * from the library, so improvements to placement reach documents filled before them.
  *
- * - Text still sitting in its field is placed again (alignment, phone area codes, font fit).
+ * - Text still sitting in its field is placed again (alignment, printed templates such as phone
+ *   brackets and comb boxes, font fit).
  * - Loose text typed inside an empty field's cell is attached to that field and placed the same way.
  * - Signatures and initials still on their line are resized and placed again.
  * Anything the person dragged elsewhere is left exactly where it is.
@@ -11,11 +12,12 @@ import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
 import { inkForField, textsForField } from './fill';
 import { datePatternOf } from './format';
+import { splitPhone } from './template';
 import { baselineRatio } from './textMetrics';
 
 /** The area a field's answer can occupy, a little wider than its box to allow for hand placement. */
 function cellOf(field: Field) {
-  const left = Math.min(field.rect.x, field.areaCode?.x ?? Infinity) - 6;
+  const left = Math.min(field.rect.x, field.slots?.[0]?.x ?? Infinity) - 6;
   return { left, right: field.rect.x + field.rect.w + 2, top: field.rect.y - 4, bottom: field.baseline + 4 };
 }
 
@@ -40,14 +42,25 @@ export function relayout(content: Content, fields: Field[]): Content {
   const out: Item[] = [];
   let changed = false;
 
-  // Loose area-code fragments are merged back into their phone number below.
+  // Documents saved before an answer became one item kept a phone's area code as a separate loose
+  // piece inside the printed brackets. It joins its number when together they make one phone number;
+  // beside a number that already has its own area code it is a leftover and goes. Otherwise it stays
+  // exactly where it is. Answers placed now are one item, so none of this applies to them.
   const fragments = new Map<string, TextItem>();
+  const dropped = new Set<string>();
+  const untouched = new Set<string>();
   for (const it of content.items) {
     if (it.type !== 'text' || it.fieldId || !/^\d{3}$/.test(it.text.trim())) continue;
-    const f = fields.find((f) => f.areaCode && f.page === it.page && Math.abs(baselineOf(it) - f.baseline) < 6 && it.x >= f.areaCode.x - 4 && it.x <= f.areaCode.x + f.areaCode.w);
-    if (f) fragments.set(f.id, it);
+    const inSlot = (f: Field) => f.slots?.some((s) => !s.open && !s.boxes && it.x >= s.x - 4 && it.x <= s.x + s.w);
+    const f = fields.find((f) => f.page === it.page && Math.abs(baselineOf(it) - f.baseline) < 6 && inSlot(f));
+    if (!f) continue;
+    const answer = content.items.find((a): a is TextItem => a.type === 'text' && a.fieldId === f.id && textInCell(a, f));
+    if (answer && !fragments.has(f.id) && splitPhone(`${it.text} ${answer.text}`)) {
+      fragments.set(f.id, it);
+      dropped.add(it.id);
+    } else if (answer && splitPhone(answer.text)) dropped.add(it.id);
+    else untouched.add(it.id);
   }
-  const dropped = new Set([...fragments.values()].map((it) => it.id));
   const ctx = { datePattern: datePatternOf(content.items) };
   const filled = new Set(content.items.map((it) => it.fieldId).filter(Boolean) as string[]);
 
@@ -56,7 +69,7 @@ export function relayout(content: Content, fields: Field[]): Content {
       changed = true;
       continue;
     }
-    if (it.type === 'text' && it.text.trim()) {
+    if (it.type === 'text' && it.text.trim() && !untouched.has(it.id)) {
       let field = it.fieldId ? byId.get(it.fieldId) : undefined;
       // Loose text typed into an empty cell belongs to that cell's field.
       if (!it.fieldId) field = fields.find((f) => f.kind !== 'check' && !filled.has(f.id) && !used.has(f.id) && textInCell(it, f));
