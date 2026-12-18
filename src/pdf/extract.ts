@@ -19,6 +19,49 @@ export interface ExtractedDocument {
   widgets: FormWidget[];
   /** True when the file carries a cryptographic signature (for example a DocuSign seal). */
   hasDigitalSignature: boolean;
+  /** Pages that are only a picture (scanned or photographed), with no text to read; src/pdf/ocr.ts reads them. */
+  scanPages: number[];
+}
+
+/** A page with fewer readable characters than this, mostly covered by a picture, is treated as a scan. */
+const SCAN_MAX_CHARS = 200;
+
+/** Share of the page covered by pictures, from the page's drawing commands. */
+async function imageCover(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix, area: number): Promise<number> {
+  const paints = new Set([
+    pdfjs.OPS.paintImageXObject,
+    pdfjs.OPS.paintInlineImageXObject,
+    pdfjs.OPS.paintImageMaskXObject,
+    pdfjs.OPS.paintImageXObjectRepeat,
+  ]);
+  let cover = 0;
+  try {
+    const ops = await page.getOperatorList();
+    const stack: Matrix[] = [];
+    let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i];
+      const args = ops.argsArray[i];
+      if (fn === pdfjs.OPS.save) stack.push(ctm);
+      else if (fn === pdfjs.OPS.restore) ctm = stack.pop() ?? ctm;
+      else if (fn === pdfjs.OPS.transform) ctm = multiply(ctm, args as Matrix);
+      else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
+        stack.push(ctm);
+        if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) ctm = multiply(ctm, Array.from(args[0] as ArrayLike<number>) as Matrix);
+      } else if (fn === pdfjs.OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
+      else if (paints.has(fn)) {
+        // Images are drawn into the unit square of the current transform.
+        const m = multiply(view, ctm);
+        const pts = [applyMatrix(m, 0, 0), applyMatrix(m, 1, 0), applyMatrix(m, 0, 1), applyMatrix(m, 1, 1)];
+        const xs = pts.map((p) => p[0]);
+        const ys = pts.map((p) => p[1]);
+        cover += ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / area;
+      }
+    }
+  } catch {
+    // Unreadable drawing commands: treat as no picture, so the page is handled as a normal page.
+  }
+  return Math.min(1, cover);
 }
 
 /** Reads real glyph widths out of the page's drawing commands, so blanks inside a longer run can be located exactly. */
@@ -200,7 +243,7 @@ export function hasSignatureSeal(bytes: Uint8Array): boolean {
 
 /** Collects page geometry, text and form widgets for every page. Reads pages one at a time to keep memory flat. */
 export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes?: Uint8Array): Promise<ExtractedDocument> {
-  const out: ExtractedDocument = { pages: [], texts: [], widgets: [], hasDigitalSignature: bytes ? hasSignatureSeal(bytes) : false };
+  const out: ExtractedDocument = { pages: [], texts: [], widgets: [], hasDigitalSignature: bytes ? hasSignatureSeal(bytes) : false, scanPages: [] };
   for (let i = 0; i < doc.numPages; i++) {
     const page = await doc.getPage(i + 1);
     const viewport = page.getViewport({ scale: 1 });
@@ -216,6 +259,9 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
       charWidth: needsWidths ? await glyphWidths(pdfjs, page) : undefined,
       rules: await extractRules(pdfjs, page, transform),
     });
+    // Only pages with almost no text pay for the picture check, so ordinary PDFs read exactly as before.
+    const chars = items.reduce((n, it) => n + (it.fontSize >= 3 ? it.str.replace(/\s+/g, '').length : 0), 0);
+    if (chars < SCAN_MAX_CHARS && (await imageCover(pdfjs, page, transform, viewport.width * viewport.height)) >= 0.5) out.scanPages.push(i);
 
     const annotations = (await page.getAnnotations()) as WidgetAnnotation[];
     for (const a of annotations) {

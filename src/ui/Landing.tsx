@@ -11,6 +11,8 @@ import { ThemeToggle } from './ThemeToggle';
 
 interface Props {
   busy: boolean;
+  /** Replaces "Opening…" while scanned pages are read. */
+  progress?: string | null;
   error: string | null;
   docs: SavedDocMeta[];
   onFile: (file: File) => void;
@@ -54,7 +56,7 @@ const STATUS = {
   new: 'Not started',
 } as const;
 
-export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint, onDelete }: Props) {
+export function Landing({ busy, progress, error, docs, onFile, onOpen, onDownload, onPrint, onDelete }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -117,7 +119,7 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
         <p className="hero-line">Agreements, filled and signed.</p>
         <button className="button button-hud button-hero" disabled={busy} onClick={choose}>
           <Icon name="upload" size={20} />
-          {busy ? 'Opening…' : 'Open PDF'}
+          {busy ? progress || 'Opening…' : 'Open PDF'}
         </button>
         {error && (
           <p className="hero-error" role="alert">

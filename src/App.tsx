@@ -21,6 +21,8 @@ export function App() {
   const [doc, setDoc] = useState<{ open: OpenDocument; content?: Content } | null>(null);
   const [docs, setDocs] = useState<SavedDocMeta[]>([]);
   const [busy, setBusy] = useState(false);
+  /** Scanned pages being read while busy, e.g. "Reading scan… 2/3". */
+  const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -66,20 +68,27 @@ export function App() {
       setError(cause instanceof Error ? cause.message : 'Something went wrong.');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }, []);
+
+  /** Has openPdf read a saved document's scanned pages, showing how far it is. */
+  const scanFor = useCallback(
+    (id: string) => ({ key: id, onProgress: (done: number, total: number) => setProgress(`Reading scan… ${Math.min(done + 1, total)}/${total}`) }),
+    [],
+  );
 
   const openBytes = useCallback(
     async (id: string, name: string, bytes: Uint8Array, content?: Content) => {
       const { openPdf } = await import('./pdf/pdfjs');
-      const pdf = await openPdf(bytes);
+      const pdf = await openPdf(bytes, scanFor(id));
       const { fields, blocks } = detectFields(pdf.texts);
       setDoc({
         open: { id, name, bytes, proxy: pdf.proxy, pages: pdf.pages, fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature },
         content: content && relayout(content, fields),
       });
     },
-    [],
+    [scanFor],
   );
 
   const openFile = useCallback(
@@ -114,14 +123,14 @@ export function App() {
         const record = await loadDoc(id);
         if (!record) throw new Error('That document is no longer saved.');
         const { openPdf } = await import('./pdf/pdfjs');
-        const pdf = await openPdf(record.bytes);
+        const pdf = await openPdf(record.bytes, scanFor(id));
         const content = relayout(record.content, detectFields(pdf.texts).fields);
         const bytes = await finishedPdf(record.bytes, pdf.pages, content);
         pdf.proxy.loadingTask.destroy();
         if (mode === 'print') printPdf(bytes);
         else downloadPdf(bytes, outputName(record.name, record.content));
       }),
-    [guarded],
+    [guarded, scanFor],
   );
 
   useEffect(() => {
@@ -150,6 +159,7 @@ export function App() {
   return (
     <Landing
       busy={busy}
+      progress={progress}
       error={error}
       docs={docs}
       onFile={openFile}

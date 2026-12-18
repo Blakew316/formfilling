@@ -1,9 +1,10 @@
 /**
  * Build configuration. Besides React, it makes the PDF renderer's on-demand data
- * (character maps, fallback fonts, image decoders) available under /pdfjs/ so the
- * site never needs a third-party server to display a document.
+ * (character maps, fallback fonts, image decoders) available under /pdfjs/, and the text
+ * recogniser for scanned pages (worker, WebAssembly core, English data) under /ocr/, so the
+ * site never needs a third-party server to display or read a document.
  */
-import { cpSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -33,8 +34,42 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+/** Served name → file in node_modules. Two cores: with WebAssembly SIMD and without (src/pdf/ocr.ts picks). */
+const OCR_FILES: Record<string, string> = {
+  'worker.min.js': 'tesseract.js/dist/worker.min.js',
+  'tesseract-core-simd-lstm.js': 'tesseract.js-core/tesseract-core-simd-lstm.js',
+  'tesseract-core-simd-lstm.wasm': 'tesseract.js-core/tesseract-core-simd-lstm.wasm',
+  'tesseract-core-lstm.js': 'tesseract.js-core/tesseract-core-lstm.js',
+  'tesseract-core-lstm.wasm': 'tesseract.js-core/tesseract-core-lstm.wasm',
+  'eng.traineddata.gz': '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+};
+
+function ocrAssets(): Plugin {
+  const source = (name: string) => resolve(__dirname, 'node_modules', OCR_FILES[name]);
+  let outDir = 'dist';
+  return {
+    name: 'ocr-assets',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    configureServer(server) {
+      server.middlewares.use('/ocr', (req, res, next) => {
+        const name = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\//, '');
+        if (!Object.hasOwn(OCR_FILES, name)) return next();
+        if (name.endsWith('.wasm')) res.setHeader('Content-Type', 'application/wasm');
+        else if (name.endsWith('.js')) res.setHeader('Content-Type', 'text/javascript');
+        createReadStream(source(name)).pipe(res);
+      });
+    },
+    closeBundle() {
+      mkdirSync(resolve(outDir, 'ocr'), { recursive: true });
+      for (const name of Object.keys(OCR_FILES)) copyFileSync(source(name), resolve(outDir, 'ocr', name));
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), pdfjsAssets()],
+  plugins: [react(), pdfjsAssets(), ocrAssets()],
   test: { include: ['tests/**/*.test.ts'] },
 });

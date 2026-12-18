@@ -7,6 +7,7 @@
  * loads the PDFs themselves. Nothing here leaves the device.
  */
 import type { Content } from './editor';
+import { forgetScan } from './scanCache';
 
 export interface SavedDocMeta {
   id: string;
@@ -138,4 +139,5 @@ export async function deleteDoc(id: string): Promise<void> {
   tx.objectStore(META).delete(id);
   tx.objectStore(DATA).delete(id);
   await done(tx);
+  await forgetScan(id);
 }

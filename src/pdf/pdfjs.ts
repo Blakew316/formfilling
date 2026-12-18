@@ -15,11 +15,18 @@ export interface OpenedPdf extends ExtractedDocument {
   proxy: PDFDocumentProxy;
 }
 
+/** Asks openPdf to read scanned pages too (src/pdf/ocr.ts). `key` is the saved document's id, for the cache. */
+export interface ScanOptions {
+  key?: string;
+  onProgress?: (done: number, total: number) => void;
+}
+
 /**
- * Opens a PDF for display and analysis.
+ * Opens a PDF for display and analysis. With `scan`, pages that are only a picture are read with
+ * text recognition so detection works on them; without it they are left without text.
  * Throws an Error with a message fit to show the person when the file is locked or not a readable PDF.
  */
-export async function openPdf(bytes: Uint8Array): Promise<OpenedPdf> {
+export async function openPdf(bytes: Uint8Array, scan?: ScanOptions): Promise<OpenedPdf> {
   let proxy: PDFDocumentProxy;
   try {
     proxy = await pdfjs.getDocument({
@@ -40,6 +47,16 @@ export async function openPdf(bytes: Uint8Array): Promise<OpenedPdf> {
     );
   }
   const extracted = await extractDocument(pdfjs, proxy, bytes);
+  if (scan && extracted.scanPages.length) {
+    try {
+      const { readScans } = await import('./ocr');
+      const read = await readScans(proxy, extracted.scanPages, scan.key, scan.onProgress);
+      for (const [i, page] of read) extracted.texts[i] = { ...extracted.texts[i], items: page.items, rules: page.rules, skew: page.skew };
+    } catch (cause) {
+      // The document still opens and can be filled by hand; only the found blanks are missing.
+      console.warn('Scanned pages could not be read.', cause);
+    }
+  }
   return { ...extracted, proxy };
 }
 

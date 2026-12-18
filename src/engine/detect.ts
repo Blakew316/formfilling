@@ -18,6 +18,31 @@ export interface PageText {
   items: RawTextItem[];
   charWidth?: CharWidthLookup;
   rules?: Rules;
+  /**
+   * Set for scanned pages: the text and rules were read from a straightened copy of a scan that
+   * is turned by this angle (radians), so found blanks are turned back onto the page as shown.
+   */
+  skew?: number;
+}
+
+/** Moves blanks found on a straightened scan back to where they sit on the page as displayed. */
+function unskew(fields: Candidate[], page: PageText): void {
+  const angle = page.skew;
+  if (!angle) return;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const cx = page.width / 2;
+  const cy = page.height / 2;
+  for (const f of fields) {
+    // Anchor on the start of the writing line, where placed text begins.
+    const x = f.rect.x - cx;
+    const y = f.baseline - cy;
+    const dx = cx + x * cos - y * sin - f.rect.x;
+    const dy = cy + x * sin + y * cos - f.baseline;
+    f.rect = { ...f.rect, x: f.rect.x + dx, y: f.rect.y + dy };
+    f.baseline += dy;
+    if (f.areaCode) f.areaCode = { ...f.areaCode, x: f.areaCode.x + dx };
+  }
 }
 
 interface Fact {
@@ -220,6 +245,7 @@ export function detectFields(pages: PageText[]): Detection {
     const { fields, facts } = detectPage(page, pageIndex);
     inferFromLayout(fields);
     blocks.push(...buildBlocks(fields, facts, pageIndex));
+    unskew(fields, page);
     all.push(...fields);
   });
 
