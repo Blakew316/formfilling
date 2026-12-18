@@ -2,22 +2,75 @@
  * Start screen: one centred composition, the reactor mark lit on the page, the wordmark
  * and Open PDF, with saved documents below (a preview gallery on wide screens, a list on phones).
  * Dropping a PDF anywhere on the page also opens it.
+ *
+ * The gallery can be filtered (signed / not signed), sorted (recent / name) and searched; each
+ * document's More menu fills it again or renames it. The row under the gallery backs up and
+ * restores the whole library and shows how much this browser holds.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { SavedDocMeta } from '../state/library';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatBytes } from '../state/backup';
+import { storageUsed, type SavedDocMeta } from '../state/library';
 import { JarvisCore } from './Jarvis';
 import { Icon } from './Icons';
+import { RecordToggle } from './RecordToggle';
 import { ThemeToggle } from './ThemeToggle';
+import { TileMenu } from './TileMenu';
+
+export type FillAgainMode = 'blank' | 'mine';
 
 interface Props {
   busy: boolean;
   error: string | null;
+  /** Result of the last restore or similar, shown under Open PDF. */
+  notice?: string | null;
   docs: SavedDocMeta[];
   onFile: (file: File) => void;
   onOpen: (id: string) => void;
   onDownload: (id: string) => void;
   onPrint: (id: string) => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, name: string) => void;
+  onFillAgain: (id: string, mode: FillAgainMode) => void;
+  onBackup: () => void;
+  onRestore: (file: File) => void;
+}
+
+type Sort = 'recent' | 'name';
+type Filter = 'all' | 'signed' | 'unsigned';
+const GALLERY_KEY = 'suitup.gallery';
+
+/** Sort and filter are remembered per browser; a convenience, so any storage problem just means defaults. */
+function loadGallery(): { sort: Sort; filter: Filter } {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GALLERY_KEY) ?? '{}') as { sort?: string; filter?: string };
+    return {
+      sort: raw.sort === 'name' ? 'name' : 'recent',
+      filter: raw.filter === 'signed' || raw.filter === 'unsigned' ? raw.filter : 'all',
+    };
+  } catch {
+    return { sort: 'recent', filter: 'all' };
+  }
+}
+
+function storeGallery(v: { sort: Sort; filter: Filter }): void {
+  try {
+    localStorage.setItem(GALLERY_KEY, JSON.stringify(v));
+  } catch {
+    // Not remembered; the choice still holds for this visit.
+  }
+}
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'signed', label: 'Signed' },
+  { id: 'unsigned', label: 'Not signed' },
+];
+
+/** The name typed in the rename box, kept as a .pdf file name when the original was one. */
+function renamed(original: string, typed: string): string | null {
+  const name = typed.trim().replace(/\s+/g, ' ');
+  if (!name) return null;
+  return /\.pdf$/i.test(original) && !/\.pdf$/i.test(name) ? `${name}.pdf` : name;
 }
 
 function edited(ms: number): string {
@@ -54,11 +107,32 @@ const STATUS = {
   new: 'Not started',
 } as const;
 
-export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint, onDelete }: Props) {
+export function Landing({ busy, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBackup, onRestore }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const restoreInput = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [gallery, setGallery] = useState(loadGallery);
+  const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; value: string; initial: string } | null>(null);
+  const [usage, setUsage] = useState<number | null>(null);
+  const [pending, setPending] = useState<'backup' | 'restore' | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const updateGallery = (patch: Partial<typeof gallery>) =>
+    setGallery((g) => {
+      const next = { ...g, ...patch };
+      storeGallery(next);
+      return next;
+    });
+
+  useEffect(() => {
+    storageUsed().then(setUsage);
+  }, [docs]);
+  useEffect(() => {
+    if (!busy) setPending(null);
+  }, [busy]);
 
   useEffect(() => {
     let depth = 0;
@@ -77,13 +151,29 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? docs.filter((d) => d.name.toLowerCase().includes(q)) : docs;
-  }, [docs, query]);
+    const list = docs.filter(
+      (d) => (!q || d.name.toLowerCase().includes(q)) && (gallery.filter === 'all' || (gallery.filter === 'signed') === d.signed),
+    );
+    if (gallery.sort === 'name') {
+      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+      return list.sort((a, b) => collator.compare(displayName(a.name), displayName(b.name)) || b.updatedAt - a.updatedAt);
+    }
+    return list.sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [docs, query, gallery]);
 
   const choose = () => input.current?.click();
   const signed = docs.filter((d) => d.signed).length;
   const inProgress = docs.filter((d) => !d.signed && d.filled).length;
   const compact = useNarrow();
+  const counts: Record<Filter, number> = { all: docs.length, signed, unsigned: docs.length - signed };
+  const menuDoc = menu && docs.find((d) => d.id === menu.id);
+  const finishRename = () => {
+    if (!renaming) return;
+    const doc = docs.find((d) => d.id === renaming.id);
+    const name = doc && renaming.value !== renaming.initial && renamed(doc.name, renaming.value);
+    setRenaming(null);
+    if (doc && name && name !== doc.name) onRename(doc.id, name);
+  };
 
   return (
     <div className={`home${dragging ? ' is-dragging' : ''}${docs.length ? '' : ' is-empty'}`}>
@@ -117,13 +207,38 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
         <p className="hero-line">Agreements, filled and signed.</p>
         <button className="button button-hud button-hero" disabled={busy} onClick={choose}>
           <Icon name="upload" size={20} />
-          {busy ? 'Opening…' : 'Open PDF'}
+          {busy && !pending ? 'Opening…' : 'Open PDF'}
         </button>
+        {docs.length === 0 && (
+          <button className="link hero-restore" disabled={busy} onClick={() => restoreInput.current?.click()}>
+            {pending === 'restore' ? 'Restoring…' : 'Restore backup'}
+          </button>
+        )}
         {error && (
           <p className="hero-error" role="alert">
             {error}
           </p>
         )}
+        {notice && !error && (
+          <p className="hero-note" role="status">
+            {notice}
+          </p>
+        )}
+        <input
+          ref={restoreInput}
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          aria-label="Backup file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+              setPending('restore');
+              onRestore(file);
+            }
+            e.target.value = '';
+          }}
+        />
         <input
           ref={input}
           type="file"
@@ -142,13 +257,42 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
           <div className="shelf-head">
             <h2>Documents</h2>
             <span className="shelf-count">{docs.length}</span>
+            {docs.length > 1 && (
+              <div className="shelf-tools">
+                <div className="chips" role="radiogroup" aria-label="Show">
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      role="radio"
+                      aria-checked={gallery.filter === f.id}
+                      className={`chip${gallery.filter === f.id ? ' is-on' : ''}`}
+                      onClick={() => updateGallery({ filter: f.id })}
+                    >
+                      {f.label}
+                      <span className="chip-count">{counts[f.id]}</span>
+                    </button>
+                  ))}
+                </div>
+                <label className="sort">
+                  <span className="sr-only">Sort</span>
+                  <select className="input" aria-label="Sort" value={gallery.sort} onChange={(e) => updateGallery({ sort: e.target.value as Sort })}>
+                    <option value="recent">Recent</option>
+                    <option value="name">Name</option>
+                  </select>
+                </label>
+              </div>
+            )}
             {docs.length > 4 && (
               <label className="search">
                 <input type="search" placeholder="Search" aria-label="Search documents" value={query} onChange={(e) => setQuery(e.target.value)} />
               </label>
             )}
           </div>
-          {shown.length === 0 && <p className="shelf-none">No documents match “{query}”.</p>}
+          {shown.length === 0 && (
+            <p className="shelf-none">
+              {query.trim() ? `No documents match “${query}”.` : gallery.filter === 'signed' ? 'No signed documents.' : 'Every document is signed.'}
+            </p>
+          )}
           <ul className="grid">
             {shown.map((d) => {
               const status = d.signed ? 'signed' : d.filled ? 'filled' : 'new';
@@ -160,6 +304,12 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
                       <strong title={d.name}>{displayName(d.name)}</strong>
                       <span className={`status status-${status}`}>{STATUS[status]}</span>
                       <span className="tile-meta">
+                        {d.locked && (
+                          <span className="tile-lock" title="Password-protected">
+                            <Icon name="lock" size={12} />
+                            <span className="sr-only">Password-protected, </span>
+                          </span>
+                        )}
                         {edited(d.updatedAt)}, {d.pages} {d.pages === 1 ? 'page' : 'pages'}
                       </span>
                     </span>
@@ -173,6 +323,25 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
                         Keep
                       </button>
                     </div>
+                  ) : renaming?.id === d.id ? (
+                    <form
+                      className="tile-actions is-rename"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        finishRename();
+                      }}
+                    >
+                      <input
+                        className="input"
+                        aria-label="Document name"
+                        autoFocus
+                        value={renaming.value}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
+                        onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
+                        onBlur={finishRename}
+                      />
+                    </form>
                   ) : (
                     <div className="tile-actions">
                       <button className="icon-button" aria-label="Download" title="Download" disabled={busy} onClick={() => onDownload(d.id)}>
@@ -181,8 +350,19 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
                       <button className="icon-button" aria-label="Print" title="Print" disabled={busy} onClick={() => onPrint(d.id)}>
                         <Icon name="print" />
                       </button>
-                      <button className="icon-button" aria-label="Delete" title="Delete" onClick={() => setConfirm(d.id)}>
-                        <Icon name="trash" />
+                      <button
+                        className={`icon-button${menu?.id === d.id ? ' is-on' : ''}`}
+                        aria-label="More"
+                        title="More"
+                        aria-haspopup="menu"
+                        aria-expanded={menu?.id === d.id}
+                        disabled={busy}
+                        onClick={(e) => {
+                          const anchor = e.currentTarget;
+                          setMenu((m) => (m?.id === d.id ? null : { id: d.id, anchor }));
+                        }}
+                      >
+                        <Icon name="more" />
                       </button>
                     </div>
                   )}
@@ -190,7 +370,53 @@ export function Landing({ busy, error, docs, onFile, onOpen, onDownload, onPrint
               );
             })}
           </ul>
+          <footer className="vault">
+            <div className="vault-actions">
+              <button
+                className="button button-quiet button-small"
+                disabled={busy}
+                onClick={() => {
+                  setPending('backup');
+                  onBackup();
+                }}
+              >
+                <Icon name="backup" size={16} />
+                {pending === 'backup' ? 'Backing up…' : 'Back up'}
+              </button>
+              <button className="button button-quiet button-small" disabled={busy} onClick={() => restoreInput.current?.click()}>
+                <Icon name="restore" size={16} />
+                {pending === 'restore' ? 'Restoring…' : 'Restore'}
+              </button>
+            </div>
+            <RecordToggle />
+            <span className="vault-usage" title="Saved documents stay in this browser. Back up to move them to another one.">
+              {usage !== null ? `${formatBytes(usage)} in this browser` : 'Saved in this browser'}
+            </span>
+          </footer>
         </main>
+      )}
+
+      {menu && menuDoc && (
+        <TileMenu
+          anchor={menu.anchor}
+          label={displayName(menuDoc.name)}
+          onClose={closeMenu}
+          sections={[
+            {
+              title: 'Fill again',
+              entries: [
+                { label: 'Blank', onSelect: () => onFillAgain(menuDoc.id, 'blank') },
+                { label: 'Keep my details', onSelect: () => onFillAgain(menuDoc.id, 'mine') },
+              ],
+            },
+            {
+              entries: [
+                { label: 'Rename', onSelect: () => setRenaming({ id: menuDoc.id, value: displayName(menuDoc.name), initial: displayName(menuDoc.name) }) },
+                { label: 'Delete', danger: true, onSelect: () => setConfirm(menuDoc.id) },
+              ],
+            },
+          ]}
+        />
       )}
 
       <div className="drop-veil" aria-hidden="true">

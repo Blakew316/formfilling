@@ -83,6 +83,8 @@ export function inkForField(field: Field, ink: SavedInk, role: ImageItem['role']
     src: ink.src,
     role,
     fieldId: field.id,
+    placedAt: Date.now(),
+    signer: ink.signer || undefined,
   };
 }
 
@@ -105,7 +107,7 @@ export function itemForTool(
   if (!saved) return null;
   const h = tool === 'signature' ? SIGNATURE_HEIGHT : INITIALS_HEIGHT;
   const w = h * saved.aspect;
-  return { id: newId(), type: 'image', page, x: x - w / 2, y: y - h / 2, w, h, src: saved.src, role: tool };
+  return { id: newId(), type: 'image', page, x: x - w / 2, y: y - h / 2, w, h, src: saved.src, role: tool, placedAt: Date.now(), signer: saved.signer || undefined };
 }
 
 /** Keeps an item's box inside its page. */

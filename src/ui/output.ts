@@ -2,11 +2,15 @@
  * Produces the finished PDF for a document and hands it to the person: as a download or to the print dialog.
  * Used by the editor and by the saved-documents list.
  */
+import { sha256Hex } from '../engine/hash';
 import type { PageInfo } from '../engine/types';
 import type { Content } from '../state/editor';
+import { loadProfiles } from '../state/profiles';
+import { recordEnabled } from './recordSetting';
 import { baselineRatio, rasterizeText } from './textMetrics';
 
-export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content): Promise<Uint8Array> {
+/** `password` opens an encrypted source; the result is always unencrypted. */
+export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content, password?: string): Promise<Uint8Array> {
   const { exportPdf } = await import('../engine/exportPdf');
   return exportPdf({
     bytes,
@@ -15,7 +19,72 @@ export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content:
     formValues: content.formValues,
     baselineRatio: baselineRatio(),
     rasterizeText: (item) => rasterizeText(item.text, item.fontSize),
+    password,
   });
+}
+
+export interface Delivery {
+  /** The original file as saved in the library. */
+  bytes: Uint8Array;
+  pages: PageInfo[];
+  content: Content;
+  name: string;
+  /** Carries a DocuSign-style seal: no signing record is added. */
+  sealed: boolean;
+  /** Set for an encrypted original (see OpenDocument.password). */
+  password?: string;
+}
+
+/** Whose signature an image is, for marks placed before signers were recorded: the saved profile that owns that ink. */
+function signerOfInk(src: string): string | undefined {
+  const owner = loadProfiles().profiles.find((p) => p.signature?.src === src || p.initials?.src === src);
+  return owner?.profile.fullName.trim() || undefined;
+}
+
+/** Re-applies the original's password to the finished file, with every permission granted to whoever has it. */
+async function protect(bytes: Uint8Array, password: string): Promise<Uint8Array> {
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  doc.encrypt({
+    userPassword: password,
+    ownerPassword: password,
+    permissions: { printing: 'highResolution', modifying: true, copying: true, annotating: true, fillingForms: true, contentAccessibility: true, documentAssembly: true },
+  });
+  return doc.save();
+}
+
+/**
+ * The file the person receives. Adds the signing record page when that is switched on (never on a sealed
+ * document), and keeps a password-protected original protected with the same password when downloaded.
+ * Printing stays unencrypted because the copy never leaves the device and the print frame cannot ask for it.
+ */
+export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Promise<Uint8Array> {
+  let bytes = await finishedPdf(d.bytes, d.pages, d.content, d.password);
+  const encrypt = mode === 'download' && !!d.password;
+  if (recordEnabled() && !d.sealed) {
+    const { appendRecord } = await import('../engine/record');
+    const [originalSha, filledSha] = await Promise.all([sha256Hex(d.bytes), sha256Hex(bytes)]);
+    const marks = d.content.items.flatMap((it) =>
+      it.type === 'image' ? [{ role: it.role, page: it.page + 1, signer: it.signer || signerOfInk(it.src), placedAt: it.placedAt }] : [],
+    );
+    bytes = await appendRecord(bytes, {
+      name: d.name,
+      pages: d.pages.length,
+      marks,
+      originalSha,
+      filledSha,
+      filledBytes: bytes.length,
+      encrypted: encrypt,
+      preparedAt: Date.now(),
+    });
+  }
+  return encrypt ? protect(bytes, d.password!) : bytes;
+}
+
+export async function deliver(mode: 'download' | 'print', d: Delivery): Promise<void> {
+  const bytes = await deliveredPdf(mode, d);
+  if (mode === 'print') printPdf(bytes);
+  else downloadPdf(bytes, outputName(d.name, d.content));
 }
 
 /** File name for the finished copy: "<original>-signed.pdf" once a signature is on it, otherwise "-filled". */
@@ -25,7 +94,11 @@ export function outputName(name: string, content: Content): string {
 }
 
 export function downloadPdf(bytes: Uint8Array, name: string): void {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+  downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), name);
+}
+
+export function downloadBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a);
   a.click();

@@ -9,8 +9,10 @@
  */
 import {
   PDFCheckBox,
+  PDFDict,
   PDFDocument,
   PDFDropdown,
+  PDFInvalidObject,
   PDFName,
   PDFOptionList,
   PDFRadioGroup,
@@ -43,6 +45,8 @@ export interface ExportInput {
   baselineRatio: number;
   /** Renders text the built-in font cannot encode (non-Latin scripts). Without it such characters become '?'. */
   rasterizeText?: (item: TextItem) => Promise<RasterText | null>;
+  /** Opens an encrypted source ('' for one that opens without a password). The result is written unencrypted. */
+  password?: string;
 }
 
 const INK = rgb(0.05, 0.05, 0.07);
@@ -156,22 +160,58 @@ async function drawItem(
 }
 
 /**
+ * Loads the source for writing, decrypted. A file locked with only an owner password (printing or
+ * copying restrictions, nothing needed to open it) decrypts with an empty password, so that is tried
+ * whenever no password was given. Throws an Error with a readable message otherwise.
+ */
+async function openForWriting(bytes: Uint8Array, password: string | undefined): Promise<PDFDocument> {
+  const load = async (pw: string | undefined) => {
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false, ...(pw !== undefined && { password: pw }) });
+    if (pw !== undefined) dropEncryptionLeftovers(doc);
+    return doc;
+  };
+  try {
+    return await load(password);
+  } catch (cause) {
+    const encrypted = /encrypt|password/i.test(String(cause));
+    if (encrypted && password === undefined) {
+      try {
+        return await load('');
+      } catch {
+        // Needs a real password: report the original failure.
+      }
+    }
+    throw new Error(encrypted ? 'Password-protected PDFs can’t be saved.' : 'This PDF couldn’t be saved. It may be damaged.', { cause });
+  }
+}
+
+/**
+ * pdf-lib decrypts objects but cannot read the source's own cross-reference stream once decrypting, so it
+ * copies that through untouched, /Encrypt entry and all. Readers that follow the new cross-reference
+ * ignore it, but pdf-lib itself would then take the saved file for an encrypted one and refuse to open
+ * it again (to add the signing record or re-apply the password). Drop it, and the unused encryption
+ * dictionary with it.
+ */
+function dropEncryptionLeftovers(doc: PDFDocument): void {
+  const latin1 = new TextDecoder('latin1');
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+    if (obj instanceof PDFInvalidObject) {
+      const raw = new Uint8Array(obj.sizeInBytes());
+      obj.copyBytesInto(raw, 0);
+      const head = latin1.decode(raw.subarray(0, 4096));
+      if (/\/Type\s*\/XRef\b|\/Encrypt\b/.test(head)) doc.context.delete(ref);
+    } else if (obj instanceof PDFDict && obj.get(PDFName.of('Filter')) === PDFName.of('Standard') && obj.has(PDFName.of('O')) && obj.has(PDFName.of('U'))) {
+      doc.context.delete(ref);
+    }
+  }
+}
+
+/**
  * Produces the finished PDF. Throws an Error with a readable message when the source cannot be
  * opened for writing (password-protected or damaged); callers show that message as is.
  */
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
-  let doc: PDFDocument;
-  try {
-    doc = await PDFDocument.load(input.bytes, { updateMetadata: false });
-  } catch (cause) {
-    const encrypted = /encrypt/i.test(String(cause));
-    throw new Error(
-      encrypted
-        ? 'Password-protected PDFs can’t be saved.'
-        : 'This PDF couldn’t be saved. It may be damaged.',
-      { cause },
-    );
-  }
+  const doc = await openForWriting(input.bytes, input.password);
   // Asking pdf-lib for the form creates one, so flat documents are left without.
   if (doc.catalog.has(PDFName.of('AcroForm'))) {
     applyFormValues(doc, input.formValues);

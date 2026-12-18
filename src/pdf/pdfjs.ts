@@ -13,34 +13,86 @@ const assets = new URL('./pdfjs/', document.baseURI).href;
 
 export interface OpenedPdf extends ExtractedDocument {
   proxy: PDFDocumentProxy;
+  /**
+   * Undefined for an unencrypted file. For an encrypted one, the password that opened it:
+   * '' when it opens without one (only editing or printing is restricted).
+   */
+  password?: string;
+}
+
+export interface OpenOptions {
+  /** Tried first, for a file already unlocked this session. */
+  password?: string;
+  /** Asks the person for the password; `retry` is true after a wrong one. Resolve null to give up. */
+  askPassword?: (retry: boolean) => Promise<string | null>;
+}
+
+/** Thrown when the person closes the password prompt; callers stop quietly. */
+export class OpenCancelled extends Error {
+  constructor() {
+    super('Cancelled');
+    this.name = 'OpenCancelled';
+  }
 }
 
 /**
- * Opens a PDF for display and analysis.
- * Throws an Error with a message fit to show the person when the file is locked or not a readable PDF.
+ * Opens a PDF for display and analysis, asking for the password when the file is protected.
+ * Throws an Error with a message fit to show the person when the file cannot be read.
  */
-export async function openPdf(bytes: Uint8Array): Promise<OpenedPdf> {
+export async function openPdf(bytes: Uint8Array, opts: OpenOptions = {}): Promise<OpenedPdf> {
   let proxy: PDFDocumentProxy;
-  try {
-    proxy = await pdfjs.getDocument({
-      // pdf.js takes ownership of the buffer it is given, so it gets its own copy.
-      data: bytes.slice(),
-      cMapUrl: `${assets}cmaps/`,
-      standardFontDataUrl: `${assets}standard_fonts/`,
-      wasmUrl: `${assets}wasm/`,
-      iccUrl: `${assets}iccs/`,
-    }).promise;
-  } catch (cause) {
-    const name = (cause as { name?: string })?.name;
-    throw new Error(
-      name === 'PasswordException'
-        ? 'Password-protected PDFs aren’t supported.'
-        : 'Not a readable PDF.',
-      { cause },
+  let password: string | undefined;
+  let cancelled = false;
+  const task = pdfjs.getDocument({
+    // pdf.js takes ownership of the buffer it is given, so it gets its own copy.
+    data: bytes.slice(),
+    password: opts.password,
+    cMapUrl: `${assets}cmaps/`,
+    standardFontDataUrl: `${assets}standard_fonts/`,
+    wasmUrl: `${assets}wasm/`,
+    iccUrl: `${assets}iccs/`,
+  });
+  // pdf.js only asks when the file is protected and the password it has (if any) does not open it.
+  let asked = false;
+  task.onPassword = (update: (password: string) => void, reason: number) => {
+    asked = true;
+    const retry = reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD;
+    if (!opts.askPassword) {
+      task.destroy();
+      return;
+    }
+    opts.askPassword(retry).then(
+      (answer) => {
+        if (answer === null) {
+          cancelled = true;
+          task.destroy();
+        } else {
+          password = answer;
+          update(answer);
+        }
+      },
+      () => task.destroy(),
     );
+  };
+  try {
+    proxy = await task.promise;
+  } catch (cause) {
+    if (cancelled) throw new OpenCancelled();
+    const name = (cause as { name?: string })?.name;
+    throw new Error(name === 'PasswordException' || (asked && !opts.askPassword) ? 'This PDF needs a password.' : 'Not a readable PDF.', { cause });
   }
+  if (!asked) password = (await isEncrypted(proxy)) ? (opts.password ?? '') : undefined;
   const extracted = await extractDocument(pdfjs, proxy, bytes);
-  return { ...extracted, proxy };
+  return { ...extracted, proxy, password };
+}
+
+async function isEncrypted(proxy: PDFDocumentProxy): Promise<boolean> {
+  try {
+    const meta = (await proxy.getMetadata()) as { info?: { EncryptFilterName?: string | null } };
+    return !!meta.info?.EncryptFilterName;
+  } catch {
+    return false;
+  }
 }
 
 export { pdfjs };
