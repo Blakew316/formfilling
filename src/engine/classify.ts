@@ -15,6 +15,8 @@ export interface Classification {
   prose: boolean;
   /** The defined term when the blank is followed by one, e.g. RESELLER in `____ ("RESELLER")`. */
   partyTerm?: string;
+  /** True when the label, or the section it sits in, is about someone other than the signer. */
+  others?: boolean;
 }
 
 const DISPLAY: Record<FieldKind, string> = {
@@ -43,11 +45,37 @@ export function kindLabel(kind: FieldKind): string {
   return DISPLAY[kind];
 }
 
+/** A caption as a short label: "LANDLORD NAME:" becomes "Landlord Name". */
+export function captionLabel(text: string): string {
+  const t = text.replace(/[:*_]+\s*$/, '').replace(/^\d+\.\s*/, '').trim().toLowerCase();
+  const short = t.length > 26 ? `${t.slice(0, 25).trimEnd()}…` : t;
+  return short.replace(/(^|[\s/(&-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase());
+}
+
+/** Labels about someone other than the signer: a landlord's name, an emergency contact's phone, a previous address, a witness. */
+const OTHERS =
+  /\b(landlords?|supervisors?|managers?|emergency|references?|co-?applicants?|co-?signers?|spouses?|guarantors?|previous|prior|former|relationship|occupants?|referred|banks?|beneficiar(?:y|ies)|father|mother|parents?|guardians?|relatives?|kin|witness(?:es)?|notary|employers?)\b/i;
+
+/** Section headings whose rows describe someone or something other than the signer. */
+export const OTHER_SECTION =
+  /\b(previous|prior|emergency|references?|landlords?|employment|income|vehicles?|occupants?|pets?|background|co-?applicants?|guarantors?)\b/i;
+
+/**
+ * A form-style answer that sits in a section about someone else (previous residence, emergency
+ * contact, employment) is not the signer's: it keeps its label but is never filled on its own.
+ * A bare date there is only suggested. Signature lines are left as they are.
+ */
+export function inSection(c: Classification, section: string): Classification {
+  if (c.prose || c.kind === 'unknown' || c.kind === 'signature' || c.kind === 'initials' || !OTHER_SECTION.test(section)) return c;
+  if (c.kind === 'date') return { ...c, confidence: c.confidence === 'auto' ? 'suggest' : c.confidence, others: true };
+  return { ...c, kind: 'unknown', confidence: 'none', others: true };
+}
+
 const COMPANY_WORDS =
   'company|business|legal|entity|reseller|merchant|organi[sz]ation|firm|corporate|corporation|dba|vendor|distributor|partner|employer|contractor|supplier|licensee|isv|iso|sub-iso|agent|referrer|affiliate';
 
-/** Matches a short form-style label such as "Print Name" or "Reseller Name". */
-function classifyLabel(raw: string): FieldKind {
+/** Matches a short form-style label such as "Print Name" or "Reseller Name", whoever it belongs to. */
+export function classifyLabel(raw: string): FieldKind {
   const label = raw
     .toLowerCase()
     .replace(/[_:*.\s]+$/g, '')
@@ -120,6 +148,11 @@ export function classifyBlank(before: string, after: string): Classification {
   // Form-style label: the last few words before the blank, usually ending in a colon.
   const tail = pre.split(/(?<=[.;,)])\s+/).pop() ?? pre;
   const kind = classifyLabel(tail);
+  if (kind !== 'unknown' && OTHERS.test(tail)) {
+    // Someone else's details: a signature or date there is the signer's only if they say so; anything else is typed by hand.
+    const own = kind === 'signature' || kind === 'initials' || kind === 'date';
+    return { ...make(own ? kind : 'unknown', own ? 'suggest' : 'none', false), label: captionLabel(tail), others: true };
+  }
   if (kind !== 'unknown') return make(kind, 'auto', false);
 
   if (/\band$/.test(lower) && /^\s*(are|is|entered|have|has|hereby|agree)\b/i.test(after)) {

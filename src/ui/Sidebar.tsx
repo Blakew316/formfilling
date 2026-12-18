@@ -9,6 +9,8 @@ import { formatDate } from '../engine/profile';
 import type { Tool } from '../state/editor';
 import { useWorkspace } from './context';
 import { Icon, type IconName } from './Icons';
+import { ProfileSwitch } from './ProfileSwitch';
+import { MarkupTools } from './MarkupTools';
 
 const DETAILS: { key: keyof Omit<Profile, 'dateFormat'>; label: string; auto: string; half?: boolean; type?: string }[] = [
   { key: 'fullName', label: 'Full name', auto: 'name' },
@@ -33,13 +35,15 @@ const TOOLS: { tool: Tool; label: string; icon: IconName }[] = [
 interface Props {
   top: ReactNode;
   onAutofill: () => void;
+  /** Places saved initials on every page that has none yet. */
+  onInitialAll?: () => void;
   onNext: () => void;
   onForget: () => void;
   open: boolean;
   onClose: () => void;
 }
 
-export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Props) {
+export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open, onClose }: Props) {
   const { doc, state, dispatch, saved, updateSaved, requestInk } = useWorkspace();
   const profile = saved.profile;
   const setProfile = (patch: Partial<Profile>) => updateSaved({ profile: { ...profile, ...patch } });
@@ -51,7 +55,11 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
 
   const pick = (tool: Tool) => {
     if ((tool === 'signature' || tool === 'initials') && !saved[tool]) {
-      requestInk(tool, () => dispatch({ type: 'tool', tool }));
+      // Once the ink is saved the tool is ready; the panel gets out of the way, as below.
+      requestInk(tool, () => {
+        dispatch({ type: 'tool', tool });
+        onClose();
+      });
       return;
     }
     dispatch({ type: 'tool', tool: state.tool === tool ? null : tool });
@@ -66,6 +74,12 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
         <div className="notice">
           <Icon name="lock" size={16} />
           <p>Digitally sealed PDF. Editing voids the seal.</p>
+        </div>
+      )}
+      {!!doc.password && (
+        <div className="notice is-info">
+          <Icon name="lock" size={16} />
+          <p>Password-protected. Downloads keep the same password; prints don’t need it.</p>
         </div>
       )}
 
@@ -93,6 +107,7 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
             </button>
           ))}
         </div>
+        <MarkupTools pick={pick} />
         <div className="inks">
           {(['signature', 'initials'] as const).map((role) => (
             <button key={role} className="ink" onClick={() => requestInk(role)} aria-label={`${saved[role] ? 'Change' : 'Create'} ${role}`}>
@@ -101,10 +116,23 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
             </button>
           ))}
         </div>
+        {onInitialAll && (
+          <button
+            className="button button-quiet button-wide initial-all"
+            onClick={() => {
+              onInitialAll();
+              onClose();
+            }}
+          >
+            <Icon name="initials" size={18} />
+            Initial every page
+          </button>
+        )}
       </section>
 
       <section className="panel">
         <h3>Details</h3>
+        <ProfileSwitch />
         <div className="details">
           {DETAILS.map((d) => (
             <label key={d.key} className={`field${d.half ? ' is-half' : ''}`}>

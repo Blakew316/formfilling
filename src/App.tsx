@@ -1,35 +1,68 @@
 /**
- * Top of the app: saved details, the saved-documents list, and switching between
+ * Top of the app: saved signer profiles, the saved-documents list, and switching between
  * the start screen and the editor. Every opened PDF is stored (src/state/library.ts)
  * so it can be reopened, downloaded or printed later.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { detectFields } from './engine/detect';
+import { carryOver, copyName } from './engine/reuse';
+import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
 import { relayout } from './ui/relayout';
-import { createDoc, deleteDoc, listDocs, loadDoc, requestPersistence, setThumb, type SavedDocMeta } from './state/library';
-import { loadSaved, storeSaved, type Saved } from './state/storage';
+import { allDocs, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, putDoc, renameDoc, requestPersistence, setThumb, type SavedDoc, type SavedDocMeta } from './state/library';
+import { forgetScan } from './state/scanCache';
+import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patchActive, removeProfile, setActive, storeProfiles, type ProfileStore } from './state/profiles';
+import type { Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
-import { Landing } from './ui/Landing';
-import { downloadPdf, finishedPdf, outputName, printPdf } from './ui/output';
+import { Landing, type FillAgainMode } from './ui/Landing';
+import { deliver, downloadBlob } from './ui/output';
+import { PasswordDialog } from './ui/PasswordDialog';
+import { ProfilesCtx, type ProfilesApi } from './ui/ProfileSwitch';
+import type { OpenedPdf } from './pdf/pdfjs';
+import { openDocument } from './ui/openDocument';
 import { Workspace } from './ui/Workspace';
 
 const MAX_BYTES = 80 * 1024 * 1024;
 
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 export function App() {
-  const [saved, setSaved] = useState<Saved>(loadSaved);
+  const [store, setStore] = useState<ProfileStore>(loadProfiles);
   const [doc, setDoc] = useState<{ open: OpenDocument; content?: Content } | null>(null);
   const [docs, setDocs] = useState<SavedDocMeta[]>([]);
   const [busy, setBusy] = useState(false);
   /** Scanned pages being read while busy, e.g. "Reading scan… 2/3". */
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ name: string; retry: boolean; answer: (password: string | null) => void } | null>(null);
+  /** Passwords typed this visit, by document id, so a protected file is asked for once. Never stored. */
+  const passwords = useRef(new Map<string, string>());
+
+  // Profiles: the editor sees the active one as `saved`; every change is written straight to storage.
+  const storeRef = useRef(store);
+  const changeStore = useCallback((change: (current: ProfileStore) => ProfileStore) => {
+    const next = change(storeRef.current);
+    storeRef.current = next;
+    storeProfiles(next);
+    setStore(next);
+  }, []);
+  const saved = useMemo(() => activeSaved(store), [store]);
+  const profilesApi = useMemo<ProfilesApi>(
+    () => ({
+      store,
+      select: (id) => changeStore((s) => setActive(s, id)),
+      add: () => changeStore((s) => addProfile(s)),
+      remove: (id) => changeStore((s) => removeProfile(s, id)),
+    }),
+    [store, changeStore],
+  );
 
   const refresh = useCallback(async () => {
     const list = await listDocs();
     setDocs(list);
-    // Documents saved before previews existed get one in the background.
-    const missing = list.filter((d) => !d.thumb);
+    // Documents saved before previews existed get one in the background. Protected ones would need their password.
+    const missing = list.filter((d) => !d.thumb && !d.locked);
     if (!missing.length) return;
     const { openPdf, renderThumb } = await import('./pdf/pdfjs');
     for (const d of missing) {
@@ -50,45 +83,42 @@ export function App() {
     refresh();
   }, [refresh]);
 
-  const updateSaved = useCallback((patch: Partial<Saved>) => {
-    setSaved((current) => {
-      const next = { ...current, ...patch };
-      storeSaved(next);
-      return next;
-    });
-  }, []);
+  const updateSaved = useCallback((patch: Partial<Saved>) => changeStore((s) => patchActive(s, patch)), [changeStore]);
 
-  /** Runs a step that needs the PDF engine, showing its error message on the start screen. */
+  /** Runs a step that needs the PDF engine, showing its error message on the start screen. A closed password prompt is not an error. */
   const guarded = useCallback(async (step: () => Promise<void>) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await step();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Something went wrong.');
+      if ((cause as Error)?.name !== 'OpenCancelled') setError(cause instanceof Error ? cause.message : 'Something went wrong.');
     } finally {
       setBusy(false);
       setProgress(null);
     }
   }, []);
 
-  /** Has openPdf read a saved document's scanned pages, showing how far it is. */
-  const scanFor = useCallback(
-    (id: string) => ({ key: id, onProgress: (done: number, total: number) => setProgress(`Reading scan… ${Math.min(done + 1, total)}/${total}`) }),
-    [],
-  );
+  /** Opens PDF bytes, asking for the password when the file is protected (once per document per visit). */
+  const open = useCallback(async (bytes: Uint8Array, name: string, id?: string) => {
+    const { openPdf } = await import('./pdf/pdfjs');
+    const pdf = await openPdf(bytes, {
+      password: id ? passwords.current.get(id) : undefined,
+      askPassword: (retry) => new Promise((answer) => setAsk({ name, retry, answer })),
+      scan: { onProgress: (done, total) => setProgress(`Reading scan… ${Math.min(done + 1, total)}/${total}`) },
+    });
+    if (id && pdf.password) passwords.current.set(id, pdf.password);
+    return pdf;
+  }, []);
 
   const openBytes = useCallback(
-    async (id: string, name: string, bytes: Uint8Array, content?: Content) => {
-      const { openPdf } = await import('./pdf/pdfjs');
-      const pdf = await openPdf(bytes, scanFor(id));
-      const { fields, blocks } = detectFields(pdf.texts);
-      setDoc({
-        open: { id, name, bytes, proxy: pdf.proxy, pages: pdf.pages, fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature },
-        content: content && relayout(content, fields),
-      });
+    async (id: string, name: string, bytes: Uint8Array, content?: Content, opened?: OpenedPdf) => {
+      // A new file arrives already parsed; a saved one is opened here, asking for its password if it has one.
+      const doc = await openDocument(id, name, bytes, opened ?? (await open(bytes, name, id)));
+      setDoc({ open: doc, content: content && relayout(content, doc.fields) });
     },
-    [scanFor],
+    [open],
   );
 
   const openFile = useCallback(
@@ -96,15 +126,21 @@ export function App() {
       guarded(async () => {
         if (file.size > MAX_BYTES) throw new Error('File is over 80 MB.');
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const { openPdf, renderThumb } = await import('./pdf/pdfjs');
-        const pdf = await openPdf(bytes);
-        const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
-        pdf.proxy.loadingTask.destroy();
-        requestPersistence();
-        const id = await createDoc(file.name, bytes, pdf.pages.length, thumb);
-        await openBytes(id, file.name, bytes);
+        const { renderThumb } = await import('./pdf/pdfjs');
+        // Parsed once: the same result makes the preview, the saved entry and the editor.
+        const pdf = await open(bytes, file.name);
+        try {
+          const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
+          requestPersistence();
+          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password });
+          if (pdf.password) passwords.current.set(id, pdf.password);
+          await openBytes(id, file.name, bytes, undefined, pdf);
+        } catch (cause) {
+          pdf.proxy.loadingTask.destroy();
+          throw cause;
+        }
       }),
-    [guarded, openBytes],
+    [guarded, open, openBytes],
   );
 
   const openSaved = useCallback(
@@ -122,15 +158,101 @@ export function App() {
       guarded(async () => {
         const record = await loadDoc(id);
         if (!record) throw new Error('That document is no longer saved.');
-        const { openPdf } = await import('./pdf/pdfjs');
-        const pdf = await openPdf(record.bytes, scanFor(id));
-        const content = relayout(record.content, detectFields(pdf.texts).fields);
-        const bytes = await finishedPdf(record.bytes, pdf.pages, content);
+        const pdf = await open(record.bytes, record.name, id);
         pdf.proxy.loadingTask.destroy();
-        if (mode === 'print') printPdf(bytes);
-        else downloadPdf(bytes, outputName(record.name, record.content));
+        const content = relayout(record.content, detectFields(pdf.texts).fields);
+        await deliver(mode, { bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets });
       }),
-    [guarded, scanFor],
+    [guarded, open],
+  );
+
+  /** A new library copy of a saved document, blank or keeping only the active profile's own details, opened for filling. */
+  const fillAgain = useCallback(
+    (id: string, mode: FillAgainMode) =>
+      guarded(async () => {
+        const record = await loadDoc(id);
+        if (!record) throw new Error('That document is no longer saved.');
+        let content: Content = { items: [], formValues: {} };
+        const pdf = await open(record.bytes, record.name, id);
+        pdf.proxy.loadingTask.destroy();
+        if (mode === 'mine') {
+          const { fields, blocks } = detectFields(pdf.texts);
+          content = carryOver(relayout(record.content, fields), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile);
+        }
+        const name = copyName(record.name, (await listDocs()).map((d) => d.name));
+        const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content });
+        if (pdf.password) passwords.current.set(copy, pdf.password);
+        await openBytes(copy, name, record.bytes, content);
+      }),
+    [guarded, open, openBytes],
+  );
+
+  const rename = useCallback((id: string, name: string) => guarded(() => renameDoc(id, name).then(refresh)), [guarded, refresh]);
+
+  /** Saves the whole library (documents, fill-ins, profiles and signatures) as one .zip. */
+  const backup = useCallback(
+    () =>
+      guarded(async () => {
+        const all = await allDocs();
+        downloadBlob(buildBackup(all, storeRef.current), backupFileName());
+        const profiles = storeRef.current.profiles.length;
+        setNotice(`Backed up ${plural(all.length, 'document')} and ${plural(profiles, 'profile')}.`);
+      }),
+    [guarded],
+  );
+
+  /** Merges a backup into this browser: nothing is added twice, and the most recently changed copy wins. */
+  const restore = useCallback(
+    (file: File) =>
+      guarded(async () => {
+        const parsed = await parseBackup(new Uint8Array(await file.arrayBuffer()));
+        // One entry per id, newest first, in case the backup lists a document twice.
+        const incoming = new Map<string, SavedDoc>();
+        for (const d of [...parsed.docs].sort((a, b) => b.updatedAt - a.updatedAt)) if (!incoming.has(d.id)) incoming.set(d.id, d);
+        const names = new Set([...incoming.values()].map((d) => d.name));
+        const localKeys: DocKey[] = [];
+        for (const d of await listDocs()) {
+          const key: DocKey = { id: d.id, name: d.name, updatedAt: d.updatedAt };
+          // Only a document with a matching name can be a twin, so only those are read and fingerprinted.
+          if (names.has(d.name) && !incoming.has(d.id)) {
+            const full = await loadDoc(d.id);
+            if (full) {
+              key.sha = d.sha ?? (await fingerprint(full.bytes));
+              key.contentKey = JSON.stringify(full.content);
+            }
+          }
+          localKeys.push(key);
+        }
+        const incomingKeys: DocKey[] = [];
+        for (const d of incoming.values()) {
+          d.sha ??= await fingerprint(d.bytes);
+          incomingKeys.push({ id: d.id, name: d.name, updatedAt: d.updatedAt, sha: d.sha, contentKey: JSON.stringify(d.content) });
+        }
+        const plan = planDocMerge(localKeys, incomingKeys);
+        let restored = 0;
+        for (const d of incoming.values()) {
+          const decision = plan.get(d.id);
+          if (decision === 'add' || decision === 'replace') {
+            await putDoc(d);
+            restored++;
+          }
+        }
+        let profiles = 0;
+        if (parsed.profiles) {
+          const merged = mergeProfiles(storeRef.current, parsed.profiles);
+          profiles = merged.added + merged.updated;
+          if (profiles) changeStore(() => merged.store);
+        }
+        requestPersistence();
+        await refresh();
+        const here = incoming.size - restored;
+        setNotice(
+          restored || profiles
+            ? `Restored ${plural(restored, 'document')} and ${plural(profiles, 'profile')}.${here ? ` ${here} already here.` : ''}`
+            : 'Everything in this backup is already here.',
+        );
+      }),
+    [guarded, refresh, changeStore],
   );
 
   useEffect(() => {
@@ -155,18 +277,54 @@ export function App() {
     refresh();
   }, [doc, refresh]);
 
-  if (doc) return <Workspace key={doc.open.id} doc={doc.open} initial={doc.content} saved={saved} updateSaved={updateSaved} onClose={close} />;
-  return (
-    <Landing
-      busy={busy}
-      progress={progress}
-      error={error}
-      docs={docs}
-      onFile={openFile}
-      onOpen={openSaved}
-      onDownload={(id) => output(id, 'download')}
-      onPrint={(id) => output(id, 'print')}
-      onDelete={(id) => deleteDoc(id).then(refresh)}
+  const prompt = ask && (
+    <PasswordDialog
+      name={ask.name}
+      retry={ask.retry}
+      onSubmit={(password) => {
+        setAsk(null);
+        ask.answer(password);
+      }}
+      onCancel={() => {
+        setAsk(null);
+        ask.answer(null);
+      }}
     />
+  );
+
+  if (doc)
+    return (
+      <ProfilesCtx.Provider value={profilesApi}>
+        <Workspace key={doc.open.id} doc={doc.open} initial={doc.content} saved={saved} updateSaved={updateSaved} onClose={close} />
+      </ProfilesCtx.Provider>
+    );
+  return (
+    <>
+      <Landing
+        busy={busy}
+        progress={progress}
+        error={error}
+        notice={notice}
+        docs={docs}
+        onFile={openFile}
+        onOpen={openSaved}
+        onDownload={(id) => output(id, 'download')}
+        onPrint={(id) => output(id, 'print')}
+        onDelete={(id) => {
+          passwords.current.delete(id);
+          // What its scanned pages read as goes with it.
+          loadDoc(id)
+            .then((record) => record && forgetScan(record.bytes))
+            .catch(() => undefined)
+            .then(() => deleteDoc(id))
+            .then(refresh);
+        }}
+        onRename={rename}
+        onFillAgain={fillAgain}
+        onBackup={backup}
+        onRestore={restore}
+      />
+      {prompt}
+    </>
   );
 }

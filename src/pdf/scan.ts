@@ -9,7 +9,7 @@
  */
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { composeScanPage, type OcrWord } from '../engine/ocrLayout';
-import { estimateSkew, faintThreshold, findRules, flatten, inkOf, textImage, toGray, toPgm } from '../engine/raster';
+import { estimateSkew, faintThreshold, findRules, flatten, inkOf, textImage, toGray, toPgm, type Raster } from '../engine/raster';
 import { crop, mergeReread, missedRegions, placeWords } from '../engine/reread';
 import type { RawTextItem, Rules } from '../engine/types';
 
@@ -82,37 +82,57 @@ function grayOf(context: Context2D, width: number, height: number) {
   return toGray(context.getImageData(0, 0, width, height).data, width, height);
 }
 
-export async function readScanPage(page: PDFPageProxy, makeCanvas: MakeCanvas, recognize: Recognize): Promise<ScanPage> {
+/** A scanned page drawn at reading resolution: its canvas and the grayscale picture taken from it. */
+export interface RenderedPage {
+  canvas: ReturnType<MakeCanvas>;
+  gray: Raster;
+  /** Pixels per page unit. */
+  scale: number;
+  /** Page width in page units. */
+  pageWidth: number;
+}
+
+/** Draws a page at about 300 dpi. The picture also identifies the page for the cache (src/pdf/ocr.ts). */
+export async function renderPage(page: PDFPageProxy, makeCanvas: MakeCanvas): Promise<RenderedPage> {
   const base = page.getViewport({ scale: 1 });
   const scale = Math.min(DPI / 72, Math.sqrt(MAX_PIXELS / (base.width * base.height)));
   const viewport = page.getViewport({ scale });
   const width = Math.round(viewport.width);
   const height = Math.round(viewport.height);
-  const first = makeCanvas(width, height);
-  first.context.fillStyle = '#ffffff';
-  first.context.fillRect(0, 0, width, height);
-  await page.render({ canvas: first.canvas as never, canvasContext: first.context as never, viewport }).promise;
+  const canvas = makeCanvas(width, height);
+  canvas.context.fillStyle = '#ffffff';
+  canvas.context.fillRect(0, 0, width, height);
+  await page.render({ canvas: canvas.canvas as never, canvasContext: canvas.context as never, viewport }).promise;
+  return { canvas, gray: grayOf(canvas.context, width, height), scale, pageWidth: base.width };
+}
 
-  let gray = grayOf(first.context, width, height);
+/** Lets a rendered page's canvas go; large canvases hold a lot of memory, on iOS until collected. */
+export function release(rendered: RenderedPage): void {
+  rendered.canvas.canvas.width = rendered.canvas.canvas.height = 0;
+}
+
+/** Straightens a rendered page, finds its lines, reads its words and joins them into page text. */
+export async function analysePage(rendered: RenderedPage, makeCanvas: MakeCanvas, recognize: Recognize): Promise<ScanPage> {
+  const { scale } = rendered;
+  const { width, height } = rendered.gray;
+  let gray = rendered.gray;
   let { image: flat, threshold } = flatten(gray);
   let ink = inkOf(flat, threshold);
   const skew = estimateSkew(ink);
-  let straight: ReturnType<MakeCanvas> | null = null;
   if (Math.abs(skew) >= MIN_SKEW) {
-    straight = makeCanvas(width, height);
+    const straight = makeCanvas(width, height);
     const c = straight.context;
     c.fillStyle = '#ffffff';
     c.fillRect(0, 0, width, height);
     c.translate(width / 2, height / 2);
     c.rotate(-skew);
-    c.drawImage(first.canvas as never, -width / 2, -height / 2);
+    c.drawImage(rendered.canvas.canvas as never, -width / 2, -height / 2);
     gray = grayOf(c, width, height);
+    straight.canvas.width = straight.canvas.height = 0;
     ({ image: flat, threshold } = flatten(gray));
     ink = inkOf(flat, threshold);
   }
-  // Large canvases hold a lot of memory; let them go before the slow part.
-  first.canvas.width = first.canvas.height = 0;
-  if (straight) straight.canvas.width = straight.canvas.height = 0;
+  release(rendered);
 
   const lines = findRules(ink, scale, inkOf(flat, faintThreshold(threshold)));
   const text = textImage(flat, ink);
@@ -126,6 +146,10 @@ export async function readScanPage(page: PDFPageProxy, makeCanvas: MakeCanvas, r
     reread.push(...got);
   }
   const words = mergeReread(pass1, reread);
-  const { items, rules } = composeScanPage(words, lines, scale, base.width, ink);
+  const { items, rules } = composeScanPage(words, lines, scale, rendered.pageWidth, ink);
   return { items, rules, skew };
+}
+
+export async function readScanPage(page: PDFPageProxy, makeCanvas: MakeCanvas, recognize: Recognize): Promise<ScanPage> {
+  return analysePage(await renderPage(page, makeCanvas), makeCanvas, recognize);
 }

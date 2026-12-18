@@ -8,19 +8,26 @@ import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
 import type { Field, ImageItem, Item } from '../engine/types';
 import { newId, useEditor, type Content } from '../state/editor';
 import { saveContent } from '../state/library';
+import { createAutosave, type SaveState } from '../state/autosave';
 import { datePatternOf } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
-import { inkForField, itemForTool, textForField, textsForField } from './fill';
+import { clampToPage, inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
+import { withInk } from './inkColor';
+import { itemFrame } from './ItemView';
+import { moveItem, placedByHand, shiftInside } from './markup';
 import { Icon } from './Icons';
 import { PageView } from './PageView';
+import { PageStrip } from './PageStrip';
+import { usePages } from './usePages';
 import { Sidebar } from './Sidebar';
 import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
 import { overflows } from './textMetrics';
-import { downloadPdf, finishedPdf, outputName, printPdf } from './output';
+import { deliver } from './output';
+import { RecordToggle } from './RecordToggle';
 
 interface Props {
   doc: OpenDocument;
@@ -37,9 +44,28 @@ const TOOL_HINT = {
   check: 'Click to place check',
   signature: 'Click to sign',
   initials: 'Click to initial',
+  strike: 'Drag across text to strike',
+  highlight: 'Drag to highlight',
+  whiteout: 'Drag to cover',
+  pen: 'Draw on the page',
 };
 
-export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) {
+/** Whether the page rail starts open; remembered per browser. */
+const PAGES_KEY = 'suitup.pages';
+function pagesOpenPref(): boolean {
+  try {
+    return localStorage.getItem(PAGES_KEY) === 'open' && window.matchMedia('(min-width: 901px)').matches;
+  } catch {
+    return false;
+  }
+}
+
+/** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
+
+export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }: Props) {
+  // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
+  const [doc, setDoc] = useState(opened);
   const [state, dispatch] = useEditor(initial);
   const [factor, setFactor] = useState(1);
   const [fit, setFit] = useState(1);
@@ -55,10 +81,18 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
   const widest = useMemo(() => Math.max(...doc.pages.map((p) => p.width)), [doc.pages]);
   useEffect(() => {
     const el = scroller.current!;
-    const measure = () => setFit(Math.min(1.25, Math.max(0.3, (el.clientWidth - 48) / widest)));
+    // The panels float over the pages, so the room for a page is the width inside the padding that clears them.
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const room = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setFit(Math.min(1.25, Math.max(0.3, room / widest)));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    // Opening the page rail changes the padding, not the size of the pages area; the rail's own size changes.
+    const rail = el.parentElement?.querySelector('.pagebar');
+    if (rail) observer.observe(rail);
     return () => observer.disconnect();
   }, [widest]);
   const zoom = fit * factor;
@@ -69,50 +103,71 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Every change is saved to the document library shortly after it happens, and immediately on close.
-  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
-  const pending = useRef<Content | null>(null);
-  const flush = useCallback(async () => {
-    const content = pending.current;
-    if (!content) return;
-    pending.current = null;
-    try {
-      await saveContent(doc.id, content);
-      setSaveState('saved');
-    } catch {
-      setSaveState('error');
-    }
-  }, [doc.id]);
+  // Every change is saved to the document library shortly after it happens, and at once on close or when
+  // the page is hidden. Undoing back to what is stored cancels a waiting save instead of writing it.
+  const [saveState, setSaveState] = useState<SaveState>('saved');
+  // Page edits replace the file, so a save always writes the file currently open, not the one opened first.
+  const bytes = useRef(doc.bytes);
+  bytes.current = doc.bytes;
+  const [autosave] = useState(() =>
+    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: setSaveState }),
+  );
+  const flush = useCallback(() => autosave.flush(), [autosave]);
+  // An empty text box only exists while it is being typed into; it is never stored.
+  const storable = useMemo(() => {
+    const c = state.present;
+    return c.items.some((it) => it.type === 'text' && !it.text.trim()) ? { ...c, items: c.items.filter((it) => it.type !== 'text' || it.text.trim()) } : c;
+  }, [state.present]);
+  useEffect(() => autosave.change(storable), [autosave, storable]);
   useEffect(() => {
-    if (state.present === initial || (!initial && !state.past.length && !state.future.length)) return;
-    pending.current = state.present;
-    setSaveState('saving');
-    const timer = setTimeout(flush, 400);
-    return () => clearTimeout(timer);
-  }, [state.present, state.past.length, state.future.length, initial, flush]);
-  useEffect(() => {
-    const onHide = () => void flush();
-    window.addEventListener('pagehide', onHide);
-    return () => window.removeEventListener('pagehide', onHide);
-  }, [flush]);
+    const now = () => void autosave.flush();
+    const onVisibility = () => document.visibilityState === 'hidden' && now();
+    window.addEventListener('pagehide', now);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', now);
+      document.removeEventListener('visibilitychange', onVisibility);
+      now();
+    };
+  }, [autosave]);
   const close = useCallback(async () => {
-    await flush();
+    await autosave.flush();
     onClose();
-  }, [flush, onClose]);
+  }, [autosave, onClose]);
 
   const addItems = useCallback(
     (items: Item[], select?: string | null, editing?: string | null) =>
-      dispatch({ type: 'edit', select, editing, update: (c) => ({ ...c, items: [...c.items, ...items] }) }),
+      dispatch({
+        type: 'edit',
+        select,
+        editing,
+        // A box opened for typing and the typing that follows are one undo step.
+        coalesce: editing ? `text:${editing}` : undefined,
+        update: (c) => ({ ...c, items: [...c.items, ...withInk(items, live.current.saved.inkColor)] }),
+      }),
     [dispatch],
   );
 
   const requestInk = useCallback((role: ImageItem['role'], then?: (ink: SavedInk) => void) => setDialog({ role, then }), []);
 
+  const pages = usePages({ doc, setDoc, live, dispatch, scroller, flush, notify: setToast, requestInk, modal: !!dialog });
+  const [pagesOpen, setPagesOpen] = useState(pagesOpenPref);
+  const togglePages = useCallback(() => {
+    setPagesOpen((was) => {
+      try {
+        localStorage.setItem(PAGES_KEY, was ? 'closed' : 'open');
+      } catch {
+        // Not remembered; the rail still opens.
+      }
+      return !was;
+    });
+  }, []);
+
   /** Unfilled blanks that repeat `field` on other pages (a running header, for example). */
   const repeatsOf = useCallback(
     (field: Field) => {
       const taken = new Set(live.current.state.present.items.map((it) => it.fieldId));
-      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.id !== field.id && !taken.has(f.id)) : [];
+      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.kind === field.kind && f.id !== field.id && !taken.has(f.id)) : [];
     },
     [doc.fields],
   );
@@ -147,67 +202,94 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     [addItems, dispatch, doc.blocks, repeatsOf, requestInk],
   );
 
+  /**
+   * Settles a text item once editing ends: drops it when empty, lays a value out to its blank
+   * (phone area codes, date style), learns it into the profile when the blank is the signer's,
+   * and copies it to the blanks that repeat it. `before` is the text when editing began; an
+   * untouched item is left alone. Runs exactly once per edit, from the effect below.
+   */
   const commitText = useCallback(
-    (id: string) => {
+    (id: string, before?: string) => {
       const { state: s, saved: sv } = live.current;
       const item = s.present.items.find((it) => it.id === id);
       if (!item || item.type !== 'text') return;
       if (!item.text.trim()) {
-        dispatch({ type: 'edit', select: null, editing: null, update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== id) }) });
+        dispatch({ type: 'discard', id });
         return;
       }
-      dispatch({ type: 'select', id });
+      if (before !== undefined && item.text === before) return;
       const field = doc.fields.find((f) => f.id === item.fieldId);
-      if (!field) return;
-      const text = item.text.trim();
-      // A typed phone number moves its area code inside the printed brackets.
-      const ctx = { datePattern: datePatternOf(s.present.items) };
-      const parts = textsForField(field, text, ctx);
-      if (parts.length > 1 || parts[0].text !== item.text) {
-        // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
-        const inPlace = Math.abs(item.x - textForField(field, '').x) < 4;
-        const next = inPlace ? parts : [{ ...item, text: parts.map((p) => p.text).join(' ') }];
-        next[next.length - 1].id = id;
-        dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
+      if (!field) {
+        // Loose text typed near the edge is pulled back onto the page, so none of it is cut off in the PDF.
+        const page = doc.pages[item.page];
+        const [dx, dy] = page ? shiftInside(itemFrame(item), page) : [0, 0];
+        if (dx || dy) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.map((it) => (it.id === id ? { ...it, x: it.x + dx, y: it.y + dy } : it)) }) });
+        return;
       }
+      // Text broken over several lines is the person's own layout: it is not reformatted or learned.
+      if (item.text.includes('\n')) return;
+      const text = item.text.trim();
+      // A typed answer snaps into the blank's printed template (phone brackets, date slashes, comb boxes).
+      // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
+      const ctx = { datePattern: datePatternOf(s.present.items) };
+      const next = relaidText(field, item, ctx);
+      if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
+      // Only the signer's own answers describe the signer: the other party's are never learned or spread.
+      const owner = ownerOf(field, doc.blocks, sv.profile);
       const key = profileKeyFor(field.kind);
-      const learn = key && !sv.profile[key];
+      const learn = owner === 'me' && key && !sv.profile[key];
       if (learn) updateSaved({ profile: { ...sv.profile, [key]: text } });
       const taken = new Set(s.present.items.map((it) => it.fieldId));
       const matches = doc.fields.filter(
         (f) =>
           f.id !== field.id &&
           !taken.has(f.id) &&
-          ((field.repeatKey && f.repeatKey === field.repeatKey) ||
+          ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind && ownerOf(f, doc.blocks, sv.profile) === owner) ||
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );
       if (!matches.length) return;
       addItems(matches.flatMap((f) => textsForField(f, text, ctx)));
       setToast(`Filled ${matches.length} more`);
     },
-    [addItems, dispatch, doc.blocks, doc.fields, updateSaved],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, updateSaved],
   );
+
+  // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
+  const editStart = useRef<{ id: string; text: string } | null>(null);
+  useEffect(() => {
+    const was = editStart.current;
+    if (was && was.id !== state.editingId) commitText(was.id, was.text);
+    const item = state.editingId ? live.current.state.present.items.find((it) => it.id === state.editingId) : undefined;
+    editStart.current = item?.type === 'text' ? { id: item.id, text: item.text } : null;
+  }, [state.editingId, commitText]);
 
   const placeAt = useCallback(
     (page: number, x: number, y: number) => {
       const { state: s, saved: sv } = live.current;
       if (!s.tool) return;
-      const item = itemForTool(s.tool, page, x, y, sv.profile, sv);
-      if (!item) return;
+      const placed = itemForTool(s.tool, page, x, y, sv.profile, sv);
+      const info = doc.pages[page];
+      if (!placed || !info) return;
+      const frame = itemFrame(placed);
+      // Centred on the click, but never hanging off the page.
+      const item = clampToPage(placed, frame.w, frame.h, info.width, info.height);
+      // Selecting the new item also puts the tool down.
       addItems([item], item.id, s.tool === 'text' ? item.id : null);
-      dispatch({ type: 'tool', tool: null });
-      dispatch({ type: 'select', id: item.id, editing: s.tool === 'text' });
     },
-    [addItems, dispatch],
+    [addItems, doc.pages],
   );
 
   const typeAt = useCallback(
     (page: number, x: number, y: number) => {
       const { saved: sv } = live.current;
-      const item = itemForTool('text', page, x, y, sv.profile, sv);
-      if (item) addItems([item], item.id, item.id);
+      const placed = itemForTool('text', page, x, y, sv.profile, sv);
+      const info = doc.pages[page];
+      if (!placed || !info) return;
+      const frame = itemFrame(placed);
+      const item = clampToPage(placed, frame.w, frame.h, info.width, info.height);
+      addItems([item], item.id, item.id);
     },
-    [addItems],
+    [addItems, doc.pages],
   );
 
   const autofill = useCallback(() => {
@@ -238,7 +320,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       if (empty) setPanelOpen(true);
       return;
     }
-    dispatch({ type: 'edit', select: null, update: (c) => ({ items: [...c.items, ...items], formValues: { ...c.formValues, ...formFill } }) });
+    dispatch({ type: 'edit', select: null, update: (c) => ({ items: [...c.items, ...withInk(items, sv.inkColor)], formValues: { ...c.formValues, ...formFill } }) });
     setToast(`Filled ${count}${tight ? ` · ${tight} too long, fill by hand` : ''}`);
   }, [dispatch, doc.blocks, doc.fields, doc.widgets, requestInk]);
 
@@ -260,18 +342,17 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       const { state: s } = live.current;
       setSaving(true);
       try {
-        const bytes = await finishedPdf(doc.bytes, doc.pages, s.present);
-        if (mode === 'print') printPdf(bytes);
-        else downloadPdf(bytes, outputName(doc.name, s.present));
+        await deliver(mode, { bytes: doc.bytes, pages: doc.pages, content: s.present, name: doc.name, sealed: doc.sealed, password: doc.password, widgets: doc.widgets });
       } catch (error) {
         setToast(error instanceof Error ? error.message : 'Couldn’t prepare the PDF.');
       } finally {
         setSaving(false);
       }
     },
-    [doc.bytes, doc.name, doc.pages],
+    [doc.bytes, doc.name, doc.pages, doc.sealed, doc.password, doc.widgets],
   );
 
+  const { undo, redo } = pages;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -280,7 +361,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        dispatch({ type: e.shiftKey ? 'redo' : 'undo' });
+        (e.shiftKey ? redo : undo)();
       } else if (e.key === 'Escape') {
         dispatch(s.tool ? { type: 'tool', tool: null } : { type: 'select', id: null });
       } else if (s.selectedId && (e.key === 'Delete' || e.key === 'Backspace')) {
@@ -294,13 +375,20 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
         dispatch({
           type: 'edit',
           coalesce: `nudge:${s.selectedId}`,
-          update: (c) => ({ ...c, items: c.items.map((it) => (it.id === s.selectedId ? { ...it, x: it.x + dx, y: it.y + dy } : it)) }),
+          update: (c) => ({
+            ...c,
+            items: c.items.map((it) => {
+              const page = doc.pages[it.page];
+              if (it.id !== s.selectedId || !page) return it;
+              return placedByHand(moveItem(it, dx, dy, itemFrame(it), page));
+            }),
+          }),
         });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, dispatch]);
+  }, [dialog, dispatch, undo, redo, doc.pages]);
 
   const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
 
@@ -309,6 +397,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       <div className="workspace">
 
         <div className="stage">
+          <PageStrip pages={pages} open={pagesOpen} onToggle={togglePages} />
           <div ref={scroller} className="pages">
             {doc.pages.map((p) => (
               <PageView key={p.index} page={p} />
@@ -329,10 +418,10 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
                   <ThemeToggle />
                 </div>
                 <div className="side-row">
-                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length} onClick={() => dispatch({ type: 'undo' })}>
+                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length || pages.busy} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={undo}>
                     <Icon name="undo" />
                   </button>
-                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length} onClick={() => dispatch({ type: 'redo' })}>
+                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length || pages.busy} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={redo}>
                     <Icon name="redo" />
                   </button>
                   <div className="zoom">
@@ -357,11 +446,13 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
                     Print
                   </button>
                 </div>
+                <RecordToggle sealed={doc.sealed} />
               </div>
             }
             open={panelOpen}
             onClose={() => setPanelOpen(false)}
             onAutofill={autofill}
+            onInitialAll={pages.initialAll}
             onNext={nextBlank}
             onForget={() => {
               clearSaved();
@@ -383,7 +474,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
           <div className="hint" role="status">
             {TOOL_HINT[state.tool]}
             <button className="link" onClick={() => dispatch({ type: 'tool', tool: null })}>
-              Cancel
+              {state.tool === 'pen' ? 'Done' : 'Cancel'}
             </button>
           </div>
         )}

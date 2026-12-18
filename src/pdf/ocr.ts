@@ -3,13 +3,13 @@
  * Web Workers, with its worker, WebAssembly core and English data served from this site under
  * ./ocr/ (vite.config.ts copies them there); nothing is fetched from elsewhere.
  *
- * Results are stored per saved document (src/state/scanCache.ts), so reopening a scan, or
- * downloading it again, skips the work.
+ * Results are cached per page and per file (src/state/scanCache.ts), so reopening a scan,
+ * downloading it again or editing its pages skips the work.
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { createWorker, OEM, type Worker } from 'tesseract.js';
-import { loadScan, storeScanPage } from '../state/scanCache';
-import { readScanPage, wordsOf, type MakeCanvas, type Recognize, type ScanPage } from './scan';
+import { loadFile, loadPage, scanKey, storePage } from '../state/scanCache';
+import { analysePage, release, renderPage, wordsOf, type MakeCanvas, type Recognize, type ScanPage } from './scan';
 
 const assets = new URL('./ocr/', document.baseURI).href;
 
@@ -104,31 +104,39 @@ function concurrency(pages: number): number {
 }
 
 /**
- * Reads the given pages (0-based) of a document. `key` names the saved document for the cache;
- * without it nothing is stored. `onProgress` gets the number of pages done and the total.
+ * Reads the given pages (0-based) of a document. A file read before comes straight from the cache;
+ * otherwise each page is drawn, and a page already read in another file (a saved copy, or this file
+ * before a page edit) is reused, so only new pages go through recognition.
+ * `onProgress` gets the number of pages done and the total.
  */
 export async function readScans(
   proxy: PDFDocumentProxy,
   pages: number[],
-  key: string | undefined,
+  bytes: Uint8Array,
   onProgress?: (done: number, total: number) => void,
 ): Promise<Map<number, ScanPage>> {
-  const out = key ? await loadScan(key) : new Map<number, ScanPage>();
+  const fileKey = await scanKey(bytes);
+  const out = await loadFile(fileKey);
   const todo = pages.filter((i) => !out.has(i));
   if (!todo.length) return out;
 
   let done = pages.length - todo.length;
   onProgress?.(done, pages.length);
   const width = concurrency(todo.length);
+  // Recognisers start on the first page that needs one, so pages found in the cache cost no download.
   const pool = new Pool(width);
   const queue = [...todo];
   const reader = async () => {
     for (let i = queue.shift(); i !== undefined; i = queue.shift()) {
       const page = await proxy.getPage(i + 1);
-      const read = await readScanPage(page, makeCanvas, pool.recognize);
+      const rendered = await renderPage(page, makeCanvas);
+      const pageKey = fileKey && `${rendered.gray.width}x${rendered.gray.height}:${await scanKey(rendered.gray.data)}`;
+      let read = await loadPage(pageKey);
+      if (read) release(rendered);
+      else read = await analysePage(rendered, makeCanvas, pool.recognize);
       page.cleanup();
       out.set(i, read);
-      if (key) await storeScanPage(key, i, read);
+      await storePage(fileKey, i, pageKey, read);
       onProgress?.(++done, pages.length);
     }
   };

@@ -9,12 +9,25 @@ export { dateHintIn } from '../engine/dateHint';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
-/** Reads the date forms people and this app write: 04/24/1996, 4-24-96, 1996-04-24, December 18, 2026, Dec 18 2026. */
-export function parseDate(text: string): Date | null {
+/** True when a date pattern puts the day before the month ("DD/MM/YYYY", "D.M.YY"). */
+function dayFirst(pattern: string | undefined): boolean {
+  const d = pattern?.indexOf('D') ?? -1;
+  return d >= 0 && d < pattern!.indexOf('M');
+}
+
+/**
+ * Reads the date forms people and this app write: 04/24/1996, 4-24-96, 1996-04-24, December 18, 2026,
+ * Dec 18 2026. Numbers are read in the order of `pattern` when it puts the day first, so 05/04/2026
+ * in a DD/MM/YYYY blank is 5 April; a value that is only valid month-first (12/18/2026) is still read.
+ */
+export function parseDate(text: string, pattern?: string): Date | null {
   const t = text.trim();
   let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(t);
-  if (m) return make(+m[3] < 100 ? 2000 + +m[3] - (+m[3] > 50 ? 100 : 0) : +m[3], +m[1], +m[2]);
-  m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (m) {
+    const y = +m[3] < 100 ? 2000 + +m[3] - (+m[3] > 50 ? 100 : 0) : +m[3];
+    return dayFirst(pattern) ? make(y, +m[2], +m[1]) ?? make(y, +m[1], +m[2]) : make(y, +m[1], +m[2]) ?? make(y, +m[2], +m[1]);
+  }
+  m = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(t);
   if (m) return make(+m[1], +m[2], +m[3]);
   m = /^([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/i.exec(t);
   if (m) {
@@ -46,7 +59,9 @@ export function datePatternOf(items: Item[]): string | undefined {
     if (it.type !== 'text') continue;
     const m = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})$/.exec(it.text.trim());
     if (!m) continue;
-    const pattern = `${m[1].length === 2 ? 'MM' : 'M'}${m[2]}${m[3].length === 2 ? 'DD' : 'D'}${m[2]}${m[4].length === 4 ? 'YYYY' : 'YY'}`;
+    // A first number over 12 can only be a day.
+    const [a, b] = +m[1] > 12 && +m[3] <= 12 ? ['D', 'M'] : ['M', 'D'];
+    const pattern = `${m[1].length === 2 ? a + a : a}${m[2]}${m[3].length === 2 ? b + b : b}${m[2]}${m[4].length === 4 ? 'YYYY' : 'YY'}`;
     counts.set(pattern, (counts.get(pattern) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -75,7 +90,7 @@ export function conform(field: Field, text: string, ctx: FormatContext, fits: (s
   let out = text.trim();
   if (field.prefix) out = out.replace(new RegExp(`^\\s*\\${field.prefix}\\s*`), '');
   const pattern = field.dateHint ?? (field.kind === 'date' ? ctx.datePattern : undefined);
-  const date = pattern ? parseDate(out) : null;
+  const date = pattern ? parseDate(out, pattern) : null;
   if (date && pattern) out = formatDateLike(date, pattern);
   const code = STATES[out.toLowerCase()];
   if (field.kind === 'state' && code && (field.shortState || !fits(out))) out = code;

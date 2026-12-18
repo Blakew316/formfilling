@@ -1,17 +1,82 @@
 /**
  * One page of the document: the rendered sheet, the blanks that can be filled,
  * the PDF's own form fields, and everything placed so far.
- * Pages render only while near the viewport, so long contracts stay light.
+ *
+ * A page draws its canvas only when it comes within a screen of the visible area,
+ * and frees it once it is more than two screens away, so a long contract at high
+ * zoom holds a few canvases rather than one per page (iOS blanks pages past its
+ * canvas memory limit).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { ownerOf } from '../engine/autofill';
+import { fitCells } from '../engine/template';
+import { joinChoice, splitChoice } from '../engine/choice';
 import type { FormWidget, PageInfo } from '../engine/types';
 import { pdfjs } from '../pdf/pdfjs';
+import { isMarkupTool } from '../state/editor';
 import { useWorkspace } from './context';
+import { useMarkupDraw } from './Draw';
+import { isTap } from './markup';
+import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
+
+/** Touch screens get larger targets on small blanks. Read once: a device rarely changes how it points. */
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** Upper bound on canvas pixels; beyond this phones run out of memory. */
 const MAX_PIXELS = 9_000_000;
+/** Pages within this distance of the visible area render, in heights of the scroller. */
+const RENDER_MARGIN = '100% 0px';
+/** Pages beyond this distance free their canvas. Wider than RENDER_MARGIN so small scrolls do not redraw. */
+const KEEP_MARGIN = '200% 0px';
+
+/** The canvas on screen and what it was drawn for. */
+interface Drawn {
+  canvas: HTMLCanvasElement;
+  page: PDFPageProxy;
+  proxy: PDFDocumentProxy;
+  index: number;
+  zoom: number;
+  forms: boolean;
+}
+
+/** Frees a canvas: iOS counts canvas memory until collection, and a zero-size canvas gives it back now. */
+function discard(canvas: HTMLCanvasElement): void {
+  canvas.width = canvas.height = 0;
+  canvas.remove();
+}
+
+function release(drawn: MutableRefObject<Drawn | null>): void {
+  const d = drawn.current;
+  if (!d) return;
+  drawn.current = null;
+  discard(d.canvas);
+  try {
+    // Drops the page's decoded data too; it keeps it while another render is running.
+    d.page.cleanup();
+  } catch {
+    // The document may already be closed, which freed everything anyway.
+  }
+}
+
+/**
+ * Runs `action` when the press that began with `e` ends as a tap. A swipe to scroll the page on a
+ * phone ends in pointercancel or travels too far, so it never places anything or opens the keyboard.
+ */
+function onTap(e: ReactPointerEvent, action: () => void) {
+  const id = e.pointerId;
+  const down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  const touch = e.pointerType !== 'mouse';
+  const end = (ev: PointerEvent) => {
+    if (ev.pointerId !== id) return;
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    if (ev.type === 'pointerup' && isTap(down, { x: ev.clientX, y: ev.clientY, t: performance.now() }, touch)) action();
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
 
 function Widget({ widget }: { widget: FormWidget }) {
   const { state, dispatch, zoom } = useWorkspace();
@@ -38,10 +103,28 @@ function Widget({ widget }: { widget: FormWidget }) {
   if (widget.type === 'radio') {
     return <input type="radio" {...common} name={widget.name} checked={value === widget.exportValue} onChange={() => set(widget.exportValue ?? '')} />;
   }
+  if (widget.type === 'select' && widget.multiple) {
+    return (
+      <select
+        {...common}
+        multiple
+        value={splitChoice(value)}
+        onChange={(e) => set(joinChoice(Array.from(e.target.selectedOptions, (o) => o.value)))}
+      >
+        {widget.options?.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
   if (widget.type === 'select') {
     return (
       <select {...common} value={value} onChange={(e) => set(e.target.value)}>
         <option value="" />
+        {/* A typed-in value from an editable dropdown, which is not one of the options. */}
+        {value && !widget.options?.some((o) => o.value === value) && <option value={value}>{value}</option>}
         {widget.options?.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -51,6 +134,13 @@ function Widget({ widget }: { widget: FormWidget }) {
     );
   }
   if (widget.multiline) return <textarea {...common} value={value} maxLength={widget.maxLength} onChange={(e) => set(e.target.value)} />;
+  if (widget.comb && widget.maxLength) {
+    // One character per printed cell: each digit is spaced to the centre of its cell, and a pasted
+    // value with separators ("123-45-6789") is fitted to the cells.
+    const cell = (widget.rect.w * zoom) / widget.maxLength;
+    const comb = { ...style, padding: 0, paddingLeft: `calc((${cell}px - 1ch) / 2)`, letterSpacing: `calc(${cell}px - 1ch)` };
+    return <input type="text" {...common} style={comb} value={value} onChange={(e) => set(fitCells(e.target.value, widget.maxLength!))} />;
+  }
   return <input type="text" {...common} value={value} maxLength={widget.maxLength} onChange={(e) => set(e.target.value)} />;
 }
 
@@ -59,20 +149,43 @@ export function PageView({ page }: { page: PageInfo }) {
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(page.index < 2);
+  const [far, setFar] = useState(false);
+  const drawn = useRef<Drawn | null>(null);
   const widgets = doc.widgets.filter((w) => w.page === page.index);
   const hasWidgets = widgets.length > 0;
+  const draw = useMarkupDraw(page);
 
   useEffect(() => {
     const el = frame.current!;
-    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: '900px 0px' });
-    observer.observe(el);
-    return () => observer.disconnect();
+    // Margins only reach past the scroller's edge when the scroller is the root.
+    const root = el.closest<HTMLElement>('.pages');
+    const render = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { root, rootMargin: RENDER_MARGIN });
+    const keep = new IntersectionObserver(([entry]) => setFar(!entry.isIntersecting), { root, rootMargin: KEEP_MARGIN });
+    render.observe(el);
+    keep.observe(el);
+    return () => {
+      render.disconnect();
+      keep.disconnect();
+      release(drawn);
+    };
   }, []);
 
   useEffect(() => {
-    if (!near) return;
+    if (far) release(drawn);
+  }, [far]);
+
+  useEffect(() => {
+    const d = drawn.current;
+    const current = !!d && d.proxy === doc.proxy && d.index === page.index;
+    // After a page edit an off-screen sheet may show another page; never let it scroll into view.
+    if (!near) {
+      if (d && !current) release(drawn);
+      return;
+    }
+    if (current && d.zoom === zoom && d.forms === hasWidgets) return;
     let cancelled = false;
     let task: { cancel: () => void; promise: Promise<unknown> } | null = null;
+    let canvas: HTMLCanvasElement | null = null;
     // Zoom changes arrive in bursts; only the last one is worth rendering.
     const timer = setTimeout(async () => {
       const proxy = await doc.proxy.getPage(page.index + 1);
@@ -80,7 +193,7 @@ export function PageView({ page }: { page: PageInfo }) {
       const ratio = Math.min(window.devicePixelRatio || 1, 3);
       const scale = Math.min(zoom * ratio, Math.sqrt(MAX_PIXELS / (page.width * page.height)));
       const viewport = proxy.getViewport({ scale });
-      const canvas = document.createElement('canvas');
+      canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
       task = proxy.render({
@@ -90,7 +203,13 @@ export function PageView({ page }: { page: PageInfo }) {
       });
       try {
         await task.promise;
-        if (!cancelled) sheet.current?.replaceChildren(canvas);
+        if (cancelled || !sheet.current) return;
+        // The old sheet stays up while the new one draws, so zooming never flashes blank.
+        const old = drawn.current;
+        sheet.current.replaceChildren(canvas);
+        if (old && old.canvas !== canvas) discard(old.canvas);
+        drawn.current = { canvas, page: proxy, proxy: doc.proxy, index: page.index, zoom, forms: hasWidgets };
+        canvas = null;
       } catch {
         // A cancelled render is expected when the zoom changes mid-draw.
       }
@@ -99,17 +218,20 @@ export function PageView({ page }: { page: PageInfo }) {
       cancelled = true;
       clearTimeout(timer);
       task?.cancel();
+      if (canvas) discard(canvas);
     };
   }, [near, zoom, doc.proxy, page.index, page.width, page.height, hasWidgets]);
 
   const items = state.present.items.filter((it) => it.page === page.index);
   const taken = new Set(state.present.items.map((it) => it.fieldId));
   const fields = doc.fields.filter((f) => f.page === page.index && !taken.has(f.id));
+  // On touch screens a small blank gets an invisible margin that makes it easy to hit (src/ui/hitPads.ts).
+  const pads = TOUCH ? hitPads(fields.map((f) => ({ x: f.rect.x * zoom, y: f.rect.y * zoom, w: f.rect.w * zoom, h: f.rect.h * zoom })), 36) : null;
 
   return (
     <div
       ref={frame}
-      className={`page${state.tool ? ' is-placing' : ''}`}
+      className={`page${state.tool ? ' is-placing' : ''}${isMarkupTool(state.tool) ? ` is-drawing is-${state.tool}` : ''}`}
       style={{ width: page.width * zoom, height: page.height * zoom }}
       data-page={page.index}
       onPointerDown={(e) => {
@@ -117,19 +239,24 @@ export function PageView({ page }: { page: PageInfo }) {
         const box = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - box.left) / zoom;
         const y = (e.clientY - box.top) / zoom;
-        if (state.tool) placeAt(page.index, x, y);
-        else if (state.selectedId) dispatch({ type: 'select', id: null });
+        // Markup tools draw by dragging; the others place with a tap, so scrolling past never places anything.
+        if (state.tool) {
+          if (draw.begin(e)) return;
+          // As with typing below: focus must stay in the new text box rather than move to the page.
+          e.preventDefault();
+          onTap(e, () => placeAt(page.index, x, y));
+        } else if (state.selectedId) onTap(e, () => dispatch({ type: 'select', id: null }));
         // Anywhere else on the page: start typing there, like writing on paper.
         else {
           // Keep focus from moving to the page, which would blur and drop the new empty text box.
           e.preventDefault();
-          typeAt(page.index, x, y);
+          onTap(e, () => typeAt(page.index, x, y));
         }
       }}
     >
       <div ref={sheet} className="page-sheet" />
       {!state.tool &&
-        fields.map((field) => {
+        fields.map((field, i) => {
           const owner = ownerOf(field, doc.blocks, saved.profile);
           const label = field.label || 'Fill';
           return (
@@ -137,7 +264,14 @@ export function PageView({ page }: { page: PageInfo }) {
               key={field.id}
               id={`slot-${field.id}`}
               className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}`}
-              style={{ left: field.rect.x * zoom, top: field.rect.y * zoom, width: field.rect.w * zoom, height: field.rect.h * zoom, fontSize: Math.min(10, field.rect.h * zoom * 0.6) }}
+              style={{
+                left: field.rect.x * zoom,
+                top: field.rect.y * zoom,
+                width: field.rect.w * zoom,
+                height: field.rect.h * zoom,
+                fontSize: Math.min(10, field.rect.h * zoom * 0.6),
+                ...(pads && { '--hit-t': `${pads[i].t}px`, '--hit-r': `${pads[i].r}px`, '--hit-b': `${pads[i].b}px`, '--hit-l': `${pads[i].l}px` }),
+              }}
               title={owner === 'other' ? 'Other party' : field.label || 'Fill'}
               onClick={() => fillField(field)}
             >
@@ -151,6 +285,7 @@ export function PageView({ page }: { page: PageInfo }) {
       {items.map((it) => (
         <ItemView key={it.id} item={it} page={page} />
       ))}
+      {draw.preview}
     </div>
   );
 }
