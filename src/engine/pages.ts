@@ -6,7 +6,7 @@
  * `remapItems` moves placed items along with their pages so nothing lands on the wrong sheet.
  * No pdf.js or pdf-lib here, so the tests drive it directly.
  */
-import type { Item, PageInfo } from './types';
+import type { BoxItem, Item, LineItem, PageInfo, PenItem } from './types';
 
 /** Clockwise quarter turns, in degrees. */
 export type Turn = 0 | 90 | 180 | 270;
@@ -92,9 +92,46 @@ export interface Box {
 
 /** Size of an item on the page; text needs a measurement the caller provides. */
 export function itemBox(item: Item, textWidth: (text: string, fontSize: number) => number): Box {
-  if (item.type === 'image') return { w: item.w, h: item.h };
-  if (item.type === 'check') return { w: item.size, h: item.size };
-  return { w: textWidth(item.text, item.fontSize), h: item.fontSize * 1.2 };
+  switch (item.type) {
+    case 'image':
+    case 'box':
+    case 'pen':
+      return { w: item.w, h: item.h };
+    case 'check':
+      return { w: item.size, h: item.size };
+    case 'line':
+      return { w: Math.abs(item.dx), h: Math.abs(item.dy) };
+    case 'text': {
+      if (item.spans?.length) return { w: Math.max(...item.spans.map((s) => s.dx + textWidth(s.text, s.fontSize ?? item.fontSize))), h: item.fontSize * 1.2 };
+      const lines = item.text.split('\n');
+      return { w: Math.max(...lines.map((l) => textWidth(l, item.fontSize))), h: item.fontSize * 1.2 * lines.length };
+    }
+  }
+}
+
+/**
+ * Markup belongs to the print under it, so on a turned page it turns with the sheet: a highlight
+ * still covers its words, a strike line still crosses them, a drawing keeps its shape.
+ */
+function turnMarkup<T extends BoxItem | LineItem | PenItem>(item: T, w: number, h: number, turn: Turn): T {
+  const [ax, ay] = turnPoint(item.x, item.y, w, h, turn);
+  if (item.type === 'line') {
+    const [bx, by] = turnPoint(item.x + item.dx, item.y + item.dy, w, h, turn);
+    return { ...item, x: ax, y: ay, dx: bx - ax, dy: by - ay };
+  }
+  const [bx, by] = turnPoint(item.x + item.w, item.y + item.h, w, h, turn);
+  const x = Math.min(ax, bx);
+  const y = Math.min(ay, by);
+  const turned = { ...item, x, y, w: Math.abs(bx - ax), h: Math.abs(by - ay) };
+  if (item.type !== 'pen') return turned;
+  const strokes = item.strokes.map((s) =>
+    s.flatMap((_, i) => {
+      if (i % 2) return [];
+      const [px, py] = turnPoint(item.x + s[i], item.y + s[i + 1], w, h, turn);
+      return [px - x, py - y];
+    }),
+  );
+  return { ...turned, strokes };
 }
 
 /**
@@ -113,11 +150,15 @@ export function remapItems(items: Item[], plan: PageSource[], pages: Pick<PageIn
     const to = target.get(item.page);
     if (!to) continue;
     if (to.turn === 0) {
-      const fieldId = item.fieldId?.startsWith(`p${item.page}-`) ? `p${to.index}-${item.fieldId.slice(`p${item.page}-`.length)}` : item.fieldId;
-      out.push(fieldId === undefined ? { ...item, page: to.index } : { ...item, page: to.index, fieldId });
+      const { fieldId } = item;
+      out.push(fieldId?.startsWith(`p${item.page}-`) ? { ...item, page: to.index, fieldId: `p${to.index}-${fieldId.slice(`p${item.page}-`.length)}` } : { ...item, page: to.index });
       continue;
     }
     const size = pages[item.page];
+    if (item.type === 'box' || item.type === 'line' || item.type === 'pen') {
+      out.push({ ...turnMarkup(item, size.width, size.height, to.turn), page: to.index });
+      continue;
+    }
     const box = boxOf(item);
     const [cx, cy] = turnPoint(item.x + box.w / 2, item.y + box.h / 2, size.width, size.height, to.turn);
     const sideways = to.turn === 90 || to.turn === 270;

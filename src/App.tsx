@@ -156,7 +156,7 @@ export function App() {
         const pdf = await open(record.bytes, record.name, id);
         pdf.proxy.loadingTask.destroy();
         const content = relayout(record.content, detectFields(pdf.texts).fields);
-        await deliver(mode, { bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password });
+        await deliver(mode, { bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets });
       }),
     [guarded, open],
   );

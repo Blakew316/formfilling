@@ -123,7 +123,8 @@ function onBlank(field: Field, item: TextItem): boolean {
  */
 export function relaidText(field: Field, item: TextItem, ctx: FormatContext = {}): TextItem[] | null {
   const [next] = textsForField(field, item.text.trim(), ctx);
-  if (onBlank(field, item)) return next.text === item.text && !next.spans && !item.spans ? null : [{ ...next, id: item.id }];
+  // Moved or sized by hand: the person's placement stands and only the wording changes.
+  if (item.placed !== 'user' && onBlank(field, item)) return next.text === item.text && !next.spans && !item.spans ? null : [{ ...next, id: item.id, ...(item.color && { color: item.color }) }];
   return next.text === item.text && !item.spans ? null : [{ ...item, text: next.text, spans: undefined }];
 }
 
@@ -169,6 +170,8 @@ export function itemForTool(
     const fontSize = 11;
     return { id: newId(), type: 'text', page, x: tool === 'date' ? x - textWidth(text, fontSize) / 2 : x, y: y - fontSize * 0.6, fontSize, text };
   }
+  // Markup tools draw by dragging (src/ui/Draw.tsx) and never place with a click.
+  if (tool !== 'signature' && tool !== 'initials') return null;
   const saved = ink[tool];
   if (!saved) return null;
   const h = tool === 'signature' ? SIGNATURE_HEIGHT : INITIALS_HEIGHT;

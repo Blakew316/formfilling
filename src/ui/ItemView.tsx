@@ -1,40 +1,93 @@
 /**
- * One thing placed on a page (text, signature, initials or a check mark) with its
- * select, move, resize, edit and delete behaviour. Positions are stored in page
- * units and multiplied by the zoom only here.
+ * One thing placed on a page (text, signature, initials, check mark, highlight,
+ * whiteout, strike line or pen drawing) with its select, move, resize, edit and
+ * delete behaviour. Positions are stored in page units and multiplied by the zoom
+ * only here. What is drawn here must match what src/engine/exportPdf.ts writes.
  */
-import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import type { Item, PageInfo } from '../engine/types';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import type { Item, PageInfo, Rect, TextItem } from '../engine/types';
 import { useWorkspace } from './context';
 import { Icon } from './Icons';
+import { ItemBar } from './ItemBar';
+import { frameOf, handlesOf, HIGHLIGHT_RGB, HIT_PAD, moveItem, penStrokes, placedByHand, resizeItem, strokePath, type Handle } from './markup';
 import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
 
-function boxOf(item: Item): { w: number; h: number } {
-  if (item.type === 'image') return { w: item.w, h: item.h };
-  if (item.type === 'check') return { w: item.size, h: item.size };
+/** Size of a text item's box: its widest line by the number of lines, or the template its parts are laid into. */
+export function textBox(item: Pick<TextItem, 'text' | 'fontSize' | 'spans'>): { w: number; h: number } {
   if (item.spans?.length) {
     return { w: Math.max(...item.spans.map((s) => s.dx + textWidth(s.text, s.fontSize ?? item.fontSize))), h: item.fontSize * DOC_LINE_HEIGHT };
   }
-  return { w: Math.max(textWidth(item.text || 'Text', item.fontSize), 12), h: item.fontSize * DOC_LINE_HEIGHT };
+  const lines = (item.text || 'Text').split('\n');
+  return { w: Math.max(...lines.map((l) => textWidth(l, item.fontSize)), 12), h: item.fontSize * DOC_LINE_HEIGHT * lines.length };
+}
+
+export function itemFrame(item: Item): Rect {
+  return frameOf(item, textBox);
+}
+
+const HIGHLIGHT = `rgb(${HIGHLIGHT_RGB.join(' ')})`;
+
+/** The visible mark for an item inside its frame; also used for the live preview while drawing. */
+export function ItemFace({ item, frame }: { item: Item; frame: Rect }) {
+  const viewBox = `${frame.x} ${frame.y} ${frame.w} ${frame.h}`;
+  switch (item.type) {
+    case 'image':
+      return <img src={item.src} alt={item.role === 'signature' ? 'Your signature' : 'Your initials'} draggable={false} />;
+    case 'check':
+      return (
+        <svg viewBox="0 0 100 100" aria-label="Check mark" style={{ color: item.color }}>
+          <path d="M14 55 40 82 88 20" fill="none" stroke="currentColor" strokeWidth="12" />
+        </svg>
+      );
+    case 'box':
+      return <span className={`item-fill is-${item.style}`} style={item.style === 'highlight' ? { background: HIGHLIGHT } : undefined} />;
+    case 'line':
+      return (
+        <svg viewBox={viewBox} preserveAspectRatio="none" aria-label="Strike line">
+          <line x1={item.x} y1={item.y} x2={item.x + item.dx} y2={item.y + item.dy} stroke={item.color ?? 'currentColor'} strokeWidth={item.width} strokeLinecap="round" />
+          <line className="item-hit" x1={item.x} y1={item.y} x2={item.x + item.dx} y2={item.y + item.dy} stroke="transparent" strokeWidth={item.width + HIT_PAD * 2} strokeLinecap="round" />
+        </svg>
+      );
+    case 'pen': {
+      const d = strokePath(penStrokes(item));
+      return (
+        <svg viewBox={viewBox} preserveAspectRatio="none" aria-label="Drawing">
+          <path d={d} fill="none" stroke={item.color ?? 'currentColor'} strokeWidth={item.width} strokeLinecap="round" strokeLinejoin="round" />
+          <path className="item-hit" d={d} fill="none" stroke="transparent" strokeWidth={item.width + HIT_PAD * 2} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    }
+    case 'text':
+      return null;
+  }
+}
+
+function handleStyle(handle: Handle, item: Item, frame: Rect, zoom: number) {
+  if (item.type !== 'line' || (handle !== 'start' && handle !== 'end')) return undefined;
+  const x = handle === 'start' ? item.x : item.x + item.dx;
+  const y = handle === 'start' ? item.y : item.y + item.dy;
+  return { left: (x - frame.x) * zoom - 7, top: (y - frame.y) * zoom - 7 };
 }
 
 export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
-  const { state, dispatch, zoom, commitText } = useWorkspace();
+  const { state, dispatch, zoom } = useWorkspace();
   const selected = state.selectedId === item.id;
   const editing = state.editingId === item.id && item.type === 'text';
-  const editor = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  // The toolbar shows for what the person placed or picked up themselves (or is typing in), not
+  // for an answer just filled into a blank, where it would sit over the next blank to click.
+  const [picked, setPicked] = useState(false);
+  useEffect(() => {
+    if (!selected) setPicked(false);
+  }, [selected]);
 
-  // The editable node owns its text while focused; state only seeds it, so the caret never jumps.
+  // The text area owns its text while focused; state only seeds it, so the caret never jumps.
   useLayoutEffect(() => {
     if (!editing || !editor.current || item.type !== 'text') return;
     const el = editor.current;
-    el.textContent = item.text;
+    el.value = item.text;
     el.focus();
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    range.collapse(false);
-    getSelection()?.removeAllRanges();
-    getSelection()?.addRange(range);
+    el.setSelectionRange(el.value.length, el.value.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
@@ -45,15 +98,16 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
       update: (c) => ({ ...c, items: c.items.map((it) => (it.id === item.id ? update(it) : it)) }),
     });
 
-  const startDrag = (e: ReactPointerEvent, mode: 'move' | 'resize') => {
-    if (editing) return;
+  const startDrag = (e: ReactPointerEvent, mode: 'move' | Handle) => {
+    if (editing && mode === 'move') return;
     e.stopPropagation();
     e.preventDefault();
+    setPicked(true);
     const wasSelected = selected;
     if (!selected) dispatch({ type: 'select', id: item.id });
     const start = { x: e.clientX, y: e.clientY };
     const origin = item;
-    const size = boxOf(origin);
+    const frame = itemFrame(origin);
     const key = `${mode}:${item.id}:${Date.now()}`;
     let moved = false;
     const onMove = (ev: PointerEvent) => {
@@ -61,19 +115,8 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
       const dy = (ev.clientY - start.y) / zoom;
       if (!moved && Math.hypot(dx, dy) * zoom < 3) return;
       moved = true;
-      if (mode === 'move') {
-        const x = Math.min(Math.max(0, origin.x + dx), page.width - size.w);
-        const y = Math.min(Math.max(0, origin.y + dy), page.height - size.h);
-        patch((it) => ({ ...it, x, y }), key);
-        return;
-      }
-      const factor = Math.min(6, Math.max(0.3, (size.w + dx) / size.w));
-      patch((it) => {
-        if (it.type === 'image' && origin.type === 'image') return { ...it, w: Math.max(18, origin.w * factor), h: Math.max(18, origin.w * factor) * (origin.h / origin.w) };
-        if (it.type === 'check' && origin.type === 'check') return { ...it, size: Math.min(48, Math.max(8, origin.size * factor)) };
-        if (it.type === 'text' && origin.type === 'text') return { ...it, fontSize: Math.min(48, Math.max(6.5, Math.round(origin.fontSize * factor * 2) / 2)) };
-        return it;
-      }, key);
+      // Moved or sized by hand: reopening the document leaves it exactly here.
+      patch(() => placedByHand(mode === 'move' ? moveItem(origin, dx, dy, frame, page) : resizeItem(origin, mode, dx, dy, frame, page)), key);
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -91,12 +134,22 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
   const remove = () =>
     dispatch({ type: 'edit', select: null, editing: null, update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== item.id) }) });
 
-  const { w, h } = boxOf(item);
-  const style = { left: item.x * zoom, top: item.y * zoom, width: item.type === 'text' ? undefined : w * zoom, height: h * zoom };
+  const frame = itemFrame(item);
+  const thin = item.type === 'line' || item.type === 'pen';
+  const style = {
+    left: frame.x * zoom,
+    top: frame.y * zoom,
+    width: item.type === 'text' ? undefined : frame.w * zoom,
+    height: frame.h * zoom,
+    color: item.type === 'text' ? item.color : undefined,
+  };
+  const font = item.type === 'text' ? `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` : undefined;
+  // The typed run, which can outgrow the template it will be laid into.
+  const typed = item.type === 'text' ? textBox({ text: item.text, fontSize: item.fontSize }) : frame;
 
   return (
     <div
-      className={`item item-${item.type}${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}`}
+      className={`item item-${item.type}${item.type === 'box' ? ` is-${item.style}` : ''}${thin ? ' is-thin' : ''}${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}`}
       style={style}
       data-item={item.id}
       onPointerDown={(e) => startDrag(e, 'move')}
@@ -104,36 +157,37 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
     >
       {item.type === 'text' &&
         (editing ? (
-          // Keys keep the editor, the template parts and plain text on separate DOM nodes: the editor
-          // writes its own text node, which React must never reuse for the parts.
-          <div
+          // Keys keep the editor, the template parts and plain text on separate DOM nodes.
+          <textarea
             key="edit"
             ref={editor}
-            className="item-text"
-            contentEditable
-            suppressContentEditableWarning
+            className="item-text item-input"
+            wrap="off"
+            rows={1}
             spellCheck={false}
-            role="textbox"
             aria-label="Text on document"
             // An answer laid into a template is edited as one run across the whole template, so a click anywhere on it stays in the editor.
-            style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}`, minWidth: item.spans?.length ? w * zoom : undefined }}
+            style={{ font, width: Math.max(frame.w, typed.w) * zoom + 8, height: Math.max(frame.h, typed.h) * zoom + 1 }}
             onPointerDown={(e) => e.stopPropagation()}
             onInput={(e) => {
-              const text = (e.currentTarget.textContent ?? '').replace(/\n/g, ' ');
+              // Pasted tabs become spaces: the PDF font has no tab, and the screen should match it.
+              const text = e.currentTarget.value.replace(/\r/g, '').replace(/\t/g, ' ');
               patch((it) => (it.type === 'text' ? { ...it, text } : it), `text:${item.id}`);
             }}
             onKeyDown={(e) => {
               e.stopPropagation();
-              if (e.key === 'Enter' || e.key === 'Escape') {
+              // Enter finishes; Shift+Enter starts a new line. Workspace settles the text once editing ends.
+              if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') {
                 e.preventDefault();
-                e.currentTarget.blur();
+                dispatch({ type: 'finish', id: item.id });
               }
             }}
-            onBlur={() => commitText(item.id)}
+            // Focus moving elsewhere in the app finishes too; switching to another window does not.
+            onBlur={() => document.hasFocus() && dispatch({ type: 'finish', id: item.id })}
           />
         ) : item.spans?.length ? (
           // Parts laid into a printed template: each at its own offset, all on one baseline.
-          <div key="parts" className="item-text" style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}`, position: 'relative', width: w * zoom, height: h * zoom }}>
+          <div key="parts" className="item-text" style={{ font, position: 'relative', width: frame.w * zoom, height: frame.h * zoom }}>
             {item.spans.map((s, i) => {
               const size = s.fontSize ?? item.fontSize;
               const top = (item.fontSize - size) * baselineRatio() * zoom;
@@ -145,22 +199,26 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
             })}
           </div>
         ) : (
-          <div key="text" className={`item-text${item.text ? '' : ' is-empty'}`} style={{ font: `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` }}>
+          <div key="text" className={`item-text${item.text ? '' : ' is-empty'}`} style={{ font }}>
             {item.text || 'Text'}
           </div>
         ))}
-      {item.type === 'image' && <img src={item.src} alt={item.role === 'signature' ? 'Your signature' : 'Your initials'} draggable={false} />}
-      {item.type === 'check' && (
-        <svg viewBox="0 0 100 100" aria-label="Check mark">
-          <path d="M14 55 40 82 88 20" fill="none" stroke="currentColor" strokeWidth="12" />
-        </svg>
-      )}
+      <ItemFace item={item} frame={frame} />
+      {selected && (editing || picked || !item.fieldId) && <ItemBar item={item} below={frame.y * zoom < 48} />}
       {selected && !editing && (
         <>
           <button className="item-remove" aria-label="Remove" onPointerDown={(e) => e.stopPropagation()} onClick={remove}>
             <Icon name="close" size={12} />
           </button>
-          <span className="item-resize" aria-hidden="true" onPointerDown={(e) => startDrag(e, 'resize')} />
+          {handlesOf(item).map((h) => (
+            <span
+              key={h}
+              className={`item-resize is-${h}`}
+              style={handleStyle(h, item, frame, zoom)}
+              aria-hidden="true"
+              onPointerDown={(e) => startDrag(e, h)}
+            />
+          ))}
         </>
       )}
     </div>

@@ -7,14 +7,17 @@
  * zoom holds a few canvases rather than one per page (iOS blanks pages past its
  * canvas memory limit).
  */
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { ownerOf } from '../engine/autofill';
 import { fitCells } from '../engine/template';
 import { joinChoice, splitChoice } from '../engine/choice';
 import type { FormWidget, PageInfo } from '../engine/types';
 import { pdfjs } from '../pdf/pdfjs';
+import { isMarkupTool } from '../state/editor';
 import { useWorkspace } from './context';
+import { useMarkupDraw } from './Draw';
+import { isTap } from './markup';
 import { ItemView } from './ItemView';
 
 /** Upper bound on canvas pixels; beyond this phones run out of memory. */
@@ -51,6 +54,24 @@ function release(drawn: MutableRefObject<Drawn | null>): void {
   } catch {
     // The document may already be closed, which freed everything anyway.
   }
+}
+
+/**
+ * Runs `action` when the press that began with `e` ends as a tap. A swipe to scroll the page on a
+ * phone ends in pointercancel or travels too far, so it never places anything or opens the keyboard.
+ */
+function onTap(e: ReactPointerEvent, action: () => void) {
+  const id = e.pointerId;
+  const down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  const touch = e.pointerType !== 'mouse';
+  const end = (ev: PointerEvent) => {
+    if (ev.pointerId !== id) return;
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    if (ev.type === 'pointerup' && isTap(down, { x: ev.clientX, y: ev.clientY, t: performance.now() }, touch)) action();
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
 }
 
 function Widget({ widget }: { widget: FormWidget }) {
@@ -128,6 +149,7 @@ export function PageView({ page }: { page: PageInfo }) {
   const drawn = useRef<Drawn | null>(null);
   const widgets = doc.widgets.filter((w) => w.page === page.index);
   const hasWidgets = widgets.length > 0;
+  const draw = useMarkupDraw(page);
 
   useEffect(() => {
     const el = frame.current!;
@@ -203,7 +225,7 @@ export function PageView({ page }: { page: PageInfo }) {
   return (
     <div
       ref={frame}
-      className={`page${state.tool ? ' is-placing' : ''}`}
+      className={`page${state.tool ? ' is-placing' : ''}${isMarkupTool(state.tool) ? ` is-drawing is-${state.tool}` : ''}`}
       style={{ width: page.width * zoom, height: page.height * zoom }}
       data-page={page.index}
       onPointerDown={(e) => {
@@ -211,13 +233,18 @@ export function PageView({ page }: { page: PageInfo }) {
         const box = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - box.left) / zoom;
         const y = (e.clientY - box.top) / zoom;
-        if (state.tool) placeAt(page.index, x, y);
-        else if (state.selectedId) dispatch({ type: 'select', id: null });
+        // Markup tools draw by dragging; the others place with a tap, so scrolling past never places anything.
+        if (state.tool) {
+          if (draw.begin(e)) return;
+          // As with typing below: focus must stay in the new text box rather than move to the page.
+          e.preventDefault();
+          onTap(e, () => placeAt(page.index, x, y));
+        } else if (state.selectedId) onTap(e, () => dispatch({ type: 'select', id: null }));
         // Anywhere else on the page: start typing there, like writing on paper.
         else {
           // Keep focus from moving to the page, which would blur and drop the new empty text box.
           e.preventDefault();
-          typeAt(page.index, x, y);
+          onTap(e, () => typeAt(page.index, x, y));
         }
       }}
     >
@@ -245,6 +272,7 @@ export function PageView({ page }: { page: PageInfo }) {
       {items.map((it) => (
         <ItemView key={it.id} item={it} page={page} />
       ))}
+      {draw.preview}
     </div>
   );
 }

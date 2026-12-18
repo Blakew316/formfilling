@@ -160,6 +160,7 @@ export interface TextItem {
   /** Top of the text box; the baseline is derived from the font metrics. */
   y: number;
   fontSize: number;
+  /** May hold line breaks; each line sits one line height (fontSize * 1.2) below the last. */
   text: string;
   fieldId?: string;
   /**
@@ -167,6 +168,10 @@ export interface TextItem {
    * "(   )   -" or one character per comb box. `text` still holds the whole answer.
    */
   spans?: { dx: number; text: string; fontSize?: number }[];
+  /** Ink colour as #rrggbb; absent means the default near-black. */
+  color?: string;
+  /** Set once the person moves or sizes the item by hand; reopening the document then leaves it exactly where it is. */
+  placed?: 'user';
 }
 
 export interface ImageItem {
@@ -185,6 +190,8 @@ export interface ImageItem {
   placedAt?: number;
   /** Name of the person whose signature or initials these are, when known. */
   signer?: string;
+  /** Set once the person moves or resizes the ink by hand; reopening the document then leaves it exactly where it is. */
+  placed?: 'user';
 }
 
 export interface CheckItem {
@@ -195,9 +202,57 @@ export interface CheckItem {
   y: number;
   size: number;
   fieldId?: string;
+  /** Ink colour as #rrggbb; absent means the default near-black. */
+  color?: string;
 }
 
-export type Item = TextItem | ImageItem | CheckItem;
+/** Contract markup: a translucent highlighter band or an opaque white patch over printed text. */
+export interface BoxItem {
+  id: string;
+  type: 'box';
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  style: 'highlight' | 'whiteout';
+  /** Markup never belongs to a blank; declared so code can read `fieldId` on any item. */
+  fieldId?: undefined;
+}
+
+/** A straight pen line, used to strike a clause. Runs from (x, y) to (x + dx, y + dy). */
+export interface LineItem {
+  id: string;
+  type: 'line';
+  page: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  /** Stroke width in page units. */
+  width: number;
+  color?: string;
+  /** Markup never belongs to a blank; declared so code can read `fieldId` on any item. */
+  fieldId?: undefined;
+}
+
+/** Freehand pen strokes. Points are [x0, y0, x1, y1, ...] relative to (x, y); w and h span them. */
+export interface PenItem {
+  id: string;
+  type: 'pen';
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  strokes: number[][];
+  width: number;
+  color?: string;
+  /** Markup never belongs to a blank; declared so code can read `fieldId` on any item. */
+  fieldId?: undefined;
+}
+
+export type Item = TextItem | ImageItem | CheckItem | BoxItem | LineItem | PenItem;
 
 export interface Detection {
   fields: Field[];

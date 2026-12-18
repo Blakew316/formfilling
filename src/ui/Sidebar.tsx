@@ -10,6 +10,7 @@ import type { Tool } from '../state/editor';
 import { useWorkspace } from './context';
 import { Icon, type IconName } from './Icons';
 import { ProfileSwitch } from './ProfileSwitch';
+import { MarkupTools } from './MarkupTools';
 
 const DETAILS: { key: keyof Omit<Profile, 'dateFormat'>; label: string; auto: string; half?: boolean; type?: string }[] = [
   { key: 'fullName', label: 'Full name', auto: 'name' },
@@ -54,7 +55,11 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open,
 
   const pick = (tool: Tool) => {
     if ((tool === 'signature' || tool === 'initials') && !saved[tool]) {
-      requestInk(tool, () => dispatch({ type: 'tool', tool }));
+      // Once the ink is saved the tool is ready; the panel gets out of the way, as below.
+      requestInk(tool, () => {
+        dispatch({ type: 'tool', tool });
+        onClose();
+      });
       return;
     }
     dispatch({ type: 'tool', tool: state.tool === tool ? null : tool });
@@ -102,6 +107,7 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open,
             </button>
           ))}
         </div>
+        <MarkupTools pick={pick} />
         <div className="inks">
           {(['signature', 'initials'] as const).map((role) => (
             <button key={role} className="ink" onClick={() => requestInk(role)} aria-label={`${saved[role] ? 'Change' : 'Create'} ${role}`}>

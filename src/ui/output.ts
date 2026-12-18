@@ -3,14 +3,17 @@
  * Used by the editor and by the saved-documents list.
  */
 import { sha256Hex } from '../engine/hash';
-import type { PageInfo } from '../engine/types';
+import type { FormWidget, PageInfo } from '../engine/types';
 import type { Content } from '../state/editor';
 import { loadProfiles } from '../state/profiles';
 import { recordEnabled } from './recordSetting';
-import { baselineRatio, rasterizeText } from './textMetrics';
+import { baselineRatio, DOC_LINE_HEIGHT, rasterizeText } from './textMetrics';
 
-/** `password` opens an encrypted source; the result is always unencrypted. */
-export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content, password?: string): Promise<Uint8Array> {
+/**
+ * `password` opens an encrypted source; the result is always unencrypted. `widgets` lets form values in
+ * scripts the PDF font lacks (Chinese, Cyrillic…) print as drawn text instead of '?'.
+ */
+export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content, opts: { password?: string; widgets?: FormWidget[] } = {}): Promise<Uint8Array> {
   const { exportPdf } = await import('../engine/exportPdf');
   return exportPdf({
     bytes,
@@ -18,8 +21,10 @@ export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content:
     items: content.items,
     formValues: content.formValues,
     baselineRatio: baselineRatio(),
-    rasterizeText: (item) => rasterizeText(item.text, item.fontSize),
-    password,
+    rasterizeText: (item) => rasterizeText(item.text, item.fontSize, item.color),
+    lineHeight: DOC_LINE_HEIGHT,
+    password: opts.password,
+    widgets: opts.widgets,
   });
 }
 
@@ -33,6 +38,8 @@ export interface Delivery {
   sealed: boolean;
   /** Set for an encrypted original (see OpenDocument.password). */
   password?: string;
+  /** The PDF's own form fields, so their values print in any script. */
+  widgets?: FormWidget[];
 }
 
 /** Whose signature an image is, for marks placed before signers were recorded: the saved profile that owns that ink. */
@@ -59,7 +66,7 @@ async function protect(bytes: Uint8Array, password: string): Promise<Uint8Array>
  * Printing stays unencrypted because the copy never leaves the device and the print frame cannot ask for it.
  */
 export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Promise<Uint8Array> {
-  let bytes = await finishedPdf(d.bytes, d.pages, d.content, d.password);
+  let bytes = await finishedPdf(d.bytes, d.pages, d.content, { password: d.password, widgets: d.widgets });
   const encrypt = mode === 'download' && !!d.password;
   if (recordEnabled() && !d.sealed) {
     const { appendRecord } = await import('../engine/record');
