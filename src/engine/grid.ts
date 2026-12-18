@@ -10,6 +10,7 @@
  * own details in the signer's own section, so a landlord's, supervisor's or emergency contact's
  * name, or a previous address, is never filled with the signer's.
  */
+import { dateHintIn } from './dateHint';
 import { classifyBlank, kindLabel } from './classify';
 import type { Candidate } from './detect';
 import type { Segment } from './textModel';
@@ -137,15 +138,22 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     const inside = textIn(cell, seg);
     if (inside.some((s) => !DECORATION.test(s.text))) continue;
     const deco = inside.filter((s) => s.left < left + 40);
-    const startX = Math.max(left + 3, ...deco.map((s) => s.right + 3));
+    // Printed "(   )" in a phone box: the box covers the brackets so the area code can go inside them.
+    const parens = deco.find((d) => d.text.includes('(') && d.text.includes(')'));
+    // Answers line up under the caption; other printed marks such as "$" push the answer past them.
+    const startX = Math.max(left + 1, seg.left - 2, ...deco.filter((d) => d !== parens).map((d) => d.right + 3));
     const rect: Rect = { x: startX, y: seg.baseline + 1.5, w: right - 3 - startX, h: bottom.y - 1 - (seg.baseline + 1.5) };
     if (rect.w < 14 || rect.h < 6) continue;
     const j = judge(seg.text, sectionOf(seg));
     const fontSize = Math.min(10, Math.max(6.5, rect.h * 0.82));
     push(rect, bottom.y - Math.max(2.2, rect.h * 0.16), fontSize, j.kind, j.confidence, j.label, 'cell', seg.text);
-    // Printed "(   )" in a phone box: remember the gap so the area code can go inside it.
-    const parens = deco.find((d) => d.text.includes('(') && d.text.includes(')'));
     const added = out[out.length - 1];
+    if (added?.rect === rect) {
+      const mark = deco.map((d) => d.text).join('').match(/[$#]/);
+      if (mark) added.prefix = mark[0];
+      added.dateHint = dateHintIn(seg.text);
+      if (/^st\.?$/i.test(seg.text.trim())) added.shortState = true;
+    }
     if (parens && added?.rect === rect) {
       const open = parens.text.indexOf('(');
       const close = parens.text.indexOf(')', open);

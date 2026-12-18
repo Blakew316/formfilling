@@ -6,6 +6,7 @@
  * ruled rows, checkboxes, signature lines) are handled by grid.ts.
  * Input comes from src/pdf/extract.ts; results feed autofill.ts and the UI.
  */
+import { dateHintIn } from './dateHint';
 import { classifyBlank, kindLabel } from './classify';
 import { buildSegments } from './textModel';
 import { detectGridFields } from './grid';
@@ -241,6 +242,9 @@ export function detectFields(pages: PageText[]): Detection {
     }
   }
 
-  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before: _b, fromRow: _r, ...field }) => field);
+  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, ...field }) => {
+    const dateHint = field.dateHint ?? dateHintIn(before);
+    return dateHint ? { ...field, dateHint } : field;
+  });
   return { fields, blocks };
 }

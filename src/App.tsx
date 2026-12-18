@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { detectFields } from './engine/detect';
 import type { Content } from './state/editor';
+import { relayout } from './ui/relayout';
 import { createDoc, deleteDoc, listDocs, loadDoc, requestPersistence, setThumb, type SavedDocMeta } from './state/library';
 import { loadSaved, storeSaved, type Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
@@ -75,7 +76,7 @@ export function App() {
       const { fields, blocks } = detectFields(pdf.texts);
       setDoc({
         open: { id, name, bytes, proxy: pdf.proxy, pages: pdf.pages, fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature },
-        content,
+        content: content && relayout(content, fields),
       });
     },
     [],
@@ -114,7 +115,8 @@ export function App() {
         if (!record) throw new Error('That document is no longer saved.');
         const { openPdf } = await import('./pdf/pdfjs');
         const pdf = await openPdf(record.bytes);
-        const bytes = await finishedPdf(record.bytes, pdf.pages, record.content);
+        const content = relayout(record.content, detectFields(pdf.texts).fields);
+        const bytes = await finishedPdf(record.bytes, pdf.pages, content);
         pdf.proxy.loadingTask.destroy();
         if (mode === 'print') printPdf(bytes);
         else downloadPdf(bytes, outputName(record.name, record.content));

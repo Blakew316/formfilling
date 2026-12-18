@@ -8,6 +8,7 @@ import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
 import type { Field, ImageItem, Item } from '../engine/types';
 import { newId, useEditor, type Content } from '../state/editor';
 import { saveContent } from '../state/library';
+import { datePatternOf } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
 import { inkForField, itemForTool, textForField, textsForField } from './fill';
@@ -136,9 +137,10 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
         return sv[role] ? place(sv[role]!) : requestInk(role, place);
       }
       const text = valueFor(field.kind, sv.profile, new Date());
-      const parts = text ? textsForField(field, text) : [textForField(field, text)];
+      const ctx = { datePattern: datePatternOf(s.present.items) };
+      const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
       const item = parts[parts.length - 1];
-      const copies = text ? repeatsOf(field).flatMap((f) => textsForField(f, text)) : [];
+      const copies = text ? repeatsOf(field).flatMap((f) => textsForField(f, text, ctx)) : [];
       addItems([...parts, ...copies], item.id, text ? null : item.id);
       if (copies.length) setToast(`Filled ${copies.length + 1}`);
     },
@@ -158,6 +160,16 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       const field = doc.fields.find((f) => f.id === item.fieldId);
       if (!field) return;
       const text = item.text.trim();
+      // A typed phone number moves its area code inside the printed brackets.
+      const ctx = { datePattern: datePatternOf(s.present.items) };
+      const parts = textsForField(field, text, ctx);
+      if (parts.length > 1 || parts[0].text !== item.text) {
+        // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
+        const inPlace = Math.abs(item.x - textForField(field, '').x) < 4;
+        const next = inPlace ? parts : [{ ...item, text: parts.map((p) => p.text).join(' ') }];
+        next[next.length - 1].id = id;
+        dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
+      }
       const key = profileKeyFor(field.kind);
       const learn = key && !sv.profile[key];
       if (learn) updateSaved({ profile: { ...sv.profile, [key]: text } });
@@ -170,7 +182,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );
       if (!matches.length) return;
-      addItems(matches.map((f) => textForField(f, text)));
+      addItems(matches.flatMap((f) => textsForField(f, text, ctx)));
       setToast(`Filled ${matches.length} more`);
     },
     [addItems, dispatch, doc.blocks, doc.fields, updateSaved],
@@ -215,7 +227,8 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     // A value that would spill over the neighbouring words is left for the person to place by hand.
     const plan = planned.filter((a) => a.type !== 'text' || !overflows(a.text, a.field.rect.w));
     const tight = planned.length - plan.length;
-    const items = plan.flatMap((a): Item[] => (a.type === 'text' ? textsForField(a.field, a.text) : [inkForField(a.field, sv[a.role]!, a.role)]));
+    const ctx = { datePattern: datePatternOf(s.present.items) };
+    const items = plan.flatMap((a): Item[] => (a.type === 'text' ? textsForField(a.field, a.text, ctx) : [inkForField(a.field, sv[a.role]!, a.role)]));
     const formFill = planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
     const count = items.length + Object.keys(formFill).length;
     if (count === 0) {

@@ -102,6 +102,12 @@ export interface Field {
   repeatKey?: string;
   /** Space inside printed "(   )" in a phone box, where the area code belongs. */
   areaCode?: { x: number; w: number };
+  /** A mark printed before the answer, such as "$", that the answer should not repeat. */
+  prefix?: string;
+  /** Date pattern printed with the blank, such as "MM/DD/YYYY". */
+  dateHint?: string;
+  /** The caption asks for a two-letter state ("ST"). */
+  shortState?: boolean;
 }
 
 export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select';
