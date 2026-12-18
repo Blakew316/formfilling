@@ -11,7 +11,7 @@ import { saveContent } from '../state/library';
 import { datePatternOf } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
-import { inkForField, itemForTool, textForField, textsForField } from './fill';
+import { inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
 import { Icon } from './Icons';
 import { PageView } from './PageView';
 import { Sidebar } from './Sidebar';
@@ -112,7 +112,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
   const repeatsOf = useCallback(
     (field: Field) => {
       const taken = new Set(live.current.state.present.items.map((it) => it.fieldId));
-      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.id !== field.id && !taken.has(f.id)) : [];
+      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.kind === field.kind && f.id !== field.id && !taken.has(f.id)) : [];
     },
     [doc.fields],
   );
@@ -160,16 +160,11 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       const field = doc.fields.find((f) => f.id === item.fieldId);
       if (!field) return;
       const text = item.text.trim();
-      // A typed phone number moves its area code inside the printed brackets.
+      // A typed answer snaps into the blank's printed template (phone brackets, date slashes, comb boxes).
+      // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
       const ctx = { datePattern: datePatternOf(s.present.items) };
-      const parts = textsForField(field, text, ctx);
-      if (parts.length > 1 || parts[0].text !== item.text) {
-        // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
-        const inPlace = Math.abs(item.x - textForField(field, '').x) < 4;
-        const next = inPlace ? parts : [{ ...item, text: parts.map((p) => p.text).join(' ') }];
-        next[next.length - 1].id = id;
-        dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
-      }
+      const next = relaidText(field, item, ctx);
+      if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
       const key = profileKeyFor(field.kind);
       const learn = key && !sv.profile[key];
       if (learn) updateSaved({ profile: { ...sv.profile, [key]: text } });
@@ -178,7 +173,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
         (f) =>
           f.id !== field.id &&
           !taken.has(f.id) &&
-          ((field.repeatKey && f.repeatKey === field.repeatKey) ||
+          ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind) ||
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );
       if (!matches.length) return;

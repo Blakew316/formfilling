@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { dateHintIn } from '../src/engine/dateHint';
-import type { Field, Item } from '../src/engine/types';
+import type { Field, Item, Slot } from '../src/engine/types';
 import { conform, datePatternOf, formatDateLike, parseDate } from '../src/ui/format';
+import { splitPhone, templateParts } from '../src/ui/template';
 
 const field = (over: Partial<Field>): Field => ({
   id: 'f', page: 0, rect: { x: 0, y: 0, w: 100, h: 12 }, baseline: 10, fontSize: 9, kind: 'unknown', label: '', confidence: 'none', source: 'cell', ...over,
@@ -28,7 +29,22 @@ describe('format matching', () => {
     expect(formatDateLike(d, 'MM/DD/YYYY')).toBe('12/08/2026');
     expect(formatDateLike(d, 'D-M-YY')).toBe('8-12-26');
     expect(conform(field({ kind: 'date' }), 'December 8, 2026', { datePattern: 'MM/DD/YYYY' }, fits)).toBe('12/08/2026');
-    expect(conform(field({ dateHint: 'DD/MM/YYYY' }), '12/08/2026', {}, fits)).toBe('08/12/2026');
+    expect(conform(field({ dateHint: 'DD/MM/YYYY' }), 'December 8, 2026', {}, fits)).toBe('08/12/2026');
+    expect(conform(field({ dateHint: 'DD/MM/YYYY' }), '12/18/2026', {}, fits)).toBe('18/12/2026');
+  });
+
+  test('a day-first blank reads typed numbers day-first and keeps them on every relayout', () => {
+    const dmy = field({ dateHint: 'DD/MM/YYYY' });
+    // 5 April, typed the way the blank prints it: unchanged, and unchanged again when laid out a second time.
+    expect(conform(dmy, '05/04/2026', {}, fits)).toBe('05/04/2026');
+    expect(conform(dmy, conform(dmy, '05/04/2026', {}, fits), {}, fits)).toBe('05/04/2026');
+    expect(conform(dmy, '18/12/2026', {}, fits)).toBe('18/12/2026');
+    expect(parseDate('05/04/2026', 'DD/MM/YYYY')?.getMonth()).toBe(3);
+    expect(parseDate('05/04/2026')?.getMonth()).toBe(4);
+    expect(parseDate('18/12/2026')?.getDate()).toBe(18);
+    // A document already written day-first sets the style for blanks that print none.
+    expect(datePatternOf([{ id: 'a', type: 'text', page: 0, x: 0, y: 0, fontSize: 10, text: '18/12/2026' }])).toBe('DD/MM/YYYY');
+    expect(conform(field({ kind: 'date' }), '05/04/2026', { datePattern: 'DD/MM/YYYY' }, fits)).toBe('05/04/2026');
   });
 
   test('matches the date style already typed in the document', () => {
@@ -44,5 +60,61 @@ describe('format matching', () => {
     expect(conform(field({ kind: 'state' }), 'Texas', {}, fits)).toBe('Texas');
     expect(conform(field({ kind: 'state' }), 'Texas', {}, () => false)).toBe('TX');
     expect(conform(field({ kind: 'state', shortState: true }), 'new york', {}, fits)).toBe('NY');
+  });
+});
+
+describe('template grouping', () => {
+  const slot = (x: number, w: number, extra: Partial<Slot> = {}): Slot => ({ x, w, ...extra });
+  const boxes = (x: number, n: number, w = 10): Slot => ({ x, w: n * w, boxes: Array.from({ length: n }, (_, i) => ({ x: x + i * w, w })) });
+  const phone = field({ kind: 'phone', marks: '()-', slots: [slot(0, 20), slot(25, 20), slot(50, 40, { open: true })] });
+
+  test('phone numbers split into area code, exchange and line', () => {
+    expect(splitPhone('(512) 555-0100')).toEqual(['512', '555', '0100']);
+    expect(splitPhone('1-512-555-0100')).toEqual(['512', '555', '0100']);
+    expect(splitPhone('555-0100')).toBeNull();
+    expect(templateParts(phone, '512.555.0100')?.parts).toEqual(['512', '555', '0100']);
+    const twoSlot = field({ kind: 'phone', marks: '()', slots: [slot(0, 20), slot(25, 60, { open: true })] });
+    expect(templateParts(twoSlot, '5125550100')?.parts).toEqual(['512', '555-0100']);
+    expect(templateParts(phone, 'call me')).toBeNull();
+  });
+
+  test('dates follow the printed order', () => {
+    const date = field({ marks: '//', slots: [slot(0, 18), slot(22, 18), slot(44, 30, { open: true })] });
+    expect(templateParts(date, '12/8/2026')).toEqual({ parts: ['12', '08', '2026'], text: '12/08/2026' });
+    expect(templateParts(date, 'December 8, 2026')?.parts).toEqual(['12', '08', '2026']);
+    expect(templateParts({ ...date, dateHint: 'DD/MM/YYYY' }, '12/08/2026')?.parts).toEqual(['12', '08', '2026']);
+    expect(templateParts({ ...date, dateHint: 'DD/MM/YYYY' }, '12/18/2026')?.parts).toEqual(['18', '12', '2026']);
+    expect(templateParts(date, 'pending')).toBeNull();
+  });
+
+  test('SSN, EIN and ZIP take their usual shapes', () => {
+    const three = field({ marks: '--', slots: [slot(0, 18), slot(22, 14), slot(40, 30, { open: true })] });
+    expect(templateParts(three, '123456789')?.parts).toEqual(['123', '45', '6789']);
+    expect(templateParts(three, '123-45-6789')?.parts).toEqual(['123', '45', '6789']);
+    const ein = field({ marks: '-', slots: [slot(0, 12), slot(16, 50, { open: true })] });
+    expect(templateParts(ein, '123456789')?.parts).toEqual(['12', '3456789']);
+    const zip = field({ kind: 'zip', marks: '-', slots: [slot(0, 40), slot(44, 30, { open: true })] });
+    expect(templateParts(zip, '787011234')?.parts).toEqual(['78701', '1234']);
+    expect(templateParts(zip, '78701')?.parts).toEqual(['78701', '']);
+  });
+
+  test('comb boxes take one character each', () => {
+    const ssn = field({ source: 'comb', marks: '--', slots: [boxes(0, 3), boxes(40, 2), boxes(70, 4)] });
+    expect(templateParts(ssn, '123-45-6789')?.parts).toEqual(['123', '45', '6789']);
+    expect(templateParts(ssn, '123456789')?.parts).toEqual(['123', '45', '6789']);
+    expect(templateParts(ssn, '1234')).toBeNull();
+    const zip = field({ source: 'comb', kind: 'zip', marks: '-', slots: [boxes(0, 5), boxes(60, 4)] });
+    expect(templateParts(zip, '78701')?.parts).toEqual(['78701', '']);
+    const name = field({ source: 'comb', slots: [boxes(0, 12)] });
+    expect(templateParts(name, 'Avery Stone')?.parts).toEqual(['Avery Stone']);
+    expect(templateParts(name, 'A much longer name')).toBeNull();
+    const date = field({ source: 'comb', kind: 'date', slots: [boxes(0, 8)] });
+    expect(templateParts(date, '12/08/2026')?.parts).toEqual(['12082026']);
+  });
+
+  test('amounts fill dollars and cents', () => {
+    const rent = field({ marks: '.', slots: [slot(0, 40), slot(44, 20, { open: true })] });
+    expect(templateParts(rent, '2,200')).toEqual({ parts: ['2,200', '00'], text: '2,200.00' });
+    expect(templateParts(rent, '2,200.50')?.parts).toEqual(['2,200', '50']);
   });
 });

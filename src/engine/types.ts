@@ -43,6 +43,8 @@ export interface Rules {
   v: { y1: number; y2: number; x: number }[];
   /** Small squares, typically checkboxes. */
   boxes: Rect[];
+  /** Other small rectangles (up to 30pt a side), typically comb boxes that take one character each. */
+  cells?: Rect[];
 }
 
 /** Advance width of one character in a given font, in any unit that is consistent per font. */
@@ -85,6 +87,16 @@ export interface SignatureBlock {
   facts: BlockFacts;
 }
 
+/** A space in a template printed in a blank that takes one part of the answer. */
+export interface Slot {
+  x: number;
+  w: number;
+  /** Nothing printed closes it on the right, so its part starts at `x` instead of being centred. */
+  open?: boolean;
+  /** Boxes that take one character each (comb boxes), left to right. */
+  boxes?: { x: number; w: number }[];
+}
+
 /** A blank on a flat page that can take text or a signature. */
 export interface Field {
   id: string;
@@ -96,12 +108,17 @@ export interface Field {
   /** Short human label such as "Name" or "Company"; empty when nothing nearby names the blank. */
   label: string;
   confidence: Confidence;
-  source: 'underscore' | 'label' | 'cell' | 'line' | 'box';
+  source: 'underscore' | 'label' | 'cell' | 'line' | 'box' | 'comb';
   blockId?: string;
   /** Shared by blanks that sit at the same spot on several pages, such as a running header. */
   repeatKey?: string;
-  /** Space inside printed "(   )" in a phone box, where the area code belongs. */
-  areaCode?: { x: number; w: number };
+  /**
+   * Spaces in a template printed in the blank, left to right: inside "(   )", between the
+   * slashes of "/   /", or groups of comb boxes. Each takes one part of the answer.
+   */
+  slots?: Slot[];
+  /** The template's printed separators in order, such as "()-" or "//". */
+  marks?: string;
   /** A mark printed before the answer, such as "$", that the answer should not repeat. */
   prefix?: string;
   /** Date pattern printed with the blank, such as "MM/DD/YYYY". */
@@ -127,6 +144,8 @@ export interface FormWidget {
   options?: { value: string; label: string }[];
   multiline?: boolean;
   maxLength?: number;
+  /** One character per cell across the field (the PDF's comb flag, with maxLength cells). */
+  comb?: boolean;
   readOnly?: boolean;
   fontSize?: number;
 }
@@ -141,6 +160,11 @@ export interface TextItem {
   fontSize: number;
   text: string;
   fieldId?: string;
+  /**
+   * Pieces drawn at their own offsets from `x`, such as a phone number laid into a printed
+   * "(   )   -" or one character per comb box. `text` still holds the whole answer.
+   */
+  spans?: { dx: number; text: string; fontSize?: number }[];
 }
 
 export interface ImageItem {
