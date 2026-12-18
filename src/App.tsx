@@ -11,6 +11,7 @@ import { createDoc, deleteDoc, listDocs, loadDoc, requestPersistence, setThumb, 
 import { loadSaved, storeSaved, type Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
 import { Landing } from './ui/Landing';
+import { useNativeApp } from './native/useNative';
 import { downloadPdf, finishedPdf, outputName, printPdf } from './ui/output';
 import { Workspace } from './ui/Workspace';
 
@@ -145,6 +146,8 @@ export function App() {
     setDoc(null);
     refresh();
   }, [doc, refresh]);
+
+  useNativeApp({ docs, saved, busy, error, open: !!doc, openFile, openSaved, output, remove: (id) => deleteDoc(id).then(refresh), updateSaved });
 
   if (doc) return <Workspace key={doc.open.id} doc={doc.open} initial={doc.content} saved={saved} updateSaved={updateSaved} onClose={close} />;
   return (

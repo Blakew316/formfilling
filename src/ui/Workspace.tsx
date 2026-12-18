@@ -21,6 +21,7 @@ import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
 import { overflows } from './textMetrics';
 import { downloadPdf, finishedPdf, outputName, printPdf } from './output';
+import { useNativeWorkspace } from '../native/useNative';
 
 interface Props {
   doc: OpenDocument;
@@ -271,6 +272,8 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     },
     [doc.bytes, doc.name, doc.pages],
   );
+
+  useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next: nextBlank, setFactor, requestInk });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

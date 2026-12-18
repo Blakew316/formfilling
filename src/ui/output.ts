@@ -5,6 +5,7 @@
 import type { PageInfo } from '../engine/types';
 import type { Content } from '../state/editor';
 import { baselineRatio, rasterizeText } from './textMetrics';
+import { isNative, nativePrint, nativeShare } from '../native/bridge';
 
 export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content): Promise<Uint8Array> {
   const { exportPdf } = await import('../engine/exportPdf');
@@ -25,6 +26,7 @@ export function outputName(name: string, content: Content): string {
 }
 
 export function downloadPdf(bytes: Uint8Array, name: string): void {
+  if (isNative()) return nativeShare(bytes, name);
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a);
@@ -35,6 +37,7 @@ export function downloadPdf(bytes: Uint8Array, name: string): void {
 
 /** Opens the browser's print dialog for the PDF. Falls back to a new tab where a frame cannot print (some mobile browsers). */
 export function printPdf(bytes: Uint8Array): void {
+  if (isNative()) return nativePrint(bytes);
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
   const frame = Object.assign(document.createElement('iframe'), { src: url, title: 'Print' });
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
