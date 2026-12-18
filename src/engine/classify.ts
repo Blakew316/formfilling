@@ -82,6 +82,8 @@ export function classifyLabel(raw: string): FieldKind {
     .replace(/^[\s(*]+/, '')
     .trim();
   if (!label || label.length > 40) return 'unknown';
+  // Before initials: "Middle Initial" wants one letter, not the signer's initials. Scans often read the I of "M.I." as l, 1 or |.
+  if (/^(m\.?\s?[il1|]\.?|middle initial)$/.test(label)) return 'middleInitial';
   if (/\binitial/.test(label)) return 'initials';
   if (/\b(signature|sign here|signed|signatory)\b/.test(label) || /^(x|by)$/.test(label)) return 'signature';
   if (/e-?mail/.test(label)) return 'email';
@@ -97,7 +99,6 @@ export function classifyLabel(raw: string): FieldKind {
   if (/^(date|dated|date signed|signature date|today'?s date)$/.test(label)) return 'date';
   if (/\b(first name|given name)\b/.test(label)) return 'firstName';
   if (/\b(last name|surname|family name)\b/.test(label)) return 'lastName';
-  if (/^(m\.?\s?i\.?|middle initial)$/.test(label)) return 'middleInitial';
   if (/\b(print(ed)? name|name printed|full name|your name|signer|attn|attention)\b/.test(label)) return 'fullName';
   if (new RegExp(`\\b(${COMPANY_WORDS})\\b`).test(label)) return 'company';
   if (/\bname$/.test(label)) return 'fullName';

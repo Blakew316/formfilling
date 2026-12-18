@@ -142,6 +142,8 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
         if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) ctm = multiply(ctm, Array.from(args[0] as ArrayLike<number>) as Matrix);
       } else if (fn === pdfjs.OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
       else if (fn === pdfjs.OPS.constructPath) {
+        // A path ended without painting (a clip region) draws nothing: it is never a line on the page.
+        if (args[0] === pdfjs.OPS.endPath) continue;
         const raw = Array.isArray(args[1]) ? args[1][0] : args[1];
         if (!raw || typeof raw.length !== 'number') continue;
         const data = Array.from(raw as ArrayLike<number>);
