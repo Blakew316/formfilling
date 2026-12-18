@@ -1,0 +1,151 @@
+/**
+ * Page edits (turn, delete, move, insert) as plain data, and what they do to the things placed on the pages.
+ *
+ * An edit becomes a plan: the new document's pages in order, each taken from the current document
+ * (possibly turned), from another PDF, or blank. pageEdit.ts writes the plan into the file;
+ * `remapItems` moves placed items along with their pages so nothing lands on the wrong sheet.
+ * No pdf.js or pdf-lib here, so the tests drive it directly.
+ */
+import type { Item, PageInfo } from './types';
+
+/** Clockwise quarter turns, in degrees. */
+export type Turn = 0 | 90 | 180 | 270;
+
+/** One page of the edited document. */
+export type PageSource =
+  | { from: 'doc'; index: number; turn: Turn }
+  | { from: 'blank'; width: number; height: number }
+  /** A page of the PDF being inserted, by its index in that file. */
+  | { from: 'insert'; index: number };
+
+export type PageOp =
+  | { type: 'rotate'; page: number; by: 90 | -90 | 180 }
+  | { type: 'delete'; pages: number[] }
+  /** `to` is the page's position in the resulting order. */
+  | { type: 'move'; from: number; to: number }
+  | { type: 'blank'; at: number; width: number; height: number }
+  /** Inserts `count` pages of another PDF so its first page lands at position `at`. */
+  | { type: 'insert'; at: number; count: number };
+
+export function normalTurn(degrees: number): Turn {
+  return ((((Math.round(degrees / 90) * 90) % 360) + 360) % 360) as Turn;
+}
+
+/** The plan for a document of `count` pages after one edit. Out-of-range pages are ignored. */
+export function planFor(op: PageOp, count: number): PageSource[] {
+  const plan: PageSource[] = Array.from({ length: count }, (_, index) => ({ from: 'doc', index, turn: 0 }));
+  const clamp = (at: number) => Math.min(Math.max(0, Math.round(at)), count);
+  switch (op.type) {
+    case 'rotate':
+      return plan.map((p) => (p.from === 'doc' && p.index === op.page ? { ...p, turn: normalTurn(op.by) } : p));
+    case 'delete': {
+      const gone = new Set(op.pages);
+      return plan.filter((p) => p.from !== 'doc' || !gone.has(p.index));
+    }
+    case 'move': {
+      if (op.from < 0 || op.from >= count) return plan;
+      const [page] = plan.splice(op.from, 1);
+      plan.splice(Math.min(Math.max(0, op.to), plan.length), 0, page);
+      return plan;
+    }
+    case 'blank':
+      plan.splice(clamp(op.at), 0, { from: 'blank', width: op.width, height: op.height });
+      return plan;
+    case 'insert':
+      plan.splice(clamp(op.at), 0, ...Array.from({ length: op.count }, (_, index): PageSource => ({ from: 'insert', index })));
+      return plan;
+  }
+}
+
+/** True when the plan leaves the document exactly as it is. */
+export function isIdentity(plan: PageSource[], count: number): boolean {
+  return plan.length === count && plan.every((p, i) => p.from === 'doc' && p.index === i && p.turn === 0);
+}
+
+/**
+ * Converts a drop position in a page list into a move. `slot` is the gap the page was dropped in:
+ * 0 is before the first page, `count` after the last. Returns null when the page would not move.
+ */
+export function moveForDrop(from: number, slot: number): PageOp | null {
+  const to = slot > from ? slot - 1 : slot;
+  return to === from ? null : { type: 'move', from, to };
+}
+
+/** Where a point on a page ends up after the page is turned clockwise; `w` and `h` are the page's size before turning. */
+export function turnPoint(x: number, y: number, w: number, h: number, turn: Turn): [number, number] {
+  switch (turn) {
+    case 0:
+      return [x, y];
+    case 90:
+      return [h - y, x];
+    case 180:
+      return [w - x, h - y];
+    case 270:
+      return [y, w - x];
+  }
+}
+
+export interface Box {
+  w: number;
+  h: number;
+}
+
+/** Size of an item on the page; text needs a measurement the caller provides. */
+export function itemBox(item: Item, textWidth: (text: string, fontSize: number) => number): Box {
+  if (item.type === 'image') return { w: item.w, h: item.h };
+  if (item.type === 'check') return { w: item.size, h: item.size };
+  return { w: textWidth(item.text, item.fontSize), h: item.fontSize * 1.2 };
+}
+
+/**
+ * Moves placed items to their pages' new positions. Items on deleted pages are dropped.
+ * On a turned page an item keeps its centre on the same spot of the sheet and stays upright,
+ * and loses its link to a detected blank (the blanks are found again on the turned page).
+ * Links to blanks on pages that only moved are renumbered, since blank ids carry the page number.
+ */
+export function remapItems(items: Item[], plan: PageSource[], pages: Pick<PageInfo, 'width' | 'height'>[], boxOf: (item: Item) => Box): Item[] {
+  const target = new Map<number, { index: number; turn: Turn }>();
+  plan.forEach((p, index) => {
+    if (p.from === 'doc') target.set(p.index, { index, turn: p.turn });
+  });
+  const out: Item[] = [];
+  for (const item of items) {
+    const to = target.get(item.page);
+    if (!to) continue;
+    if (to.turn === 0) {
+      const fieldId = item.fieldId?.startsWith(`p${item.page}-`) ? `p${to.index}-${item.fieldId.slice(`p${item.page}-`.length)}` : item.fieldId;
+      out.push(fieldId === undefined ? { ...item, page: to.index } : { ...item, page: to.index, fieldId });
+      continue;
+    }
+    const size = pages[item.page];
+    const box = boxOf(item);
+    const [cx, cy] = turnPoint(item.x + box.w / 2, item.y + box.h / 2, size.width, size.height, to.turn);
+    const sideways = to.turn === 90 || to.turn === 270;
+    const pageW = sideways ? size.height : size.width;
+    const pageH = sideways ? size.width : size.height;
+    const { fieldId: _dropped, ...rest } = item;
+    out.push({
+      ...rest,
+      page: to.index,
+      x: Math.min(Math.max(0, cx - box.w / 2), Math.max(0, pageW - box.w)),
+      y: Math.min(Math.max(0, cy - box.h / 2), Math.max(0, pageH - box.h)),
+    });
+  }
+  return out;
+}
+
+/** The page that should be in view after an edit, as an index into the new document. */
+export function focusAfter(op: PageOp, count: number): number {
+  const last = Math.max(0, count - 1);
+  switch (op.type) {
+    case 'rotate':
+      return Math.min(op.page, last);
+    case 'delete':
+      return Math.min(Math.min(...op.pages), last);
+    case 'move':
+      return Math.min(op.to, last);
+    case 'blank':
+    case 'insert':
+      return Math.min(op.at, last);
+  }
+}

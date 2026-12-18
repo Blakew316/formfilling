@@ -277,6 +277,56 @@ button:disabled { cursor: default; }
 .widget:focus { background: rgba(22, 180, 232, 0.05); box-shadow: 0 0 0 2px #16b4e8; }
 .widget-checkbox, .widget-radio { accent-color: #16b4e8; padding: 0; }
 textarea.widget { resize: none; padding: 2px 3px; }
+select.widget[multiple] { padding: 0; overflow-y: auto; }
+/* Picks in a list read like the PDF's own highlight rather than the browser's grey. */
+select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 180, 232, 0.4), rgba(22, 180, 232, 0.4)); color: #0d0d12; }
+
+/* Page rail: navigator, thumbnails and page tools to the left of the document. */
+.pagebar { flex: none; width: 58px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--hair); background: var(--panel); }
+.pagebar.is-open { width: 192px; }
+.pagebar-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0; }
+.pagebar.is-open .pagebar-head { flex-direction: row; gap: 4px; padding: 12px 12px 12px 8px; border-bottom: 1px solid var(--hair); }
+.pagebar-toggle[aria-expanded='true'] { color: var(--reactor-ink); }
+.pagebar.is-busy .pagebar-toggle { animation: busy 1.1s var(--ease) infinite; }
+@keyframes busy { 50% { color: var(--reactor); filter: drop-shadow(0 0 6px var(--glow)); } }
+.pagebar-title { font-family: var(--hud); font-size: 13px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--steel); }
+.pagenav { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pagebar.is-open .pagenav { flex-direction: row; gap: 5px; margin-left: auto; }
+.pagenav-input {
+  width: 40px; height: 30px; padding: 0; text-align: center; border-radius: var(--r-xs); border: 1px solid var(--hair); background: var(--well); outline: none;
+  font-family: var(--hud); font-size: 16px; font-weight: 700; color: var(--reactor-ink); font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.pagenav-input:hover { border-color: var(--hair-strong); }
+.pagenav-input:focus { background: var(--panel); border-color: var(--reactor); box-shadow: 0 0 0 3px var(--reactor-soft); }
+.pagenav-count { font-family: var(--hud); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--steel); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.thumbs { position: relative; flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 16px 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pagebar.is-busy .thumbs { opacity: 0.55; pointer-events: none; transition: opacity 0.2s; }
+.thumb { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 132px; flex: none; }
+.thumb.is-dragging { opacity: 0.35; }
+.thumb-sheet {
+  position: relative; display: block; width: 100%; overflow: hidden; border-radius: 2px; background: #fff; box-shadow: var(--sheet);
+  cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: box-shadow 0.15s;
+}
+.thumb-sheet img, .thumb-blank { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.thumb-sheet:hover { box-shadow: 0 0 0 1px var(--reactor-ring), 0 6px 18px rgba(6, 34, 47, 0.18); }
+.thumb.is-current .thumb-sheet { box-shadow: 0 0 0 2px var(--reactor), 0 0 18px var(--glow); }
+.thumb-sheet:focus-visible { outline: 2px solid var(--reactor); outline-offset: 3px; }
+.thumb-marks { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 1px; padding: 2px 3px; border-radius: 3px; background: rgba(4, 18, 26, 0.8); color: #8ae4ff; }
+.thumb-bar { display: flex; align-items: center; width: 100%; }
+.thumb-num { flex: 1; padding-left: 2px; font-family: var(--hud); font-size: 14px; font-weight: 700; letter-spacing: 0.06em; color: var(--steel); font-variant-numeric: tabular-nums; }
+.thumb.is-current .thumb-num { color: var(--reactor-ink); text-shadow: 0 0 8px var(--glow); }
+.thumb-act { display: grid; place-items: center; width: 26px; height: 24px; border-radius: var(--r-xs); color: var(--steel); opacity: 0.55; transition: opacity 0.15s, background 0.15s, color 0.15s; }
+.thumb:hover .thumb-act, .thumb.is-current .thumb-act, .thumb-act:focus-visible { opacity: 1; }
+.thumb-act:hover:not(:disabled) { background: var(--well); color: var(--ink); }
+.thumb-act.is-danger:hover:not(:disabled) { color: var(--danger); }
+.thumb-act:disabled { opacity: 0.3; }
+@media (hover: none) { .thumb-act { opacity: 1; } }
+.thumb-drop { position: absolute; left: 12px; right: 12px; height: 3px; margin-top: -1px; border-radius: 2px; background: var(--reactor); box-shadow: 0 0 10px var(--glow); pointer-events: none; }
+.pagebar-foot { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 14px; border-top: 1px solid var(--hair); }
+.pagebar-where { font-family: var(--hud); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--steel); }
+.pagebar-foot .button { justify-content: flex-start; height: 34px; padding: 0 10px; gap: 8px; font-size: 14px; }
+.initial-all { margin-top: 10px; }
 
 /* Side panel */
 .sidebar { width: 336px; flex: none; overflow-y: auto; display: flex; flex-direction: column; border-left: 1px solid var(--hair); background: var(--panel); }
@@ -429,7 +479,13 @@ textarea.widget { resize: none; padding: 2px 3px; }
   .tile-actions .icon-button { width: 36px; height: 40px; }
   .tile-actions .icon-button[aria-label='Print'] { display: none; }
 
-  .pages { padding: 12px 8px 96px; }
+  .pages { padding: 60px 8px 96px; }
+  /* Phones: the page rail floats as a small navigator and opens as a drawer over the document. */
+  .pagebar { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 10px; z-index: 26; width: auto; border: 1px solid var(--hair-strong); border-radius: var(--r-m); box-shadow: var(--lift-2); }
+  .pagebar-head { flex-direction: row; gap: 2px; padding: 4px; }
+  .pagenav { flex-direction: row; gap: 5px; }
+  .pagebar.is-open { top: 0; left: 0; bottom: 0; z-index: 35; width: min(232px, 78vw); border-width: 0 1px 0 0; border-radius: 0 var(--r-l) var(--r-l) 0; box-shadow: var(--lift-3); }
+  .pagebar.is-open .pagebar-head { padding-top: calc(12px + env(safe-area-inset-top)); }
   .fab { display: flex; gap: 8px; position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 25; }
   .fab .button { height: 46px; width: 46px; padding: 0; box-shadow: var(--lift-2); }
   .sidebar {

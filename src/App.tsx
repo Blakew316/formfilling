@@ -17,6 +17,8 @@ import { Landing, type FillAgainMode } from './ui/Landing';
 import { deliver, downloadBlob } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
 import { ProfilesCtx, type ProfilesApi } from './ui/ProfileSwitch';
+import type { OpenedPdf } from './pdf/pdfjs';
+import { openDocument } from './ui/openDocument';
 import { Workspace } from './ui/Workspace';
 
 const MAX_BYTES = 80 * 1024 * 1024;
@@ -106,13 +108,10 @@ export function App() {
   }, []);
 
   const openBytes = useCallback(
-    async (id: string, name: string, bytes: Uint8Array, content?: Content) => {
-      const pdf = await open(bytes, name, id);
-      const { fields, blocks } = detectFields(pdf.texts);
-      setDoc({
-        open: { id, name, bytes, proxy: pdf.proxy, pages: pdf.pages, fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature, password: pdf.password },
-        content: content && relayout(content, fields),
-      });
+    async (id: string, name: string, bytes: Uint8Array, content?: Content, opened?: OpenedPdf) => {
+      // A new file arrives already parsed; a saved one is opened here, asking for its password if it has one.
+      const doc = await openDocument(id, name, bytes, opened ?? (await open(bytes, name, id)));
+      setDoc({ open: doc, content: content && relayout(content, doc.fields) });
     },
     [open],
   );
@@ -123,13 +122,18 @@ export function App() {
         if (file.size > MAX_BYTES) throw new Error('File is over 80 MB.');
         const bytes = new Uint8Array(await file.arrayBuffer());
         const { renderThumb } = await import('./pdf/pdfjs');
+        // Parsed once: the same result makes the preview, the saved entry and the editor.
         const pdf = await open(bytes, file.name);
-        const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
-        pdf.proxy.loadingTask.destroy();
-        requestPersistence();
-        const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password });
-        if (pdf.password) passwords.current.set(id, pdf.password);
-        await openBytes(id, file.name, bytes);
+        try {
+          const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
+          requestPersistence();
+          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password });
+          if (pdf.password) passwords.current.set(id, pdf.password);
+          await openBytes(id, file.name, bytes, undefined, pdf);
+        } catch (cause) {
+          pdf.proxy.loadingTask.destroy();
+          throw cause;
+        }
       }),
     [guarded, open, openBytes],
   );

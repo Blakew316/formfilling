@@ -97,14 +97,19 @@ async function isEncrypted(proxy: PDFDocumentProxy): Promise<boolean> {
 
 export { pdfjs };
 
-/** Renders the first page as a small JPEG for previews. */
-export async function renderThumb(proxy: PDFDocumentProxy, width = 360): Promise<string> {
-  const page = await proxy.getPage(1);
+/** Renders a page (the first unless told otherwise) as a small JPEG for previews. */
+export async function renderThumb(proxy: PDFDocumentProxy, width = 360, pageNumber = 1): Promise<string> {
+  const page = await proxy.getPage(pageNumber);
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: width / base.width });
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(viewport.width);
   canvas.height = Math.round(viewport.height);
-  await page.render({ canvas, viewport }).promise;
-  return canvas.toDataURL('image/jpeg', 0.82);
+  try {
+    await page.render({ canvas, viewport }).promise;
+    return canvas.toDataURL('image/jpeg', 0.82);
+  } finally {
+    // iOS counts canvas memory until collection; a zero-size canvas gives it back now.
+    canvas.width = canvas.height = 0;
+  }
 }

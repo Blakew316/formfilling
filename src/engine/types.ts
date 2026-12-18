@@ -142,6 +142,8 @@ export interface FormWidget {
   /** For checkboxes and radio buttons: the value this particular widget stands for. */
   exportValue?: string;
   options?: { value: string; label: string }[];
+  /** A list that takes several picks; the value holds one export value per line (see choice.ts). */
+  multiple?: boolean;
   multiline?: boolean;
   maxLength?: number;
   /** One character per cell across the field (the PDF's comb flag, with maxLength cells). */

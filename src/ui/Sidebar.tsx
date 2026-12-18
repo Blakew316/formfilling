@@ -34,13 +34,15 @@ const TOOLS: { tool: Tool; label: string; icon: IconName }[] = [
 interface Props {
   top: ReactNode;
   onAutofill: () => void;
+  /** Places saved initials on every page that has none yet. */
+  onInitialAll?: () => void;
   onNext: () => void;
   onForget: () => void;
   open: boolean;
   onClose: () => void;
 }
 
-export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Props) {
+export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open, onClose }: Props) {
   const { doc, state, dispatch, saved, updateSaved, requestInk } = useWorkspace();
   const profile = saved.profile;
   const setProfile = (patch: Partial<Profile>) => updateSaved({ profile: { ...profile, ...patch } });
@@ -108,6 +110,18 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
             </button>
           ))}
         </div>
+        {onInitialAll && (
+          <button
+            className="button button-quiet button-wide initial-all"
+            onClick={() => {
+              onInitialAll();
+              onClose();
+            }}
+          >
+            <Icon name="initials" size={18} />
+            Initial every page
+          </button>
+        )}
       </section>
 
       <section className="panel">
