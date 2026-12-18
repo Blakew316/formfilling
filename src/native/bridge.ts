@@ -45,6 +45,7 @@ export const NATIVE_METHODS = [
   'clearDetails',
   'setTheme',
   'insets',
+  'password',
 ] as const;
 
 export type NativeMethod = (typeof NATIVE_METHODS)[number];

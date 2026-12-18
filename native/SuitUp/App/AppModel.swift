@@ -40,12 +40,21 @@ struct Toast: Identifiable, Equatable {
     let text: String
 }
 
-/// Placing tools shown in the floating tool capsule. Raw values match Tool in src/state/editor.ts.
+/// Page tools. Raw values match Tool in src/state/editor.ts.
 enum Tool: String, CaseIterable, Identifiable, Sendable {
     case signature
     case text
     case date
     case check
+    case initials
+    case strike
+    case highlight
+    case whiteout
+    case pen
+
+    /// Shown as cells in the tool capsule; the rest are under More.
+    static let main: [Tool] = [.signature, .text, .date, .check]
+    static let more: [Tool] = [.initials, .strike, .highlight, .whiteout, .pen]
 
     var id: String { rawValue }
 
@@ -55,6 +64,11 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .text: "Text"
         case .date: "Date"
         case .check: "Check"
+        case .initials: "Initials"
+        case .strike: "Strike"
+        case .highlight: "Highlight"
+        case .whiteout: "White-out"
+        case .pen: "Pen"
         }
     }
 
@@ -64,6 +78,20 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .text: "textformat"
         case .date: "calendar"
         case .check: "checkmark.square"
+        case .initials: "character.cursor.ibeam"
+        case .strike: "strikethrough"
+        case .highlight: "highlighter"
+        case .whiteout: "rectangle.fill"
+        case .pen: "pencil.tip"
+        }
+    }
+
+    /// Ink this tool needs before it can be used.
+    var ink: InkRole? {
+        switch self {
+        case .signature: .signature
+        case .initials: .initials
+        default: nil
         }
     }
 
@@ -78,6 +106,11 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .text: return "\(verb) page to add text"
         case .date: return "\(verb) page to add date"
         case .check: return "\(verb) page to add check"
+        case .initials: return "\(verb) page to initial"
+        case .strike: return "Drag across text to strike"
+        case .highlight: return "Drag to highlight"
+        case .whiteout: return "Drag to cover"
+        case .pen: return "Draw on the page"
         }
     }
 }
@@ -89,7 +122,7 @@ final class AppModel {
     private let server: LocalServer
 
     private(set) var ready = false
-    private(set) var app = AppStatus(open: false, busy: false, error: nil)
+    private(set) var app = AppStatus(open: false, busy: false, error: nil, ask: nil)
     private(set) var doc: DocStatus?
     private(set) var docs: [DocSummary] = []
     private(set) var profile = Profile()
@@ -225,15 +258,24 @@ final class AppModel {
         }
     }
 
-    /// Selects a placing tool; selecting the current one turns it off. Asks for a signature first if there is none.
+    /// Selects a page tool; selecting the current one turns it off. Asks for the signature or initials first if missing.
     func select(_ tool: Tool?) {
         selectTick += 1
         let next = tool?.rawValue == doc?.tool ? nil : tool
-        if next == .signature, signature == nil {
-            inkRequest = InkRequest(role: .signature, then: .tool(.signature))
+        if let next, let role = next.ink, ink(for: role) == nil {
+            inkRequest = InkRequest(role: role, then: .tool(next))
             return
         }
         web.call("tool", [next?.rawValue ?? ""])
+    }
+
+    func ink(for role: InkRole) -> Ink? {
+        role == .signature ? signature : initials
+    }
+
+    /// Answers the page's password prompt for a protected PDF; nil cancels the open.
+    func answerPassword(_ password: String?) {
+        web.call("password", [password ?? ""])
     }
 
     func export(_ intent: ExportIntent) {

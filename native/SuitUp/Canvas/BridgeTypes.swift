@@ -54,6 +54,14 @@ struct AppStatus: Decodable, Equatable, Sendable {
     var open: Bool
     var busy: Bool
     var error: String?
+    /// A protected PDF is waiting for its password.
+    var ask: PasswordAsk?
+}
+
+struct PasswordAsk: Decodable, Equatable, Sendable {
+    var name: String
+    /// The last password was wrong.
+    var retry: Bool
 }
 
 struct DocStatus: Decodable, Equatable, Sendable {

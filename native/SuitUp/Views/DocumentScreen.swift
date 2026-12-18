@@ -156,7 +156,8 @@ private struct HintCapsule: View {
     }
 }
 
-/// Auto-fill, Sign, Text, Date, Check in one glass capsule. The armed tool gets a brighter pill that slides between cells.
+/// Auto-fill, Sign, Text, Date, Check and More (initials, markup) in one glass capsule.
+/// The armed tool gets a brighter pill that slides between cells.
 private struct ToolCapsule: View {
     let selected: Tool?
     let sheetSource: Namespace.ID
@@ -171,21 +172,45 @@ private struct ToolCapsule: View {
                 #if os(iOS)
                 .matchedTransitionSource(id: "autofill", in: sheetSource)
                 #endif
-            ForEach(Tool.allCases) { tool in
+            ForEach(Tool.main) { tool in
                 ToolCell(title: tool.title, symbol: tool.symbol, selected: selected == tool) { onSelect(tool) }
-                    .background {
-                        if selected == tool {
-                            Capsule()
-                                .fill(Palette.accent.opacity(0.22))
-                                .overlay { Capsule().strokeBorder(Palette.accent.opacity(0.6), lineWidth: 1) }
-                                .matchedGeometryEffect(id: "pill", in: pill)
-                        }
-                    }
+                    .background { pillBackground(selected == tool) }
             }
+            moreMenu
+                .background { pillBackground(extra != nil) }
         }
         .padding(5)
         .hudGlass(Capsule())
         .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: selected)
+    }
+
+    /// The armed tool when it is one of the More tools; the More cell then shows it.
+    private var extra: Tool? {
+        selected.flatMap { Tool.more.contains($0) ? $0 : nil }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            ForEach(Tool.more) { tool in
+                Button(tool.title, systemImage: tool.symbol) { onSelect(tool) }
+            }
+        } label: {
+            ToolCellLabel(title: extra?.title ?? "More", symbol: extra?.symbol ?? "ellipsis.circle", selected: extra != nil)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(extra.map { "More tools, \($0.title) selected" } ?? "More tools")
+    }
+
+    @ViewBuilder
+    private func pillBackground(_ on: Bool) -> some View {
+        if on {
+            Capsule()
+                .fill(Palette.accent.opacity(0.22))
+                .overlay { Capsule().strokeBorder(Palette.accent.opacity(0.6), lineWidth: 1) }
+                .matchedGeometryEffect(id: "pill", in: pill)
+        }
     }
 }
 
@@ -197,22 +222,33 @@ private struct ToolCell: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .semibold))
-                    .symbolEffect(.bounce, value: selected)
-                Text(title)
-                    .hudLabel(10, relativeTo: .caption2)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .foregroundStyle(selected ? Palette.accent : Palette.text)
-            .frame(minWidth: 56, minHeight: 50)
-            .padding(.horizontal, 2)
-            .contentShape(Capsule())
+            ToolCellLabel(title: title, symbol: symbol, selected: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct ToolCellLabel: View {
+    let title: String
+    let symbol: String
+    let selected: Bool
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .symbolEffect(.bounce, value: selected)
+            Text(title)
+                .hudLabel(10, relativeTo: .caption2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .foregroundStyle(selected ? Palette.accent : Palette.text)
+        // Six cells fit a 375-point-wide phone: labels shrink a little rather than push the capsule off screen.
+        .frame(minWidth: 50, minHeight: 50)
+        .padding(.horizontal, 1)
+        .contentShape(Capsule())
     }
 }

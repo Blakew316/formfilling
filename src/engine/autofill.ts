@@ -6,7 +6,8 @@
  * stays a one-click suggestion in the UI. A signature on the counterparty's line
  * is a worse outcome than an empty blank.
  */
-import { valueFor, type Profile } from './profile';
+import { formatDate, valueFor, type Profile } from './profile';
+import { fitCells } from './template';
 import type { Field, FormWidget, SignatureBlock } from './types';
 
 export type Owner = 'me' | 'other' | 'unknown';
@@ -64,7 +65,10 @@ export function planAutofill(input: AutofillInput): FillAction[] {
   return actions;
 }
 
-/** Values for the PDF's own text form fields, keyed by field name. Fields that already have a value are kept. */
+/**
+ * Values for the PDF's own text form fields, keyed by field name. Fields that already have a value
+ * are kept. Comb fields (one character per cell) get a value that fits their cells: dates as digits.
+ */
 export function planFormFill(
   widgets: FormWidget[],
   current: Record<string, string>,
@@ -75,8 +79,8 @@ export function planFormFill(
   for (const w of widgets) {
     if (w.type !== 'text' || w.readOnly || w.kind === 'unknown') continue;
     if ((current[w.name] ?? w.value).trim()) continue;
-    const text = valueFor(w.kind, profile, today);
-    if (text) out[w.name] = text;
+    const text = w.comb && w.kind === 'date' ? formatDate(today, 'us') : valueFor(w.kind, profile, today);
+    if (text) out[w.name] = w.comb && w.maxLength ? fitCells(text, w.maxLength) : text;
   }
   return out;
 }

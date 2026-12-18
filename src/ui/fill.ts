@@ -7,14 +7,16 @@ import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { newId, type Tool } from '../state/editor';
 import type { SavedInk } from '../state/storage';
 import { conform, type FormatContext } from './format';
+import { templateParts } from './template';
 import { baselineRatio, fitFontSize, textWidth } from './textMetrics';
 
 const SIGNATURE_HEIGHT = 34;
 const INITIALS_HEIGHT = 22;
 
-/** Where answer text starts: under the caption, or just past a printed "(   )" in a phone box. */
+/** Where answer text starts as one run: under the caption, or just past a template printed in the cell such as "(   )". */
 function textStart(field: Field): number {
-  return field.areaCode ? field.areaCode.x + field.areaCode.w + 6.5 : field.rect.x + 2;
+  const last = field.slots?.[field.slots.length - 1];
+  return last?.open ? last.x : field.rect.x + 2;
 }
 
 export function textForField(field: Field, text: string): TextItem {
@@ -34,31 +36,96 @@ export function textForField(field: Field, text: string): TextItem {
   };
 }
 
-/** A US phone number split into area code and the rest, however it was typed. */
-export function splitPhone(text: string): [string, string] | null {
-  const digits = text.replace(/\D/g, '');
-  const local = digits.length === 11 && digits[0] === '1' ? digits.slice(1) : digits;
-  if (local.length !== 10 || /[a-z]/i.test(text)) return null;
-  return [local.slice(0, 3), `${local.slice(3, 6)}-${local.slice(6)}`];
+/** Smallest size for a character in a comb box; the box, not legibility of prose, sets the limit. */
+const MIN_BOX_SIZE = 6;
+
+/**
+ * The answer laid into the template printed in its blank, as one item whose spans are the parts:
+ * each part centred in its space, one character centred in each comb box, and the part after the
+ * last printed mark starting just past it. Null when there is no template or the answer does not
+ * have its shape.
+ */
+function templated(field: Field, text: string, ctx: FormatContext): TextItem | null {
+  const t = templateParts(field, text, ctx);
+  if (!t) return null;
+  const slots = field.slots!;
+  const preferred = Math.min(12, Math.max(8, field.fontSize));
+  // The part after the template is sized like a plain answer; parts in closed spaces shrink only if they must.
+  const tail = slots.findIndex((s) => s.open);
+  const ref = tail >= 0 && t.parts[tail] ? fitFontSize(t.parts[tail], field.rect.x + field.rect.w - 2 - slots[tail].x, preferred) : preferred;
+  // Every comb character takes one size: the largest at which each fits its box.
+  let boxSize = preferred;
+  slots.forEach((slot, i) =>
+    [...(slot.boxes ? t.parts[i] : '')].forEach((ch, j) => {
+      const w = textWidth(ch, 1);
+      if (w > 0) boxSize = Math.min(boxSize, (slot.boxes![j].w - 1) / w);
+    }),
+  );
+  boxSize = Math.max(MIN_BOX_SIZE, Math.floor(boxSize * 10) / 10);
+
+  const pieces: { x: number; text: string; size: number }[] = [];
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    const part = t.parts[i];
+    if (!part) continue;
+    if (slot.boxes) {
+      [...part].forEach((ch, j) => {
+        const box = slot.boxes![j];
+        if (ch !== ' ') pieces.push({ x: box.x + (box.w - textWidth(ch, boxSize)) / 2, text: ch, size: boxSize });
+      });
+    } else if (slot.open) pieces.push({ x: slot.x, text: part, size: ref });
+    else {
+      const size = Math.min(ref, fitFontSize(part, slot.w - 2, ref));
+      const w = textWidth(part, size);
+      if (w > slot.w + 2) return null;
+      pieces.push({ x: slot.x + (slot.w - w) / 2, text: part, size });
+    }
+  }
+  if (!pieces.length) return null;
+  const size = Math.max(...pieces.map((p) => p.size));
+  const x = Math.min(...pieces.map((p) => p.x));
+  return {
+    id: newId(),
+    type: 'text',
+    page: field.page,
+    x,
+    y: field.baseline - 1 - size * baselineRatio(),
+    fontSize: size,
+    text: t.text,
+    fieldId: field.id,
+    spans: pieces.map((p) => ({ dx: p.x - x, text: p.text, ...(p.size !== size ? { fontSize: p.size } : {}) })),
+  };
 }
 
 /**
- * Text for a blank as one or more items. A phone number in a box with printed "(   )" puts its
- * area code centred inside the brackets and the rest after them; everything else is a single item.
+ * Text for a blank, as the item to place. When the blank prints a template ("(   )   -", "/   /",
+ * "-   -", comb boxes) the answer is laid into it part by part; a value without the template's
+ * shape is written as one run after the template.
  */
 export function textsForField(field: Field, raw: string, ctx: FormatContext = {}): TextItem[] {
   const preferred = Math.min(12, Math.max(8, field.fontSize));
   const room = field.rect.x + field.rect.w - 2 - textStart(field);
   const text = raw ? conform(field, raw, ctx, (s) => textWidth(s, preferred) <= room) : raw;
-  const phone = field.areaCode ? splitPhone(text) : null;
-  if (!phone || !field.areaCode) return [textForField(field, text)];
-  const rest = textForField(field, phone[1]);
-  const area = textForField(field, phone[0]);
-  area.fontSize = Math.min(rest.fontSize, fitFontSize(phone[0], field.areaCode.w - 2, rest.fontSize));
-  area.y = rest.y + (rest.fontSize - area.fontSize) * baselineRatio();
-  area.x = field.areaCode.x + (field.areaCode.w - textWidth(phone[0], area.fontSize)) / 2;
-  area.fieldId = undefined;
-  return [area, rest];
+  return [(text && templated(field, text, ctx)) || textForField(field, text)];
+}
+
+/** True when an answer still sits where its blank put it, rather than where it was dragged. */
+function onBlank(field: Field, item: TextItem): boolean {
+  if (!item.spans) return Math.abs(item.x - textStart(field)) < 4;
+  const base = item.y + item.fontSize * baselineRatio() + 1;
+  const left = Math.min(field.rect.x, field.slots?.[0]?.x ?? Infinity) - 6;
+  return Math.abs(base - field.baseline) < 4 && item.x >= left && item.x <= field.rect.x + field.rect.w;
+}
+
+/**
+ * What an edited answer becomes: laid out again (into the template, if any) while it sits on its
+ * blank, or only reworded when it was moved by hand. Null when nothing needs to change.
+ */
+export function relaidText(field: Field, item: TextItem, ctx: FormatContext = {}): TextItem[] | null {
+  const [next] = textsForField(field, item.text.trim(), ctx);
+  // Moved or sized by hand: the person's placement stands and only the wording changes.
+  if (item.placed !== 'user' && onBlank(field, item)) return next.text === item.text && !next.spans && !item.spans ? null : [{ ...next, id: item.id, ...(item.color && { color: item.color }) }];
+  return next.text === item.text && !item.spans ? null : [{ ...item, text: next.text, spans: undefined }];
 }
 
 export function inkForField(field: Field, ink: SavedInk, role: ImageItem['role']): ImageItem {
@@ -83,6 +150,8 @@ export function inkForField(field: Field, ink: SavedInk, role: ImageItem['role']
     src: ink.src,
     role,
     fieldId: field.id,
+    placedAt: Date.now(),
+    signer: ink.signer || undefined,
   };
 }
 
@@ -101,11 +170,13 @@ export function itemForTool(
     const fontSize = 11;
     return { id: newId(), type: 'text', page, x: tool === 'date' ? x - textWidth(text, fontSize) / 2 : x, y: y - fontSize * 0.6, fontSize, text };
   }
+  // Markup tools draw by dragging (src/ui/Draw.tsx) and never place with a click.
+  if (tool !== 'signature' && tool !== 'initials') return null;
   const saved = ink[tool];
   if (!saved) return null;
   const h = tool === 'signature' ? SIGNATURE_HEIGHT : INITIALS_HEIGHT;
   const w = h * saved.aspect;
-  return { id: newId(), type: 'image', page, x: x - w / 2, y: y - h / 2, w, h, src: saved.src, role: tool };
+  return { id: newId(), type: 'image', page, x: x - w / 2, y: y - h / 2, w, h, src: saved.src, role: tool, placedAt: Date.now(), signer: saved.signer || undefined };
 }
 
 /** Keeps an item's box inside its page. */

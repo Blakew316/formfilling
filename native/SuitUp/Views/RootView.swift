@@ -47,6 +47,7 @@ struct RootView: View {
         @Bindable var model = model
         PlatformRoot()
             .modifier(ThemeReporter())
+            .modifier(PasswordPrompt())
             .overlay(alignment: .top) { ToastView() }
             .overlay {
                 if model.app.busy { BusyView() }
@@ -80,6 +81,33 @@ struct RootView: View {
             .sensoryFeedback(.selection, trigger: model.selectTick)
             .tint(Palette.accent)
             .preferredColorScheme(appearance.scheme)
+    }
+}
+
+/// Asks for the password of a protected PDF while the page waits for it.
+private struct PasswordPrompt: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var shown = false
+    @State private var password = ""
+
+    func body(content: Content) -> some View {
+        let ask = model.app.ask
+        content
+            .alert(ask?.retry == true ? "Wrong password" : "Password", isPresented: $shown) {
+                SecureField("Password", text: $password)
+                Button("Open") { answer(password) }
+                Button("Cancel", role: .cancel) { answer(nil) }
+            } message: {
+                Text(ask?.name ?? "")
+            }
+            .onChange(of: ask) { _, next in
+                shown = next != nil
+            }
+    }
+
+    private func answer(_ value: String?) {
+        model.answerPassword(value)
+        password = ""
     }
 }
 

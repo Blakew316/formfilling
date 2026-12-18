@@ -1,0 +1,234 @@
+/**
+ * Saving the editor's work: when a write happens (autosave), and that a write issued while the page
+ * is closing still lands (library storage, against a small in-memory IndexedDB).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAutosave, type SaveState } from '../src/state/autosave';
+import type { Content } from '../src/state/editor';
+
+const content = (...texts: string[]): Content => ({
+  items: texts.map((text, i) => ({ id: String(i), type: 'text', page: 0, x: 10, y: 10 * i, fontSize: 11, text })),
+  formValues: {},
+});
+
+describe('autosave', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function setup(saved: Content) {
+    const writes: Content[] = [];
+    const states: SaveState[] = [];
+    let fail = false;
+    const autosave = createAutosave({
+      saved,
+      delay: 400,
+      onState: (s) => states.push(s),
+      write: async (c) => {
+        writes.push(c);
+        if (fail) throw new Error('quota');
+      },
+    });
+    return { autosave, writes, states, failNext: (on: boolean) => (fail = on) };
+  }
+
+  it('writes nothing for the content the document opened with', async () => {
+    const opened = content('a');
+    const { autosave, writes } = setup(opened);
+    autosave.change(opened);
+    await vi.runAllTimersAsync();
+    await autosave.flush();
+    expect(writes).toEqual([]);
+  });
+
+  it('writes the latest content once after a burst of changes', async () => {
+    const { autosave, writes, states } = setup(content());
+    const a = content('a');
+    const ab = content('a', 'b');
+    autosave.change(a);
+    await vi.advanceTimersByTimeAsync(200);
+    autosave.change(ab);
+    await vi.advanceTimersByTimeAsync(399);
+    expect(writes).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(writes).toEqual([ab]);
+    expect(states.at(-1)).toBe('saved');
+  });
+
+  it('saves undoing back to the opened state once a later state was saved', async () => {
+    const opened = content('Unit 4B');
+    const { autosave, writes } = setup(opened);
+    const added = content('Unit 4B', '1800');
+    autosave.change(added);
+    await vi.runAllTimersAsync();
+    autosave.change(opened); // Undo: the very object the editor opened with.
+    await vi.runAllTimersAsync();
+    expect(writes).toEqual([added, opened]);
+  });
+
+  it('drops a waiting change when undone before it was written, so closing writes nothing stale', async () => {
+    const opened = content('a');
+    const { autosave, writes, states } = setup(opened);
+    autosave.change(content('a', 'b'));
+    autosave.change(opened);
+    await autosave.flush();
+    await vi.runAllTimersAsync();
+    expect(writes).toEqual([]);
+    expect(states.at(-1)).toBe('saved');
+  });
+
+  it('starts the write before flush yields, for a page that is closing', () => {
+    const { autosave, writes } = setup(content());
+    const a = content('a');
+    autosave.change(a);
+    void autosave.flush();
+    expect(writes).toEqual([a]);
+  });
+
+  it('reports a failed write and writes that content again after the next change back to it', async () => {
+    const opened = content();
+    const { autosave, writes, states, failNext } = setup(opened);
+    const a = content('a');
+    failNext(true);
+    autosave.change(a);
+    await vi.runAllTimersAsync();
+    expect(states.at(-1)).toBe('error');
+    failNext(false);
+    autosave.change(opened);
+    await vi.runAllTimersAsync();
+    expect(writes).toEqual([a, opened]);
+    expect(states.at(-1)).toBe('saved');
+  });
+});
+
+/**
+ * Just enough IndexedDB for library.ts. Callbacks run on later tasks; `closed` stops them, as for a page
+ * being unloaded. Writes land when the transaction finishes, which needs the page's callbacks, unless
+ * commit() was called, which hands the transaction to the browser.
+ */
+class FakeIndexedDB {
+  stores = new Map<string, Map<string, unknown>>();
+  closed = false;
+  transactions: { names: string[]; mode: string; reads: number; writes: number; committed: boolean }[] = [];
+
+  private later(fn: () => void) {
+    setTimeout(() => !this.closed && fn(), 0);
+  }
+
+  open() {
+    const req: Record<string, unknown> & { result?: unknown } = {};
+    const db = {
+      createObjectStore: (name: string) => this.stores.set(name, new Map()),
+      transaction: (names: string | string[], mode = 'readonly') => this.transaction(([] as string[]).concat(names), mode),
+    };
+    this.later(() => {
+      req.result = db;
+      if (!this.stores.size) (req.onupgradeneeded as () => void)?.();
+      (req.onsuccess as () => void)?.();
+    });
+    return req;
+  }
+
+  private transaction(names: string[], mode: string) {
+    const log = { names, mode, reads: 0, writes: 0, committed: false };
+    this.transactions.push(log);
+    const queued: (() => void)[] = [];
+    let outstanding = 0;
+    let finished = false;
+    const tx: Record<string, unknown> = {};
+    const finish = () => {
+      if (finished || outstanding) return;
+      finished = true;
+      for (const apply of queued) apply();
+      this.later(() => (tx.oncomplete as () => void)?.());
+    };
+    const read = <T>(get: () => T) => {
+      const req: { result?: T; onsuccess?: () => void } = {};
+      log.reads++;
+      outstanding++;
+      this.later(() => {
+        req.result = get();
+        req.onsuccess?.();
+        outstanding--;
+        this.later(finish);
+      });
+      return req;
+    };
+    tx.objectStore = (name: string) => {
+      const store = this.stores.get(name)!;
+      return {
+        get: (key: string) => read(() => structuredClone(store.get(key))),
+        getAll: () => read(() => [...store.values()].map((v) => structuredClone(v))),
+        put: (value: { id?: string }, key?: string) => {
+          log.writes++;
+          const copy = structuredClone(value);
+          queued.push(() => store.set(key ?? value.id!, copy));
+          return {};
+        },
+        delete: (key: string) => {
+          log.writes++;
+          queued.push(() => store.delete(key));
+          return {};
+        },
+      };
+    };
+    tx.commit = () => {
+      log.committed = true;
+      finish();
+    };
+    this.later(finish);
+    return tx;
+  }
+}
+
+describe('library saves', () => {
+  let fake: FakeIndexedDB;
+  let lib: typeof import('../src/state/library');
+  const bytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55]);
+
+  beforeEach(async () => {
+    fake = new FakeIndexedDB();
+    vi.stubGlobal('indexedDB', fake);
+    vi.resetModules();
+    lib = await import('../src/state/library');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const stored = (id: string) => fake.stores.get('docData')!.get(id) as { bytes: Uint8Array; content: Content };
+  const meta = (id: string) => fake.stores.get('docs')!.get(id) as import('../src/state/library').SavedDocMeta;
+
+  it('lands a save made as the page closes, in one transaction with nothing read first', async () => {
+    const id = await lib.createDoc('Rental Application.pdf', bytes, 1, 'thumb');
+    const before = fake.transactions.length;
+    fake.closed = true;
+    const edit = content('Unit 4B', '1800');
+    void lib.saveContent(id, edit, bytes);
+    expect(fake.transactions.slice(before)).toEqual([{ names: ['docs', 'docData'], mode: 'readwrite', reads: 0, writes: 2, committed: true }]);
+    expect(stored(id).content).toEqual(edit);
+    expect(stored(id).bytes).toEqual(bytes);
+    expect(meta(id)).toMatchObject({ name: 'Rental Application.pdf', thumb: 'thumb', filled: 2, signed: false });
+  });
+
+  it('keeps a rename and a new preview made in this tab when saving afterwards', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    await lib.renameDoc(id, 'Lease 2027.pdf');
+    await lib.setThumb(id, 'preview');
+    await lib.saveContent(id, content('x'), bytes);
+    expect(meta(id)).toMatchObject({ name: 'Lease 2027.pdf', thumb: 'preview', filled: 1 });
+  });
+
+  it('reads and writes in a single transaction when the file is not at hand', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    const before = fake.transactions.length;
+    await lib.saveContent(id, content('x'));
+    expect(fake.transactions.slice(before)).toMatchObject([{ mode: 'readwrite', reads: 2, writes: 2 }]);
+    expect(stored(id)).toEqual({ bytes, content: content('x') });
+  });
+
+  it('does not bring back a deleted document', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    await lib.deleteDoc(id);
+    await lib.saveContent(id, content('x'), bytes);
+    expect(meta(id)).toBeUndefined();
+    expect(stored(id)).toBeUndefined();
+  });
+});

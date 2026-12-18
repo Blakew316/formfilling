@@ -17,7 +17,7 @@ import { displayName } from '../ui/Landing';
 import { overflows } from '../ui/textMetrics';
 import { fileFromBase64, isNative, post, run, useNativeActions, useNativePost } from './bridge';
 
-const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials'];
+const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'pen'];
 
 /** Highest profile edit number from the app that has been applied; echoed back so the app can ignore stale echoes while typing. */
 let profileSeq = 0;
@@ -28,6 +28,10 @@ interface AppHooks {
   busy: boolean;
   error: string | null;
   open: boolean;
+  /** A protected PDF is waiting for its password (the app asks natively; the web prompt is hidden under native screens). */
+  ask: { name: string; retry: boolean } | null;
+  /** The typed password, or null to cancel the open. */
+  answer: (password: string | null) => void;
   openFile: (file: File) => Promise<void>;
   openSaved: (id: string) => Promise<void>;
   output: (id: string, mode: 'download' | 'print') => Promise<void>;
@@ -62,9 +66,10 @@ export function useNativeApp(p: AppHooks): void {
       p.updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null });
     },
     setTheme: (theme) => setTheme(theme === 'light' ? 'light' : 'dark'),
+    password: (value) => p.answer(value ? value : null),
   });
 
-  useNativePost('app', { open: p.open, busy: p.busy, error: p.error });
+  useNativePost('app', { open: p.open, busy: p.busy, error: p.error, ask: p.ask });
   useNativePost('library', {
     docs: p.docs.map((d) => ({
       id: d.id,
@@ -99,6 +104,11 @@ interface WorkspaceHooks {
   next: () => void;
   setFactor: Dispatch<SetStateAction<number>>;
   requestInk: (role: ImageItem['role'], then?: (ink: SavedInk) => void) => void;
+  /** Page-aware undo and redo (src/ui/usePages.ts): crossing a page edit reopens the file it belongs to. */
+  undo: () => void;
+  redo: () => void;
+  /** A page edit or an undo across one is in progress. */
+  pageBusy: boolean;
 }
 
 export function useNativeWorkspace(p: WorkspaceHooks): void {
@@ -115,8 +125,8 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
     },
     exportPdf: () => p.output('download'),
     print: () => p.output('print'),
-    undo: () => p.dispatch({ type: 'undo' }),
-    redo: () => p.dispatch({ type: 'redo' }),
+    undo: () => p.undo(),
+    redo: () => p.redo(),
     next: () => p.next(),
     zoom: (step) => p.setFactor((f) => (step === 'in' ? Math.min(3, f + 0.25) : step === 'out' ? Math.max(0.5, f - 0.25) : 1)),
   });
@@ -136,8 +146,8 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
       total: mine.length,
       ready,
       needsSignature,
-      canUndo: state.past.length > 0,
-      canRedo: state.future.length > 0,
+      canUndo: state.past.length > 0 && !p.pageBusy,
+      canRedo: state.future.length > 0 && !p.pageBusy,
       tool: state.tool,
       saving: p.saving,
       sealed: doc.sealed,

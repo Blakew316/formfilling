@@ -58,7 +58,9 @@ Documents, details and signatures survive updates. They live in the web view's s
 - `LocalServer` serves `Web/` from the app bundle on `127.0.0.1:41739`, with the right MIME types and loopback only. On iOS it stops in the background and binds again when the app returns.
 - `WebController` owns the one `WKWebView`. It receives messages from the page on the `suitup` handler and calls `window.suitupNative.*` with `callAsyncJavaScript`. Calls made before the page posts `ready` are queued.
 - The web side is `src/native/` (`bridge.ts`, `useNative.ts`, `native.css`). In a normal browser it does nothing. In the app, it adds the `is-native` class, which hides the web's own home, sidebar, dock and toasts. Native draws those instead.
-- The page reports `app`, `doc`, `library`, `saved`, `share`, `print`, `haptic` and `toast` messages. Native calls `openPdf`, `openSaved`, `deleteDoc`, `shareDoc`, `printDoc`, `back`, `autofill`, `tool`, `exportPdf`, `print`, `undo`, `redo`, `next`, `zoom`, `setProfile`, `setInk`, `clearDetails`, `setTheme` and `insets`.
+- The page reports `app`, `doc`, `library`, `saved`, `share`, `print`, `haptic` and `toast` messages. A protected PDF's password request arrives as `app.ask`, and native asks for the password itself.
+- Native calls `openPdf`, `openSaved`, `deleteDoc`, `shareDoc`, `printDoc`, `back`, `autofill`, `tool`, `exportPdf`, `print`, `undo`, `redo`, `next`, `zoom`, `setProfile`, `setInk`, `clearDetails`, `setTheme`, `insets` and `password`.
+- The web keeps the page rail (page tools), the per-item bar and its own signature pad for taps on a signature blank. The web's backup / restore, rename, fill-again and profile switching are not shown natively yet.
 
 ## Icon
 
