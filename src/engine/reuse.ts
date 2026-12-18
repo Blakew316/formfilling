@@ -68,11 +68,13 @@ export function carryOver(
     }
     loose.push(it);
   }
-  // A phone number in a "(   )" box is two items: the area code has no field of its own and follows its number.
-  const phones = kept.filter((it) => byId.get(it.fieldId!)?.areaCode);
+  // Documents saved before phone answers became one item hold the area code of a "(   )" box as a
+  // separate item with no field; it follows its number.
+  const bracketOf = (f: Field | undefined) => (f?.marks?.startsWith('(') ? f.slots?.[0] : undefined);
+  const phones = kept.filter((it) => bracketOf(byId.get(it.fieldId!)));
   for (const it of loose) {
     const areaCode = /^\d{3}$/.test(it.text.trim()) && phones.some((p) => {
-      const box = byId.get(p.fieldId!)!.areaCode!;
+      const box = bracketOf(byId.get(p.fieldId!))!;
       return p.page === it.page && it.x >= box.x - 4 && it.x <= box.x + box.w && Math.abs(it.y + it.fontSize - (p.y + p.fontSize)) < 4;
     });
     if (areaCode || mine.has(norm(it.text))) kept.push(it);

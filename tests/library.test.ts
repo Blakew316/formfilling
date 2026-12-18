@@ -271,7 +271,7 @@ describe('fill again', () => {
     field('sig', 'signature', { blockId: 'mine' }),
     field('myTitle', 'title', { blockId: 'mine' }),
     field('theirCompany', 'company', { blockId: 'theirs' }),
-    field('phone', 'phone', { areaCode: { x: 60, w: 30 } }),
+    field('phone', 'phone', { slots: [{ x: 60, w: 30 }, { x: 96, w: 60, open: true }], marks: '()' }),
     field('notes', 'unknown'),
   ];
   const text = (id: string, value: string, fieldId?: string, extra: Partial<Item> = {}): Item => ({ id, type: 'text', page: 0, x: 100, y: 100, fontSize: 11, text: value, fieldId, ...extra }) as Item;
