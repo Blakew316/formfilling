@@ -37,7 +37,7 @@ export function ItemBar({ item, below }: { item: Item; below: boolean }) {
     dispatch({ type: 'edit', coalesce: `${key}:${item.id}`, update: (c) => ({ ...c, items: c.items.map((it) => (it.id === item.id ? change(it) : it)) }) });
 
   const size = (dir: 1 | -1) => {
-    if (item.type === 'text') update((it) => (it.type === 'text' ? { ...it, fontSize: stepFont(it.fontSize, dir), sized: true } : it), 'size');
+    if (item.type === 'text') update((it) => (it.type === 'text' ? { ...it, fontSize: stepFont(it.fontSize, dir), placed: 'user' } : it), 'size');
     else update((it) => (it.type === 'line' || it.type === 'pen' ? { ...it, width: stepWidth(it.width, dir) } : it), 'weight');
   };
   const sized = item.type === 'text' || item.type === 'line' || item.type === 'pen';

@@ -2,11 +2,12 @@
  * Produces the finished PDF for a document and hands it to the person: as a download or to the print dialog.
  * Used by the editor and by the saved-documents list.
  */
-import type { PageInfo } from '../engine/types';
+import type { FormWidget, PageInfo } from '../engine/types';
 import type { Content } from '../state/editor';
 import { baselineRatio, DOC_LINE_HEIGHT, rasterizeText } from './textMetrics';
 
-export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content): Promise<Uint8Array> {
+/** `widgets` lets form values in scripts the PDF font lacks (Chinese, Cyrillic…) print as drawn text instead of '?'. */
+export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content, widgets?: FormWidget[]): Promise<Uint8Array> {
   const { exportPdf } = await import('../engine/exportPdf');
   return exportPdf({
     bytes,
@@ -16,6 +17,7 @@ export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content:
     baselineRatio: baselineRatio(),
     rasterizeText: (item) => rasterizeText(item.text, item.fontSize, item.color),
     lineHeight: DOC_LINE_HEIGHT,
+    widgets,
   });
 }
 

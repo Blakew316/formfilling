@@ -116,7 +116,7 @@ export function App() {
         const { openPdf } = await import('./pdf/pdfjs');
         const pdf = await openPdf(record.bytes);
         const content = relayout(record.content, detectFields(pdf.texts).fields);
-        const bytes = await finishedPdf(record.bytes, pdf.pages, content);
+        const bytes = await finishedPdf(record.bytes, pdf.pages, content, pdf.widgets);
         pdf.proxy.loadingTask.destroy();
         if (mode === 'print') printPdf(bytes);
         else downloadPdf(bytes, outputName(record.name, record.content));

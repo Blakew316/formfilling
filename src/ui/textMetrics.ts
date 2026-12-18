@@ -49,7 +49,8 @@ export function overflows(text: string, width: number): boolean {
 
 /** Draws text to a PNG for scripts the PDF's built-in font cannot encode. */
 export async function rasterizeText(text: string, fontSize: number, color = '#0d0d12'): Promise<{ png: Uint8Array; width: number; height: number }> {
-  const scale = 4;
+  // Six pixels per point is over 400 dpi: as sharp as the printed type around it.
+  const scale = 6;
   const width = textWidth(text, fontSize) + 2;
   const height = fontSize * DOC_LINE_HEIGHT;
   const canvas = document.createElement('canvas');

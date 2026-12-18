@@ -56,6 +56,28 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi);
 }
 
+/** A press that travels further than this (CSS pixels) is a scroll or a drag, not a tap. */
+export const TAP_SLOP = 6;
+/** A finger held longer than this (ms) is a long press, not a tap. */
+export const TAP_MS = 400;
+
+/** True when a press from `down` to `up` counts as a tap. Mouse clicks have no time limit. */
+export function isTap(down: { x: number; y: number; t: number }, up: { x: number; y: number; t: number }, touch: boolean): boolean {
+  return Math.hypot(up.x - down.x, up.y - down.y) <= TAP_SLOP && (!touch || up.t - down.t <= TAP_MS);
+}
+
+/** Marks text and ink the person moved or sized, so relayout on reopen leaves them where they are. */
+export function placedByHand<T extends Item>(item: T): T {
+  return item.type === 'text' || item.type === 'image' ? { ...item, placed: 'user' } : item;
+}
+
+/** Keeps a whole frame inside the page by shifting it, returning the shift. */
+export function shiftInside(frame: Rect, page: { width: number; height: number }): [number, number] {
+  const dx = frame.x < 0 ? -frame.x : Math.min(0, page.width - frame.x - frame.w);
+  const dy = frame.y < 0 ? -frame.y : Math.min(0, page.height - frame.y - frame.h);
+  return [frame.w > page.width ? -frame.x : dx, frame.h > page.height ? -frame.y : dy];
+}
+
 /** Moves an item by (dx, dy), stopping where its frame would leave the page. */
 export function moveItem<T extends Item>(origin: T, dx: number, dy: number, frame: Rect, page: { width: number; height: number }): T {
   const mx = clamp(dx, Math.min(0, -frame.x), Math.max(0, page.width - frame.x - frame.w));
@@ -102,7 +124,7 @@ export function resizeItem<T extends Item>(origin: T, handle: Handle, dx: number
   switch (item.type) {
     case 'text': {
       const factor = clamp((frame.w + dx) / Math.max(frame.w, 1), 0.3, 6);
-      return { ...item, fontSize: clamp(Math.round(item.fontSize * factor * 2) / 2, 6.5, 48), sized: true } as T;
+      return { ...item, fontSize: clamp(Math.round(item.fontSize * factor * 2) / 2, 6.5, 48), placed: 'user' } as T;
     }
     case 'check': {
       const factor = clamp((item.size + dx) / item.size, 0.3, 6);
@@ -112,7 +134,7 @@ export function resizeItem<T extends Item>(origin: T, handle: Handle, dx: number
       const factor = clamp(growth(item.w, item.h, dx, dy, handle), 0.2, 8);
       const w = Math.max(18, item.w * factor);
       const h = w * (item.h / item.w);
-      return { ...item, w, h, x: handle === 'nw' ? item.x + item.w - w : item.x, y: handle === 'nw' ? item.y + item.h - h : item.y, sized: true } as T;
+      return { ...item, w, h, x: handle === 'nw' ? item.x + item.w - w : item.x, y: handle === 'nw' ? item.y + item.h - h : item.y, placed: 'user' } as T;
     }
     case 'pen': {
       const longest = Math.max(item.w, item.h, 1);

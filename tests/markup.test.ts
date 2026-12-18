@@ -86,7 +86,7 @@ describe('resizing', () => {
   it('keeps ink in proportion and anchors the opposite corner', () => {
     const i = image();
     const bigger = resizeItem(i, 'se', 60, 0, frameOf(i, textBox), PAGE);
-    expect(bigger).toMatchObject({ x: 50, y: 50, w: 180, h: 60, sized: true });
+    expect(bigger).toMatchObject({ x: 50, y: 50, w: 180, h: 60, placed: 'user' });
     const fromTop = resizeItem(i, 'nw', 60, 0, frameOf(i, textBox), PAGE);
     expect(fromTop.w).toBeCloseTo(60);
     expect(fromTop.h).toBeCloseTo(20);
@@ -113,7 +113,7 @@ describe('resizing', () => {
   it('changes a text item’s size and remembers it was sized by hand', () => {
     const t: TextItem = { id: 't', type: 'text', page: 0, x: 0, y: 0, fontSize: 10, text: 'abcd' };
     const r = resizeItem(t, 'se', 20, 0, frameOf(t, textBox), PAGE);
-    expect(r).toMatchObject({ fontSize: 20, sized: true });
+    expect(r).toMatchObject({ fontSize: 20, placed: 'user' });
   });
 });
 
@@ -240,9 +240,9 @@ describe('reopening a saved document', () => {
       box({ id: 'w', style: 'whiteout' }),
       line(),
       pen,
-      { id: 's', type: 'text', page: 0, x: 102, y: 192, fontSize: 18, text: 'Avery Stone', fieldId: 'f1', sized: true, color: '#12338f' },
+      { id: 's', type: 'text', page: 0, x: 102, y: 192, fontSize: 18, text: 'Avery Stone', fieldId: 'f1', placed: 'user', color: '#12338f' },
       { id: 'm', type: 'text', page: 0, x: 400, y: 400, fontSize: 10, text: 'line one\nline two' },
-      image({ fieldId: 'f1', sized: true, x: 102, y: 175 }),
+      image({ fieldId: 'f1', placed: 'user', x: 102, y: 175 }),
     ];
     const content = { items, formValues: {} };
     expect(relayout(content, [field])).toBe(content);

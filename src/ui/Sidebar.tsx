@@ -52,7 +52,11 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
 
   const pick = (tool: Tool) => {
     if ((tool === 'signature' || tool === 'initials') && !saved[tool]) {
-      requestInk(tool, () => dispatch({ type: 'tool', tool }));
+      // Once the ink is saved the tool is ready; the panel gets out of the way, as below.
+      requestInk(tool, () => {
+        dispatch({ type: 'tool', tool });
+        onClose();
+      });
       return;
     }
     dispatch({ type: 'tool', tool: state.tool === tool ? null : tool });

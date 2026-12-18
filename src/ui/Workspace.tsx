@@ -11,8 +11,10 @@ import { saveContent } from '../state/library';
 import { datePatternOf } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
-import { inkForField, itemForTool, textForField, textsForField } from './fill';
+import { clampToPage, inkForField, itemForTool, textForField, textsForField } from './fill';
 import { withInk } from './inkColor';
+import { itemFrame } from './ItemView';
+import { moveItem, placedByHand, shiftInside } from './markup';
 import { Icon } from './Icons';
 import { PageView } from './PageView';
 import { Sidebar } from './Sidebar';
@@ -43,6 +45,9 @@ const TOOL_HINT = {
   whiteout: 'Drag to cover',
   pen: 'Draw on the page',
 };
+
+/** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
 export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) {
   const [state, dispatch] = useEditor(initial);
@@ -90,7 +95,9 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
   }, [doc.id]);
   useEffect(() => {
     if (state.present === initial || (!initial && !state.past.length && !state.future.length)) return;
-    pending.current = state.present;
+    // An empty text box only exists while it is being typed into; it is never stored.
+    const empty = state.present.items.some((it) => it.type === 'text' && !it.text.trim());
+    pending.current = empty ? { ...state.present, items: state.present.items.filter((it) => it.type !== 'text' || it.text.trim()) } : state.present;
     setSaveState('saving');
     const timer = setTimeout(flush, 400);
     return () => clearTimeout(timer);
@@ -107,7 +114,14 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
 
   const addItems = useCallback(
     (items: Item[], select?: string | null, editing?: string | null) =>
-      dispatch({ type: 'edit', select, editing, update: (c) => ({ ...c, items: [...c.items, ...withInk(items, live.current.saved.inkColor)] }) }),
+      dispatch({
+        type: 'edit',
+        select,
+        editing,
+        // A box opened for typing and the typing that follows are one undo step.
+        coalesce: editing ? `text:${editing}` : undefined,
+        update: (c) => ({ ...c, items: [...c.items, ...withInk(items, live.current.saved.inkColor)] }),
+      }),
     [dispatch],
   );
 
@@ -152,68 +166,99 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     [addItems, dispatch, doc.blocks, repeatsOf, requestInk],
   );
 
+  /**
+   * Settles a text item once editing ends: drops it when empty, lays a value out to its blank
+   * (phone area codes, date style), learns it into the profile when the blank is the signer's,
+   * and copies it to the blanks that repeat it. `before` is the text when editing began; an
+   * untouched item is left alone. Runs exactly once per edit, from the effect below.
+   */
   const commitText = useCallback(
-    (id: string) => {
+    (id: string, before?: string) => {
       const { state: s, saved: sv } = live.current;
       const item = s.present.items.find((it) => it.id === id);
       if (!item || item.type !== 'text') return;
       if (!item.text.trim()) {
-        dispatch({ type: 'edit', select: null, editing: null, update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== id) }) });
+        dispatch({ type: 'discard', id });
         return;
       }
-      dispatch({ type: 'select', id });
+      if (before !== undefined && item.text === before) return;
       const field = doc.fields.find((f) => f.id === item.fieldId);
+      if (!field) {
+        // Loose text typed near the edge is pulled back onto the page, so none of it is cut off in the PDF.
+        const page = doc.pages[item.page];
+        const [dx, dy] = page ? shiftInside(itemFrame(item), page) : [0, 0];
+        if (dx || dy) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.map((it) => (it.id === id ? { ...it, x: it.x + dx, y: it.y + dy } : it)) }) });
+        return;
+      }
       // Text broken over several lines is the person's own layout: it is not reformatted or learned.
-      if (!field || item.text.includes('\n')) return;
+      if (item.text.includes('\n')) return;
       const text = item.text.trim();
       // A typed phone number moves its area code inside the printed brackets.
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const parts = textsForField(field, text, ctx);
       if (parts.length > 1 || parts[0].text !== item.text) {
         // Still where the blank put it: lay it out again. Moved or sized by hand: only the wording changes.
-        const inPlace = !item.sized && Math.abs(item.x - textForField(field, '').x) < 4;
+        const inPlace = item.placed !== 'user' && Math.abs(item.x - textForField(field, '').x) < 4;
         const next = inPlace ? parts.map((p) => (item.color ? { ...p, color: item.color } : p)) : [{ ...item, text: parts.map((p) => p.text).join(' ') }];
         next[next.length - 1].id = id;
         dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
       }
+      // Only the signer's own answers describe the signer: the other party's are never learned or spread.
+      const owner = ownerOf(field, doc.blocks, sv.profile);
       const key = profileKeyFor(field.kind);
-      const learn = key && !sv.profile[key];
+      const learn = owner === 'me' && key && !sv.profile[key];
       if (learn) updateSaved({ profile: { ...sv.profile, [key]: text } });
       const taken = new Set(s.present.items.map((it) => it.fieldId));
       const matches = doc.fields.filter(
         (f) =>
           f.id !== field.id &&
           !taken.has(f.id) &&
-          ((field.repeatKey && f.repeatKey === field.repeatKey) ||
+          ((field.repeatKey && f.repeatKey === field.repeatKey && ownerOf(f, doc.blocks, sv.profile) === owner) ||
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );
       if (!matches.length) return;
       addItems(matches.flatMap((f) => textsForField(f, text, ctx)));
       setToast(`Filled ${matches.length} more`);
     },
-    [addItems, dispatch, doc.blocks, doc.fields, updateSaved],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, updateSaved],
   );
+
+  // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
+  const editStart = useRef<{ id: string; text: string } | null>(null);
+  useEffect(() => {
+    const was = editStart.current;
+    if (was && was.id !== state.editingId) commitText(was.id, was.text);
+    const item = state.editingId ? live.current.state.present.items.find((it) => it.id === state.editingId) : undefined;
+    editStart.current = item?.type === 'text' ? { id: item.id, text: item.text } : null;
+  }, [state.editingId, commitText]);
 
   const placeAt = useCallback(
     (page: number, x: number, y: number) => {
       const { state: s, saved: sv } = live.current;
       if (!s.tool) return;
-      const item = itemForTool(s.tool, page, x, y, sv.profile, sv);
-      if (!item) return;
+      const placed = itemForTool(s.tool, page, x, y, sv.profile, sv);
+      const info = doc.pages[page];
+      if (!placed || !info) return;
+      const frame = itemFrame(placed);
+      // Centred on the click, but never hanging off the page.
+      const item = clampToPage(placed, frame.w, frame.h, info.width, info.height);
+      // Selecting the new item also puts the tool down.
       addItems([item], item.id, s.tool === 'text' ? item.id : null);
-      dispatch({ type: 'tool', tool: null });
-      dispatch({ type: 'select', id: item.id, editing: s.tool === 'text' });
     },
-    [addItems, dispatch],
+    [addItems, doc.pages],
   );
 
   const typeAt = useCallback(
     (page: number, x: number, y: number) => {
       const { saved: sv } = live.current;
-      const item = itemForTool('text', page, x, y, sv.profile, sv);
-      if (item) addItems([item], item.id, item.id);
+      const placed = itemForTool('text', page, x, y, sv.profile, sv);
+      const info = doc.pages[page];
+      if (!placed || !info) return;
+      const frame = itemFrame(placed);
+      const item = clampToPage(placed, frame.w, frame.h, info.width, info.height);
+      addItems([item], item.id, item.id);
     },
-    [addItems],
+    [addItems, doc.pages],
   );
 
   const autofill = useCallback(() => {
@@ -266,7 +311,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       const { state: s } = live.current;
       setSaving(true);
       try {
-        const bytes = await finishedPdf(doc.bytes, doc.pages, s.present);
+        const bytes = await finishedPdf(doc.bytes, doc.pages, s.present, doc.widgets);
         if (mode === 'print') printPdf(bytes);
         else downloadPdf(bytes, outputName(doc.name, s.present));
       } catch (error) {
@@ -275,7 +320,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
         setSaving(false);
       }
     },
-    [doc.bytes, doc.name, doc.pages],
+    [doc.bytes, doc.name, doc.pages, doc.widgets],
   );
 
   useEffect(() => {
@@ -300,13 +345,20 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
         dispatch({
           type: 'edit',
           coalesce: `nudge:${s.selectedId}`,
-          update: (c) => ({ ...c, items: c.items.map((it) => (it.id === s.selectedId ? { ...it, x: it.x + dx, y: it.y + dy } : it)) }),
+          update: (c) => ({
+            ...c,
+            items: c.items.map((it) => {
+              const page = doc.pages[it.page];
+              if (it.id !== s.selectedId || !page) return it;
+              return placedByHand(moveItem(it, dx, dy, itemFrame(it), page));
+            }),
+          }),
         });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, dispatch]);
+  }, [dialog, dispatch, doc.pages]);
 
   const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
 
@@ -335,10 +387,10 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
                   <ThemeToggle />
                 </div>
                 <div className="side-row">
-                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length} onClick={() => dispatch({ type: 'undo' })}>
+                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => dispatch({ type: 'undo' })}>
                     <Icon name="undo" />
                   </button>
-                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length} onClick={() => dispatch({ type: 'redo' })}>
+                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => dispatch({ type: 'redo' })}>
                     <Icon name="redo" />
                   </button>
                   <div className="zoom">

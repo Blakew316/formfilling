@@ -144,8 +144,8 @@ export interface TextItem {
   fieldId?: string;
   /** Ink colour as #rrggbb; absent means the default near-black. */
   color?: string;
-  /** Set once the person sizes the item by hand, so reopening the document keeps that size. */
-  sized?: boolean;
+  /** Set once the person moves or sizes the item by hand; reopening the document then leaves it exactly where it is. */
+  placed?: 'user';
 }
 
 export interface ImageItem {
@@ -160,8 +160,8 @@ export interface ImageItem {
   src: string;
   role: 'signature' | 'initials';
   fieldId?: string;
-  /** Set once the person resizes the ink by hand, so reopening the document keeps that size. */
-  sized?: boolean;
+  /** Set once the person moves or resizes the ink by hand; reopening the document then leaves it exactly where it is. */
+  placed?: 'user';
 }
 
 export interface CheckItem {

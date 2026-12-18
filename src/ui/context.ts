@@ -32,8 +32,11 @@ export interface WorkspaceContext {
   /** Id of the blank to draw attention to after "Next blank". */
   pulseId: string | null;
   fillField: (field: Field) => void;
-  /** Called when a text item stops being edited; drops empty text and copies the value to matching blanks. */
-  commitText: (id: string) => void;
+  /**
+   * Settles a text item after editing: drops empty text, lays the value out to its blank and copies
+   * it to matching blanks. Workspace runs it whenever editing ends; `before` skips untouched text.
+   */
+  commitText: (id: string, before?: string) => void;
   placeAt: (page: number, x: number, y: number) => void;
   /** Starts a text box at a point on the page; used when the page is clicked with no tool chosen. */
   typeAt: (page: number, x: number, y: number) => void;

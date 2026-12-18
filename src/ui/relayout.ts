@@ -5,8 +5,9 @@
  * - Text still sitting in its field is placed again (alignment, phone area codes, font fit).
  * - Loose text typed inside an empty field's cell is attached to that field and placed the same way.
  * - Signatures and initials still on their line are resized and placed again.
- * Anything the person dragged elsewhere, sized by hand or broke over several lines is left
- * exactly as it is, and so is markup (highlights, whiteouts, strike lines, pen drawings).
+ * - Empty text boxes (left by an edit that never finished) are removed, so their blanks show again.
+ * Anything the person moved, sized or nudged by hand (`placed: 'user'`) or broke over several lines
+ * is left exactly as it is, and so is markup (highlights, whiteouts, strike lines, pen drawings).
  */
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
@@ -50,14 +51,14 @@ export function relayout(content: Content, fields: Field[]): Content {
   }
   const dropped = new Set([...fragments.values()].map((it) => it.id));
   const ctx = { datePattern: datePatternOf(content.items) };
-  const filled = new Set(content.items.map((it) => it.fieldId).filter(Boolean) as string[]);
+  const filled = new Set(content.items.flatMap((it) => (it.fieldId && (it.type !== 'text' || it.text.trim()) ? [it.fieldId] : [])));
 
   for (const it of content.items) {
-    if (dropped.has(it.id)) {
+    if (dropped.has(it.id) || (it.type === 'text' && !it.text.trim())) {
       changed = true;
       continue;
     }
-    if (it.type === 'text' && it.text.trim() && !it.sized && !it.text.includes('\n')) {
+    if (it.type === 'text' && it.text.trim() && it.placed !== 'user' && !it.text.includes('\n')) {
       let field = it.fieldId ? byId.get(it.fieldId) : undefined;
       // Loose text typed into an empty cell belongs to that cell's field.
       if (!it.fieldId) field = fields.find((f) => f.kind !== 'check' && !filled.has(f.id) && !used.has(f.id) && textInCell(it, f));
@@ -72,7 +73,7 @@ export function relayout(content: Content, fields: Field[]): Content {
         continue;
       }
     }
-    if (it.type === 'image' && it.fieldId && !it.sized) {
+    if (it.type === 'image' && it.fieldId && it.placed !== 'user') {
       const field = byId.get(it.fieldId);
       if (field && inkOnLine(it, field)) {
         const placed = inkForField(field, { src: it.src, aspect: it.w / it.h }, it.role);

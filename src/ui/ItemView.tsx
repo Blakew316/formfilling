@@ -4,12 +4,12 @@
  * delete behaviour. Positions are stored in page units and multiplied by the zoom
  * only here. What is drawn here must match what src/engine/exportPdf.ts writes.
  */
-import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Item, PageInfo, Rect, TextItem } from '../engine/types';
 import { useWorkspace } from './context';
 import { Icon } from './Icons';
 import { ItemBar } from './ItemBar';
-import { frameOf, handlesOf, HIGHLIGHT_RGB, HIT_PAD, moveItem, penStrokes, resizeItem, strokePath, type Handle } from './markup';
+import { frameOf, handlesOf, HIGHLIGHT_RGB, HIT_PAD, moveItem, penStrokes, placedByHand, resizeItem, strokePath, type Handle } from './markup';
 import { DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
 
 /** Size of a text item's box: its widest line by the number of lines. */
@@ -67,10 +67,16 @@ function handleStyle(handle: Handle, item: Item, frame: Rect, zoom: number) {
 }
 
 export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
-  const { state, dispatch, zoom, commitText } = useWorkspace();
+  const { state, dispatch, zoom } = useWorkspace();
   const selected = state.selectedId === item.id;
   const editing = state.editingId === item.id && item.type === 'text';
   const editor = useRef<HTMLTextAreaElement>(null);
+  // The toolbar shows for what the person placed or picked up themselves (or is typing in), not
+  // for an answer just filled into a blank, where it would sit over the next blank to click.
+  const [picked, setPicked] = useState(false);
+  useEffect(() => {
+    if (!selected) setPicked(false);
+  }, [selected]);
 
   // The text area owns its text while focused; state only seeds it, so the caret never jumps.
   useLayoutEffect(() => {
@@ -93,6 +99,7 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
     if (editing && mode === 'move') return;
     e.stopPropagation();
     e.preventDefault();
+    setPicked(true);
     const wasSelected = selected;
     if (!selected) dispatch({ type: 'select', id: item.id });
     const start = { x: e.clientX, y: e.clientY };
@@ -105,7 +112,8 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
       const dy = (ev.clientY - start.y) / zoom;
       if (!moved && Math.hypot(dx, dy) * zoom < 3) return;
       moved = true;
-      patch(() => (mode === 'move' ? moveItem(origin, dx, dy, frame, page) : resizeItem(origin, mode, dx, dy, frame, page)), key);
+      // Moved or sized by hand: reopening the document leaves it exactly here.
+      patch(() => placedByHand(mode === 'move' ? moveItem(origin, dx, dy, frame, page) : resizeItem(origin, mode, dx, dy, frame, page)), key);
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -154,18 +162,20 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
             style={{ font, width: frame.w * zoom + 8, height: frame.h * zoom + 1 }}
             onPointerDown={(e) => e.stopPropagation()}
             onInput={(e) => {
-              const text = e.currentTarget.value.replace(/\r/g, '');
+              // Pasted tabs become spaces: the PDF font has no tab, and the screen should match it.
+              const text = e.currentTarget.value.replace(/\r/g, '').replace(/\t/g, ' ');
               patch((it) => (it.type === 'text' ? { ...it, text } : it), `text:${item.id}`);
             }}
             onKeyDown={(e) => {
               e.stopPropagation();
-              // Enter finishes; Shift+Enter starts a new line.
+              // Enter finishes; Shift+Enter starts a new line. Workspace settles the text once editing ends.
               if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') {
                 e.preventDefault();
-                e.currentTarget.blur();
+                dispatch({ type: 'finish', id: item.id });
               }
             }}
-            onBlur={() => commitText(item.id)}
+            // Focus moving elsewhere in the app finishes too; switching to another window does not.
+            onBlur={() => document.hasFocus() && dispatch({ type: 'finish', id: item.id })}
           />
         ) : (
           <div className={`item-text${item.text ? '' : ' is-empty'}`} style={{ font }}>
@@ -173,7 +183,7 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
           </div>
         ))}
       <ItemFace item={item} frame={frame} />
-      {selected && <ItemBar item={item} below={frame.y * zoom < 48} />}
+      {selected && (editing || picked || !item.fieldId) && <ItemBar item={item} below={frame.y * zoom < 48} />}
       {selected && !editing && (
         <>
           <button className="item-remove" aria-label="Remove" onPointerDown={(e) => e.stopPropagation()} onClick={remove}>

@@ -35,6 +35,14 @@ export type EditorAction =
   | { type: 'reset' }
   | { type: 'edit'; update: (c: Content) => Content; coalesce?: string; select?: string | null; editing?: string | null }
   | { type: 'select'; id: string | null; editing?: boolean }
+  /** Ends editing of `id` (if it is still the one being edited) and keeps it selected. */
+  | { type: 'finish'; id: string }
+  /**
+   * Removes an item that was left empty. When the item was added by the latest undo step
+   * (a new text box and the typing in it), that step is taken back instead, so undo never
+   * brings an empty box back.
+   */
+  | { type: 'discard'; id: string }
   | { type: 'tool'; tool: Tool | null }
   | { type: 'undo' }
   | { type: 'redo' };
@@ -69,6 +77,28 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         lastKey: action.coalesce ?? null,
         selectedId: action.select !== undefined ? action.select : state.selectedId,
         editingId: action.editing !== undefined ? action.editing : state.editingId,
+        // Selecting what was just placed puts the tool down, as the 'select' action does.
+        tool: action.select ? null : state.tool,
+      };
+    }
+    case 'finish':
+      return state.editingId === action.id ? { ...state, editingId: null, lastKey: null } : state;
+    case 'discard': {
+      if (!state.present.items.some((it) => it.id === action.id)) return state;
+      const previous = state.past[state.past.length - 1];
+      const born = !!previous && !previous.items.some((it) => it.id === action.id);
+      const deselect = (id: string | null) => (id === action.id ? null : id);
+      if (born) {
+        return { ...state, present: previous, past: state.past.slice(0, -1), lastKey: null, selectedId: deselect(state.selectedId), editingId: deselect(state.editingId) };
+      }
+      return {
+        ...state,
+        present: { ...state.present, items: state.present.items.filter((it) => it.id !== action.id) },
+        past: [...state.past, state.present].slice(-HISTORY_LIMIT),
+        future: [],
+        lastKey: null,
+        selectedId: deselect(state.selectedId),
+        editingId: deselect(state.editingId),
       };
     }
     case 'select':
