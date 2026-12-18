@@ -35,6 +35,8 @@ export interface WorkspaceContext {
   /** Called when a text item stops being edited; drops empty text and copies the value to matching blanks. */
   commitText: (id: string) => void;
   placeAt: (page: number, x: number, y: number) => void;
+  /** Starts a text box at a point on the page; used when the page is clicked with no tool chosen. */
+  typeAt: (page: number, x: number, y: number) => void;
   /** Opens the signature dialog; `then` runs with the new ink once it is saved. */
   requestInk: (role: ImageItem['role'], then?: (ink: SavedInk) => void) => void;
 }

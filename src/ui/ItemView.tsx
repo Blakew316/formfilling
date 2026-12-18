@@ -77,6 +77,9 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
       window.removeEventListener('pointerup', onUp);
       // A click on text that was already selected means "edit this".
       if (!moved && mode === 'move' && wasSelected && item.type === 'text') dispatch({ type: 'select', id: item.id, editing: true });
+      // A tick placed in a form checkbox comes off with a second click, like unticking on paper.
+      if (!moved && mode === 'move' && item.type === 'check' && item.fieldId)
+        dispatch({ type: 'edit', select: null, update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== item.id) }) });
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);

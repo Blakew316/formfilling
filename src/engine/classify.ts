@@ -19,6 +19,9 @@ export interface Classification {
 
 const DISPLAY: Record<FieldKind, string> = {
   fullName: 'Name',
+  firstName: 'First name',
+  lastName: 'Last name',
+  middleInitial: 'M.I.',
   company: 'Company',
   title: 'Title',
   email: 'Email',
@@ -32,6 +35,7 @@ const DISPLAY: Record<FieldKind, string> = {
   date: 'Date',
   signature: 'Signature',
   initials: 'Initials',
+  check: 'Check',
   unknown: '',
 };
 
@@ -61,8 +65,12 @@ function classifyLabel(raw: string): FieldKind {
   if (/^state\b|\bstate$/.test(label)) return 'state';
   if (/\bstreet\b|address line 1/.test(label)) return 'street';
   if (/\baddress\b/.test(label)) return 'address';
-  if (/\b(date|dated)\b/.test(label)) return 'date';
-  if (/\b(print(ed)? name|full name|your name|signer|attn|attention)\b/.test(label)) return 'fullName';
+  // Only a bare date line means "today"; birth, start and move-in dates are the person's to type.
+  if (/^(date|dated|date signed|signature date|today'?s date)$/.test(label)) return 'date';
+  if (/\b(first name|given name)\b/.test(label)) return 'firstName';
+  if (/\b(last name|surname|family name)\b/.test(label)) return 'lastName';
+  if (/^(m\.?\s?i\.?|middle initial)$/.test(label)) return 'middleInitial';
+  if (/\b(print(ed)? name|name printed|full name|your name|signer|attn|attention)\b/.test(label)) return 'fullName';
   if (new RegExp(`\\b(${COMPANY_WORDS})\\b`).test(label)) return 'company';
   if (/\bname$/.test(label)) return 'fullName';
   if (/\b(title|position)$/.test(label) || label === 'its') return 'title';

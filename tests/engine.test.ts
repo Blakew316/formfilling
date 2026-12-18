@@ -166,3 +166,74 @@ describe('form fields', () => {
     expect(hasSignatureSeal(out)).toBe(false);
   });
 });
+
+/** Builds a small grid-style application: captioned cells, a second-person section, Yes/No boxes and a signature line. */
+async function buildGridForm(): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb } = await import('@cantoo/pdf-lib');
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const page = doc.addPage([612, 792]);
+  const H = 792;
+  const text = (t: string, x: number, top: number, size = 7, f = font) => page.drawText(t, { x, y: H - top, size, font: f });
+  const hline = (x1: number, x2: number, top: number) => page.drawRectangle({ x: x1, y: H - top - 0.25, width: x2 - x1, height: 0.5, color: rgb(0, 0, 0) });
+  const vline = (x: number, top: number, bottom: number) => page.drawRectangle({ x: x - 0.25, y: H - bottom, width: 0.5, height: bottom - top, color: rgb(0, 0, 0) });
+  const row = (top: number, captions: [string, number][], ruled: number[]) => {
+    hline(36, 540, top);
+    hline(36, 540, top + 22);
+    for (const x of [36, ...ruled, 540]) vline(x, top, top + 22);
+    for (const [c, x] of captions) text(c, x + 5, top + 8);
+  };
+  text('APPLICANT INFORMATION', 41, 70, 11, bold);
+  row(76, [['LAST NAME', 36], ['FIRST NAME', 136], ['M.I.', 236], ['EMAIL', 336]], [336]);
+  row(98, [['BIRTH DATE', 36], ['HOME PHONE', 136], ['STREET ADDRESS', 236]], [136, 236]);
+  text('PREVIOUS ADDRESS', 41, 140, 11, bold);
+  row(146, [['STREET ADDRESS', 36], ['LANDLORD NAME', 336]], [336]);
+  text('Been evicted?', 41, 190);
+  page.drawRectangle({ x: 41, y: H - 205, width: 5.3, height: 5.3, borderColor: rgb(0, 0, 0), borderWidth: 0.5 });
+  text('Yes', 48.2, 205);
+  page.drawRectangle({ x: 62, y: H - 205, width: 5.3, height: 5.3, borderColor: rgb(0, 0, 0), borderWidth: 0.5 });
+  text('No', 69.2, 205);
+  hline(41, 270, 300);
+  text('(Signed/Applicant)', 41, 310);
+  text('Date', 255, 310);
+  return doc.save();
+}
+
+describe('grid forms', () => {
+  it('finds captioned cells, checkboxes and the signature line', async () => {
+    const ex = await read(await buildGridForm());
+    const { fields } = detectFields(ex.texts);
+    const by = (label: string) => fields.filter((f) => f.label === label);
+    expect(by('Last name')[0]).toMatchObject({ kind: 'lastName', confidence: 'auto', source: 'cell' });
+    expect(by('First name')[0]).toMatchObject({ kind: 'firstName', confidence: 'auto' });
+    expect(by('M.I.')[0]).toMatchObject({ kind: 'middleInitial' });
+    expect(by('Email')[0]).toMatchObject({ kind: 'email', confidence: 'auto' });
+    expect(by('Phone')[0]).toMatchObject({ kind: 'phone', confidence: 'auto' });
+    // Cells end where the next caption starts even with no ruled divider between them.
+    const last = by('Last name')[0];
+    expect(last.rect.x + last.rect.w).toBeLessThan(by('First name')[0].rect.x);
+    expect(fields.filter((f) => f.kind === 'check').map((f) => f.label)).toEqual(['Yes', 'No']);
+    expect(fields.find((f) => f.source === 'line' && f.kind === 'signature')).toBeTruthy();
+    expect(fields.find((f) => f.source === 'line' && f.kind === 'date')).toBeTruthy();
+  });
+
+  it('never auto-fills other people or non-signer dates', async () => {
+    const ex = await read(await buildGridForm());
+    const { fields } = detectFields(ex.texts);
+    const auto = (label: string) => fields.filter((f) => f.label === label).map((f) => f.confidence);
+    expect(fields.find((f) => f.label === 'Birth Date')).toMatchObject({ kind: 'unknown', confidence: 'none' });
+    expect(fields.find((f) => f.label === 'Landlord Name')).toMatchObject({ confidence: 'none' });
+    // Street address appears twice: the applicant's auto-fills, the previous address does not.
+    const streets = fields.filter((f) => /street/i.test(f.label)).sort((a, b) => a.rect.y - b.rect.y);
+    expect(streets.map((f) => f.confidence)).toEqual(['auto', 'none']);
+    expect(auto('Signature')).toEqual(['auto']);
+  });
+
+  it('splits a full name into its parts', () => {
+    expect(valueFor('firstName', { ...profile, fullName: 'Avery J Stone' }, today)).toBe('Avery');
+    expect(valueFor('lastName', { ...profile, fullName: 'Avery J Stone' }, today)).toBe('Stone');
+    expect(valueFor('middleInitial', { ...profile, fullName: 'Avery J Stone' }, today)).toBe('J');
+    expect(valueFor('middleInitial', profile, today)).toBe('');
+  });
+});

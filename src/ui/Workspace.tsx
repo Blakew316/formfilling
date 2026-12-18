@@ -6,11 +6,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
 import type { Field, ImageItem, Item } from '../engine/types';
-import { useEditor, type Content } from '../state/editor';
+import { newId, useEditor, type Content } from '../state/editor';
 import { saveContent } from '../state/library';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
-import { inkForField, itemForTool, textForField } from './fill';
+import { inkForField, itemForTool, textForField, textsForField } from './fill';
 import { Icon } from './Icons';
 import { PageView } from './PageView';
 import { Sidebar } from './Sidebar';
@@ -120,6 +120,11 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     (field: Field) => {
       const { state: s, saved: sv } = live.current;
       const existing = s.present.items.find((it) => it.fieldId === field.id);
+      if (field.kind === 'check') {
+        if (existing) return dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== existing.id) }) });
+        const size = Math.max(field.rect.w, field.rect.h) * 1.1;
+        return addItems([{ id: newId(), type: 'check', page: field.page, x: field.rect.x - size * 0.05, y: field.rect.y - size * 0.1, size, fieldId: field.id }]);
+      }
       if (existing) return dispatch({ type: 'select', id: existing.id });
       if (ownerOf(field, doc.blocks, sv.profile) === 'other') setToast('Other party’s line');
       if (field.kind === 'signature' || field.kind === 'initials') {
@@ -131,9 +136,10 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
         return sv[role] ? place(sv[role]!) : requestInk(role, place);
       }
       const text = valueFor(field.kind, sv.profile, new Date());
-      const item = textForField(field, text);
-      const copies = text ? repeatsOf(field).map((f) => textForField(f, text)) : [];
-      addItems([item, ...copies], item.id, text ? null : item.id);
+      const parts = text ? textsForField(field, text) : [textForField(field, text)];
+      const item = parts[parts.length - 1];
+      const copies = text ? repeatsOf(field).flatMap((f) => textsForField(f, text)) : [];
+      addItems([...parts, ...copies], item.id, text ? null : item.id);
       if (copies.length) setToast(`Filled ${copies.length + 1}`);
     },
     [addItems, dispatch, doc.blocks, repeatsOf, requestInk],
@@ -183,6 +189,15 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     [addItems, dispatch],
   );
 
+  const typeAt = useCallback(
+    (page: number, x: number, y: number) => {
+      const { saved: sv } = live.current;
+      const item = itemForTool('text', page, x, y, sv.profile, sv);
+      if (item) addItems([item], item.id, item.id);
+    },
+    [addItems],
+  );
+
   const autofill = useCallback(() => {
     const { state: s, saved: sv } = live.current;
     const today = new Date();
@@ -200,7 +215,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     // A value that would spill over the neighbouring words is left for the person to place by hand.
     const plan = planned.filter((a) => a.type !== 'text' || !overflows(a.text, a.field.rect.w));
     const tight = planned.length - plan.length;
-    const items = plan.map((a) => (a.type === 'text' ? textForField(a.field, a.text) : inkForField(a.field, sv[a.role]!, a.role)));
+    const items = plan.flatMap((a): Item[] => (a.type === 'text' ? textsForField(a.field, a.text) : [inkForField(a.field, sv[a.role]!, a.role)]));
     const formFill = planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
     const count = items.length + Object.keys(formFill).length;
     if (count === 0) {
@@ -217,7 +232,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
   const nextBlank = useCallback(() => {
     const { state: s, saved: sv } = live.current;
     const taken = new Set(s.present.items.map((it) => it.fieldId));
-    const open = doc.fields.filter((f) => !taken.has(f.id) && ownerOf(f, doc.blocks, sv.profile) !== 'other');
+    const open = doc.fields.filter((f) => f.kind !== 'check' && !taken.has(f.id) && ownerOf(f, doc.blocks, sv.profile) !== 'other');
     if (!open.length) return;
     const at = open.findIndex((f) => f.id === pulseId);
     const target = open[(at + 1) % open.length];
@@ -274,7 +289,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     return () => window.removeEventListener('keydown', onKey);
   }, [dialog, dispatch]);
 
-  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, requestInk };
+  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
 
   return (
     <Ctx.Provider value={context}>

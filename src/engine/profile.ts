@@ -52,6 +52,15 @@ export function initialsOf(fullName: string): string {
     .join('');
 }
 
+/** First / last / middle initial from a full name. Single-word names fill first name only. */
+function namePart(kind: 'firstName' | 'lastName' | 'middleInitial', fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (kind === 'firstName') return parts[0];
+  if (kind === 'lastName') return parts.length > 1 ? parts[parts.length - 1] : '';
+  return parts.length > 2 ? parts[1][0].toUpperCase() : '';
+}
+
 function cityStateZip(p: Profile): string {
   const left = [p.city, p.state].filter(Boolean).join(', ');
   return [left, p.zip].filter(Boolean).join(' ');
@@ -72,6 +81,10 @@ export function valueFor(kind: FieldKind, profile: Profile, today: Date): string
       return profile[kind].trim();
     case 'cityStateZip':
       return cityStateZip(profile);
+    case 'firstName':
+    case 'lastName':
+    case 'middleInitial':
+      return namePart(kind, profile.fullName);
     case 'address':
       return [profile.street.trim(), cityStateZip(profile)].filter(Boolean).join(', ');
     case 'date':

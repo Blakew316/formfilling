@@ -1,20 +1,22 @@
 /**
  * Finds the blanks on flat (non-interactive) pages and works out what each wants.
  *
- * Two kinds of blank are recognised: runs of underscores, and a known label
- * followed by empty space ("Date:" with nothing after it). Lines drawn as
- * vector graphics are not read, so an unlabelled drawn rule is not detected.
+ * Recognised here: runs of underscores, and a known label followed by empty
+ * space ("Date:" with nothing after it). Grid forms (captioned table cells,
+ * ruled rows, checkboxes, signature lines) are handled by grid.ts.
  * Input comes from src/pdf/extract.ts; results feed autofill.ts and the UI.
  */
 import { classifyBlank, kindLabel } from './classify';
 import { buildSegments } from './textModel';
-import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, SignatureBlock } from './types';
+import { detectGridFields } from './grid';
+import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rules, SignatureBlock } from './types';
 
 export interface PageText {
   width: number;
   height: number;
   items: RawTextItem[];
   charWidth?: CharWidthLookup;
+  rules?: Rules;
 }
 
 interface Fact {
@@ -24,7 +26,8 @@ interface Fact {
   baseline: number;
 }
 
-interface Candidate extends Field {
+/** A detected blank plus the working notes detection needs; the notes are stripped before results leave this module. */
+export interface Candidate extends Field {
   column: number;
   prose: boolean;
   partyTerm?: string;
@@ -131,6 +134,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
     });
   });
 
+  fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
   return { fields, facts };
 }
 

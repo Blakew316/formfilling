@@ -27,6 +27,20 @@ export function textForField(field: Field, text: string): TextItem {
   };
 }
 
+/**
+ * Text for a blank as one or more items. A phone number in a box with printed "(   )" puts its
+ * area code inside the brackets and the rest after them; everything else is a single item.
+ */
+export function textsForField(field: Field, text: string): TextItem[] {
+  const phone = field.areaCode && /^\D*\(?(\d{3})\)?[\s.-]*(\d{3}[\s.-]?\d{4})\s*$/.exec(text);
+  if (!phone || !field.areaCode) return [textForField(field, text)];
+  const rest = textForField(field, phone[2]);
+  const area = textForField(field, phone[1]);
+  area.x = field.areaCode.x + Math.max(0, (field.areaCode.w - textWidth(phone[1], area.fontSize)) / 2);
+  area.fieldId = undefined;
+  return [area, rest];
+}
+
 export function inkForField(field: Field, ink: SavedInk, role: ImageItem['role']): ImageItem {
   let h = role === 'signature' ? SIGNATURE_HEIGHT : INITIALS_HEIGHT;
   let w = h * ink.aspect;

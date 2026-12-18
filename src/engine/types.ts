@@ -35,11 +35,24 @@ export interface RawTextItem {
   fontName: string;
 }
 
+/** Lines and small boxes drawn on a page, in page units. Table borders are what make grid forms readable. */
+export interface Rules {
+  /** Horizontal lines: y is the line's centre. */
+  h: { x1: number; x2: number; y: number }[];
+  /** Vertical lines: x is the line's centre. */
+  v: { y1: number; y2: number; x: number }[];
+  /** Small squares, typically checkboxes. */
+  boxes: Rect[];
+}
+
 /** Advance width of one character in a given font, in any unit that is consistent per font. */
 export type CharWidthLookup = (fontName: string, ch: string) => number | undefined;
 
 export type FieldKind =
   | 'fullName'
+  | 'firstName'
+  | 'lastName'
+  | 'middleInitial'
   | 'company'
   | 'title'
   | 'email'
@@ -53,6 +66,7 @@ export type FieldKind =
   | 'date'
   | 'signature'
   | 'initials'
+  | 'check'
   | 'unknown';
 
 /** `auto` is filled by Auto-fill, `suggest` is a guess the person accepts with one click, `none` has no guess. */
@@ -82,10 +96,12 @@ export interface Field {
   /** Short human label such as "Name" or "Company"; empty when nothing nearby names the blank. */
   label: string;
   confidence: Confidence;
-  source: 'underscore' | 'label';
+  source: 'underscore' | 'label' | 'cell' | 'line' | 'box';
   blockId?: string;
   /** Shared by blanks that sit at the same spot on several pages, such as a running header. */
   repeatKey?: string;
+  /** Space inside printed "(   )" in a phone box, where the area code belongs. */
+  areaCode?: { x: number; w: number };
 }
 
 export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select';

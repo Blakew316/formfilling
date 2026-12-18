@@ -8,8 +8,8 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { classifyBlank } from '../engine/classify';
 import type { PageText } from '../engine/detect';
-import { applyMatrix } from '../engine/geometry';
-import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem } from '../engine/types';
+import { applyMatrix, multiply } from '../engine/geometry';
+import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rules } from '../engine/types';
 
 type PdfJs = typeof import('pdfjs-dist');
 
@@ -49,6 +49,78 @@ async function glyphWidths(pdfjs: PdfJs, page: PDFPageProxy): Promise<CharWidthL
     // Width data is an accuracy improvement only; detection falls back to estimates.
   }
   return (fontName, ch) => table.get(fontName)?.get(ch);
+}
+
+/** Path commands inside constructPath data (pdf.js DrawOPS). */
+const MOVE = 0, LINE = 1, CURVE = 2, QUAD = 3, CLOSE = 4;
+
+/**
+ * Collects horizontal and vertical lines and small squares from the page's drawing commands.
+ * Thin filled rectangles and stroked segments both count as lines; stroked or filled rectangles
+ * contribute their four edges, so table cells are found however the PDF happened to draw them.
+ */
+async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Promise<Rules> {
+  const rules: Rules = { h: [], v: [], boxes: [] };
+  try {
+    const ops = await page.getOperatorList();
+    const stack: Matrix[] = [];
+    let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+    const addBox = (pts: [number, number][]) => {
+      const m = multiply(view, ctm);
+      const tp = pts.map(([x, y]) => applyMatrix(m, x, y));
+      const xs = tp.map((p) => p[0]);
+      const ys = tp.map((p) => p[1]);
+      const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
+      const w = x2 - x1, h = y2 - y1;
+      if (w <= 2.5 && h > 6) rules.v.push({ x: (x1 + x2) / 2, y1, y2 });
+      else if (h <= 2.5 && w > 6) rules.h.push({ y: (y1 + y2) / 2, x1, x2 });
+      else if (w >= 4 && w <= 14 && h >= 4 && h <= 14 && Math.abs(w - h) < 2.5) rules.boxes.push({ x: x1, y: y1, w, h });
+      else if (w > 14 && h > 6 && w < 2000) {
+        rules.h.push({ y: y1, x1, x2 }, { y: y2, x1, x2 });
+        rules.v.push({ x: x1, y1, y2 }, { x: x2, y1, y2 });
+      }
+    };
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i];
+      const args = ops.argsArray[i];
+      if (fn === pdfjs.OPS.save) stack.push(ctm);
+      else if (fn === pdfjs.OPS.restore) ctm = stack.pop() ?? ctm;
+      else if (fn === pdfjs.OPS.transform) ctm = multiply(ctm, args as Matrix);
+      else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
+        stack.push(ctm);
+        if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) ctm = multiply(ctm, Array.from(args[0] as ArrayLike<number>) as Matrix);
+      } else if (fn === pdfjs.OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
+      else if (fn === pdfjs.OPS.constructPath) {
+        const raw = Array.isArray(args[1]) ? args[1][0] : args[1];
+        if (!raw || typeof raw.length !== 'number') continue;
+        const data = Array.from(raw as ArrayLike<number>);
+        let pts: [number, number][] = [];
+        const flush = () => {
+          if (pts.length >= 2) addBox(pts);
+          pts = [];
+        };
+        for (let k = 0; k < data.length; ) {
+          const op = data[k++];
+          if (op === MOVE) {
+            flush();
+            pts.push([data[k++], data[k++]]);
+          } else if (op === LINE) pts.push([data[k++], data[k++]]);
+          else if (op === CURVE) {
+            pts.push([data[k + 4], data[k + 5]]);
+            k += 6;
+          } else if (op === QUAD) {
+            pts.push([data[k + 2], data[k + 3]]);
+            k += 4;
+          } else if (op === CLOSE) flush();
+          else break;
+        }
+        flush();
+      }
+    }
+  } catch {
+    // Without line data, grid detection is simply skipped.
+  }
+  return rules;
 }
 
 async function extractText(pdfjs: PdfJs, page: PDFPageProxy, transform: Matrix): Promise<RawTextItem[]> {
@@ -142,6 +214,7 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
       height: viewport.height,
       items,
       charWidth: needsWidths ? await glyphWidths(pdfjs, page) : undefined,
+      rules: await extractRules(pdfjs, page, transform),
     });
 
     const annotations = (await page.getAnnotations()) as WidgetAnnotation[];

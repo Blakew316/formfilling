@@ -7,8 +7,10 @@
  */
 import type { CharWidthLookup, RawTextItem } from './types';
 
-/** Horizontal gap (points) beyond which text on one line belongs to a different column. */
-const COLUMN_GAP = 36;
+/** Horizontal gap beyond which text on one line belongs to a different column: wide for body text, tighter for small form captions. */
+function columnGap(fontSize: number): number {
+  return Math.min(36, Math.max(14, fontSize * 2.6));
+}
 
 export interface Segment {
   text: string;
@@ -56,7 +58,8 @@ function charExtents(item: RawTextItem, lookup?: CharWidthLookup): { x0: number[
 /** Groups text runs into visual lines and column segments, in top-to-bottom, left-to-right order. */
 export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): Segment[] {
   const usable = items
-    .filter((it) => it.str.trim() !== '' && it.width > 0)
+    // Text under 3pt is invisible tagging (e-sign anchors and the like), not something a person reads.
+    .filter((it) => it.str.trim() !== '' && it.width > 0 && it.fontSize >= 3)
     .sort((a, b) => a.y - b.y || a.x - b.x);
 
   const lines: RawTextItem[][] = [];
@@ -74,7 +77,7 @@ export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): S
     for (const it of line) {
       const { x0, x1 } = charExtents(it, lookup);
       const gap = current ? it.x - current.right : 0;
-      if (!current || gap > COLUMN_GAP) {
+      if (!current || gap > columnGap(it.fontSize)) {
         current = {
           text: '',
           x0: [],

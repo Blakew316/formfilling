@@ -55,7 +55,7 @@ function Widget({ widget }: { widget: FormWidget }) {
 }
 
 export function PageView({ page }: { page: PageInfo }) {
-  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt } = useWorkspace();
+  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt } = useWorkspace();
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(page.index < 2);
@@ -115,8 +115,16 @@ export function PageView({ page }: { page: PageInfo }) {
       onPointerDown={(e) => {
         if (e.target !== e.currentTarget && !(e.target as HTMLElement).closest('.page-sheet')) return;
         const box = e.currentTarget.getBoundingClientRect();
-        if (state.tool) placeAt(page.index, (e.clientX - box.left) / zoom, (e.clientY - box.top) / zoom);
+        const x = (e.clientX - box.left) / zoom;
+        const y = (e.clientY - box.top) / zoom;
+        if (state.tool) placeAt(page.index, x, y);
         else if (state.selectedId) dispatch({ type: 'select', id: null });
+        // Anywhere else on the page: start typing there, like writing on paper.
+        else {
+          // Keep focus from moving to the page, which would blur and drop the new empty text box.
+          e.preventDefault();
+          typeAt(page.index, x, y);
+        }
       }}
     >
       <div ref={sheet} className="page-sheet" />
@@ -128,12 +136,12 @@ export function PageView({ page }: { page: PageInfo }) {
             <button
               key={field.id}
               id={`slot-${field.id}`}
-              className={`slot slot-${owner}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}`}
+              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}`}
               style={{ left: field.rect.x * zoom, top: field.rect.y * zoom, width: field.rect.w * zoom, height: field.rect.h * zoom, fontSize: Math.min(10, field.rect.h * zoom * 0.6) }}
               title={owner === 'other' ? 'Other party' : field.label || 'Fill'}
               onClick={() => fillField(field)}
             >
-              <span>{label}</span>
+              {field.kind !== 'check' && <span>{label}</span>}
             </button>
           );
         })}

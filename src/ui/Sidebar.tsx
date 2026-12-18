@@ -45,7 +45,7 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
   const setProfile = (patch: Partial<Profile>) => updateSaved({ profile: { ...profile, ...patch } });
 
   const taken = new Set(state.present.items.map((it) => it.fieldId));
-  const mine = doc.fields.filter((f) => ownerOf(f, doc.blocks, profile) !== 'other');
+  const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, profile) !== 'other');
   const left = mine.filter((f) => !taken.has(f.id)).length;
   const today = new Date();
 
