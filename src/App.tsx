@@ -15,6 +15,7 @@ import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patc
 import type { Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
 import { Landing, type FillAgainMode } from './ui/Landing';
+import { useNativeApp } from './native/useNative';
 import { deliver, downloadBlob } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
 import { ProfilesCtx, type ProfilesApi } from './ui/ProfileSwitch';
@@ -188,6 +189,18 @@ export function App() {
   );
 
   const rename = useCallback((id: string, name: string) => guarded(() => renameDoc(id, name).then(refresh)), [guarded, refresh]);
+  const remove = useCallback(
+    (id: string) => {
+      passwords.current.delete(id);
+      // What its scanned pages read as goes with it.
+      return loadDoc(id)
+        .then((record) => record && forgetScan(record.bytes))
+        .catch(() => undefined)
+        .then(() => deleteDoc(id))
+        .then(refresh);
+    },
+    [refresh],
+  );
 
   /** Saves the whole library (documents, fill-ins, profiles and signatures) as one .zip. */
   const backup = useCallback(
@@ -277,6 +290,24 @@ export function App() {
     refresh();
   }, [doc, refresh]);
 
+  useNativeApp({
+    docs,
+    saved,
+    busy,
+    error,
+    open: !!doc,
+    ask: ask && { name: ask.name, retry: ask.retry },
+    answer: (password) => {
+      ask?.answer(password);
+      setAsk(null);
+    },
+    openFile,
+    openSaved,
+    output,
+    remove,
+    updateSaved,
+  });
+
   const prompt = ask && (
     <PasswordDialog
       name={ask.name}
@@ -310,15 +341,7 @@ export function App() {
         onOpen={openSaved}
         onDownload={(id) => output(id, 'download')}
         onPrint={(id) => output(id, 'print')}
-        onDelete={(id) => {
-          passwords.current.delete(id);
-          // What its scanned pages read as goes with it.
-          loadDoc(id)
-            .then((record) => record && forgetScan(record.bytes))
-            .catch(() => undefined)
-            .then(() => deleteDoc(id))
-            .then(refresh);
-        }}
+        onDelete={remove}
         onRename={rename}
         onFillAgain={fillAgain}
         onBackup={backup}

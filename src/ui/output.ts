@@ -8,6 +8,7 @@ import type { Content } from '../state/editor';
 import { loadProfiles } from '../state/profiles';
 import { recordEnabled } from './recordSetting';
 import { baselineRatio, DOC_LINE_HEIGHT, rasterizeText } from './textMetrics';
+import { isNative, nativePrint, nativeShare } from '../native/bridge';
 
 /**
  * `password` opens an encrypted source; the result is always unencrypted. `widgets` lets form values in
@@ -101,6 +102,7 @@ export function outputName(name: string, content: Content): string {
 }
 
 export function downloadPdf(bytes: Uint8Array, name: string): void {
+  if (isNative()) return nativeShare(bytes, name);
   downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), name);
 }
 
@@ -115,6 +117,7 @@ export function downloadBlob(blob: Blob, name: string): void {
 
 /** Opens the browser's print dialog for the PDF. Falls back to a new tab where a frame cannot print (some mobile browsers). */
 export function printPdf(bytes: Uint8Array): void {
+  if (isNative()) return nativePrint(bytes);
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
   const frame = Object.assign(document.createElement('iframe'), { src: url, title: 'Print' });
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';

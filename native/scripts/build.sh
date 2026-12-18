@@ -1,0 +1,205 @@
+#!/bin/bash
+# Builds Suit Up for iPhone/iPad (Ad Hoc, installed over the air) and Mac (Developer ID), and writes
+# native/out/install/: "Suit Up.ipa", manifest.plist, icons, Suit-Up-mac.zip and index.html.
+#
+#   native/scripts/build.sh https://example.com/suitup
+#
+# BASE_URL is the https address where the contents of native/out/install/ will be hosted.
+# Nothing is uploaded; nothing outside this repo is changed (no keychain or certificate edits).
+set -euo pipefail
+
+fail() { echo "error: $*" >&2; exit 1; }
+
+[ $# -eq 1 ] || { echo "usage: $0 BASE_URL" >&2; exit 64; }
+base="${1%/}"
+case "$base" in
+  https://*) ;;
+  *) fail "BASE_URL must start with https:// (iOS installs only over HTTPS)" ;;
+esac
+case "$base" in
+  *[\&\<\>\"\'\ \|\$\`\\]*) fail "BASE_URL must not contain spaces or & < > \" ' | \$ \` \\" ;;
+esac
+
+here="$(cd "$(dirname "$0")" && pwd)"
+native="$(cd "$here/.." && pwd)"
+team="D8D94SXAG6"
+app="Suit Up"
+out="$native/out"
+build="$out/build"
+install="$out/install"
+build_number="$(date -u +%y%m%d.%H%M)"
+stamp="$(date -u '+%Y-%m-%d %H:%M UTC')"
+
+command -v xcodegen >/dev/null || fail "xcodegen not found (brew install xcodegen)"
+command -v xcodebuild >/dev/null || fail "xcodebuild not found"
+
+rm -rf "$build" "$install"
+mkdir -p "$build" "$install"
+
+echo "== Web bundle"
+"$here/build-web.sh"
+
+echo "== Xcode project"
+(cd "$native" && xcodegen generate --spec project.yml)
+
+archive() {
+  echo "== Archive $1"
+  xcodebuild -project "$native/SuitUp.xcodeproj" -scheme SuitUp -configuration Release \
+    -destination "$1" -archivePath "$2" -allowProvisioningUpdates -quiet \
+    CURRENT_PROJECT_VERSION="$build_number" archive
+  [ -d "$2" ] || fail "archive not created: $2"
+}
+archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive"
+archive "generic/platform=macOS" "$build/SuitUp-macOS.xcarchive"
+
+echo "== Export iPhone (Ad Hoc)"
+cat > "$build/ExportOptions-iOS.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>release-testing</string>
+	<key>teamID</key>
+	<string>$team</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>thinning</key>
+	<string>&lt;none&gt;</string>
+	<key>manifest</key>
+	<dict>
+		<key>appURL</key>
+		<string>$base/Suit%20Up.ipa</string>
+		<key>displayImageURL</key>
+		<string>$base/icon-57.png</string>
+		<key>fullSizeImageURL</key>
+		<string>$base/icon-512.png</string>
+	</dict>
+</dict>
+</plist>
+PLIST
+xcodebuild -exportArchive -archivePath "$build/SuitUp-iOS.xcarchive" \
+  -exportOptionsPlist "$build/ExportOptions-iOS.plist" -exportPath "$build/ios" -allowProvisioningUpdates
+ipa="$(find "$build/ios" -maxdepth 1 -name '*.ipa' | head -n 1)"
+[ -n "$ipa" ] || fail "iOS export did not produce an .ipa"
+[ -f "$build/ios/manifest.plist" ] || fail "iOS export did not produce manifest.plist"
+
+echo "== Export Mac (Developer ID)"
+cat > "$build/ExportOptions-macOS.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>developer-id</string>
+	<key>teamID</key>
+	<string>$team</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+</dict>
+</plist>
+PLIST
+xcodebuild -exportArchive -archivePath "$build/SuitUp-macOS.xcarchive" \
+  -exportOptionsPlist "$build/ExportOptions-macOS.plist" -exportPath "$build/mac" -allowProvisioningUpdates
+mac_app="$(find "$build/mac" -maxdepth 1 -name '*.app' | head -n 1)"
+[ -n "$mac_app" ] || fail "Mac export did not produce an .app"
+
+notarized="no"
+keydir="$HOME/Library/Application Support/Woodruff Family/AppStoreConnect"
+key=""
+for candidate in "$keydir"/AuthKey_*.p8; do
+  if [ -f "$candidate" ]; then key="$candidate"; break; fi
+done
+if [ -n "$key" ] && [ -f "$keydir/issuer.txt" ]; then
+  echo "== Notarize"
+  key_id="$(basename "$key" .p8)"
+  key_id="${key_id#AuthKey_}"
+  issuer="$(tr -d '[:space:]' < "$keydir/issuer.txt")"
+  ditto -c -k --sequesterRsrc --keepParent "$mac_app" "$build/notarize.zip"
+  if ! xcrun notarytool submit "$build/notarize.zip" --key "$key" --key-id "$key_id" --issuer "$issuer" \
+      --wait --output-format json > "$build/notary.json"; then
+    cat "$build/notary.json" >&2 || true
+    fail "notarytool submit failed"
+  fi
+  status="$(plutil -extract status raw -o - "$build/notary.json")"
+  if [ "$status" != "Accepted" ]; then
+    submission="$(plutil -extract id raw -o - "$build/notary.json" || true)"
+    [ -n "$submission" ] && xcrun notarytool log "$submission" --key "$key" --key-id "$key_id" --issuer "$issuer" >&2 || true
+    fail "notarization status: $status"
+  fi
+  xcrun stapler staple "$mac_app"
+  xcrun stapler validate "$mac_app"
+  notarized="yes"
+else
+  echo "warning: no App Store Connect key in \"$keydir\" (AuthKey_<KEYID>.p8 + issuer.txt)." >&2
+  echo "warning: the Mac app is signed but not notarized; macOS will ask to allow it in Privacy & Security." >&2
+fi
+
+echo "== Install page"
+# manifest.plist points at "Suit Up.ipa" (appURL above), whatever name the export used.
+cp "$ipa" "$install/$app.ipa"
+cp "$build/ios/manifest.plist" "$install/manifest.plist"
+ditto -c -k --sequesterRsrc --keepParent "$mac_app" "$install/Suit-Up-mac.zip"
+icon="$native/SuitUp/Assets.xcassets/AppIcon.appiconset/ios-1024.png"
+sips -z 57 57 "$icon" --out "$install/icon-57.png" >/dev/null
+sips -z 512 512 "$icon" --out "$install/icon-512.png" >/dev/null
+sips -z 180 180 "$icon" --out "$install/apple-touch-icon.png" >/dev/null
+cp "$native/SuitUp/Fonts/Rajdhani-Bold.ttf" "$install/Rajdhani-Bold.ttf"
+
+mac_note=""
+if [ "$notarized" = "no" ]; then
+  mac_note='<p class="note">Mac: the first open is blocked. System Settings &rsaquo; Privacy &amp; Security &rsaquo; Open Anyway.</p>'
+fi
+
+cat > "$install/index.html" <<HTML
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Suit Up</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face { font-family: Rajdhani; src: url(Rajdhani-Bold.ttf); font-weight: 700; }
+:root { color-scheme: dark; --bg: #020A10; --text: #DFF8FF; --dim: #7FD6E8; --cyan: #00E6FF; --rim: rgba(80, 220, 255, .35); }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+  background: radial-gradient(circle at 50% 0%, rgba(0, 230, 255, .14), transparent 60%),
+    radial-gradient(rgba(0, 230, 255, .12) 1px, transparent 1px) 0 0 / 18px 18px, var(--bg);
+  color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+main { width: 100%; max-width: 380px; text-align: center; }
+img { width: 112px; height: 112px; border-radius: 25px; box-shadow: 0 0 40px rgba(0, 230, 255, .35); }
+h1 {
+  font: 700 30px/1 Rajdhani, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  margin: 20px 0 28px; text-shadow: 0 0 18px rgba(0, 230, 255, .6);
+}
+a {
+  display: block; margin: 12px 0; padding: 15px 18px; border-radius: 999px; text-decoration: none;
+  font: 700 17px/1 Rajdhani, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  border: 1px solid var(--rim); color: var(--text); background: rgba(8, 30, 44, .6);
+}
+a.primary { background: var(--cyan); color: #01222B; border-color: var(--cyan); box-shadow: 0 0 24px rgba(0, 230, 255, .45); }
+p { color: var(--dim); font-size: 13px; margin: 20px 0 0; }
+p.note { margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+<img src="icon-512.png" alt="">
+<h1>Suit Up</h1>
+<a class="primary" href="itms-services://?action=download-manifest&amp;url=$base/manifest.plist">Install on iPhone</a>
+<a href="Suit-Up-mac.zip" download>Download for Mac</a>
+<p>Build $build_number &middot; $stamp</p>
+$mac_note
+</main>
+</body>
+</html>
+HTML
+
+echo
+echo "Done. Build $build_number"
+echo "Host the contents of $install at $base"
+echo "Install page: $base/"

@@ -1,0 +1,179 @@
+/**
+ * The two hooks that connect App and Workspace to the native app (see bridge.ts).
+ * Each registers the actions its component owns and posts the state the native
+ * controls draw from. Both do nothing in a normal browser.
+ */
+import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { flushSync } from 'react-dom';
+import { ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { EMPTY_PROFILE } from '../engine/profile';
+import type { ImageItem } from '../engine/types';
+import type { Content, EditorAction, EditorState, Tool } from '../state/editor';
+import type { SavedDocMeta } from '../state/library';
+import { clearSaved, type Saved, type SavedInk } from '../state/storage';
+import { setTheme } from '../state/theme';
+import type { OpenDocument } from '../ui/context';
+import { displayName } from '../ui/Landing';
+import { overflows } from '../ui/textMetrics';
+import { fileFromBase64, isNative, post, run, useNativeActions, useNativePost } from './bridge';
+
+const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'pen'];
+
+/** Highest profile edit number from the app that has been applied; echoed back so the app can ignore stale echoes while typing. */
+let profileSeq = 0;
+
+interface AppHooks {
+  docs: SavedDocMeta[];
+  saved: Saved;
+  busy: boolean;
+  error: string | null;
+  open: boolean;
+  /** A protected PDF is waiting for its password (the app asks natively; the web prompt is hidden under native screens). */
+  ask: { name: string; retry: boolean } | null;
+  /** The typed password, or null to cancel the open. */
+  answer: (password: string | null) => void;
+  openFile: (file: File) => Promise<void>;
+  openSaved: (id: string) => Promise<void>;
+  output: (id: string, mode: 'download' | 'print') => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  updateSaved: (patch: Partial<Saved>) => void;
+}
+
+export function useNativeApp(p: AppHooks): void {
+  useNativeActions({
+    openPdf: async (name, base64) => {
+      await run('back');
+      await p.openFile(fileFromBase64(name, base64));
+    },
+    openSaved: async (id) => {
+      await run('back');
+      await p.openSaved(id);
+    },
+    deleteDoc: (id) => p.remove(id),
+    shareDoc: (id) => p.output(id, 'download'),
+    printDoc: (id) => p.output(id, 'print'),
+    setProfile: (json, seq) => {
+      profileSeq = Math.max(profileSeq, Number(seq) || 0);
+      p.updateSaved({ profile: { ...EMPTY_PROFILE, ...(JSON.parse(json) as object) } });
+    },
+    setInk: (role, json) => {
+      if (role !== 'signature' && role !== 'initials') return;
+      // Commit now: native often calls autofill or tool right after, and those must see the new ink.
+      flushSync(() => p.updateSaved({ [role]: json ? (JSON.parse(json) as SavedInk) : null }));
+    },
+    clearDetails: () => {
+      clearSaved();
+      p.updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null });
+    },
+    setTheme: (theme) => setTheme(theme === 'light' ? 'light' : 'dark'),
+    password: (value) => p.answer(value ? value : null),
+  });
+
+  useNativePost('app', { open: p.open, busy: p.busy, error: p.error, ask: p.ask });
+  useNativePost('library', {
+    docs: p.docs.map((d) => ({
+      id: d.id,
+      name: d.name,
+      title: displayName(d.name),
+      pages: d.pages,
+      updatedAt: d.updatedAt,
+      filled: d.filled,
+      signed: d.signed,
+      thumb: d.thumb ?? null,
+    })),
+  });
+  const saved = JSON.stringify(p.saved);
+  useEffect(() => {
+    if (isNative()) post('saved', { ...(JSON.parse(saved) as object), seq: profileSeq });
+  }, [saved]);
+  useEffect(() => {
+    if (isNative()) post('ready');
+  }, []);
+}
+
+interface WorkspaceHooks {
+  doc: OpenDocument;
+  state: EditorState;
+  dispatch: Dispatch<EditorAction>;
+  saved: Saved;
+  toast: string | null;
+  saving: boolean;
+  autofill: () => void;
+  output: (mode: 'download' | 'print') => Promise<void>;
+  close: () => Promise<void>;
+  next: () => void;
+  setFactor: Dispatch<SetStateAction<number>>;
+  requestInk: (role: ImageItem['role'], then?: (ink: SavedInk) => void) => void;
+  /** Page-aware undo and redo (src/ui/usePages.ts): crossing a page edit reopens the file it belongs to. */
+  undo: () => void;
+  redo: () => void;
+  /** A page edit or an undo across one is in progress. */
+  pageBusy: boolean;
+}
+
+export function useNativeWorkspace(p: WorkspaceHooks): void {
+  useNativeActions({
+    back: () => p.close(),
+    autofill: () => p.autofill(),
+    tool: (name) => {
+      const tool = TOOLS.find((t) => t === name) ?? null;
+      if ((tool === 'signature' || tool === 'initials') && !p.saved[tool]) {
+        p.requestInk(tool, () => p.dispatch({ type: 'tool', tool }));
+        return;
+      }
+      p.dispatch({ type: 'tool', tool });
+    },
+    exportPdf: () => p.output('download'),
+    print: () => p.output('print'),
+    undo: () => p.undo(),
+    redo: () => p.redo(),
+    next: () => p.next(),
+    zoom: (step) => p.setFactor((f) => (step === 'in' ? Math.min(3, f + 0.25) : step === 'out' ? Math.max(0.5, f - 0.25) : 1)),
+  });
+
+  const { doc, state, saved } = p;
+  const taken = new Set(state.present.items.map((it) => it.fieldId));
+  const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, saved.profile) !== 'other');
+  const ready = useMemo(() => readyCount(doc, state.present, saved), [doc, state.present, saved]);
+  // Auto-fill stops to ask for a signature first; the app draws its own pad when this is true.
+  const needsSignature =
+    !saved.signature && doc.fields.some((f) => f.kind === 'signature' && f.confidence === 'auto' && ownerOf(f, doc.blocks, saved.profile) === 'me');
+  useNativePost('doc', {
+    doc: {
+      id: doc.id,
+      title: displayName(doc.name),
+      left: mine.filter((f) => !taken.has(f.id)).length,
+      total: mine.length,
+      ready,
+      needsSignature,
+      canUndo: state.past.length > 0 && !p.pageBusy,
+      canRedo: state.future.length > 0 && !p.pageBusy,
+      tool: state.tool,
+      saving: p.saving,
+      sealed: doc.sealed,
+    },
+  });
+  useEffect(() => () => post('doc', { doc: null }), []);
+
+  useEffect(() => {
+    if (!p.toast || !isNative()) return;
+    post('toast', { text: p.toast });
+    if (p.toast.startsWith('Filled')) post('haptic', { style: 'success' });
+  }, [p.toast]);
+}
+
+/** How many blanks Auto-fill would fill right now. Mirrors the filters in Workspace's autofill. */
+function readyCount(doc: OpenDocument, present: Content, saved: Saved): number {
+  const today = new Date();
+  const plan = planAutofill({
+    fields: doc.fields,
+    blocks: doc.blocks,
+    profile: saved.profile,
+    today,
+    filled: new Set(present.items.flatMap((it) => (it.fieldId ? [it.fieldId] : []))),
+    hasSignature: !!saved.signature,
+    hasInitials: !!saved.initials,
+  });
+  const fits = plan.filter((a) => a.type !== 'text' || !overflows(a.text, a.field.rect.w));
+  return fits.length + Object.keys(planFormFill(doc.widgets, present.formValues, saved.profile, today)).length;
+}

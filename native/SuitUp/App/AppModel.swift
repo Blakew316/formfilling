@@ -1,0 +1,354 @@
+// App state mirrored from the web app, and every action the native controls can take.
+// The web app stays the source of truth for documents, details and signatures; this keeps a copy to draw from.
+import Observation
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+enum ExportIntent {
+    case share
+    case save
+}
+
+enum InkRole: String, Sendable {
+    case signature
+    case initials
+
+    var title: String {
+        switch self {
+        case .signature: "Signature"
+        case .initials: "Initials"
+        }
+    }
+}
+
+/// A request to draw ink, and what to do once it is saved.
+struct InkRequest: Identifiable {
+    enum FollowUp {
+        case autofill
+        case tool(Tool)
+    }
+
+    let id = UUID()
+    let role: InkRole
+    var then: FollowUp?
+}
+
+struct Toast: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+}
+
+/// Page tools. Raw values match Tool in src/state/editor.ts.
+enum Tool: String, CaseIterable, Identifiable, Sendable {
+    case signature
+    case text
+    case date
+    case check
+    case initials
+    case strike
+    case highlight
+    case whiteout
+    case pen
+
+    /// Shown as cells in the tool capsule; the rest are under More.
+    static let main: [Tool] = [.signature, .text, .date, .check]
+    static let more: [Tool] = [.initials, .strike, .highlight, .whiteout, .pen]
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .signature: "Sign"
+        case .text: "Text"
+        case .date: "Date"
+        case .check: "Check"
+        case .initials: "Initials"
+        case .strike: "Strike"
+        case .highlight: "Highlight"
+        case .whiteout: "White-out"
+        case .pen: "Pen"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .signature: "signature"
+        case .text: "textformat"
+        case .date: "calendar"
+        case .check: "checkmark.square"
+        case .initials: "character.cursor.ibeam"
+        case .strike: "strikethrough"
+        case .highlight: "highlighter"
+        case .whiteout: "rectangle.fill"
+        case .pen: "pencil.tip"
+        }
+    }
+
+    /// Ink this tool needs before it can be used.
+    var ink: InkRole? {
+        switch self {
+        case .signature: .signature
+        case .initials: .initials
+        default: nil
+        }
+    }
+
+    var hint: String {
+        #if os(macOS)
+        let verb = "Click"
+        #else
+        let verb = "Tap"
+        #endif
+        switch self {
+        case .signature: return "\(verb) page to sign"
+        case .text: return "\(verb) page to add text"
+        case .date: return "\(verb) page to add date"
+        case .check: return "\(verb) page to add check"
+        case .initials: return "\(verb) page to initial"
+        case .strike: return "Drag across text to strike"
+        case .highlight: return "Drag to highlight"
+        case .whiteout: return "Drag to cover"
+        case .pen: return "Draw on the page"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let web = WebController()
+    private let server: LocalServer
+
+    private(set) var ready = false
+    private(set) var app = AppStatus(open: false, busy: false, error: nil, ask: nil)
+    private(set) var doc: DocStatus?
+    private(set) var docs: [DocSummary] = []
+    private(set) var profile = Profile()
+    private(set) var signature: Ink?
+    private(set) var initials: Ink?
+    var toast: Toast?
+    var importing = false
+    var inkRequest: InkRequest?
+    private(set) var successTick = 0
+    private(set) var selectTick = 0
+
+    @ObservationIgnored private var profileSeq = 0
+    @ObservationIgnored private var exportIntent = ExportIntent.share
+    @ObservationIgnored private var theme = "dark"
+    @ObservationIgnored private var insets: (top: Int, bottom: Int)?
+
+    init() {
+        let root = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Web", isDirectory: true)
+        server = LocalServer(root: root)
+        web.onMessage = { [weak self] message in self?.handle(message) }
+        server.start()
+        web.load()
+    }
+
+    // MARK: Lifecycle
+
+    func scenePhase(_ phase: ScenePhase) {
+        switch phase {
+        case .active:
+            server.start()
+            web.reloadIfNeeded()
+        case .background:
+            #if os(iOS)
+            // iOS suspends the socket in the background; release the port cleanly and bind again on return.
+            server.stop()
+            #endif
+        default:
+            break
+        }
+    }
+
+    // MARK: Messages from the page
+
+    private func handle(_ message: BridgeMessage) {
+        switch message {
+        case .ready:
+            ready = true
+            // A reloaded page starts counting profile edits from zero again.
+            profileSeq = 0
+            web.call("setTheme", [theme])
+            if let insets { web.call("insets", [String(insets.top), String(insets.bottom)]) }
+        case .app(let status):
+            if let error = status.error, error != app.error { show(error) }
+            app = status
+        case .doc(let status):
+            if let status, status.sealed, status.id != doc?.id { show("Sealed PDF. Editing voids the seal.") }
+            doc = status
+        case .library(let list):
+            docs = list
+        case .saved(let saved):
+            // Ignore echoes of older edits while typing in Details.
+            if saved.seq >= profileSeq { profile = saved.profile }
+            signature = saved.signature
+            initials = saved.initials
+        case .share(let name, let data):
+            let intent = exportIntent
+            exportIntent = .share
+            #if os(macOS)
+            if intent == .save {
+                Exporter.save(data, name: name)
+            } else {
+                Exporter.share(data, name: name)
+            }
+            #else
+            _ = intent
+            Exporter.share(data, name: name)
+            #endif
+        case .print(let data):
+            Exporter.printPDF(data, title: doc?.title ?? "Suit Up")
+        case .haptic(let style):
+            if style == "success" { successTick += 1 } else { selectTick += 1 }
+        case .toast(let text):
+            show(text)
+        }
+    }
+
+    func show(_ text: String) {
+        toast = Toast(text: text)
+    }
+
+    // MARK: Library
+
+    /// Opens a PDF from the file importer, Files, Finder or a drop.
+    func open(url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            open(name: url.lastPathComponent, data: data)
+        } catch {
+            show("Couldn’t read \(url.lastPathComponent)")
+        }
+    }
+
+    func open(name: String, data: Data) {
+        guard data.count <= 80 * 1024 * 1024 else { return show("File is over 80 MB.") }
+        web.call("openPdf", [name, data.base64EncodedString()])
+    }
+
+    func openSaved(_ id: String) { web.call("openSaved", [id]) }
+    func delete(_ id: String) { web.call("deleteDoc", [id]) }
+    func printSaved(_ id: String) { web.call("printDoc", [id]) }
+
+    func share(_ id: String) {
+        exportIntent = .share
+        web.call("shareDoc", [id])
+    }
+
+    // MARK: Open document
+
+    func back() { web.call("back") }
+    func undo() { web.call("undo") }
+    func redo() { web.call("redo") }
+    func nextBlank() { web.call("next") }
+    func zoom(_ step: String) { web.call("zoom", [step]) }
+
+    func autofill() {
+        selectTick += 1
+        if doc?.needsSignature == true, signature == nil {
+            inkRequest = InkRequest(role: .signature, then: .autofill)
+        } else {
+            web.call("autofill")
+        }
+    }
+
+    /// Selects a page tool; selecting the current one turns it off. Asks for the signature or initials first if missing.
+    func select(_ tool: Tool?) {
+        selectTick += 1
+        let next = tool?.rawValue == doc?.tool ? nil : tool
+        if let next, let role = next.ink, ink(for: role) == nil {
+            inkRequest = InkRequest(role: role, then: .tool(next))
+            return
+        }
+        web.call("tool", [next?.rawValue ?? ""])
+    }
+
+    func ink(for role: InkRole) -> Ink? {
+        role == .signature ? signature : initials
+    }
+
+    /// Answers the page's password prompt for a protected PDF; nil cancels the open.
+    func answerPassword(_ password: String?) {
+        web.call("password", [password ?? ""])
+    }
+
+    func export(_ intent: ExportIntent) {
+        guard doc != nil else { return }
+        exportIntent = intent
+        web.call("exportPdf")
+    }
+
+    func printCurrent() {
+        guard doc != nil else { return }
+        web.call("print")
+    }
+
+    #if os(macOS)
+    /// ⌘Z goes to a focused text field if there is one, otherwise to the open document.
+    func undoCommand() {
+        if doc != nil, !(NSApp.keyWindow?.firstResponder is NSText) { undo() } else { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) }
+    }
+
+    func redoCommand() {
+        if doc != nil, !(NSApp.keyWindow?.firstResponder is NSText) { redo() } else { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+    }
+    #endif
+
+    // MARK: Details, ink, appearance
+
+    func setProfile(_ next: Profile) {
+        guard next != profile else { return }
+        profile = next
+        profileSeq += 1
+        web.call("setProfile", [json(next), String(profileSeq)])
+    }
+
+    func setInk(_ ink: Ink?, role: InkRole) {
+        switch role {
+        case .signature: signature = ink
+        case .initials: initials = ink
+        }
+        web.call("setInk", [role.rawValue, ink.map { json($0) } ?? ""])
+    }
+
+    /// Saves ink drawn for a request, then carries on with what asked for it.
+    func finish(_ request: InkRequest, with ink: Ink) {
+        setInk(ink, role: request.role)
+        switch request.then {
+        case .autofill: web.call("autofill")
+        case .tool(let tool): web.call("tool", [tool.rawValue])
+        case nil: break
+        }
+    }
+
+    func clearDetails() {
+        profile = Profile()
+        signature = nil
+        initials = nil
+        web.call("clearDetails")
+    }
+
+    func applyTheme(_ scheme: ColorScheme) {
+        theme = scheme == .dark ? "dark" : "light"
+        web.call("setTheme", [theme])
+    }
+
+    /// Space the floating controls cover at the top and bottom of the canvas, in points.
+    func setInsets(top: CGFloat, bottom: CGFloat) {
+        let next = (top: Int(top.rounded()), bottom: Int(bottom.rounded()))
+        if let insets, insets.top == next.top, insets.bottom == next.bottom { return }
+        insets = next
+        web.call("insets", [String(next.top), String(next.bottom)])
+    }
+
+    private func json<T: Encodable>(_ value: T) -> String {
+        guard let data = try? JSONEncoder().encode(value) else { return "null" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}

@@ -1,0 +1,139 @@
+// Documents: every PDF opened so far, newest first, as cards. Tap to reopen; long-press for Share, Print, Delete.
+import SwiftUI
+
+struct LibraryView: View {
+    @Environment(AppModel.self) private var model
+
+    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 14, alignment: .top)]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                ScreenTitle("Documents")
+                if model.docs.isEmpty {
+                    EmptyLibrary()
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                        ForEach(model.docs) { doc in
+                            DocumentCard(doc: doc)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 32)
+        }
+        .background { HUDBackground() }
+    }
+}
+
+private struct DocumentCard: View {
+    @Environment(AppModel.self) private var model
+    let doc: DocSummary
+    @State private var confirmDelete = false
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+
+    var body: some View {
+        Button {
+            model.openSaved(doc.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Thumbnail(dataURL: doc.thumb)
+                Text(doc.title)
+                    .font(.hud(15, relativeTo: .headline))
+                    .tracking(0.75)
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(Palette.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if doc.signed { SignedPill() }
+                }
+            }
+            .padding(10)
+            .background(Palette.card, in: shape)
+            .overlay { shape.strokeBorder(Palette.rim, lineWidth: 1) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Share", systemImage: "square.and.arrow.up") { model.share(doc.id) }
+            Button("Print", systemImage: "printer") { model.printSaved(doc.id) }
+            Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+        }
+        .confirmationDialog("Delete \(doc.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { model.delete(doc.id) }
+        }
+        .accessibilityLabel("\(doc.title), \(subtitle)\(doc.signed ? ", signed" : "")")
+    }
+
+    private var subtitle: String {
+        let pages = doc.pages == 1 ? "1 page" : "\(doc.pages) pages"
+        return "\(pages) · \(doc.updated.formatted(.dateTime.month(.abbreviated).day()))"
+    }
+}
+
+private struct Thumbnail: View {
+    let dataURL: String?
+    @State private var image: Image?
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(0.78, contentMode: .fit)
+            .overlay {
+                if let image {
+                    image.resizable().scaledToFill()
+                } else {
+                    Image(systemName: "doc.text")
+                        .font(.title)
+                        .foregroundStyle(Palette.secondary)
+                }
+            }
+            .background(Palette.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .task(id: dataURL) {
+                image = dataURL.flatMap(imageFromDataURL)
+            }
+    }
+}
+
+private struct SignedPill: View {
+    var body: some View {
+        Text("Signed")
+            .hudLabel(10, relativeTo: .caption2)
+            .foregroundStyle(Palette.accent)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Palette.panel, in: Capsule())
+            .overlay { Capsule().strokeBorder(Palette.accent.opacity(0.6), lineWidth: 1) }
+    }
+}
+
+private struct EmptyLibrary: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 20) {
+            JarvisMark(size: 88)
+            Text("No documents")
+                .hudLabel(17, relativeTo: .headline)
+                .foregroundStyle(Palette.secondary)
+            Button {
+                model.importing = true
+            } label: {
+                ProminentLabel(text: "Import PDF")
+                    .frame(width: 200)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Palette.cyan)
+            .controlSize(.large)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 80)
+    }
+}

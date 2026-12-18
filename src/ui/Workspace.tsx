@@ -28,6 +28,7 @@ import { SignatureDialog } from './SignatureDialog';
 import { overflows } from './textMetrics';
 import { deliver } from './output';
 import { RecordToggle } from './RecordToggle';
+import { useNativeWorkspace } from '../native/useNative';
 
 interface Props {
   doc: OpenDocument;
@@ -353,6 +354,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }:
   );
 
   const { undo, redo } = pages;
+  useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next: nextBlank, setFactor, requestInk, undo, redo, pageBusy: pages.busy });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;

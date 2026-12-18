@@ -1,0 +1,139 @@
+// Messages the web app posts on the "suitup" handler (src/native/bridge.ts and useNative.ts).
+import Foundation
+
+struct DocSummary: Decodable, Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let title: String
+    let pages: Int
+    /// Milliseconds since 1970, as JavaScript gives it.
+    let updatedAt: Double
+    let filled: Int
+    let signed: Bool
+    /// JPEG data URL of the first page.
+    let thumb: String?
+
+    var updated: Date { Date(timeIntervalSince1970: updatedAt / 1000) }
+}
+
+/// A signature or initials: a trimmed transparent PNG as a data URL, and its width / height.
+struct Ink: Codable, Equatable, Sendable {
+    var src: String
+    var aspect: Double
+}
+
+/// Mirrors Profile in src/engine/profile.ts. The web always sends every key.
+struct Profile: Codable, Equatable, Sendable {
+    var fullName = ""
+    var company = ""
+    var title = ""
+    var email = ""
+    var phone = ""
+    var street = ""
+    var city = ""
+    var state = ""
+    var zip = ""
+    /// "long", "us" or "iso".
+    var dateFormat = "long"
+
+    var isEmpty: Bool {
+        [fullName, company, title, email, phone, street, city, state, zip].allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+}
+
+struct SavedState: Decodable, Sendable {
+    var profile: Profile
+    var signature: Ink?
+    var initials: Ink?
+    /// Highest native profile edit the page has applied.
+    var seq: Int
+}
+
+struct AppStatus: Decodable, Equatable, Sendable {
+    /// A document is open in the editor.
+    var open: Bool
+    var busy: Bool
+    var error: String?
+    /// A protected PDF is waiting for its password.
+    var ask: PasswordAsk?
+}
+
+struct PasswordAsk: Decodable, Equatable, Sendable {
+    var name: String
+    /// The last password was wrong.
+    var retry: Bool
+}
+
+struct DocStatus: Decodable, Equatable, Sendable {
+    var id: String
+    var title: String
+    var left: Int
+    var total: Int
+    /// Blanks Auto-fill would fill now.
+    var ready: Int
+    /// Auto-fill will need a signature before it can run.
+    var needsSignature: Bool
+    var canUndo: Bool
+    var canRedo: Bool
+    var tool: String?
+    var saving: Bool
+    var sealed: Bool
+}
+
+enum BridgeMessage: Sendable {
+    case ready
+    case app(AppStatus)
+    case doc(DocStatus?)
+    case library([DocSummary])
+    case saved(SavedState)
+    case share(name: String, data: Data)
+    case print(Data)
+    case haptic(String)
+    case toast(String)
+
+    private struct Head: Decodable { let type: String }
+    private struct Library: Decodable { let docs: [DocSummary] }
+    private struct Doc: Decodable { let doc: DocStatus? }
+    private struct File: Decodable { let name: String?; let base64: String }
+    private struct Text: Decodable { let text: String }
+    private struct Style: Decodable { let style: String }
+
+    /// Parses a WKScriptMessage body. Returns nil for anything malformed or unknown.
+    init?(body: Any) {
+        guard JSONSerialization.isValidJSONObject(body),
+              let data = try? JSONSerialization.data(withJSONObject: body),
+              let head = try? JSONDecoder().decode(Head.self, from: data)
+        else { return nil }
+        let decoder = JSONDecoder()
+        do {
+            switch head.type {
+            case "ready":
+                self = .ready
+            case "app":
+                self = .app(try decoder.decode(AppStatus.self, from: data))
+            case "doc":
+                self = .doc(try decoder.decode(Doc.self, from: data).doc)
+            case "library":
+                self = .library(try decoder.decode(Library.self, from: data).docs)
+            case "saved":
+                self = .saved(try decoder.decode(SavedState.self, from: data))
+            case "share":
+                let file = try decoder.decode(File.self, from: data)
+                guard let bytes = Data(base64Encoded: file.base64) else { return nil }
+                self = .share(name: file.name ?? "Document.pdf", data: bytes)
+            case "print":
+                let file = try decoder.decode(File.self, from: data)
+                guard let bytes = Data(base64Encoded: file.base64) else { return nil }
+                self = .print(bytes)
+            case "haptic":
+                self = .haptic(try decoder.decode(Style.self, from: data).style)
+            case "toast":
+                self = .toast(try decoder.decode(Text.self, from: data).text)
+            default:
+                return nil
+            }
+        } catch {
+            return nil
+        }
+    }
+}

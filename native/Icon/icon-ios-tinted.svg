@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs>
+<radialGradient id="bg" cx="50%" cy="40%" r="78%"><stop offset="0" stop-color="#0b2a3a"/><stop offset=".55" stop-color="#041019"/><stop offset="1" stop-color="#020A10"/></radialGradient>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="36" height="36" patternUnits="userSpaceOnUse"><circle cx="18" cy="18" r="2" fill="#3fd4ff" opacity=".16"/></pattern>
+<filter id="glow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="lift" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".45"/></filter>
+</defs><g filter="url(#glow)"><g transform="translate(512 512) scale(12) translate(-32 -32)"><g fill="none" stroke="#ffffff"><circle cx="32" cy="32" r="25" stroke-width="2" stroke-dasharray="30 6 10 6 52 8 20 25" opacity=".6"/><circle cx="32" cy="32" r="18.5" stroke-width="3.2" stroke-dasharray="24 34 16 42" stroke-linecap="round"/><circle cx="32" cy="32" r="11" fill="#1a1a1a" stroke-width="2"/></g><circle cx="32" cy="32" r="5" fill="#ffffff"/></g></g></svg>
