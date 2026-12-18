@@ -198,3 +198,27 @@
 }
 /* Messages over a white page stay readable. */
 .toast, .hint { background: var(--glass-sheen), var(--glass-strong); }
+
+/* Item bar: a control floating over the white sheet, so smoked glass in both themes, as a capsule. */
+.item-bar {
+  height: 38px; padding: 0 8px; gap: 3px; border: 0; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%), rgba(6, 22, 32, 0.66);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(95, 214, 248, 0.4), 0 0 18px rgba(60, 200, 255, 0.2), 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+.item-bar-step { height: 28px; border-radius: 999px; transition: background 0.15s, transform 0.28s var(--spring); }
+.item-bar-step:active:not(:disabled) { transform: scale(0.9); }
+.item-remove { background: rgba(10, 16, 22, 0.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 2px 8px rgba(0, 0, 0, 0.3); }
+@media (prefers-reduced-transparency: reduce) {
+  .item-bar { background: rgba(4, 18, 26, 0.96); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .item-remove { background: #14181e; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* Ink choices ring with an outline, so the gap shows the glass behind instead of a solid panel colour. */
+.item-bar-inks button, .tool-ink-dots button, .swatches button { outline-offset: 2px; }
+.item-bar-inks button { box-shadow: inset 0 0 0 1px rgba(214, 245, 255, 0.25); outline: 1px solid rgba(214, 245, 255, 0.4); }
+.item-bar-inks .is-on { box-shadow: inset 0 0 0 1px rgba(214, 245, 255, 0.25); outline: 2px solid #5fd6f8; }
+.tool-ink-dots button { box-shadow: inset 0 0 0 1px var(--hair); outline: 1px solid var(--hair-strong); }
+.tool-ink-dots .is-on { box-shadow: inset 0 0 0 1px var(--hair); outline: 2px solid var(--reactor); }
+.swatches button { box-shadow: inset 0 0 0 1px var(--hair); outline: 1px solid var(--hair-strong); }
+.swatches .is-on { box-shadow: inset 0 0 0 1px var(--hair); outline: 2px solid var(--reactor); }
