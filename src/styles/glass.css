@@ -1,0 +1,161 @@
+/*
+ * Liquid Glass layer for the JARVIS theme, loaded after app.css.
+ * Glass is only for the control layer that floats over content: the tool panel,
+ * the phone buttons and sheet, toasts, dialogs and the theme switch. Documents and
+ * pages are content, so they stay solid. Nothing glass is placed on other glass;
+ * controls inside a glass panel use tinted fills instead.
+ * Reduce Transparency switches every glass surface to a solid panel.
+ */
+:root {
+  --glass: rgba(240, 250, 253, 0.58);
+  --glass-strong: rgba(246, 252, 254, 0.8);
+  --glass-rim: rgba(10, 150, 190, 0.26);
+  --glass-hi: rgba(255, 255, 255, 0.95);
+  --glass-lo: rgba(6, 60, 80, 0.06);
+  --glass-blur: blur(24px) saturate(180%);
+  --glass-drop: 0 10px 34px rgba(6, 34, 47, 0.14), 0 1px 3px rgba(6, 34, 47, 0.08);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 42%);
+  --tint: rgba(10, 159, 214, 0.1);
+  --tint-on: rgba(10, 159, 214, 0.18);
+  --card: rgba(255, 255, 255, 0.55);
+  --spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+:root[data-theme='dark'] {
+  --glass: rgba(6, 24, 33, 0.46);
+  --glass-strong: rgba(4, 18, 26, 0.72);
+  --glass-rim: rgba(120, 226, 255, 0.3);
+  --glass-hi: rgba(200, 245, 255, 0.24);
+  --glass-lo: rgba(0, 0, 0, 0.35);
+  --glass-drop: 0 14px 44px rgba(0, 0, 0, 0.5), 0 0 28px rgba(0, 200, 255, 0.07);
+  --glass-sheen: linear-gradient(180deg, rgba(170, 240, 255, 0.1), rgba(170, 240, 255, 0) 45%);
+  --tint: rgba(95, 214, 248, 0.08);
+  --tint-on: rgba(95, 214, 248, 0.18);
+  --card: rgba(8, 30, 41, 0.55);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: #f3f9fb; --glass-strong: #f6fbfd; --glass-blur: none; --card: #f6fbfd; }
+  :root[data-theme='dark'] { --glass: #06202a; --glass-strong: #06202a; --card: #071a23; }
+}
+
+/* The material: tinted, blurred backdrop, a top sheen, a lit rim and a soft drop. */
+.glass,
+.home-theme .icon-button,
+.toast,
+.hint,
+.dialog {
+  background: var(--glass-sheen), var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+}
+
+/* Controls: capsules that give a little on press. */
+.button { border-radius: 999px; transition: background 0.16s, color 0.16s, box-shadow 0.16s, transform 0.28s var(--spring); }
+.button:active:not(:disabled) { transform: scale(0.96); }
+.button-ink { background: var(--tint); border: 0; box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--reactor-ring), 0 0 16px var(--reactor-soft); }
+@media (hover: hover) { .button-ink:hover:not(:disabled) { background: var(--tint-on); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--reactor), 0 0 24px var(--glow); } }
+.button-quiet { border: 0; box-shadow: inset 0 0 0 1px var(--hair-strong); }
+.button-quiet:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--reactor); }
+.button-reactor {
+  height: 44px; letter-spacing: 0.08em; text-transform: uppercase;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 50%), linear-gradient(180deg, #7fe6ff, #22c2f0 60%, #10a6d8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(0, 60, 80, 0.25), 0 0 0 1px rgba(95, 214, 248, 0.7), 0 0 24px var(--glow);
+}
+.icon-button { border-radius: 50%; transition: background 0.15s, color 0.15s, transform 0.28s var(--spring); }
+.icon-button:hover:not(:disabled) { background: var(--tint-on); color: var(--ink); }
+.icon-button:active:not(:disabled) { transform: scale(0.9); }
+.input { border-radius: 12px; background: var(--tint); border-color: var(--hair); }
+.input:focus { background: var(--tint); }
+.search input { border-radius: 999px; background-color: var(--card); }
+.shelf-count { background: var(--tint-on); color: var(--reactor-ink); }
+.segmented { border-radius: 999px; background: var(--tint); }
+.segmented button { border-radius: 999px; }
+.segmented .is-on { background: var(--glass-strong); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--lift-1); }
+.swatches button { border-radius: 50%; }
+
+/* Start screen: the theme switch floats as a glass circle. */
+.home-theme .icon-button { width: 42px; height: 42px; color: var(--reactor-ink); }
+
+/* Document tiles are content: a translucent holo card, no blur. */
+@media (min-width: 901px) {
+  .tile { padding: 10px 10px 6px; border-radius: 22px; background: var(--card); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--hair); transition: box-shadow 0.2s var(--ease); }
+  .tile:hover { box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--reactor-ring), 0 0 22px var(--reactor-soft); }
+  .tile-sheet { border-radius: 13px; }
+  .tile-body { margin-top: 12px; padding: 0 4px; }
+  .tile-actions { margin: 4px 0 0 -2px; }
+  .grid { gap: 26px 22px; }
+}
+
+/* Editor: the desk gets a faint lattice so the floating glass has something to refract. */
+.pages {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, var(--reactor-soft), transparent 70%) no-repeat,
+    radial-gradient(circle at 1px 1px, var(--hair) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--desk);
+}
+.tools { gap: 8px; }
+.tool { border-radius: 14px; border: 0; background: var(--tint); box-shadow: inset 0 0 0 1px var(--hair); transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.28s var(--spring); }
+.tool:hover { box-shadow: inset 0 0 0 1px var(--hair-strong); }
+.tool:active { transform: scale(0.94); }
+.tool.is-on { background: var(--tint-on); box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--reactor), 0 0 14px var(--reactor-soft); }
+.ink, .typed-styles button, .pad { border-radius: 14px; }
+.notice { border-radius: 14px; }
+.side-home, .zoom-value { border-radius: 999px; }
+.side-home:hover, .zoom-value:hover { background: var(--tint-on); }
+
+/* Desktop: the tool panel floats over the pages as one glass slab. */
+@media (min-width: 901px) {
+  .stage { position: relative; }
+  .pages { padding-right: 384px; }
+  .sidebar {
+    position: absolute; top: 14px; right: 14px; bottom: 14px; z-index: 5;
+    border: 0; border-radius: 28px;
+    background: var(--glass-sheen), var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent;
+  }
+  .side-top { background: var(--glass-strong); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+}
+
+/* Phones: glass circles for the floating buttons and a glass sheet for the panel. */
+@media (max-width: 900px) {
+  .fab .button {
+    width: 50px; height: 50px; color: var(--reactor-ink);
+    background: var(--glass-sheen), var(--glass-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+  }
+  .sidebar {
+    border-radius: 30px 30px 0 0;
+    background: var(--glass-sheen), var(--glass-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--lift-3);
+  }
+  .side-top { background: var(--glass-strong); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .grid { border: 0; border-radius: 22px; background: var(--card); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--hair); }
+}
+
+/* Overlays */
+.toast, .hint { border: 0; border-radius: 999px; padding: 11px 20px; color: var(--ink); }
+.hint .link { color: var(--reactor-ink); }
+.scrim { background: rgba(2, 10, 16, 0.32); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.dialog { border-radius: 30px; background: var(--glass-sheen), var(--glass-strong); }
+
+/* Start screen call to action: rounded glass with the HUD brackets following its corners. */
+.button-hud {
+  border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(95, 214, 248, 0.16), rgba(95, 214, 248, 0.05)), var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), 0 0 22px var(--reactor-soft);
+}
+.button-hud::before, .button-hud::after { width: 22px; height: 22px; }
+.button-hud::before { left: -4px; top: -4px; border-top-left-radius: 20px; }
+.button-hud::after { right: -4px; bottom: -4px; border-bottom-right-radius: 20px; }
+@media (hover: hover) { .button-hud:hover:not(:disabled) { box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--reactor), 0 0 30px var(--glow); } }
+/* The core is dark in both themes, so its title stays lit. */
+:root:not([data-theme='dark']) .jv-title { fill: #e8fbff; filter: drop-shadow(0 0 6px rgba(10, 159, 214, 0.9)); }
