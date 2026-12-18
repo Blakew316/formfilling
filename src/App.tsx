@@ -11,6 +11,7 @@ import { createDoc, deleteDoc, listDocs, loadDoc, requestPersistence, setThumb, 
 import { loadSaved, storeSaved, type Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
 import { Landing } from './ui/Landing';
+import { openDocument } from './ui/openDocument';
 import { downloadPdf, finishedPdf, outputName, printPdf } from './ui/output';
 import { Workspace } from './ui/Workspace';
 
@@ -71,13 +72,8 @@ export function App() {
 
   const openBytes = useCallback(
     async (id: string, name: string, bytes: Uint8Array, content?: Content) => {
-      const { openPdf } = await import('./pdf/pdfjs');
-      const pdf = await openPdf(bytes);
-      const { fields, blocks } = detectFields(pdf.texts);
-      setDoc({
-        open: { id, name, bytes, proxy: pdf.proxy, pages: pdf.pages, fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature },
-        content: content && relayout(content, fields),
-      });
+      const open = await openDocument(id, name, bytes);
+      setDoc({ open, content: content && relayout(content, open.fields) });
     },
     [],
   );

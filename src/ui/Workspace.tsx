@@ -14,6 +14,8 @@ import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
 import { inkForField, itemForTool, textForField, textsForField } from './fill';
 import { Icon } from './Icons';
 import { PageView } from './PageView';
+import { PageStrip } from './PageStrip';
+import { usePages } from './usePages';
 import { Sidebar } from './Sidebar';
 import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
@@ -39,7 +41,19 @@ const TOOL_HINT = {
   initials: 'Click to initial',
 };
 
-export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) {
+/** Whether the page rail starts open; remembered per browser. */
+const PAGES_KEY = 'suitup.pages';
+function pagesOpenPref(): boolean {
+  try {
+    return localStorage.getItem(PAGES_KEY) === 'open' && window.matchMedia('(min-width: 901px)').matches;
+  } catch {
+    return false;
+  }
+}
+
+export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }: Props) {
+  // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
+  const [doc, setDoc] = useState(opened);
   const [state, dispatch] = useEditor(initial);
   const [factor, setFactor] = useState(1);
   const [fit, setFit] = useState(1);
@@ -107,6 +121,19 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
   );
 
   const requestInk = useCallback((role: ImageItem['role'], then?: (ink: SavedInk) => void) => setDialog({ role, then }), []);
+
+  const pages = usePages({ doc, setDoc, live, dispatch, scroller, flush, notify: setToast, requestInk, modal: !!dialog });
+  const [pagesOpen, setPagesOpen] = useState(pagesOpenPref);
+  const togglePages = useCallback(() => {
+    setPagesOpen((was) => {
+      try {
+        localStorage.setItem(PAGES_KEY, was ? 'closed' : 'open');
+      } catch {
+        // Not remembered; the rail still opens.
+      }
+      return !was;
+    });
+  }, []);
 
   /** Unfilled blanks that repeat `field` on other pages (a running header, for example). */
   const repeatsOf = useCallback(
@@ -272,6 +299,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     [doc.bytes, doc.name, doc.pages],
   );
 
+  const { undo, redo } = pages;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -280,7 +308,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        dispatch({ type: e.shiftKey ? 'redo' : 'undo' });
+        (e.shiftKey ? redo : undo)();
       } else if (e.key === 'Escape') {
         dispatch(s.tool ? { type: 'tool', tool: null } : { type: 'select', id: null });
       } else if (s.selectedId && (e.key === 'Delete' || e.key === 'Backspace')) {
@@ -300,7 +328,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, dispatch]);
+  }, [dialog, dispatch, undo, redo]);
 
   const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
 
@@ -309,6 +337,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       <div className="workspace">
 
         <div className="stage">
+          <PageStrip pages={pages} open={pagesOpen} onToggle={togglePages} />
           <div ref={scroller} className="pages">
             {doc.pages.map((p) => (
               <PageView key={p.index} page={p} />
@@ -329,10 +358,10 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
                   <ThemeToggle />
                 </div>
                 <div className="side-row">
-                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length} onClick={() => dispatch({ type: 'undo' })}>
+                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length || pages.busy} onClick={undo}>
                     <Icon name="undo" />
                   </button>
-                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length} onClick={() => dispatch({ type: 'redo' })}>
+                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length || pages.busy} onClick={redo}>
                     <Icon name="redo" />
                   </button>
                   <div className="zoom">
@@ -362,6 +391,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
             open={panelOpen}
             onClose={() => setPanelOpen(false)}
             onAutofill={autofill}
+            onInitialAll={pages.initialAll}
             onNext={nextBlank}
             onForget={() => {
               clearSaved();

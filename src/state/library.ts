@@ -114,6 +114,24 @@ export async function saveContent(id: string, content: Content): Promise<void> {
   await done(tx);
 }
 
+/** Replaces a document's file after its pages were edited, together with the content moved to match. */
+export async function replaceFile(id: string, bytes: Uint8Array, content: Content, pages: number, thumb?: string): Promise<void> {
+  const database = await db();
+  const meta = await request(database.transaction(META).objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>);
+  if (!meta) return;
+  const tx = database.transaction([META, DATA], 'readwrite');
+  tx.objectStore(META).put({
+    ...meta,
+    pages,
+    thumb: thumb ?? meta.thumb,
+    updatedAt: Date.now(),
+    filled: content.items.length + Object.values(content.formValues).filter(Boolean).length,
+    signed: content.items.some((it) => it.type === 'image'),
+  } satisfies SavedDocMeta);
+  tx.objectStore(DATA).put({ bytes, content }, id);
+  await done(tx);
+}
+
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
 export async function setThumb(id: string, thumb: string): Promise<void> {
   const database = await db();
