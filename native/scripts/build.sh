@@ -31,6 +31,24 @@ build_number="$(date -u +%y%m%d.%H%M)"
 stamp="$(date -u '+%Y-%m-%d %H:%M UTC')"
 
 command -v xcodegen >/dev/null || fail "xcodegen not found (brew install xcodegen)"
+
+# An App Store Connect API key lets automatic signing create and renew profiles without reading the
+# Xcode account from the keychain, which command-line builds often can't ("No Accounts"). The same key
+# notarizes the Mac app. Without it, Xcode's signed-in account is used.
+keydir="$HOME/Library/Application Support/Woodruff Family/AppStoreConnect"
+key=""
+for candidate in "$keydir"/AuthKey_*.p8; do
+  if [ -f "$candidate" ]; then key="$candidate"; break; fi
+done
+auth=()
+key_id=""
+issuer=""
+if [ -n "$key" ] && [ -f "$keydir/issuer.txt" ]; then
+  key_id="$(basename "$key" .p8)"
+  key_id="${key_id#AuthKey_}"
+  issuer="$(tr -d '[:space:]' < "$keydir/issuer.txt")"
+  auth=(-authenticationKeyPath "$key" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer")
+fi
 command -v xcodebuild >/dev/null || fail "xcodebuild not found"
 
 rm -rf "$build" "$install"
@@ -45,7 +63,7 @@ echo "== Xcode project"
 archive() {
   echo "== Archive $1"
   xcodebuild -project "$native/SuitUp.xcodeproj" -scheme SuitUp -configuration Release \
-    -destination "$1" -archivePath "$2" -allowProvisioningUpdates -quiet \
+    -destination "$1" -archivePath "$2" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} -quiet \
     CURRENT_PROJECT_VERSION="$build_number" archive
   [ -d "$2" ] || fail "archive not created: $2"
 }
@@ -79,7 +97,7 @@ cat > "$build/ExportOptions-iOS.plist" <<PLIST
 </plist>
 PLIST
 xcodebuild -exportArchive -archivePath "$build/SuitUp-iOS.xcarchive" \
-  -exportOptionsPlist "$build/ExportOptions-iOS.plist" -exportPath "$build/ios" -allowProvisioningUpdates
+  -exportOptionsPlist "$build/ExportOptions-iOS.plist" -exportPath "$build/ios" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
 ipa="$(find "$build/ios" -maxdepth 1 -name '*.ipa' | head -n 1)"
 [ -n "$ipa" ] || fail "iOS export did not produce an .ipa"
 [ -f "$build/ios/manifest.plist" ] || fail "iOS export did not produce manifest.plist"
@@ -100,21 +118,13 @@ cat > "$build/ExportOptions-macOS.plist" <<PLIST
 </plist>
 PLIST
 xcodebuild -exportArchive -archivePath "$build/SuitUp-macOS.xcarchive" \
-  -exportOptionsPlist "$build/ExportOptions-macOS.plist" -exportPath "$build/mac" -allowProvisioningUpdates
+  -exportOptionsPlist "$build/ExportOptions-macOS.plist" -exportPath "$build/mac" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
 mac_app="$(find "$build/mac" -maxdepth 1 -name '*.app' | head -n 1)"
 [ -n "$mac_app" ] || fail "Mac export did not produce an .app"
 
 notarized="no"
-keydir="$HOME/Library/Application Support/Woodruff Family/AppStoreConnect"
-key=""
-for candidate in "$keydir"/AuthKey_*.p8; do
-  if [ -f "$candidate" ]; then key="$candidate"; break; fi
-done
-if [ -n "$key" ] && [ -f "$keydir/issuer.txt" ]; then
+if [ -n "$key_id" ]; then
   echo "== Notarize"
-  key_id="$(basename "$key" .p8)"
-  key_id="${key_id#AuthKey_}"
-  issuer="$(tr -d '[:space:]' < "$keydir/issuer.txt")"
   ditto -c -k --sequesterRsrc --keepParent "$mac_app" "$build/notarize.zip"
   if ! xcrun notarytool submit "$build/notarize.zip" --key "$key" --key-id "$key_id" --issuer "$issuer" \
       --wait --output-format json > "$build/notary.json"; then
