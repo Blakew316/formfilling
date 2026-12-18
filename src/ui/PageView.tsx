@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ownerOf } from '../engine/autofill';
 import type { FormWidget, PageInfo } from '../engine/types';
 import { pdfjs } from '../pdf/pdfjs';
+import { isMarkupTool } from '../state/editor';
 import { useWorkspace } from './context';
+import { useMarkupDraw } from './Draw';
 import { ItemView } from './ItemView';
 
 /** Upper bound on canvas pixels; beyond this phones run out of memory. */
@@ -61,6 +63,7 @@ export function PageView({ page }: { page: PageInfo }) {
   const [near, setNear] = useState(page.index < 2);
   const widgets = doc.widgets.filter((w) => w.page === page.index);
   const hasWidgets = widgets.length > 0;
+  const draw = useMarkupDraw(page);
 
   useEffect(() => {
     const el = frame.current!;
@@ -109,7 +112,7 @@ export function PageView({ page }: { page: PageInfo }) {
   return (
     <div
       ref={frame}
-      className={`page${state.tool ? ' is-placing' : ''}`}
+      className={`page${state.tool ? ' is-placing' : ''}${isMarkupTool(state.tool) ? ` is-drawing is-${state.tool}` : ''}`}
       style={{ width: page.width * zoom, height: page.height * zoom }}
       data-page={page.index}
       onPointerDown={(e) => {
@@ -117,8 +120,13 @@ export function PageView({ page }: { page: PageInfo }) {
         const box = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - box.left) / zoom;
         const y = (e.clientY - box.top) / zoom;
-        if (state.tool) placeAt(page.index, x, y);
-        else if (state.selectedId) dispatch({ type: 'select', id: null });
+        // Markup tools draw by dragging; the others place with a click.
+        if (state.tool) {
+          if (draw.begin(e)) return;
+          // As with typing below: focus must stay in the new text box rather than move to the page.
+          e.preventDefault();
+          placeAt(page.index, x, y);
+        } else if (state.selectedId) dispatch({ type: 'select', id: null });
         // Anywhere else on the page: start typing there, like writing on paper.
         else {
           // Keep focus from moving to the page, which would blur and drop the new empty text box.
@@ -151,6 +159,7 @@ export function PageView({ page }: { page: PageInfo }) {
       {items.map((it) => (
         <ItemView key={it.id} item={it} page={page} />
       ))}
+      {draw.preview}
     </div>
   );
 }

@@ -12,7 +12,14 @@ export interface Content {
   formValues: Record<string, string>;
 }
 
-export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials';
+export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;
+
+/** Tools that draw by dragging on the page rather than placing with a click. */
+export type MarkupTool = 'strike' | 'highlight' | 'whiteout' | 'pen';
+export const MARKUP_TOOLS: readonly MarkupTool[] = ['strike', 'highlight', 'whiteout', 'pen'];
+export function isMarkupTool(tool: Tool | null): tool is MarkupTool {
+  return !!tool && (MARKUP_TOOLS as readonly string[]).includes(tool);
+}
 
 export interface EditorState {
   present: Content;

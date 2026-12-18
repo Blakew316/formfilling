@@ -9,6 +9,7 @@ import { formatDate } from '../engine/profile';
 import type { Tool } from '../state/editor';
 import { useWorkspace } from './context';
 import { Icon, type IconName } from './Icons';
+import { MarkupTools } from './MarkupTools';
 
 const DETAILS: { key: keyof Omit<Profile, 'dateFormat'>; label: string; auto: string; half?: boolean; type?: string }[] = [
   { key: 'fullName', label: 'Full name', auto: 'name' },
@@ -93,6 +94,7 @@ export function Sidebar({ top, onAutofill, onNext, onForget, open, onClose }: Pr
             </button>
           ))}
         </div>
+        <MarkupTools pick={pick} />
         <div className="inks">
           {(['signature', 'initials'] as const).map((role) => (
             <button key={role} className="ink" onClick={() => requestInk(role)} aria-label={`${saved[role] ? 'Change' : 'Create'} ${role}`}>

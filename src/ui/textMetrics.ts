@@ -48,7 +48,7 @@ export function overflows(text: string, width: number): boolean {
 }
 
 /** Draws text to a PNG for scripts the PDF's built-in font cannot encode. */
-export async function rasterizeText(text: string, fontSize: number): Promise<{ png: Uint8Array; width: number; height: number }> {
+export async function rasterizeText(text: string, fontSize: number, color = '#0d0d12'): Promise<{ png: Uint8Array; width: number; height: number }> {
   const scale = 4;
   const width = textWidth(text, fontSize) + 2;
   const height = fontSize * DOC_LINE_HEIGHT;
@@ -58,7 +58,7 @@ export async function rasterizeText(text: string, fontSize: number): Promise<{ p
   const c = canvas.getContext('2d')!;
   c.scale(scale, scale);
   c.font = `${fontSize}px ${DOC_FONT}`;
-  c.fillStyle = '#0d0d12';
+  c.fillStyle = color;
   c.textBaseline = 'alphabetic';
   c.fillText(text, 0, fontSize * baselineRatio());
   const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), 'image/png'));

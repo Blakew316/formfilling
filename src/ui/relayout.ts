@@ -5,7 +5,8 @@
  * - Text still sitting in its field is placed again (alignment, phone area codes, font fit).
  * - Loose text typed inside an empty field's cell is attached to that field and placed the same way.
  * - Signatures and initials still on their line are resized and placed again.
- * Anything the person dragged elsewhere is left exactly where it is.
+ * Anything the person dragged elsewhere, sized by hand or broke over several lines is left
+ * exactly as it is, and so is markup (highlights, whiteouts, strike lines, pen drawings).
  */
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
@@ -56,7 +57,7 @@ export function relayout(content: Content, fields: Field[]): Content {
       changed = true;
       continue;
     }
-    if (it.type === 'text' && it.text.trim()) {
+    if (it.type === 'text' && it.text.trim() && !it.sized && !it.text.includes('\n')) {
       let field = it.fieldId ? byId.get(it.fieldId) : undefined;
       // Loose text typed into an empty cell belongs to that cell's field.
       if (!it.fieldId) field = fields.find((f) => f.kind !== 'check' && !filled.has(f.id) && !used.has(f.id) && textInCell(it, f));
@@ -64,14 +65,14 @@ export function relayout(content: Content, fields: Field[]): Content {
         used.add(field.id);
         const fragment = fragments.get(field.id);
         const text = fragment ? `${fragment.text.trim()} ${it.text.trim()}` : it.text.trim();
-        const parts = textsForField(field, text, ctx);
+        const parts = textsForField(field, text, ctx).map((p) => (it.color ? { ...p, color: it.color } : p));
         parts[parts.length - 1].id = it.id;
         out.push(...parts);
         changed = true;
         continue;
       }
     }
-    if (it.type === 'image' && it.fieldId) {
+    if (it.type === 'image' && it.fieldId && !it.sized) {
       const field = byId.get(it.fieldId);
       if (field && inkOnLine(it, field)) {
         const placed = inkForField(field, { src: it.src, aspect: it.w / it.h }, it.role);

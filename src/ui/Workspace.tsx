@@ -12,6 +12,7 @@ import { datePatternOf } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
 import { inkForField, itemForTool, textForField, textsForField } from './fill';
+import { withInk } from './inkColor';
 import { Icon } from './Icons';
 import { PageView } from './PageView';
 import { Sidebar } from './Sidebar';
@@ -37,6 +38,10 @@ const TOOL_HINT = {
   check: 'Click to place check',
   signature: 'Click to sign',
   initials: 'Click to initial',
+  strike: 'Drag across text to strike',
+  highlight: 'Drag to highlight',
+  whiteout: 'Drag to cover',
+  pen: 'Draw on the page',
 };
 
 export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) {
@@ -102,7 +107,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
 
   const addItems = useCallback(
     (items: Item[], select?: string | null, editing?: string | null) =>
-      dispatch({ type: 'edit', select, editing, update: (c) => ({ ...c, items: [...c.items, ...items] }) }),
+      dispatch({ type: 'edit', select, editing, update: (c) => ({ ...c, items: [...c.items, ...withInk(items, live.current.saved.inkColor)] }) }),
     [dispatch],
   );
 
@@ -158,15 +163,16 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       }
       dispatch({ type: 'select', id });
       const field = doc.fields.find((f) => f.id === item.fieldId);
-      if (!field) return;
+      // Text broken over several lines is the person's own layout: it is not reformatted or learned.
+      if (!field || item.text.includes('\n')) return;
       const text = item.text.trim();
       // A typed phone number moves its area code inside the printed brackets.
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const parts = textsForField(field, text, ctx);
       if (parts.length > 1 || parts[0].text !== item.text) {
-        // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
-        const inPlace = Math.abs(item.x - textForField(field, '').x) < 4;
-        const next = inPlace ? parts : [{ ...item, text: parts.map((p) => p.text).join(' ') }];
+        // Still where the blank put it: lay it out again. Moved or sized by hand: only the wording changes.
+        const inPlace = !item.sized && Math.abs(item.x - textForField(field, '').x) < 4;
+        const next = inPlace ? parts.map((p) => (item.color ? { ...p, color: item.color } : p)) : [{ ...item, text: parts.map((p) => p.text).join(' ') }];
         next[next.length - 1].id = id;
         dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
       }
@@ -238,7 +244,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
       if (empty) setPanelOpen(true);
       return;
     }
-    dispatch({ type: 'edit', select: null, update: (c) => ({ items: [...c.items, ...items], formValues: { ...c.formValues, ...formFill } }) });
+    dispatch({ type: 'edit', select: null, update: (c) => ({ items: [...c.items, ...withInk(items, sv.inkColor)], formValues: { ...c.formValues, ...formFill } }) });
     setToast(`Filled ${count}${tight ? ` · ${tight} too long, fill by hand` : ''}`);
   }, [dispatch, doc.blocks, doc.fields, doc.widgets, requestInk]);
 
@@ -383,7 +389,7 @@ export function Workspace({ doc, initial, saved, updateSaved, onClose }: Props) 
           <div className="hint" role="status">
             {TOOL_HINT[state.tool]}
             <button className="link" onClick={() => dispatch({ type: 'tool', tool: null })}>
-              Cancel
+              {state.tool === 'pen' ? 'Done' : 'Cancel'}
             </button>
           </div>
         )}

@@ -8,6 +8,9 @@
  * the output does not present a broken seal. The UI warns about this up front.
  */
 import {
+  BlendMode,
+  LineCapStyle,
+  LineJoinStyle,
   PDFCheckBox,
   PDFDocument,
   PDFDropdown,
@@ -17,14 +20,24 @@ import {
   PDFSignature,
   PDFTextField,
   StandardFonts,
+  lineTo,
+  moveTo,
+  popGraphicsState,
+  pushGraphicsState,
   radians,
   rgb,
+  setLineCap,
+  setLineJoin,
+  setLineWidth,
+  setStrokingColor,
+  stroke,
+  type Color,
   type PDFFont,
   type PDFImage,
   type PDFPage,
 } from '@cantoo/pdf-lib';
 import { toUserSpace } from './geometry';
-import type { Item, PageInfo, TextItem } from './types';
+import type { BoxItem, Item, LineItem, PageInfo, PenItem, TextItem } from './types';
 
 export interface RasterText {
   png: Uint8Array;
@@ -43,9 +56,61 @@ export interface ExportInput {
   baselineRatio: number;
   /** Renders text the built-in font cannot encode (non-Latin scripts). Without it such characters become '?'. */
   rasterizeText?: (item: TextItem) => Promise<RasterText | null>;
+  /** Distance between the lines of multi-line text, as a multiple of the font size. Matches the editor's 1.2. */
+  lineHeight?: number;
 }
 
 const INK = rgb(0.05, 0.05, 0.07);
+/** Highlighter yellow; multiplied over the page so the print underneath stays black. Matches HIGHLIGHT_RGB on screen. */
+const HIGHLIGHT = rgb(255 / 255, 226 / 255, 64 / 255);
+
+/** An item's ink colour (#rrggbb) or the default near-black. */
+function inkOf(hex: string | undefined): Color {
+  if (!hex) return INK;
+  const n = parseInt(hex.slice(1, 7), 16);
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+}
+
+/** Highlight, whiteout, strike line and pen strokes, drawn as vector paths exactly where they sit on screen. */
+function drawMarkup(item: BoxItem | LineItem | PenItem, page: PDFPage, info: PageInfo): void {
+  if (item.type === 'box') {
+    const at = toUserSpace(info.viewTransform, item.x, item.y + item.h);
+    page.drawRectangle({
+      x: at.x,
+      y: at.y,
+      width: item.w * at.scale,
+      height: item.h * at.scale,
+      rotate: radians(at.angle),
+      color: item.style === 'highlight' ? HIGHLIGHT : rgb(1, 1, 1),
+      blendMode: item.style === 'highlight' ? BlendMode.Multiply : undefined,
+    });
+    return;
+  }
+  if (item.type === 'line') {
+    const a = toUserSpace(info.viewTransform, item.x, item.y);
+    const b = toUserSpace(info.viewTransform, item.x + item.dx, item.y + item.dy);
+    page.drawLine({ start: { x: a.x, y: a.y }, end: { x: b.x, y: b.y }, thickness: item.width * a.scale, color: inkOf(item.color), lineCap: LineCapStyle.Round });
+    return;
+  }
+  const scale = toUserSpace(info.viewTransform, item.x, item.y).scale;
+  const path = item.strokes.flatMap((s) =>
+    Array.from({ length: s.length / 2 }, (_, i) => {
+      const p = toUserSpace(info.viewTransform, item.x + s[i * 2], item.y + s[i * 2 + 1]);
+      return i === 0 ? moveTo(p.x, p.y) : lineTo(p.x, p.y);
+    }),
+  );
+  if (!path.length) return;
+  page.pushOperators(
+    pushGraphicsState(),
+    setStrokingColor(inkOf(item.color)),
+    setLineWidth(item.width * scale),
+    setLineCap(LineCapStyle.Round),
+    setLineJoin(LineJoinStyle.Round),
+    ...path,
+    stroke(),
+    popGraphicsState(),
+  );
+}
 
 function dataUrlBytes(dataUrl: string): Uint8Array {
   const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
@@ -124,6 +189,10 @@ async function drawItem(
     await drawImage(item.src, item.src, item.x, item.y, item.w, item.h);
     return;
   }
+  if (item.type === 'box' || item.type === 'line' || item.type === 'pen') {
+    drawMarkup(item, page, info);
+    return;
+  }
   if (item.type === 'check') {
     const s = item.size;
     const points: [number, number][] = [
@@ -137,22 +206,27 @@ async function drawItem(
         start: { x: user[i].x, y: user[i].y },
         end: { x: user[i + 1].x, y: user[i + 1].y },
         thickness: s * 0.12 * user[i].scale,
-        color: INK,
+        color: inkOf(item.color),
       });
     }
     return;
   }
-  if (!item.text.trim()) return;
-  if (!canEncode(font, item.text)) {
-    const raster = await input.rasterizeText?.(item);
-    if (raster) {
-      await drawImage(raster.png, `text:${item.id}`, item.x, item.y, raster.width, raster.height);
-      return;
+  // Each line of multi-line text sits one line height below the last, as in the editor.
+  const lines = item.text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line: TextItem = { ...item, id: lines.length > 1 ? `${item.id}:${i}` : item.id, text: lines[i], y: item.y + i * item.fontSize * (input.lineHeight ?? 1.2) };
+    if (!line.text.trim()) continue;
+    if (!canEncode(font, line.text)) {
+      const raster = await input.rasterizeText?.(line);
+      if (raster) {
+        await drawImage(raster.png, `text:${line.id}`, line.x, line.y, raster.width, raster.height);
+        continue;
+      }
     }
+    const text = [...line.text].map((ch) => (canEncode(font, ch) ? ch : '?')).join('');
+    const at = toUserSpace(info.viewTransform, line.x, line.y + line.fontSize * input.baselineRatio);
+    page.drawText(text, { x: at.x, y: at.y, size: line.fontSize * at.scale, font, color: inkOf(line.color), rotate: radians(at.angle) });
   }
-  const text = [...item.text].map((ch) => (canEncode(font, ch) ? ch : '?')).join('');
-  const at = toUserSpace(info.viewTransform, item.x, item.y + item.fontSize * input.baselineRatio);
-  page.drawText(text, { x: at.x, y: at.y, size: item.fontSize * at.scale, font, color: INK, rotate: radians(at.angle) });
 }
 
 /**

@@ -11,10 +11,15 @@ export interface SavedInk {
   aspect: number;
 }
 
+/** Pen colour for new text, marks and signatures. */
+export type InkId = 'black' | 'blue';
+
 export interface Saved {
   profile: Profile;
   signature: SavedInk | null;
   initials: SavedInk | null;
+  /** Remembered pen colour; absent means black. */
+  inkColor?: InkId;
 }
 
 const KEY = 'suitup.v1';
@@ -27,6 +32,7 @@ export function loadSaved(): Saved {
       profile: { ...EMPTY_PROFILE, ...(raw?.profile ?? {}) },
       signature: raw?.signature ?? null,
       initials: raw?.initials ?? null,
+      inkColor: raw?.inkColor === 'blue' ? 'blue' : undefined,
     };
   } catch {
     return { profile: EMPTY_PROFILE, signature: null, initials: null };

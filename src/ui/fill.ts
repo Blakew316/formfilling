@@ -101,6 +101,8 @@ export function itemForTool(
     const fontSize = 11;
     return { id: newId(), type: 'text', page, x: tool === 'date' ? x - textWidth(text, fontSize) / 2 : x, y: y - fontSize * 0.6, fontSize, text };
   }
+  // Markup tools draw by dragging (src/ui/Draw.tsx) and never place with a click.
+  if (tool !== 'signature' && tool !== 'initials') return null;
   const saved = ink[tool];
   if (!saved) return null;
   const h = tool === 'signature' ? SIGNATURE_HEIGHT : INITIALS_HEIGHT;

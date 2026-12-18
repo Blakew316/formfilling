@@ -4,7 +4,7 @@
  */
 import type { PageInfo } from '../engine/types';
 import type { Content } from '../state/editor';
-import { baselineRatio, rasterizeText } from './textMetrics';
+import { baselineRatio, DOC_LINE_HEIGHT, rasterizeText } from './textMetrics';
 
 export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content): Promise<Uint8Array> {
   const { exportPdf } = await import('../engine/exportPdf');
@@ -14,7 +14,8 @@ export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content:
     items: content.items,
     formValues: content.formValues,
     baselineRatio: baselineRatio(),
-    rasterizeText: (item) => rasterizeText(item.text, item.fontSize),
+    rasterizeText: (item) => rasterizeText(item.text, item.fontSize, item.color),
+    lineHeight: DOC_LINE_HEIGHT,
   });
 }
 
