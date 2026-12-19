@@ -50,6 +50,13 @@ function relay(start = Date.UTC(2026, 11, 1)) {
 
 const bytes = (n: number, seed = 1) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) & 255);
 
+/** Byte-for-byte equality. toEqual walks a typed array one element at a time: seconds for a package of several MB. */
+function expectBytes(actual: Uint8Array, expected: Uint8Array) {
+  expect(actual.length).toBe(expected.length);
+  // The first differing byte, looked for only when there is one.
+  expect(Buffer.compare(actual, expected) === 0 ? -1 : actual.findIndex((b, i) => b !== expected[i])).toBe(-1);
+}
+
 /** Creates a link and uploads + seals `data` as its package. */
 async function sent(r: ReturnType<typeof relay>, data: Uint8Array) {
   const res = await r.call('POST', '/api/sign', { body: { size: data.length } });
@@ -116,7 +123,7 @@ describe('signing relay', () => {
     const link = await sent(r, data);
     const info = await (await r.call('GET', `/api/sign/${link.id}`)).json();
     expect(info).toEqual({ size: data.length, parts: 3, expires: link.expires });
-    expect(await download(r, link.id)).toEqual(data);
+    expectBytes(await download(r, link.id), data);
   });
 
   it('hides a link from the partner until its upload is sealed, and refuses a seal that does not match', async () => {
@@ -152,7 +159,7 @@ describe('signing relay', () => {
     expect(await partner.json()).toEqual({ error: 'signed' });
     expect((await r.call('GET', `/api/sign/${link.id}/package/0`)).status).toBe(410);
     // The first entries are the ones kept.
-    expect(await download(r, link.id, link.owner, 'entries')).toEqual(entries);
+    expectBytes(await download(r, link.id, link.owner, 'entries'), entries);
   });
 
   it('stores one submission when two commits arrive together', async () => {
@@ -164,7 +171,7 @@ describe('signing relay', () => {
     // Copies of one submission both succeed (a browser retry); a commit naming other bytes is refused.
     expect((await Promise.all([commit(data), commit(data), commit(bytes(1000, 6))])).map((res) => res.status)).toEqual([204, 204, 400]);
     expect(r.store.keys().filter((k) => k.startsWith(`l/${link.id}`))).toHaveLength(1);
-    expect(await download(r, link.id, link.owner, 'entries')).toEqual(data);
+    expectBytes(await download(r, link.id, link.owner, 'entries'), data);
   });
 
   it('answers the same submission sent again as done, so a retry after a lost answer is not "already signed"', async () => {
@@ -194,7 +201,7 @@ describe('signing relay', () => {
     const signed = (await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()) as { state: string; entries: unknown };
     expect(signed).toEqual({ state: 'signed', expires: link.expires, entries: { size: PART + 10, parts: 2 } });
     r.clock.now += 1000;
-    expect(await download(r, link.id, link.owner, 'entries')).toEqual(bytes(PART + 10, 4));
+    expectBytes(await download(r, link.id, link.owner, 'entries'), bytes(PART + 10, 4));
     const after = (await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()) as { expires: number };
     expect(after.expires).toBe(r.clock.now + FETCHED_TTL);
     r.clock.now += FETCHED_TTL;
