@@ -267,6 +267,9 @@ export function PageView({ page }: { page: PageInfo }) {
         fields.map((field, i) => {
           const owner = ownerOf(field, doc.blocks, saved.profile);
           const label = field.label || 'Fill';
+          // A blank with a printed template ("(   )   -", "/   /") shows its caption in the template's widest space,
+          // clear of the printed marks, and no wider than that space unless nothing closes it on the right.
+          const space = field.slots?.reduce((a, s) => (s.w > a.w ? s : a));
           return (
             <button
               key={field.id}
@@ -278,6 +281,7 @@ export function PageView({ page }: { page: PageInfo }) {
                 width: field.rect.w * zoom,
                 height: field.rect.h * zoom,
                 fontSize: Math.min(10, field.rect.h * zoom * 0.6),
+                ...(space && { paddingLeft: Math.max(4, (space.x - field.rect.x) * zoom) }),
                 ...(pads && { '--hit-t': `${pads[i].t}px`, '--hit-r': `${pads[i].r}px`, '--hit-b': `${pads[i].b}px`, '--hit-l': `${pads[i].l}px` }),
               }}
               title={field.filled ? 'Already filled' : owner === 'other' ? 'Other party' : field.label || 'Fill'}
@@ -290,7 +294,9 @@ export function PageView({ page }: { page: PageInfo }) {
                 typeInto(field, e.key);
               }}
             >
-              {field.kind !== 'check' && !field.filled && <span>{label}</span>}
+              {field.kind !== 'check' && !field.filled && (
+                <span style={space && !space.open ? { maxWidth: space.w * zoom, overflow: 'hidden' } : undefined}>{label}</span>
+              )}
             </button>
           );
         })}
