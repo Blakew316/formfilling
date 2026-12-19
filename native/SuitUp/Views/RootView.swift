@@ -157,6 +157,7 @@ private struct PlatformRoot: View {
                 tabBar
             }
         }
+        .task { await Showcase.run(model) }
     }
 
     /// The four screens. TabView keeps each one's state while another is shown; its own bar is hidden for GlassTabBar.
