@@ -331,6 +331,8 @@ class FakeCloud {
           break;
         }
         this.profiles = payload.json as string;
+        // As CloudSync.storeProfiles does: the writer learns the new fingerprint, the others get the file.
+        this.apply(device, { profiles: this.profilesPayload() });
         for (const other of this.others(name)) this.apply(other, { profiles: this.profilesPayload() });
         break;
       case 'syncWant':
