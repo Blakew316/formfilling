@@ -150,6 +150,27 @@ describe('link', () => {
     expect(isSignRoute('')).toBe(false);
   });
 
+  it('reads links copied with trailing punctuation, encoded by a mail or chat app, or broken across lines', () => {
+    const want = { id, key };
+    // Pasted with the end of the sentence, or the brackets a mail app puts round a link.
+    for (const tail of ['.', ',', ')', ').', '>', '"', "'", ']', '!', ';', ':', '%3E', '%22', '%29', '%20', '%20Thanks'])
+      expect(parseLink(`#/sign/${id}?k=${key}${tail}`), tail).toEqual(want);
+    // The ? and = percent-encoded inside the fragment, or the whole fragment encoded.
+    expect(parseLink(`#/sign/${id}%3Fk%3D${key}`)).toEqual(want);
+    expect(parseLink(`#/sign/${id}?k%3D${key}`)).toEqual(want);
+    expect(parseLink(`#%2Fsign%2F${id}%3Fk%3D${key}`)).toEqual(want);
+    expect(isSignRoute(`#%2Fsign%2F${id}%3Fk%3D${key}`)).toBe(true);
+    // A plain-text mail wrapped the link: the break arrives as an encoded space or line feed.
+    expect(parseLink(`#/sign/${id}?k=${key.slice(0, 20)}%20${key.slice(20)}`)).toEqual(want);
+    expect(parseLink(`#/sign/${id.slice(0, 9)}%0A${id.slice(9)}?k=${key}`)).toEqual(want);
+    expect(parseLink(`#/sign/${id}/?k=${key}`)).toEqual(want);
+    // Never guesses: an extra key character, a short key, or text run into the key are refused.
+    expect(parseLink(`#/sign/${id}?k=${key}A`)).toBeNull();
+    expect(parseLink(`#/sign/${id}?k=${key.slice(0, 42)}%20`)).toBeNull();
+    expect(parseLink(`#/sign/${id}?k=${key}%E0%A4%A`)).toEqual(want);
+    expect(parseLink(`#/sign/${id}x?k=${key}`)).toBeNull();
+  });
+
   it('calls the site from the native app and local servers, and its own origin on the site', () => {
     const at = (href: string) => {
       const u = new URL(href);

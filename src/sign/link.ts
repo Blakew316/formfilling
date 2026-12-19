@@ -20,17 +20,35 @@ export const KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 const ROUTE = '#/sign/';
 
+/**
+ * The fragment as typed: mail and chat apps percent-encode parts of a link (`%3F` for `?`, `%3E` for a
+ * closing `>`), and a wrapped plain-text mail breaks it with spaces or line feeds.
+ */
+function decoded(hash: string): string {
+  try {
+    return decodeURIComponent(hash).trim();
+  } catch {
+    // A stray % (a link cut inside an escape): read it as it is.
+    return hash.trim();
+  }
+}
+
 export function isSignRoute(hash: string): boolean {
-  return hash.startsWith(ROUTE);
+  return decoded(hash).startsWith(ROUTE);
 }
 
 export function buildLink(base: string, id: string, key: string): string {
   return `${base.replace(/\/+$/, '')}/${ROUTE}${id}?k=${key}`;
 }
 
+/** Exact-length id and key; whatever follows the key (punctuation, a closing bracket, more text) is not part of it. */
+const LINK = /^#\/sign\/([A-Za-z0-9_-]{22})[?#&/]+k=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/;
+
 /** The id and key in a sign link's fragment, or null when either is missing or malformed. */
 export function parseLink(hash: string): { id: string; key: string } | null {
-  const m = /^#\/sign\/([A-Za-z0-9_-]{22})(?:\?|#|&|\/|%23)k=([A-Za-z0-9_-]{43})(?:[&#?/].*)?$/.exec(hash.trim());
+  const text = decoded(hash);
+  // As written first; then without white space, for a link broken across lines. Lengths are exact, so neither guesses.
+  const m = LINK.exec(text) ?? LINK.exec(text.replace(/\s+/g, ''));
   return m ? { id: m[1], key: m[2] } : null;
 }
 
