@@ -91,7 +91,8 @@ interface Blank {
  */
 function underscoreBlanks(seg: Segment): Blank[] {
   const blanks: Blank[] = [];
-  for (const run of seg.text.matchAll(/_{3,}/g)) {
+  // Pairs count too, as parts of a template: "__/__/____", "___-__-____", "$______.__".
+  for (const run of seg.text.matchAll(/_{2,}/g)) {
     const start = run.index;
     const end = start + run[0].length;
     const slot: Slot = { x: seg.x0[start], w: seg.x1[end - 1] - seg.x0[start] };
@@ -112,8 +113,10 @@ function underscoreBlanks(seg: Segment): Blank[] {
       delete b.marks;
     }
   }
-  blanks.push(...underscoreCombs(seg));
-  return blanks.sort((a, b) => a.start - b.start);
+  // A pair of underscores on its own is too short to be a blank.
+  const kept = blanks.filter((b) => b.slots || b.end - b.start >= 3);
+  kept.push(...underscoreCombs(seg));
+  return kept.sort((a, b) => a.start - b.start);
 }
 
 /** The heading a form row sits under: the nearest line above it that reads as a title (capitals or larger type), not as a row. */

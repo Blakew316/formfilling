@@ -146,3 +146,22 @@ describe('address captions', () => {
     expect(classifyLabel('St. Address:')).not.toBe('state');
   });
 });
+
+describe('templates with two-underscore parts', () => {
+  it('reads "__/__/____" as one date blank and fills it', async () => {
+    const { fields, written } = await autofilled(['Date: __/__/____']);
+    expect(fields).toHaveLength(1);
+    expect(fields[0].slots).toHaveLength(3);
+    expect([...written.values()]).toEqual(['12/19/2026']);
+  });
+
+  it('keeps every part of "___-__-____" and "$______.__" in one blank, so a typed answer lands in its parts', async () => {
+    const [ssn, amount] = await detectLines(['SSN: ___-__-____', 'Amount: $______.__']);
+    expect(textsForField(ssn, '123456789')[0].spans?.map((s) => s.text)).toEqual(['123', '45', '6789']);
+    expect(textsForField(amount, '1250')[0].spans?.map((s) => s.text)).toEqual(['1250', '00']);
+  });
+
+  it('does not take a lone pair of underscores for a blank', async () => {
+    expect(await detectLines(['Name: ____________ __ see above'])).toHaveLength(1);
+  });
+});
