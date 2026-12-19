@@ -225,6 +225,18 @@ describe('partner blanks', () => {
     expect(applied.content.items.some((it) => it.type === 'text' && it.text === 'Hidden')).toBe(false);
   });
 
+  it('does not ask the partner to fill a blank that already holds writing or ink', () => {
+    const blocks: SignatureBlock[] = [{ id: 'b1', page: 0, facts: { signed: true } }];
+    const fields = [
+      field({ id: 'a', kind: 'signature', blockId: 'b1', filled: true }),
+      field({ id: 'b', blockId: 'b1', rect: { x: 100, y: 260, w: 160, h: 14 } }),
+      field({ id: 'c', kind: 'date', blockId: 'b1', rect: { x: 100, y: 320, w: 160, h: 14 }, filled: true }),
+    ];
+    const { blanks, preset } = sendCandidates({ fields, blocks, widgets: [] }, { items: [], formValues: {} }, owner);
+    expect(blanks.map((b) => b.id)).toEqual(['b']);
+    expect(preset).toEqual(['b']);
+  });
+
   it('falls back to blocks nobody could place, then to nothing', () => {
     const blocks: SignatureBlock[] = [
       { id: 'b1', page: 0, facts: {} },
