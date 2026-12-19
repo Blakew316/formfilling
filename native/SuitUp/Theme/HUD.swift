@@ -106,25 +106,45 @@ struct JarvisMark: View {
     }
 }
 
-/// In-content screen title: mark plus uppercase Rajdhani with a cyan glow. Scrolls with the content; there is no bar.
-struct ScreenTitle: View {
+/// In-content screen title row: mark, uppercase Rajdhani with a cyan glow, then the screen's round buttons, on one
+/// line around one vertical centre. Scrolls with the content; there is no bar and no background behind it.
+/// The title never wraps: it gets the room the buttons leave and shrinks to fit (DOCUMENTS beside three buttons on a
+/// 375-point phone), and stops growing at accessibility sizes where shrinking could no longer hold it.
+struct ScreenTitle<Trailing: View>: View {
     let text: String
+    let trailing: Trailing
 
-    init(_ text: String) {
+    init(_ text: String, @ViewBuilder trailing: () -> Trailing) {
         self.text = text
+        self.trailing = trailing()
     }
 
     var body: some View {
         HStack(spacing: 10) {
-            JarvisMark(size: 30)
+            JarvisMark(size: 26)
             Text(text)
-                .hudLabel(30, bold: true, relativeTo: .largeTitle)
+                .font(.hud(24, bold: true, relativeTo: .title2))
+                .textCase(.uppercase)
+                .tracking(1.4)
                 .foregroundStyle(Palette.text)
-                .shadow(color: Palette.accent.opacity(0.6), radius: 10)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .allowsTightening(true)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                .shadow(color: Palette.accent.opacity(0.6), radius: 8)
+                .accessibilityAddTraits(.isHeader)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            trailing
         }
-        .padding(.top, 8)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .frame(minHeight: 44)
+        .padding(.top, 4)
+    }
+}
+
+extension ScreenTitle where Trailing == EmptyView {
+    init(_ text: String) {
+        self.init(text) { EmptyView() }
     }
 }
 
