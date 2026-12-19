@@ -395,47 +395,80 @@ export function isBox(ink: Raster, faint: Raster, b: { x0: number; y0: number; x
   const left = best(b.x0, b.x0 + edge - 1, colCover) >= 0.8;
   const right = best(b.x1 - edge + 1, b.x1, colCover) >= 0.8;
   // One upright side may be lost to a hairline too pale to survive the scan; such a box must
-  // then be truly square and empty, so letters like E do not pass.
+  // then be truly square and empty, so letters like E do not pass. Its blob ends where the ink of
+  // the top and bottom bars does, which can stop up to one edge band short of the lost hairline.
   const sides = Number(left) + Number(right);
   if (!top || !bottom || !sides) return false;
-  if (sides === 1 && Math.abs(bw - bh) > 0.12 * Math.max(bw, bh)) return false;
-  // Square corners: letters such as O, D and B are rounded at one side or more.
+  const slack = 0.12 * Math.max(bw, bh);
+  if (sides === 1 && (bw - bh > slack || bh - bw > slack + edge)) return false;
   const corner = (cx: number, cy: number, sx: number, sy: number) => {
     let c = 0;
     for (let dy = 0; dy < edge; dy++) for (let dx = 0; dx < edge; dx++) c += data[(cy + sy * dy) * w + cx + sx * dx];
     return c / (edge * edge);
   };
-  // A drop shadow (❑) notches one corner where it starts, so a four-sided box may have one weaker corner.
-  const square: number[] = [];
-  if (left) square.push(corner(b.x0, b.y0, 1, 1), corner(b.x0, b.y1, 1, -1));
-  if (right) square.push(corner(b.x1, b.y0, -1, 1), corner(b.x1, b.y1, -1, -1));
-  square.sort((p, q) => p - q);
-  if (square[0] < (sides === 2 ? 0.3 : 0.5) || square[1] < 0.5) return false;
-  const notched = square[0] < 0.5;
-  // On the missing side the top and bottom bars must still run square to the corner (a D curves away).
-  if (!left && (corner(b.x0, b.y0, 1, 1) < 0.25 || corner(b.x0, b.y1, 1, -1) < 0.25)) return false;
-  if (!right && (corner(b.x1, b.y0, -1, 1) < 0.25 || corner(b.x1, b.y1, -1, -1) < 0.25)) return false;
-  // Thin walls: a bold letter's strokes are thick for its size, a printed box's are not.
-  // Two walls may be heavier, for boxes drawn with a drop shadow (❑).
-  const wall = (x: number, y: number, dx: number, dy: number) => {
+  const tl = corner(b.x0, b.y0, 1, 1);
+  const bl = corner(b.x0, b.y1, 1, -1);
+  const tr = corner(b.x1, b.y0, -1, 1);
+  const br = corner(b.x1, b.y1, -1, -1);
+  // Wall thickness: the run of ink met walking in from the middle of a side. A blurred fringe less
+  // than one edge band deep, which the bounding box can take in from elsewhere along the side, is
+  // stepped over first.
+  const wall = (x: number, y: number, dx: number, dy: number, limit: number) => {
+    let i = 0;
+    while (i < edge && !data[(y + dy * i) * w + x + dx * i]) i++;
+    if (i === edge) return 0;
     let n = 0;
-    while (n < bw && data[(y + dy * n) * w + x + dx * n]) n++;
+    while (i + n < limit && data[(y + dy * (i + n)) * w + x + dx * (i + n)]) n++;
     return n;
   };
   const midX = (b.x0 + b.x1) >> 1;
   const midY = (b.y0 + b.y1) >> 1;
   const size = Math.min(bw, bh);
-  const walls = [wall(midX, b.y0, 0, 1), wall(midX, b.y1, 0, -1)];
-  if (left) walls.push(wall(b.x0, midY, 1, 0));
-  if (right) walls.push(wall(b.x1, midY, -1, 0));
-  walls.sort((p, q) => p - q);
-  if (walls[1] > Math.max(2, size * 0.22) || walls[walls.length - 1] > size * 0.4) return false;
+  const thin = Math.max(2, size * 0.22);
+  const wallT = wall(midX, b.y0, 0, 1, bh);
+  const wallB = wall(midX, b.y1, 0, -1, bh);
+  const wallL = wall(b.x0, midY, 1, 0, bw);
+  const wallR = wall(b.x1, midY, -1, 0, bw);
+  // A side lost to the scan was a hairline, so little or no ink is left across its middle. The
+  // round side of a D also falls short of the corners, but it is heavy in the middle.
+  if ((!left && wallL > thin) || (!right && wallR > thin)) return false;
+  // Square corners: letters such as O, D and B are rounded at one side or more.
+  // One corner of a full box may be weaker, where a drop shadow starts or a corner prints pale.
+  // On a lost side the top and bottom bars must still run square to the corners (a D curves away).
+  const present = [...(left ? [tl, bl] : []), ...(right ? [tr, br] : [])].sort((p, q) => p - q);
+  const lost = left ? (right ? [] : [tr, br]) : [tl, bl];
+  const plain = present[0] >= (sides === 2 ? 0.3 : 0.5) && present[1] >= 0.5 && lost.every((c) => c >= 0.25);
+  // A drop shadow (❑): a thin outline, and on two sides heavier walls that meet in a solid corner.
+  // Cast down and right, it notches the two corners of the bounding box where its arms start (top
+  // right, where the right arm begins below the outline's top, and bottom left), so those two may be
+  // weak as long as the shadow's corner and the outline's own, on the other diagonal, are square.
+  const toRight = wallR > wallL;
+  const down = wallB > wallT;
+  const [shadowUpright, outlineUpright] = toRight ? [wallR, wallL] : [wallL, wallR];
+  const [shadowBar, outlineBar] = down ? [wallB, wallT] : [wallT, wallB];
+  // Each shadow wall is heavier than the outline wall across from it; a lost side leaves little to
+  // measure, so there the shadow's upright is held against the outline's bar.
+  const shadow =
+    shadowUpright > (sides === 2 ? outlineUpright : outlineBar) && shadowBar > outlineBar && Math.max(outlineUpright, outlineBar) <= thin;
+  const shadowCorner = toRight ? (down ? br : tr) : down ? bl : tl;
+  const outlineCorner = toRight ? (down ? tl : bl) : down ? tr : br;
+  // The outline's corner may be on the lost side, where only its bars are left; the lost side's
+  // other corner is where the shadow's bar starts.
+  const shadowed = shadow && shadowCorner >= 0.75 && outlineCorner >= ((toRight ? left : right) ? 0.5 : 0.25);
+  if (!plain && !shadowed) return false;
+  const notched = present[0] < 0.5;
+  // Thin walls: a bold letter's strokes are thick for its size, a printed box's are not.
+  // Two walls may be heavier, for boxes drawn with a drop shadow (❑).
+  const walls = (sides === 2 || shadow ? [wallT, wallB, wallL, wallR] : [wallT, wallB, left ? wallL : wallR]).sort((p, q) => p - q);
+  if (walls[1] > thin || walls[walls.length - 1] > size * 0.4) return false;
+  // The inside starts a quarter of the way in, or past the wall where a wall is thicker: a shadow's
+  // arms, spread by blur, reach further in than that.
   let inside = 0;
   let area = 0;
-  const ix0 = b.x0 + Math.round(bw * 0.25);
-  const ix1 = b.x1 - Math.round(bw * 0.25);
-  const iy0 = b.y0 + Math.round(bh * 0.25);
-  const iy1 = b.y1 - Math.round(bh * 0.25);
+  const ix0 = b.x0 + Math.max(Math.round(bw * 0.25), wallL);
+  const ix1 = b.x1 - Math.max(Math.round(bw * 0.25), wallR);
+  const iy0 = b.y0 + Math.max(Math.round(bh * 0.25), wallT);
+  const iy1 = b.y1 - Math.max(Math.round(bh * 0.25), wallB);
   for (let y = iy0; y <= iy1; y++) for (let x = ix0; x <= ix1; x++) (inside += ink.data[y * w + x]), area++;
   // A full box may hold a tick or cross; a notched one must be empty, or letters run together pass.
   return area > 0 && inside / area < (sides === 1 ? 0.08 : notched ? 0.15 : 0.4);
