@@ -7,12 +7,13 @@
  * The partner's page uses this too, with `preview`, to draw their entries: form-field values then
  * come back as items so they can be shown on the flattened pages.
  */
+import { shortForm } from '../engine/autofill';
 import { coverBoxes, covered, filledIds } from '../engine/blanks';
 import type { CheckItem, Item } from '../engine/types';
-import { fitCells } from '../engine/template';
 import type { Content } from '../state/editor';
 import { newId } from '../state/editor';
 import { inkForField, textsForField } from '../ui/fill';
+import { parseDate } from '../ui/format';
 import { INK_COLORS } from '../ui/ink';
 import type { Entry, SendBlank } from './package';
 
@@ -49,8 +50,9 @@ export function applyEntries(
     const blank = byId.get(e.blank);
     if (!blank) continue;
     const color = e.type !== 'image' && e.color === 'blue' ? { color: BLUE } : {};
-    // What a PDF form field will hold: its cells, or as many characters as it takes. The preview shows the same.
-    const text = e.type !== 'text' ? '' : !blank.widget ? e.text : blank.comb && blank.maxLength ? fitCells(e.text, blank.maxLength) : e.text.slice(0, blank.maxLength || undefined);
+    // What a PDF form field will hold: over its limit, the short form Auto-fill writes (a state code, a
+    // date as digits); a value with no short form stays whole and the saved copy prints it whole. The preview shows the same.
+    const text = e.type !== 'text' ? '' : !blank.widget ? e.text : shortForm(blank, e.text, blank.kind === 'date' ? (parseDate(e.text) ?? undefined) : undefined) || e.text;
     if (!opts.preview && covered(blank, boxes)) {
       skipped++;
       continue;

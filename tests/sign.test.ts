@@ -437,6 +437,22 @@ describe('applying entries', () => {
     expect(applyEntries({ items: [], formValues: {} }, capped, typed).content.formValues).toEqual({ Zip: '78701' });
     expect((applyEntries({ items: [], formValues: {} }, capped, typed, { preview: true }).content.items[0] as TextItem).text).toBe('78701');
   });
+
+  it('writes a capped form field’s short form, as Auto-fill and Batch do, and never cuts a value off', () => {
+    const blanks = [
+      blankOf(field({ id: 'w:4', kind: 'state', source: 'cell' }), { widget: 'State', widgetType: 'text', maxLength: 2 }),
+      blankOf(field({ id: 'w:5', kind: 'company', source: 'cell', rect: { x: 100, y: 240, w: 160, h: 14 } }), { widget: 'Org', widgetType: 'text', maxLength: 10 }),
+    ];
+    const typed: Entry[] = [
+      { blank: 'w:4', type: 'text', text: 'Texas' },
+      { blank: 'w:5', type: 'text', text: 'Northwind Payments LLC' },
+    ];
+    // "Texas" was cut to "Te". A name has no short form: kept whole, and the saved copy prints it whole.
+    expect(applyEntries({ items: [], formValues: {} }, blanks, typed).content.formValues).toEqual({ State: 'TX', Org: 'Northwind Payments LLC' });
+    // The partner's preview shows the same.
+    const preview = applyEntries({ items: [], formValues: {} }, blanks, typed, { preview: true }).content.items as TextItem[];
+    expect(preview.map((it) => it.text)).toEqual(['TX', 'Northwind Payments LLC']);
+  });
 });
 
 describe('send for signature, end to end', () => {
