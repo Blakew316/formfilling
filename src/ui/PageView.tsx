@@ -7,7 +7,7 @@
  * zoom holds a few canvases rather than one per page (iOS blanks pages past its
  * canvas memory limit).
  */
-import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { ownerOf } from '../engine/autofill';
 import { fitCells } from '../engine/template';
@@ -20,6 +20,7 @@ import { useMarkupDraw } from './Draw';
 import { isTap } from './markup';
 import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
+import { boxChecked, boxValue, widgetFontSize, widgetLook } from './widgetLook';
 
 /** Touch screens get larger targets on small blanks. Read once: a device rarely changes how it points. */
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -81,7 +82,7 @@ function onTap(e: ReactPointerEvent, action: () => void) {
 }
 
 function Widget({ widget }: { widget: FormWidget }) {
-  const { state, dispatch, zoom } = useWorkspace();
+  const { doc, state, dispatch, zoom } = useWorkspace();
   const value = state.present.formValues[widget.name] ?? widget.value;
   const set = (next: string) =>
     dispatch({
@@ -89,18 +90,22 @@ function Widget({ widget }: { widget: FormWidget }) {
       coalesce: `form:${widget.name}`,
       update: (c) => ({ ...c, formValues: { ...c.formValues, [widget.name]: next } }),
     });
-  const style = {
+  const look = widgetLook(widget);
+  // pdf.js draws a read-only text field's own picture on the page; the box on top only names it.
+  const locked = !!widget.readOnly && widget.type === 'text';
+  const style: CSSProperties = {
     left: widget.rect.x * zoom,
     top: widget.rect.y * zoom,
     width: widget.rect.w * zoom,
     height: widget.rect.h * zoom,
-    fontSize: Math.min(widget.fontSize || 11, widget.rect.h * 0.72) * zoom,
+    fontSize: widgetFontSize(widget) * zoom,
+    color: locked ? 'transparent' : look.color,
+    ...(!locked && { backgroundColor: look.background, border: look.borderWidth ? `${look.borderWidth * zoom}px solid ${look.borderColor}` : undefined }),
   };
-  const common = { id: `widget-${widget.id}`, className: `widget widget-${widget.type}`, style, 'aria-label': widget.label || widget.name, disabled: widget.readOnly };
+  const common = { id: `widget-${widget.id}`, className: `widget widget-${widget.type}${locked ? ' is-locked' : ''}`, style, 'aria-label': widget.label || widget.name, disabled: widget.readOnly };
 
   if (widget.type === 'checkbox') {
-    const on = value !== '' && value !== 'Off';
-    return <input type="checkbox" {...common} checked={on} onChange={(e) => set(e.target.checked ? 'true' : '')} />;
+    return <input type="checkbox" {...common} checked={boxChecked(widget, value, doc.widgets)} onChange={(e) => set(boxValue(widget, e.target.checked, doc.widgets))} />;
   }
   if (widget.type === 'radio') {
     return <input type="radio" {...common} name={widget.name} checked={value === widget.exportValue} onChange={() => set(widget.exportValue ?? '')} />;
