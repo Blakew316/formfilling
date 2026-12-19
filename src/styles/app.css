@@ -518,6 +518,44 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .input.is-wrong { border-color: var(--danger); }
 .dialog-foot-end { justify-content: flex-end; gap: 8px; }
 
+/* Check before export: a compact sheet listing the blanks still empty. A skipped blank stays on the page, dimmed. */
+.slot.is-skipped { opacity: 0.35; }
+.slot.is-skipped:hover { opacity: 1; }
+.blanks-list { max-height: min(52vh, 420px); margin: -4px -8px 0; padding: 0; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+.blanks-list li { display: flex; align-items: center; gap: 2px; }
+.blanks-list li + li { border-top: 1px solid var(--hair); }
+.blanks-row { flex: 1; min-width: 0; display: flex; align-items: baseline; padding: 10px 8px; border-radius: var(--r-s); text-align: left; font-size: 15px; color: var(--ink); transition: background 0.15s; }
+.blanks-row:hover, .blanks-row:focus-visible { background: var(--reactor-soft); }
+.blanks-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 560; }
+.blanks-page { flex: none; white-space: pre; color: var(--steel); font-variant-numeric: tabular-nums; }
+.blanks-skip { flex: none; width: 32px; height: 32px; color: var(--steel); }
+.is-native .scrim-sheet { padding-top: calc(var(--native-top, 0px) + 16px); padding-bottom: calc(var(--native-bottom, 0px) + 16px); }
+@media (max-width: 600px) {
+  /* Phones: sheets rise from the bottom edge. */
+  .scrim-sheet { place-items: end stretch; padding: 0; }
+  .scrim-sheet .dialog { max-width: none; padding-bottom: calc(20px + env(safe-area-inset-bottom)); border-radius: var(--r-l) var(--r-l) 0 0; }
+  .is-native .scrim-sheet { padding: calc(var(--native-top, 0px) + 8px) 0 0; }
+  .is-native .scrim-sheet .dialog { padding-bottom: calc(20px + var(--native-bottom, env(safe-area-inset-bottom))); }
+}
+
+/* Redaction: solid black with a faint reactor rim on screen; the export is pure black. */
+.item-fill.is-redact { background: #000; box-shadow: inset 0 0 0 1px rgba(95, 214, 248, 0.55), 0 0 6px rgba(60, 200, 255, 0.35); }
+/* Six markup tiles: the ink picker takes its own row. */
+.tools-markup .tool-ink { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 14px; padding: 8px 0; }
+
+/* Verify a copy: the link under Open PDF and the result sheet. */
+.hero-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 18px; margin-top: 14px; font-size: 14px; color: var(--steel); }
+.hero-links .hero-restore { margin: 0; }
+.verify-result { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.45; }
+.verify-result svg { flex: none; margin-top: 2px; }
+.verify-result strong { display: block; font-family: var(--hud); font-size: 18px; font-weight: 700; letter-spacing: 0.06em; }
+.verify-result.is-ok svg, .verify-result.is-ok strong { color: var(--ok); }
+.verify-result.is-bad svg, .verify-result.is-bad strong { color: var(--danger); }
+.verify-result.is-none svg { color: var(--steel); }
+.verify-lines { margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--ink-2); }
+.verify-lines li { padding: 8px 0; border-top: 1px solid var(--hair); overflow-wrap: anywhere; }
+.verify-note { margin-top: 12px; font-size: 12.5px; line-height: 1.45; color: var(--steel); }
+
 @media (max-width: 900px) {
   .home { padding: 0 18px 48px; }
   .hero { padding-top: 40px; }

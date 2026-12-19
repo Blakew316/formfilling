@@ -5,7 +5,8 @@
  *
  * The gallery can be filtered (signed / not signed), sorted (recent / name) and searched; each
  * document's More menu fills it again or renames it. The row under the gallery backs up and
- * restores the whole library and shows how much this browser holds.
+ * restores the whole library and shows how much this browser holds. Verify a copy checks a signed
+ * PDF against its signing record and this library.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatBytes } from '../state/backup';
@@ -37,6 +38,8 @@ interface Props {
   onBatch?: (id?: string) => void;
   onBackup: () => void;
   onRestore: (file: File) => void;
+  /** Checks a PDF against its signing record. */
+  onVerify: (file: File) => void;
   /** Links sent for signature (src/sign/SentList.tsx), shown above the documents. */
   sent?: ReactNode;
 }
@@ -113,9 +116,10 @@ const STATUS = {
   new: 'Not started',
 } as const;
 
-export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBatch, onBackup, onRestore, sent }: Props) {
+export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBatch, onBackup, onRestore, onVerify, sent }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const restoreInput = useRef<HTMLInputElement>(null);
+  const verifyInput = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -215,11 +219,16 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
           <Icon name="upload" size={20} />
           {busy && !pending ? progress || 'Opening…' : 'Open PDF'}
         </button>
-        {docs.length === 0 && (
-          <button className="link hero-restore" disabled={busy} onClick={() => restoreInput.current?.click()}>
-            {pending === 'restore' ? 'Restoring…' : 'Restore backup'}
+        <div className="hero-links">
+          {docs.length === 0 && (
+            <button className="link hero-restore" disabled={busy} onClick={() => restoreInput.current?.click()}>
+              {pending === 'restore' ? 'Restoring…' : 'Restore backup'}
+            </button>
+          )}
+          <button className="link hero-restore" disabled={busy} title="Check a signed PDF against its signing record" onClick={() => verifyInput.current?.click()}>
+            Verify a copy
           </button>
-        )}
+        </div>
         {error && (
           <p className="hero-error" role="alert">
             {error}
@@ -242,6 +251,18 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
               setPending('restore');
               onRestore(file);
             }
+            e.target.value = '';
+          }}
+        />
+        <input
+          ref={verifyInput}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          aria-label="PDF to verify"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onVerify(file);
             e.target.value = '';
           }}
         />

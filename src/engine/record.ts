@@ -7,9 +7,16 @@
  * bytes of the filled document and the record is appended after them. Hashing the first N bytes
  * of the delivered file (N is printed on the page) reproduces the "filled document" fingerprint.
  *
+ * The same numbers are written as data in that update: a /SuitUpRecord dictionary hung off the
+ * document catalog (RECORD_KEY), so checking a copy (src/engine/verify.ts) never depends on
+ * reading the page's text back.
+ *
  * recordRows is pure; appendRecord draws it with pdf-lib.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString, StandardFonts, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
+
+/** Catalog key of the record's data dictionary. */
+export const RECORD_KEY = 'SuitUpRecord';
 
 export interface RecordMark {
   role: 'signature' | 'initials';
@@ -136,6 +143,34 @@ function wrap(font: PDFFont, size: number, text: string, width: number): string[
   return lines.map((l) => (font.widthOfTextAtSize(l, size) > width ? truncate(font, size, l, width) : l));
 }
 
+/** Latest time a signature or initials was placed, when any time was recorded. */
+export function signedAt(marks: RecordMark[]): number | undefined {
+  const times = marks.flatMap((m) => (m.placedAt ? [m.placedAt] : []));
+  return times.length ? Math.max(...times) : undefined;
+}
+
+/**
+ * The record as data. Fingerprints are hex strings, times ISO 8601 in UTC, text in PDF text strings.
+ * `/Length` is N: the delivered file's first N bytes are the filled document.
+ */
+function recordData(doc: PDFDocument, input: RecordInput, pages: number, recordPages: number) {
+  const signed = signedAt(input.marks);
+  // context.obj turns plain strings into names, so every text value is wrapped as a string object.
+  return doc.context.obj({
+    V: 1,
+    Name: PDFHexString.fromText(input.name),
+    Pages: pages,
+    RecordPages: recordPages,
+    Original: PDFString.of(input.originalSha),
+    Filled: PDFString.of(input.filledSha),
+    Length: PDFNumber.of(input.filledBytes),
+    Prepared: PDFString.of(new Date(input.preparedAt).toISOString()),
+    ...(signed && { Signed: PDFString.of(new Date(signed).toISOString()) }),
+    Signers: signersOf(input.marks).map((n) => PDFHexString.fromText(n)),
+    ...(input.encrypted && { Encrypted: true }),
+  });
+}
+
 /**
  * Returns the document with the signing record appended after its last page, as an incremental
  * update of `bytes`. `bytes` must be an unencrypted PDF (encrypt afterwards if needed).
@@ -234,6 +269,7 @@ export async function appendRecord(bytes: Uint8Array, input: RecordInput): Promi
   }
 
   const pages = doc.getPages().slice(before);
+  doc.catalog.set(PDFName.of(RECORD_KEY), doc.context.register(recordData(doc, input, before, pages.length)));
   pages.forEach((p, i) => {
     const footLines = wrap(regular, 8, rows.foot, right - M - 60);
     footLines.forEach((line, k) => p.drawText(line, { x: M, y: M - 18 - k * 10, size: 8, font: regular, color: MUTED }));

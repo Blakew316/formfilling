@@ -32,6 +32,20 @@ export function ownerOf(field: Field, blocks: SignatureBlock[], profile: Profile
   return openBlocks.length === 1 ? 'me' : 'unknown';
 }
 
+/**
+ * "This blank is the other party's", as Initial every page and the check before export decide it.
+ * Owners are worked out once per signature block, so long documents stay quick.
+ */
+export function isOthersFor(blocks: SignatureBlock[], profile: Profile): (field: Field) => boolean {
+  const owners = new Map<string, Owner>();
+  return (field) => {
+    if (!field.blockId) return false;
+    let owner = owners.get(field.blockId);
+    if (owner === undefined) owners.set(field.blockId, (owner = ownerOf(field, blocks, profile)));
+    return owner === 'other';
+  };
+}
+
 export type FillAction =
   | { type: 'text'; field: Field; text: string }
   | { type: 'image'; field: Field; role: 'signature' | 'initials' };

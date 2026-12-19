@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
-import { ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { openBlanks } from '../engine/blanks';
 import { EMPTY_PROFILE } from '../engine/profile';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState, Tool } from '../state/editor';
@@ -18,7 +19,7 @@ import { overflows } from '../ui/textMetrics';
 import { fetchBlob, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
 import { shortcutLists, templateActions } from './shortcuts';
 
-const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'pen'];
+const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'redact', 'pen'];
 
 /** Highest profile edit number from the app that has been applied; echoed back so the app can ignore stale echoes while typing. */
 let profileSeq = 0;
@@ -160,7 +161,6 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
   });
 
   const { doc, state, saved } = p;
-  const taken = new Set(state.present.items.map((it) => it.fieldId));
   const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, saved.profile) !== 'other');
   const ready = useMemo(() => readyCount(doc, state.present, saved), [doc, state.present, saved]);
   // Auto-fill stops to ask for a signature first; the app draws its own pad when this is true.
@@ -170,7 +170,7 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
     doc: {
       id: doc.id,
       title: displayName(doc.name),
-      left: mine.filter((f) => !taken.has(f.id)).length,
+      left: openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
       total: mine.length,
       ready,
       needsSignature,
