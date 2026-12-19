@@ -196,7 +196,14 @@ function runOn(f: Candidate, textRight: number, segments: Segment[], fields: Can
   let end = textRight - 10;
   for (const s of segments) if (s.left > right - 1 && across(s.baseline - s.fontSize * 0.8, s.baseline + s.fontSize * 0.2)) end = Math.min(end, s.left - 10);
   for (const o of fields) if (o !== f && o.rect.x > right - 1 && across(o.rect.y, o.rect.y + o.rect.h)) end = Math.min(end, o.rect.x - 6);
-  for (const v of rules?.v ?? []) if (v.x > right && across(v.y1, v.y2)) end = Math.min(end, v.x - 4);
+  // A box hugging the printed line itself, edge to edge and no taller than its text, is a highlight
+  // on the blank (its edges come through as lines), not a border after it.
+  const v = rules?.v ?? [];
+  const ownBox = (l: Rules['v'][number]) =>
+    Math.abs(l.x - right) < 2 &&
+    l.y2 - l.y1 < f.fontSize * 2 &&
+    v.some((o) => Math.abs(o.x - f.rect.x) < 2 && Math.abs(o.y1 - l.y1) < 1 && Math.abs(o.y2 - l.y2) < 1);
+  for (const l of v) if (l.x > right && across(l.y1, l.y2) && !ownBox(l)) end = Math.min(end, l.x - 4);
   for (const r of rects) if (r.x > right - 1 && across(r.y, r.y + r.h)) end = Math.min(end, r.x - 4);
   const w = Math.min(Math.max(f.rect.w, 180), end - f.rect.x);
   if (w > f.rect.w) f.rect = { ...f.rect, w };
