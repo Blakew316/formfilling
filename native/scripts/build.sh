@@ -117,13 +117,22 @@ cat > "$build/ExportOptions-macOS.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-xcodebuild -exportArchive -archivePath "$build/SuitUp-macOS.xcarchive" \
-  -exportOptionsPlist "$build/ExportOptions-macOS.plist" -exportPath "$build/mac" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
+developer_id="yes"
+if ! xcodebuild -exportArchive -archivePath "$build/SuitUp-macOS.xcarchive" \
+    -exportOptionsPlist "$build/ExportOptions-macOS.plist" -exportPath "$build/mac" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}; then
+  # No Developer ID certificate (only the Account Holder can create one): ship the archive's app, signed
+  # Apple Development with sandbox-only entitlements and no profile, so it runs on any Mac after Open Anyway.
+  echo "warning: Developer ID export failed; using the Apple Development build from the archive." >&2
+  developer_id="no"
+  mkdir -p "$build/mac"
+  ditto "$build/SuitUp-macOS.xcarchive/Products/Applications/$app.app" "$build/mac/$app.app"
+fi
 mac_app="$(find "$build/mac" -maxdepth 1 -name '*.app' | head -n 1)"
 [ -n "$mac_app" ] || fail "Mac export did not produce an .app"
+codesign --verify --deep --strict "$mac_app" || fail "Mac app signature does not verify"
 
 notarized="no"
-if [ -n "$key_id" ]; then
+if [ -n "$key_id" ] && [ "$developer_id" = "yes" ]; then
   echo "== Notarize"
   ditto -c -k --sequesterRsrc --keepParent "$mac_app" "$build/notarize.zip"
   if ! xcrun notarytool submit "$build/notarize.zip" --key "$key" --key-id "$key_id" --issuer "$issuer" \
@@ -141,7 +150,9 @@ if [ -n "$key_id" ]; then
   xcrun stapler validate "$mac_app"
   notarized="yes"
 else
-  echo "warning: no App Store Connect key in \"$keydir\" (AuthKey_<KEYID>.p8 + issuer.txt)." >&2
+  if [ -z "$key_id" ]; then
+    echo "warning: no App Store Connect key in \"$keydir\" (AuthKey_<KEYID>.p8 + issuer.txt)." >&2
+  fi
   echo "warning: the Mac app is signed but not notarized; macOS will ask to allow it in Privacy & Security." >&2
 fi
 
@@ -155,6 +166,9 @@ sips -z 57 57 "$icon" --out "$install/icon-57.png" >/dev/null
 sips -z 512 512 "$icon" --out "$install/icon-512.png" >/dev/null
 sips -z 180 180 "$icon" --out "$install/apple-touch-icon.png" >/dev/null
 cp "$native/SuitUp/Fonts/Rajdhani-Bold.ttf" "$install/Rajdhani-Bold.ttf"
+# Netlify: serve the folder as is, never cache the manifest or the page (both name the current build).
+printf '[build]\n  publish = "."\n  command = ""\n' > "$install/netlify.toml"
+printf '/manifest.plist\n  Content-Type: application/xml\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/*.ipa\n  Content-Type: application/octet-stream\n' > "$install/_headers"
 
 mac_note=""
 if [ "$notarized" = "no" ]; then
