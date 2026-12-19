@@ -194,6 +194,25 @@ describe('library saves', () => {
     expect((await lib.listDocs()).map((d) => d.id)).toEqual([id]);
   });
 
+  it('a preview, a rename or a page edit made while the editor saves keeps both changes', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    await lib.loadDoc(id);
+    // A preview added in the background (App.refresh) as the editor saves.
+    await Promise.all([lib.setThumb(id, 'preview'), lib.saveContent(id, content('x', 'y'), bytes)]);
+    expect(meta(id)).toMatchObject({ filled: 2, thumb: 'preview' });
+    const saved = meta(id).updatedAt;
+    await Promise.all([lib.renameDoc(id, 'Lease.pdf'), lib.saveContent(id, content('x', 'y', 'z'), bytes)]);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', filled: 3, thumb: 'preview' });
+    expect(meta(id).updatedAt).toBeGreaterThanOrEqual(saved);
+    const turned = new Uint8Array([...bytes, 32]);
+    await Promise.all([lib.replaceFile(id, turned, content('x'), 2, 'turned'), lib.saveContent(id, content('x', 'w'), turned)]);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', pages: 2, thumb: 'turned', filled: 2 });
+    expect(stored(id)).toEqual({ bytes: turned, content: content('x', 'w') });
+    // And in the other order.
+    await Promise.all([lib.saveContent(id, content('v'), turned), lib.setThumb(id, 'again')]);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', pages: 2, thumb: 'again', filled: 1 });
+  });
+
   it('does not bring back a deleted document', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.deleteDoc(id);

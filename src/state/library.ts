@@ -336,43 +336,52 @@ export async function saveContent(id: string, content: Content, bytes?: Uint8Arr
   changed(id);
 }
 
+/**
+ * Changes some of a document's details. The stored record is read and written back in one transaction, so
+ * a save made meanwhile is never undone; and the change goes into what this tab knows straight away, so a
+ * quick save (saveContent) issued before this lands carries it instead of writing the old details over it.
+ * `data` replaces the file and content in the same transaction. Resolves with the record as it was stored,
+ * or undefined when there is no such document.
+ */
+async function patchMeta(id: string, patch: (meta: SavedDocMeta) => Partial<SavedDocMeta>, data?: DataRecord): Promise<SavedDocMeta | undefined> {
+  const mine = known.get(id);
+  if (mine) known.set(id, { ...mine, ...patch(mine) });
+  const tx = await begin(data ? [META, DATA] : META, 'readwrite');
+  const metas = tx.objectStore(META);
+  const req = metas.get(id) as IDBRequest<SavedDocMeta | undefined>;
+  let before: SavedDocMeta | undefined;
+  req.onsuccess = () => {
+    before = req.result;
+    if (!before) return;
+    const next = { ...before, ...patch(before) };
+    metas.put(next);
+    if (data) tx.objectStore(DATA).put(data, id);
+    known.set(id, next);
+  };
+  await done(tx);
+  return before;
+}
+
 /** Replaces a document's file after its pages were edited, together with the content moved to match. */
 export async function replaceFile(id: string, bytes: Uint8Array, content: Content, pages: number, thumb?: string): Promise<void> {
-  const meta = await request((await begin(META)).objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>);
-  if (!meta) return;
-  const next = { ...meta, pages, thumb: thumb ?? meta.thumb, updatedAt: Date.now(), ...summarize(content) } satisfies SavedDocMeta;
-  const tx = await begin([META, DATA], 'readwrite');
-  tx.objectStore(META).put(next);
-  tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, id);
-  await done(tx);
-  // Later quick saves reuse these details, so they must carry the new page count and preview.
-  known.set(id, next);
+  const now = Date.now();
+  // Its own copy from now on: a quick save must not point it back at a shared PDF.
   sharedOf.delete(id);
+  const meta = await patchMeta(id, (m) => ({ pages, thumb: thumb ?? m.thumb, updatedAt: now, ...summarize(content) }), { bytes, content });
+  if (!meta) return;
   await sweep(meta.sha).catch(() => undefined);
   changed(id, false, true);
 }
 
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
 export async function setThumb(id: string, thumb: string): Promise<void> {
-  const meta = await request((await begin(META)).objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>);
-  if (!meta) return;
-  const next = { ...meta, thumb };
-  const tx = await begin(META, 'readwrite');
-  tx.objectStore(META).put(next);
-  await done(tx);
-  known.set(id, next);
+  await patchMeta(id, () => ({ thumb }));
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */
 export async function renameDoc(id: string, name: string): Promise<void> {
-  const meta = await request((await begin(META)).objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>);
-  if (!meta) return;
-  const next = { ...meta, name, updatedAt: Date.now() };
-  const tx = await begin(META, 'readwrite');
-  tx.objectStore(META).put(next);
-  await done(tx);
-  known.set(id, next);
-  changed(id);
+  const now = Date.now();
+  if (await patchMeta(id, () => ({ name, updatedAt: now }))) changed(id);
 }
 
 /** Deletes a document. `quiet` is iCloud sync applying a deletion made on another device. */
