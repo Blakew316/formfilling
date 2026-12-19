@@ -116,7 +116,12 @@ export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Pro
 export async function deliver(mode: 'download' | 'print', d: Delivery): Promise<void> {
   const bytes = await deliveredPdf(mode, d);
   if (mode === 'print') printPdf(bytes);
-  else downloadPdf(bytes, outputName(d.name, d.content));
+  else downloadPdf(bytes, downloadName(d));
+}
+
+/** The downloaded file's name: the original's when nothing was added (a sealed file then goes out unchanged), else outputName. */
+export function downloadName(d: Delivery): string {
+  return addsNothing(d) ? `${d.name.replace(/\.pdf$/i, '')}.pdf` : outputName(d.name, d.content);
 }
 
 /** File name for the finished copy: "<original>-signed.pdf" once a signature is on it, otherwise "-filled". */
