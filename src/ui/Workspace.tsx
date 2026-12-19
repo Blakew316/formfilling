@@ -64,6 +64,12 @@ const TOOL_HINT = {
   pen: 'Draw on the page',
 };
 
+/** The hint for a tool, worded for a finger on touch screens. */
+function toolHint(tool: keyof typeof TOOL_HINT): string {
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  return touch ? TOOL_HINT[tool].replace(/^Click/, 'Tap') : TOOL_HINT[tool];
+}
+
 /** Whether the page rail starts open; remembered per browser. */
 const PAGES_KEY = 'suitup.pages';
 function pagesOpenPref(): boolean {
@@ -729,7 +735,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         </div>
         {state.tool && (
           <div className="hint" role="status">
-            {TOOL_HINT[state.tool]}
+            {toolHint(state.tool)}
             <button className="link" onClick={() => dispatch({ type: 'tool', tool: null })}>
               {state.tool === 'pen' ? 'Done' : 'Cancel'}
             </button>
