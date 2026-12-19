@@ -9,7 +9,10 @@ struct DocSummary: Decodable, Identifiable, Equatable, Sendable {
     /// Milliseconds since 1970, as JavaScript gives it.
     let updatedAt: Double
     let filled: Int
+    /// A signature is placed and none of the person's blanks is left (librarySummary in src/native/useNative.ts).
     let signed: Bool
+    /// The person's blanks still empty; nil until the editor has counted them.
+    let left: Int?
     /// JPEG data URL of the first page.
     let thumb: String?
 
