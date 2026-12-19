@@ -79,6 +79,8 @@ export interface BlockFacts {
   name?: string;
   email?: string;
   title?: string;
+  /** Its signature line already holds a signature: someone has signed this block. */
+  signed?: boolean;
 }
 
 export interface SignatureBlock {
@@ -125,6 +127,11 @@ export interface Field {
   dateHint?: string;
   /** The caption asks for a two-letter state ("ST"). */
   shortState?: boolean;
+  /**
+   * A term the parties settle together, such as the agreement's effective date: only suggested, and
+   * not among the signer's own blanks in the check before export.
+   */
+  shared?: boolean;
 }
 
 export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select';

@@ -6,7 +6,8 @@
  * stays a one-click suggestion in the UI. A signature on the counterparty's line
  * is a worse outcome than an empty blank.
  */
-import { formatDate, valueFor, type Profile } from './profile';
+import { formatDateLike } from './dateHint';
+import { formatDate, stateCode, valueFor, type Profile } from './profile';
 import { fitCells } from './template';
 import type { Field, FormWidget, SignatureBlock } from './types';
 
@@ -18,17 +19,18 @@ function same(a: string | undefined, b: string): boolean {
 
 /**
  * Says whose signature block a blank belongs to.
- * A block with a printed name, title or email is someone else's unless that name or email is the signer's own.
- * A block with nothing printed is the signer's only when it is the single such block on its page.
+ * A block with a printed name, title or email, or one already signed, is someone else's unless that name or
+ * email is the signer's own. A block with nothing printed is the signer's only when it is the single such
+ * block on its page.
  */
 export function ownerOf(field: Field, blocks: SignatureBlock[], profile: Profile): Owner {
   if (!field.blockId) return 'me';
   const block = blocks.find((b) => b.id === field.blockId);
   if (!block) return 'me';
-  const { name, email, title } = block.facts;
+  const { name, email, title, signed } = block.facts;
   if (same(name, profile.fullName) || same(email, profile.email)) return 'me';
-  if (name || email || title) return 'other';
-  const openBlocks = blocks.filter((b) => b.page === block.page && !b.facts.name && !b.facts.email && !b.facts.title);
+  if (name || email || title || signed) return 'other';
+  const openBlocks = blocks.filter((b) => b.page === block.page && !b.facts.name && !b.facts.email && !b.facts.title && !b.facts.signed);
   return openBlocks.length === 1 ? 'me' : 'unknown';
 }
 
@@ -72,11 +74,24 @@ export function planAutofill(input: AutofillInput): FillAction[] {
     } else if (field.kind === 'initials') {
       if (input.hasInitials) actions.push({ type: 'image', field, role: 'initials' });
     } else {
-      const text = valueFor(field.kind, input.profile, input.today);
+      let text = field.kind === 'date' ? dateFor(field, input.profile, input.today) : valueFor(field.kind, input.profile, input.today);
+      // An "ST" box asks for the two-letter code, whatever the saved state says.
+      if (field.kind === 'state' && field.shortState) text = stateCode(text) ?? text;
       if (text) actions.push({ type: 'text', field, text });
     }
   }
   return actions;
+}
+
+/**
+ * Today's date as the blank asks for it: in the pattern printed with it ("MM/DD/YY", "the ___ day of"),
+ * as numbers for a "___/___/____" template, otherwise in the saved style. Written this way up front,
+ * the value is measured against the blank as it will be written, not as a long date that does not fit.
+ */
+function dateFor(field: Field, profile: Profile, today: Date): string {
+  if (field.dateHint) return formatDateLike(today, field.dateHint);
+  if (field.slots?.length) return formatDate(today, 'us');
+  return valueFor('date', profile, today);
 }
 
 /**
@@ -93,8 +108,40 @@ export function planFormFill(
   for (const w of widgets) {
     if (w.type !== 'text' || w.readOnly || w.kind === 'unknown') continue;
     if ((current[w.name] ?? w.value).trim()) continue;
-    const text = w.comb && w.kind === 'date' ? formatDate(today, 'us') : valueFor(w.kind, profile, today);
-    if (text) out[w.name] = w.comb && w.maxLength ? fitCells(text, w.maxLength) : text;
+    const value = formValueFor(w, profile, today);
+    if (value) out[w.name] = value;
   }
   return out;
+}
+
+/** The value Auto-fill writes in one of the PDF's own text fields: the saved detail, in a form the field accepts. */
+export function formValueFor(w: FormWidget, profile: Profile, today: Date): string {
+  const text = valueFor(w.kind, profile, today);
+  return text && (w.maxLength ? withinLimit(w, text, today) : text);
+}
+
+/**
+ * A value for a field that takes at most `maxLength` characters, or '' when it cannot be written
+ * without changing what it says. A longer value is refused when the file is written, so the field
+ * would come out empty. Dates, phones, ZIPs and states have a shorter form that says the same thing.
+ */
+function withinLimit(w: FormWidget, text: string, today: Date): string {
+  const cells = w.maxLength!;
+  let value = text;
+  if (w.kind === 'date' && (w.comb || value.length > cells)) value = formatDate(today, 'us');
+  if (w.kind === 'state' && value.length > cells) value = stateCode(value) ?? value;
+  // ZIP+4 in a five-digit field is the ZIP.
+  if (w.kind === 'zip' && value.length > cells) value = value.replace(/\D/g, '').slice(0, cells >= 9 ? 9 : 5);
+  if (value.length > cells) {
+    // Without its separators (a date as MMDDYYYY or MMDDYY, a phone as digits), as long as nothing else is lost.
+    const shaped = fitCells(value, cells);
+    const plain = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '');
+    const same =
+      plain(shaped) === plain(value) ||
+      // A phone written with its country code, which fitCells drops.
+      (w.kind === 'phone' && plain(shaped) === plain(value).slice(1)) ||
+      (w.kind === 'date' && /^\d{6}(\d{2})?$/.test(shaped));
+    if (same) value = shaped;
+  }
+  return value.length <= cells ? value : '';
 }
