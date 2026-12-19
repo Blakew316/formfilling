@@ -236,8 +236,9 @@ button:disabled { cursor: default; }
 /* Editor */
 .workspace { height: 100%; display: flex; flex-direction: column; }
 .stage { flex: 1; min-height: 0; display: flex; }
-.pages { flex: 1; min-width: 0; overflow: auto; padding: 32px 24px 96px; display: flex; flex-direction: column; align-items: center; gap: 24px; background: var(--desk) radial-gradient(ellipse 80% 50% at 50% 0%, var(--reactor-soft), transparent 70%) no-repeat; }
-.page { position: relative; flex: none; background: #fff; border-radius: 2px; box-shadow: var(--sheet); touch-action: pan-x pan-y; }
+.pages { flex: 1; min-width: 0; overflow: auto; padding: 32px 24px 96px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; background: var(--desk) radial-gradient(ellipse 80% 50% at 50% 0%, var(--reactor-soft), transparent 70%) no-repeat; }
+/* Centred by auto margins, not align-items: a page zoomed wider than the view then starts at the left edge instead of past it, out of scroll reach. */
+.page { position: relative; flex: none; margin: 0 auto; background: #fff; border-radius: 2px; box-shadow: var(--sheet); touch-action: pan-x pan-y; }
 .page.is-placing { cursor: crosshair; }
 .page-sheet { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; }
 .page-sheet canvas { display: block; width: 100%; height: 100%; }
