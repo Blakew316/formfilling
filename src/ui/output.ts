@@ -3,10 +3,11 @@
  * Used by the editor and by the saved-documents list.
  */
 import { sha256Hex } from '../engine/hash';
-import type { FormWidget, PageInfo } from '../engine/types';
+import type { Field, FormWidget, PageInfo } from '../engine/types';
 import type { Content } from '../state/editor';
 import { noteIssued } from '../state/issued';
 import { loadProfiles } from '../state/profiles';
+import { printedItems } from './fit';
 import { recordEnabled } from './recordSetting';
 import { baselineRatio, DOC_LINE_HEIGHT, rasterizeText } from './textMetrics';
 import { isNative, nativePrint, nativeShare } from '../native/bridge';
@@ -15,13 +16,20 @@ import { isNative, nativePrint, nativeShare } from '../native/bridge';
  * `password` opens an encrypted source; the result is always unencrypted. `widgets` lets form values in
  * scripts the PDF font lacks (Chinese, Cyrillic…) print as drawn text instead of '?'. Redacted pages are
  * rendered here with pdf.js (src/pdf/rasterize.ts), loaded only when a document has a redaction.
+ * Text is written as the editor shows it (printedItems, src/ui/fit.ts): an answer too long for its blank
+ * (`fields` says where each blank ends) ends where the blank ends, and no text runs off the page.
  */
-export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content, opts: { password?: string; widgets?: FormWidget[] } = {}): Promise<Uint8Array> {
+export async function finishedPdf(
+  bytes: Uint8Array,
+  pages: PageInfo[],
+  content: Content,
+  opts: { password?: string; widgets?: FormWidget[]; fields?: readonly Field[] } = {},
+): Promise<Uint8Array> {
   const { exportPdf } = await import('../engine/exportPdf');
   return exportPdf({
     bytes,
     pages,
-    items: content.items,
+    items: printedItems(content.items, opts.fields ?? [], (page) => pages[page]?.width ?? Infinity),
     formValues: content.formValues,
     baselineRatio: baselineRatio(),
     rasterizeText: (item) => rasterizeText(item.text, item.fontSize, item.color),
@@ -46,6 +54,8 @@ export interface Delivery {
   password?: string;
   /** The PDF's own form fields, so their values print in any script. */
   widgets?: FormWidget[];
+  /** The detected blanks, so an answer too long for its blank is written inside it. */
+  fields?: readonly Field[];
 }
 
 /** Whose signature an image is, for marks placed before signers were recorded: the saved profile that owns that ink. */
@@ -86,7 +96,7 @@ function addsNothing(d: Delivery): boolean {
  */
 export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Promise<Uint8Array> {
   if (d.sealed && addsNothing(d) && (mode === 'download' || !d.password)) return d.bytes;
-  let bytes = await finishedPdf(d.bytes, d.pages, d.content, { password: d.password, widgets: d.widgets });
+  let bytes = await finishedPdf(d.bytes, d.pages, d.content, { password: d.password, widgets: d.widgets, fields: d.fields });
   const encrypt = mode === 'download' && !!d.password;
   if (recordEnabled() && !d.sealed) {
     const { appendRecord } = await import('../engine/record');

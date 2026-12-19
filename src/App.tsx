@@ -26,6 +26,7 @@ import { useNativeApp } from './native/useNative';
 import { useCloudSync } from './native/useSync';
 import { loadIssued } from './state/issued';
 import { BlankCheck } from './ui/BlankCheck';
+import { longAnswers } from './ui/fit';
 import { deliver, downloadBlob, type Delivery } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
 import { ProfilesCtx, type ProfilesApi } from './ui/ProfileSwitch';
@@ -57,7 +58,7 @@ export function App() {
   /** Passwords typed this visit, by document id, so a protected file is asked for once. Never stored. */
   const passwords = useRef(new Map<string, string>());
   /** A library download or print waiting on the check for blanks still empty. */
-  const [check, setCheck] = useState<{ id: string; mode: 'download' | 'print'; blanks: OpenBlank[]; delivery: Delivery } | null>(null);
+  const [check, setCheck] = useState<{ id: string; mode: 'download' | 'print'; blanks: OpenBlank[]; long: OpenBlank[]; delivery: Delivery } | null>(null);
   const [verified, setVerified] = useState<{ file: string; verdict: Verdict; matches: LibraryMatch[] } | null>(null);
 
   const editing = useRef(false);
@@ -221,10 +222,11 @@ export function App() {
         pdf.proxy.loadingTask.destroy();
         const { fields, blocks } = detectFields(pdf.texts);
         const content = relayout(record.content, fields);
-        const delivery: Delivery = { id, bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets };
+        const delivery: Delivery = { id, bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets, fields };
         // The app's own library has no place for this sheet, so there the copy goes straight out.
         const blanks = isNative() ? [] : openBlanks({ fields, items: content.items, skipped: content.skipped, isOthers: isOthersFor(blocks, activeEntry(storeRef.current).profile) });
-        if (blanks.length) setCheck({ id, mode, blanks, delivery });
+        const long = isNative() ? [] : longAnswers(fields, content.items, (page) => pdf.pages[page]?.width ?? Infinity);
+        if (blanks.length || long.length) setCheck({ id, mode, blanks, long, delivery });
         else await deliver(mode, delivery);
       }),
     [guarded, open],
@@ -475,6 +477,7 @@ export function App() {
       {check && (
         <BlankCheck
           blanks={check.blanks}
+          long={check.long}
           mode={check.mode}
           onGo={(b) => {
             setCheck(null);

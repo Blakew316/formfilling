@@ -87,7 +87,7 @@ describe('the app\'s Auto-fill count', () => {
     expect(readyCount(doc([blank('dt', 'date', 50)]), typed, saved)).toBe(1);
   });
 
-  it('still leaves out an answer too long for its blank', () => {
-    expect(readyCount(doc([blank('nm', 'fullName', 30)]), empty, saved)).toBe(0);
+  it('counts an answer too long for its blank: Auto-fill writes it, flagged, rather than leaving the blank empty', () => {
+    expect(readyCount(doc([blank('nm', 'fullName', 30)]), empty, saved)).toBe(1);
   });
 });

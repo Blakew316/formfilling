@@ -15,7 +15,8 @@ import { loadIssued } from '../src/state/issued';
 import { deliveredPdf } from '../src/ui/output';
 
 // Text measuring needs a canvas; the copies here hold no text that needs it.
-vi.mock('../src/ui/textMetrics', () => ({ baselineRatio: () => 0.9, DOC_LINE_HEIGHT: 1.2, rasterizeText: async () => null }));
+// Text is measured to keep it inside its blank and on the page (src/ui/fit.ts); a rough width does here.
+vi.mock('../src/ui/textMetrics', () => ({ baselineRatio: () => 0.9, DOC_LINE_HEIGHT: 1.2, MIN_FIT_SIZE: 8, textWidth: (t: string, size: number) => t.length * size * 0.5, rasterizeText: async () => null }));
 
 const NAME = 'Café – Services Agreement.pdf';
 const SIGNED = Date.UTC(2026, 11, 18, 15, 4, 5);

@@ -13,6 +13,7 @@
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
 import { inkForField, textsForField } from './fill';
+import { evenLines } from './fit';
 import { datePatternOf } from './format';
 import { splitPhone } from './template';
 import { baselineRatio } from './textMetrics';
@@ -134,5 +135,6 @@ export function relayout(saved: Content, fields: Field[]): Content {
     }
     out.push(it);
   }
-  return changed ? { ...content, items: out } : content;
+  // Answers on one printed line keep one size (src/ui/fit.ts), as they were written.
+  return changed ? { ...content, items: evenLines(out, fields, () => Infinity, ctx) } : content;
 }

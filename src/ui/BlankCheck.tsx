@@ -1,7 +1,9 @@
 /**
- * The check before Download, Print and Share: a compact sheet listing the person's own blanks that are
- * still empty (src/engine/blanks.ts). A row goes to its blank; × skips it, so it is no longer listed.
- * Fill closes the sheet (in the library it opens the document); the other button goes ahead anyway.
+ * The check before Download, Print, Share and Send: a compact sheet listing the person's own blanks that
+ * are still empty (src/engine/blanks.ts), and answers too long for their blank (src/ui/fit.ts), which
+ * would print over the words after it. A row goes to its blank, or opens its answer for shortening; ×
+ * skips an empty blank, so it is no longer listed. Fill closes the sheet (in the library it opens the
+ * document); Shorten, when only long answers are listed, opens the first; the other button goes ahead anyway.
  */
 import { useEffect, useRef } from 'react';
 import type { OpenBlank } from '../engine/blanks';
@@ -10,8 +12,10 @@ import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   blanks: OpenBlank[];
-  mode: 'download' | 'print';
-  /** Goes to a blank (closes the sheet). */
+  /** Blanks whose answers are too long for them. */
+  long?: OpenBlank[];
+  mode: 'download' | 'print' | 'send';
+  /** Goes to a blank, or to a long answer to shorten it (closes the sheet). */
   onGo: (blank: OpenBlank) => void;
   /** Leaves a blank empty on purpose; absent where skipping is not offered. */
   onSkip?: (blank: OpenBlank) => void;
@@ -21,7 +25,7 @@ interface Props {
   onClose?: () => void;
 }
 
-export function BlankCheck({ blanks, mode, onGo, onSkip, onFill, onProceed, onClose }: Props) {
+export function BlankCheck({ blanks, long = [], mode, onGo, onSkip, onFill, onProceed, onClose }: Props) {
   const fill = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -43,16 +47,35 @@ export function BlankCheck({ blanks, mode, onGo, onSkip, onFill, onProceed, onCl
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const verb = mode === 'print' ? 'Print' : 'Export';
+  const verb = mode === 'print' ? 'Print' : mode === 'send' ? 'Send' : 'Export';
+  const title = [blanks.length && `${blanks.length} left`, long.length && `${long.length} too long`].filter(Boolean).join(' · ') || 'None left';
+  const any = blanks.length + long.length > 0;
   return (
     <div className="scrim scrim-sheet" onPointerDown={(e) => e.target === e.currentTarget && dismiss.current()}>
       <div ref={box} tabIndex={-1} className="dialog dialog-narrow blanks" role="dialog" aria-modal="true" aria-labelledby="blanks-title">
         <header className="dialog-head">
-          <h2 id="blanks-title">{blanks.length ? `${blanks.length} left` : 'None left'}</h2>
+          <h2 id="blanks-title">{title}</h2>
           <button type="button" className="icon-button" aria-label="Close" onClick={() => dismiss.current()}>
             <Icon name="close" />
           </button>
         </header>
+        {/* Listed first: these would print badly, the empty blanks only stay empty. */}
+        {long.length > 0 && (
+          <>
+            <p className="blanks-long">{long.length === 1 ? '1 answer too long for its blank' : `${long.length} answers too long for their blanks`}</p>
+            <ul className={`blanks-list blanks-list-long${blanks.length ? ' is-capped' : ''}`}>
+              {long.map((b) => (
+                <li key={b.id}>
+                  <button type="button" className="blanks-row" onClick={() => onGo(b)}>
+                    <span className="blanks-label">{b.label}</span>
+                    <span className="blanks-page"> · p{b.page + 1}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {blanks.length > 0 && long.length > 0 && <p className="blanks-left">{blanks.length === 1 ? '1 blank left' : `${blanks.length} blanks left`}</p>}
         {blanks.length > 0 && (
           <ul ref={list} className="blanks-list">
             {blanks.map((b, i) => (
@@ -72,10 +95,10 @@ export function BlankCheck({ blanks, mode, onGo, onSkip, onFill, onProceed, onCl
         )}
         <footer className="dialog-foot dialog-foot-end">
           <button type="button" className="button button-quiet" onClick={onProceed}>
-            {blanks.length ? `${verb} anyway` : verb}
+            {any ? `${verb} anyway` : verb}
           </button>
-          <button ref={fill} type="button" className="button button-ink" onClick={onFill}>
-            Fill
+          <button ref={fill} type="button" className="button button-ink" onClick={blanks.length || !long.length ? onFill : () => onGo(long[0])}>
+            {blanks.length || !long.length ? 'Fill' : 'Shorten'}
           </button>
         </footer>
       </div>
