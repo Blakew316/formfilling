@@ -248,7 +248,8 @@ function uncoveredFormText(input: ExportInput, charset: ReadonlySet<number>): { 
   if (!input.rasterizeText) return { values, overlays };
   for (const [name, value] of Object.entries(input.formValues)) {
     const widgets = (input.widgets ?? []).filter((w) => w.name === name && (w.type === 'text' || w.type === 'select'));
-    if (!value || !widgets.length || widgets.every((w) => fontCovers(charset, printable(widgetText(w, value))))) continue;
+    // pdf-lib lays out line breaks itself (wrapping each line of a multi-line box), so they do not count as uncovered.
+    if (!value || !widgets.length || widgets.every((w) => fontCovers(charset, printable(widgetText(w, value)).replace(/\r?\n|\r/g, '')))) continue;
     values[name] = '';
     for (const widget of widgets) overlays.push({ widget, text: widgetText(widget, value) });
   }

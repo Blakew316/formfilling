@@ -109,3 +109,39 @@ describe('auto-size form text in the download', () => {
     expect(sizes.get(long)).toBeGreaterThan(4);
   });
 });
+
+describe('multi-line answers with line breaks', () => {
+  /** One multi-line auto-size field, 250 by 51 points, at x 150. */
+  async function buildNotes(): Promise<Uint8Array> {
+    const { PDFDocument, PDFName, PDFString } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([612, 400]);
+    const notes = doc.getForm().createTextField('Notes');
+    notes.enableMultiline();
+    notes.addToPage(page, { x: 150, y: 200, width: 250, height: 51, borderWidth: 0 });
+    notes.acroField.dict.set(PDFName.of('DA'), PDFString.of(AUTO));
+    for (const w of notes.acroField.getWidgets()) w.dict.delete(PDFName.of('AP'));
+    return doc.save({ updateFieldAppearances: false });
+  }
+
+  it('wraps each line inside the box, as the editor does', async () => {
+    const bytes = await buildNotes();
+    const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    const ex = await extractDocument(pdfjs as never, pdf as never, bytes);
+    const value = 'First line\nThis second line is much longer than the box is wide, so it wraps';
+    const out = await exportPdf({
+      bytes,
+      pages: ex.pages,
+      items: [],
+      widgets: ex.widgets,
+      baselineRatio: 0.9,
+      formValues: { Notes: value },
+      // The browser always passes a rasterizer; nothing here needs it.
+      rasterizeText: async () => null as never,
+    });
+    const doc = await pdfjs.getDocument({ data: out.slice() }).promise;
+    const items = (await (await doc.getPage(1)).getTextContent()).items.flatMap((it) => ('str' in it && it.str.trim() ? [it] : []));
+    expect(items.map((it) => it.str).join(' ').replace(/\s+/g, ' ')).toBe(value.replace(/\n/g, ' '));
+    for (const it of items) expect(it.transform[4] + it.width).toBeLessThanOrEqual(400);
+  });
+});
