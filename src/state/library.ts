@@ -9,6 +9,7 @@
  * leaves the device.
  */
 import { sha256Hex } from '../engine/hash';
+import { hasSignatureSeal } from '../pdf/extract';
 import type { Content } from './editor';
 import { baseOf, mergeDocs } from './sync';
 
@@ -30,6 +31,11 @@ export interface SavedDocMeta {
   sha?: string;
   /** The PDF needs a password to open. The password itself is never stored. */
   locked?: boolean;
+  /**
+   * The PDF itself carries a digital signature (a finished DocuSign or Adobe copy), recorded when it was stored;
+   * absent on documents saved before this was recorded until checkSeals has looked.
+   */
+  sealed?: boolean;
 }
 
 export interface SavedDoc extends SavedDocMeta {
@@ -278,6 +284,30 @@ export async function fingerprint(bytes: Uint8Array): Promise<string | undefined
   return sha256Hex(bytes).catch(() => undefined);
 }
 
+/** Nothing done to the document yet: nothing placed, no form value, no blank marked to stay empty. */
+function untouched(content: Content): boolean {
+  return !content.items.length && !Object.values(content.formValues).some(Boolean) && !content.skipped?.length;
+}
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * The saved copy of exactly these bytes (`pages` long) that nothing was done to yet, the most recently changed one,
+ * or null. Opening the same PDF again opens that copy rather than making a second, identical one; a copy already
+ * filled in is left for its own partner, and the file then opens as a new copy.
+ */
+export async function untouchedCopy(bytes: Uint8Array, pages: number): Promise<SavedDoc | null> {
+  const sha = await fingerprint(bytes);
+  for (const meta of await listDocs()) {
+    if (meta.filled || meta.pages !== pages) continue;
+    const bySha = !!sha && !!meta.sha;
+    if (bySha && meta.sha !== sha) continue;
+    const doc = await loadDoc(meta.id).catch(() => null);
+    if (doc && untouched(doc.content) && (bySha || sameBytes(doc.bytes, bytes))) return doc;
+  }
+  return null;
+}
+
 /**
  * Stores a PDF once for many documents (Batch). Pass the result to createDoc as `shared`; null where the
  * browser cannot fingerprint it (insecure http), and documents then keep their own copies.
@@ -309,7 +339,7 @@ export async function createDoc(
   const content = opts.content ?? { items: [], formValues: {} };
   const shared = opts.shared ?? undefined;
   const sha = shared?.sha ?? (await fingerprint(bytes));
-  const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined };
+  const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined, sealed: hasSignatureSeal(bytes) };
   const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta);
   const datas = tx.objectStore(DATA);
@@ -495,7 +525,7 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
   const now = Date.now();
   // Its own copy from now on: a quick save must not point it back at a shared PDF.
   sharedOf.delete(id);
-  const meta = await patchMeta(id, (m) => ({ pages, thumb: thumb ?? m.thumb, updatedAt: now, ...summarize(content) }), { bytes, content });
+  const meta = await patchMeta(id, (m) => ({ pages, thumb: thumb ?? m.thumb, updatedAt: now, ...summarize(content), sealed: hasSignatureSeal(bytes) }), { bytes, content });
   if (!meta) return;
   // The editor's own content on the new pages: what it goes on from, and what is stored.
   follow(id, content, content);
@@ -518,9 +548,31 @@ export async function setLeft(id: string, left: number): Promise<void> {
   if (await patchMeta(id, () => ({ left }))) tellDetails(id);
 }
 
-/** Signed, with none of the person's blanks left empty when the editor last counted (unknown counts as none). */
-export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left'>): boolean {
-  return meta.signed && !meta.left;
+/**
+ * Looks once at documents saved before seals were recorded (`sealed` absent) and records whether each PDF carries a
+ * digital signature, as details alone. Resolves with what it recorded, by id; documents already known are skipped.
+ */
+export async function checkSeals(ids: string[]): Promise<Record<string, boolean>> {
+  const found: Record<string, boolean> = {};
+  for (const id of ids) {
+    if (known.get(id)?.sealed !== undefined) continue;
+    const doc = await loadDoc(id).catch(() => null);
+    if (!doc || doc.sealed !== undefined) continue;
+    const sealed = hasSignatureSeal(doc.bytes);
+    if (await patchMeta(id, () => ({ sealed }))) {
+      found[id] = sealed;
+      tellDetails(id);
+    }
+  }
+  return found;
+}
+
+/**
+ * Signed, with none of the person's blanks left empty when the editor last counted (unknown counts as none): a
+ * signature placed here, or a PDF that arrived signed.
+ */
+export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left' | 'sealed'>): boolean {
+  return (meta.signed || !!meta.sealed) && !meta.left;
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */

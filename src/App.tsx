@@ -14,7 +14,7 @@ import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
 import { relayout } from './ui/relayout';
-import { allDocs, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, type SavedDoc, type SavedDocMeta } from './state/library';
+import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, untouchedCopy, type SavedDoc, type SavedDocMeta } from './state/library';
 import { forgetScan } from './state/scanCache';
 import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patchActive, removeProfile, setActive, storeProfiles, type ProfileStore } from './state/profiles';
 import type { Saved } from './state/storage';
@@ -100,6 +100,12 @@ export function App() {
     const list = await listDocs();
     setDocs(list);
     setLoaded(true);
+    // Documents saved before seals were recorded are checked once, so a PDF that arrived signed says Signed.
+    const unchecked = list.filter((d) => d.sealed === undefined).map((d) => d.id);
+    if (unchecked.length)
+      void checkSeals(unchecked)
+        .then((found) => setDocs((cur) => cur.map((x) => (x.id in found ? { ...x, sealed: found[x.id] } : x))))
+        .catch(() => undefined);
     // Documents saved before previews existed get one in the background. Protected ones would need their password.
     const missing = list.filter((d) => !d.thumb && !d.locked);
     if (!missing.length) return;
@@ -190,6 +196,13 @@ export function App() {
         // Parsed once: the same result makes the preview, the saved entry and the editor.
         const pdf = await open(bytes, file.name);
         try {
+          // The same PDF opened again while its copy here is still untouched: that copy opens, not a second identical one.
+          const twin = await untouchedCopy(bytes, pdf.pages.length);
+          if (twin) {
+            if (pdf.password) passwords.current.set(twin.id, pdf.password);
+            await openBytes(twin.id, twin.name, twin.bytes, twin.content, pdf);
+            return;
+          }
           const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
           requestPersistence();
           const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password });
@@ -380,7 +393,7 @@ export function App() {
   }, [doc, refresh]);
 
   // Links sent for signature: a signed one comes back as a new document (src/sign/useSends.ts).
-  const sends = useSends({ refresh });
+  const sends = useSends({ refresh, active: !doc });
   const docIds = useMemo(() => new Set(docs.map((d) => d.id)), [docs]);
   /** Sent as a dialog: the native app's own library has no Sent list (src/sign/SentDialog.tsx). */
   const [sentOpen, setSentOpen] = useState(false);

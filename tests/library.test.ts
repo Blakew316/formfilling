@@ -271,6 +271,16 @@ describe('backup file', () => {
     expect(back.docs.filter((d) => 'left' in d).map((d) => d.id)).toEqual(['a', 'b']);
   });
 
+  it('keeps whether the PDF arrived signed, and drops anything but true or false', async () => {
+    const pdf = await buildSampleContract();
+    const doc = (id: string, sealed: unknown) => ({ id, name: `${id}.pdf`, pages: 1, createdAt: 1, updatedAt: 2, filled: 0, signed: false, sealed, bytes: pdf, content: { items: [], formValues: {} } }) as unknown as SavedDoc;
+    const store: ProfileStore = { activeId: 'p', profiles: [entry('p', {})] };
+    const blob = buildBackup([doc('a', true), doc('b', false), doc('c', 'yes'), doc('d', undefined)], store);
+    const back = await parseBackup(new Uint8Array(await blob.arrayBuffer()));
+    expect(back.docs.map((d) => d.sealed)).toEqual([true, false, undefined, undefined]);
+    expect(back.docs.filter((d) => 'sealed' in d).map((d) => d.id)).toEqual(['a', 'b']);
+  });
+
   it('reads a backup a Mac unzipped and zipped again: one folder around it, __MACOSX and .DS_Store', async () => {
     const doc: SavedDoc = {
       id: 'doc-1',
@@ -335,6 +345,18 @@ describe('library tile status', () => {
     expect(tile(0, false)).toEqual({ kind: 'new', label: 'Not started' });
     expect(tile(4, false)).toEqual({ kind: 'filled', label: 'In progress' });
     expect(tile(4, true)).toEqual({ kind: 'signed', label: 'Signed' });
+  });
+
+  it('says Signed for a PDF that arrived signed (a sealed DocuSign copy), counted or not, until blanks are left', () => {
+    // A1 and G-1: finished, sealed, nothing placed and no blanks.
+    expect(tileStatus({ filled: 0, signed: false, sealed: true, left: 0 })).toEqual({ kind: 'signed', label: 'Signed' });
+    expect(tileStatus({ filled: 0, signed: false, sealed: true })).toEqual({ kind: 'signed', label: 'Signed' });
+    expect(isSigned({ signed: false, sealed: true, left: 0 })).toBe(true);
+    expect(isSigned({ signed: false, sealed: true })).toBe(true);
+    // Sealed by one party, with the person's own blanks still empty: not signed yet.
+    expect(tileStatus({ filled: 0, signed: false, sealed: true, left: 3 })).toEqual({ kind: 'new', label: '3 left' });
+    expect(isSigned({ signed: false, sealed: true, left: 3 })).toBe(false);
+    expect(isSigned({ signed: false, sealed: false, left: 0 })).toBe(false);
   });
 });
 

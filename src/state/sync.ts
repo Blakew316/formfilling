@@ -152,6 +152,8 @@ export function readSyncDoc(raw: unknown): SyncDoc | null {
   if (v.locked === true) doc.locked = true;
   // Blanks left empty when the writer last counted (the library tile's "12 left"): only a count is kept.
   if (typeof v.left === 'number' && Number.isInteger(v.left) && v.left >= 0) doc.left = v.left;
+  // Whether the PDF arrived signed (a sealed copy): only true or false.
+  if (typeof v.sealed === 'boolean') doc.sealed = v.sealed;
   if (Array.isArray(v.seen)) {
     const seen = v.seen.filter(isTime).slice(0, SENT + 1);
     if (seen.length) doc.seen = seen;
@@ -334,6 +336,8 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
   if (thumb) out.thumb = thumb;
   if (source.sha) out.sha = source.sha;
   if (source.locked) out.locked = true;
+  // A fact about the file, so it follows the file kept.
+  if (typeof source.sealed === 'boolean') out.sealed = source.sealed;
   return out;
 }
 

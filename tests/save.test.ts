@@ -156,6 +156,58 @@ describe('library saves', () => {
     expect(meta(id)).toMatchObject({ name: 'Rental Application.pdf', thumb: 'thumb', filled: 2, signed: false });
   });
 
+  it('records whether the PDF arrived signed when it is stored, and checks documents saved before that once', async () => {
+    const sealedPdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj << /Type /Sig /ByteRange [0 10 20 30] >> endobj\n%%EOF');
+    const a1 = await lib.createDoc('A1.pdf', sealedPdf, 1);
+    const plain = await lib.createDoc('Rental.pdf', bytes, 1);
+    expect(meta(a1).sealed).toBe(true);
+    expect(meta(plain).sealed).toBe(false);
+    // Saved before seals were recorded: unknown until checked, then recorded without touching the modified time.
+    const old = { ...meta(a1), id: 'old', sealed: undefined };
+    delete old.sealed;
+    fake.stores.get('docs')!.set('old', old);
+    fake.stores.get('docData')!.set('old', { bytes: sealedPdf, content: { items: [], formValues: {} } });
+    expect((await lib.listDocs()).find((d) => d.id === 'old')).not.toHaveProperty('sealed');
+    expect(await lib.checkSeals(['old', a1, 'gone'])).toEqual({ old: true });
+    expect(meta('old')).toMatchObject({ sealed: true, updatedAt: old.updatedAt });
+    expect(await lib.checkSeals(['old'])).toEqual({});
+  });
+
+  it('finds the copy of the same PDF that nothing was done to, so opening the file again opens it', async () => {
+    const other = new Uint8Array([...bytes, 32]);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+    const first = await lib.createDoc('Reseller.pdf', bytes, 1, 'thumb');
+    await lib.createDoc('Other.pdf', other, 1);
+    expect((await lib.untouchedCopy(bytes, 1))?.id).toBe(first);
+    expect((await lib.untouchedCopy(other, 1))?.name).toBe('Other.pdf');
+    // A form field typed in and cleared again leaves it untouched.
+    await lib.saveContent(first, { items: [], formValues: { company: '' } }, bytes);
+    expect((await lib.untouchedCopy(bytes, 1))?.id).toBe(first);
+    // Filled for one partner: the same template opened again is a new copy for the next.
+    await lib.saveContent(first, content('Acme'), bytes);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+    await lib.saveContent(first, { items: [], formValues: { company: 'Acme' } }, bytes);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+    // A blank marked to stay empty is work too.
+    await lib.saveContent(first, { items: [], formValues: {}, skipped: ['f1'] }, bytes);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+  });
+
+  it('finds the untouched copy by its bytes where the browser cannot fingerprint (insecure http)', async () => {
+    const id = await lib.createDoc('Reseller.pdf', bytes, 1);
+    const record = meta(id);
+    delete record.sha;
+    vi.stubGlobal('crypto', { randomUUID: () => crypto.randomUUID() });
+    try {
+      expect((await lib.untouchedCopy(bytes, 1))?.id).toBe(id);
+      expect(await lib.untouchedCopy(new Uint8Array([...bytes, 32]), 1)).toBeNull();
+      expect(await lib.untouchedCopy(bytes, 2)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal('indexedDB', fake);
+    }
+  });
+
   it('keeps a rename and a new preview made in this tab when saving afterwards', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.renameDoc(id, 'Lease 2027.pdf');

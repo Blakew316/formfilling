@@ -107,16 +107,19 @@ export function displayName(file: string): string {
   return file.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/(?<=\S)-(?=\d{4}\b)/g, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
+/** A finger held on a library tile this long (ms) shows its whole name instead of opening it. */
+const HOLD_MS = 450;
+
 /** Two-digit instrument readout. */
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * What a tile says: the blanks still empty while there are any, then Signed only when a signature is placed.
- * A document the editor has not counted yet (saved before counts were kept) says what it did before.
+ * What a tile says: the blanks still empty while there are any, then Signed only when a signature is placed or the
+ * PDF arrived signed. A document the editor has not counted yet (saved before counts were kept) says what it did before.
  */
-export function tileStatus(d: Pick<SavedDocMeta, 'filled' | 'signed' | 'left'>): { kind: 'signed' | 'filled' | 'new'; label: string } {
+export function tileStatus(d: Pick<SavedDocMeta, 'filled' | 'signed' | 'left' | 'sealed'>): { kind: 'signed' | 'filled' | 'new'; label: string } {
   if (d.left) return { kind: d.filled ? 'filled' : 'new', label: `${d.left} left` };
-  if (d.signed) return { kind: 'signed', label: 'Signed' };
+  if (d.signed || d.sealed) return { kind: 'signed', label: 'Signed' };
   if (!d.filled) return { kind: 'new', label: 'Not started' };
   return { kind: 'filled', label: d.left === 0 ? 'Filled' : 'In progress' };
 }
@@ -134,6 +137,24 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
   const [usage, setUsage] = useState<number | null>(null);
   const [pending, setPending] = useState<'backup' | 'restore' | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // A tile name is one line. A finger held on a tile shows the whole name there (a title tooltip needs a mouse), and
+  // letting go then opens nothing; the next touch anywhere puts it back to one line.
+  const [fullName, setFullName] = useState<string | null>(null);
+  const hold = useRef<{ timer: number; shown: boolean } | null>(null);
+  const endHold = () => hold.current && window.clearTimeout(hold.current.timer);
+  const pressTile = (id: string, pointer: string) => {
+    endHold();
+    hold.current = null;
+    if (pointer === 'mouse') return;
+    const h = { shown: false, timer: window.setTimeout(() => ((h.shown = true), setFullName(id)), HOLD_MS) };
+    hold.current = h;
+  };
+  useEffect(() => {
+    if (!fullName) return;
+    const hide = () => setFullName(null);
+    document.addEventListener('pointerdown', hide);
+    return () => document.removeEventListener('pointerdown', hide);
+  }, [fullName]);
 
   const updateGallery = (patch: Partial<typeof gallery>) =>
     setGallery((g) => {
@@ -219,7 +240,6 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
             <dd>{busy ? 'LOADING' : 'ONLINE'}</dd>
           </div>
         </dl>
-        <p className="hero-line">Agreements, filled and signed.</p>
         <button className="button button-hud button-hero" disabled={busy} onClick={choose}>
           <Icon name="upload" size={20} />
           {busy && !pending ? progress || 'Opening…' : 'Open PDF'}
@@ -331,10 +351,26 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
               const status = tileStatus(d);
               return (
                 <li key={d.id} className="tile">
-                  <button className="tile-open" disabled={busy} onClick={() => onOpen(d.id)} aria-label={`Open ${displayName(d.name)}`}>
+                  <button
+                    className="tile-open"
+                    disabled={busy}
+                    onPointerDown={(e) => pressTile(d.id, e.pointerType)}
+                    onPointerUp={endHold}
+                    onPointerCancel={endHold}
+                    onContextMenu={(e) => hold.current?.shown && e.preventDefault()}
+                    onClick={(e) => {
+                      // A key press (detail 0) always opens; a finger lifted after the hold does not.
+                      const held = e.detail > 0 && hold.current?.shown;
+                      hold.current = null;
+                      if (!held) onOpen(d.id);
+                    }}
+                    aria-label={`Open ${displayName(d.name)}`}
+                  >
                     <span className="tile-sheet">{d.thumb ? <img src={d.thumb} alt="" /> : <span className="tile-blank" />}</span>
                     <span className="tile-body">
-                      <strong title={d.name}>{displayName(d.name)}</strong>
+                      <strong title={d.name} className={fullName === d.id ? 'is-full' : undefined}>
+                        {displayName(d.name)}
+                      </strong>
                       <span className={`status status-${status.kind}`}>{status.label}</span>
                       <span className="tile-meta">
                         {d.locked && (

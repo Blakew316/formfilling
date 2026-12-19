@@ -215,6 +215,8 @@
     background: var(--glass-sheen), var(--glass-solid);
     box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-float);
   }
+  /* In the page bar's row (app.css): two lines fit its height. */
+  .toast { padding: 4px 14px; border-radius: 21px; }
 }
 
 /* Item bar: a control floating over the white sheet, so smoked glass in both themes, as a capsule. */
