@@ -14,6 +14,7 @@ import { Icon } from './Icons';
 import { INK_COLORS, INK_STYLES, loadInkFonts, trimToInk, typedInk } from './ink';
 import { useInk } from './inkColor';
 import { useInkPad } from './inkPad';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   role: ImageItem['role'];
@@ -152,6 +153,8 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { hasInk, clear } = useInkPad(canvas, mode === 'draw', color);
   const noun = role === 'signature' ? 'signature' : 'initials';
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -180,7 +183,7 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label={noun === 'signature' ? 'Signature' : 'Initials'}>
+      <div ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={noun === 'signature' ? 'Signature' : 'Initials'}>
         <header className="dialog-head">
           <h2>{noun === 'signature' ? 'Signature' : 'Initials'}</h2>
           <button className="icon-button" aria-label="Close" onClick={onClose}>

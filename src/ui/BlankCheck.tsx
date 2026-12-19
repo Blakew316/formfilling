@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react';
 import type { OpenBlank } from '../engine/blanks';
 import { Icon } from './Icons';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   blanks: OpenBlank[];
@@ -22,6 +23,17 @@ interface Props {
 
 export function BlankCheck({ blanks, mode, onGo, onSkip, onFill, onProceed, onClose }: Props) {
   const fill = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  useDialogFocus(box);
+  const skip = (b: OpenBlank, i: number) => {
+    onSkip?.(b);
+    // The row goes with the button that had focus: focus the × that takes its place, or Fill after the last one.
+    requestAnimationFrame(() => {
+      const rest = list.current?.querySelectorAll<HTMLElement>('.blanks-skip');
+      (rest?.length ? rest[Math.min(i, rest.length - 1)] : fill.current)?.focus();
+    });
+  };
   const dismiss = useRef(onClose ?? onFill);
   dismiss.current = onClose ?? onFill;
   useEffect(() => {
@@ -34,7 +46,7 @@ export function BlankCheck({ blanks, mode, onGo, onSkip, onFill, onProceed, onCl
   const verb = mode === 'print' ? 'Print' : 'Export';
   return (
     <div className="scrim scrim-sheet" onPointerDown={(e) => e.target === e.currentTarget && dismiss.current()}>
-      <div className="dialog dialog-narrow blanks" role="dialog" aria-modal="true" aria-labelledby="blanks-title">
+      <div ref={box} tabIndex={-1} className="dialog dialog-narrow blanks" role="dialog" aria-modal="true" aria-labelledby="blanks-title">
         <header className="dialog-head">
           <h2 id="blanks-title">{blanks.length ? `${blanks.length} left` : 'None left'}</h2>
           <button type="button" className="icon-button" aria-label="Close" onClick={() => dismiss.current()}>
@@ -42,15 +54,15 @@ export function BlankCheck({ blanks, mode, onGo, onSkip, onFill, onProceed, onCl
           </button>
         </header>
         {blanks.length > 0 && (
-          <ul className="blanks-list">
-            {blanks.map((b) => (
+          <ul ref={list} className="blanks-list">
+            {blanks.map((b, i) => (
               <li key={b.id}>
                 <button type="button" className="blanks-row" onClick={() => onGo(b)}>
                   <span className="blanks-label">{b.label}</span>
                   <span className="blanks-page"> · p{b.page + 1}</span>
                 </button>
                 {onSkip && (
-                  <button type="button" className="icon-button blanks-skip" aria-label={`Skip ${b.label}, page ${b.page + 1}`} title="Skip" onClick={() => onSkip(b)}>
+                  <button type="button" className="icon-button blanks-skip" aria-label={`Skip ${b.label}, page ${b.page + 1}`} title="Skip" onClick={() => skip(b, i)}>
                     <Icon name="close" size={14} />
                   </button>
                 )}

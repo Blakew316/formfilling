@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icons';
 import { displayName } from './Landing';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   name: string;
@@ -17,6 +18,8 @@ interface Props {
 export function PasswordDialog({ name, retry, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLFormElement>(null);
+  useDialogFocus(box);
 
   useEffect(() => {
     input.current?.focus();
@@ -28,6 +31,8 @@ export function PasswordDialog({ name, retry, onSubmit, onCancel }: Props) {
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
       <form
+        ref={box}
+        tabIndex={-1}
         className="dialog dialog-narrow"
         role="dialog"
         aria-modal="true"
