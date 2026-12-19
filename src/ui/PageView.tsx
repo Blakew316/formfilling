@@ -105,7 +105,7 @@ function Widget({ widget }: { widget: FormWidget }) {
   const common = { id: `widget-${widget.id}`, className: `widget widget-${widget.type}${locked ? ' is-locked' : ''}`, style, 'aria-label': widget.label || widget.name, disabled: widget.readOnly };
 
   if (widget.type === 'checkbox') {
-    return <input type="checkbox" {...common} checked={boxChecked(widget, value, doc.widgets)} onChange={(e) => set(boxValue(widget, e.target.checked, doc.widgets))} />;
+    return <input type="checkbox" {...common} checked={boxChecked(widget, value, doc.widgets)} onChange={(e) => set(boxValue(widget, e.target.checked))} />;
   }
   if (widget.type === 'radio') {
     return <input type="radio" {...common} name={widget.name} checked={value === widget.exportValue} onChange={() => set(widget.exportValue ?? '')} />;

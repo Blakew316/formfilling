@@ -63,10 +63,10 @@ describe.each([false, true])('check boxes sharing one name (labels in /Opt: %s)'
 
   it('ticking Yes stores Yes, which unticks No', async () => {
     const ws = await widgetsOf(await buildPair(opt, 'Off'));
-    const next = boxValue(ws[0], true, ws);
+    const next = boxValue(ws[0], true);
     expect(next).toBe('Yes');
     expect(ws.map((w) => boxChecked(w, next, ws))).toEqual([true, false]);
-    expect(boxValue(ws[0], false, ws)).toBe('');
+    expect(boxValue(ws[0], false)).toBe('');
   });
 });
 

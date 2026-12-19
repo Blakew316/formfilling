@@ -30,10 +30,10 @@ export function boxChecked(w: FormWidget, value: string, widgets: FormWidget[]):
   return value !== '' && value !== 'Off';
 }
 
-/** The field's value after the box is ticked or cleared. Ticking one box of a pair picks it, which clears the other. */
-export function boxValue(w: FormWidget, checked: boolean, widgets: FormWidget[]): string {
+/** The field's value after the box is ticked or cleared: the box's own value, so ticking one box of a pair clears the other. */
+export function boxValue(w: FormWidget, checked: boolean): string {
   if (!checked) return '';
-  return picksOne(widgets, w.name) && w.exportValue ? w.exportValue : 'true';
+  return w.exportValue ?? 'true';
 }
 
 /** Text size in points: the field's own size, never taller than its box, or auto size (11pt, or 72% of a short box). */
