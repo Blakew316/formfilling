@@ -395,6 +395,12 @@ describe('applying entries', () => {
     expect(out.content.items).toEqual([]);
     const preview = applyEntries({ items: [], formValues: {} }, blanks, values, { preview: true });
     expect(preview.content.items.map((it) => it.type)).toEqual(['text', 'check']);
+    // The partner's preview shows what the field will hold, not more.
+    expect((preview.content.items[0] as TextItem).text).toBe('AB12');
+    const capped = [blankOf(field({ id: 'w:3', kind: 'zip', source: 'cell' }), { widget: 'Zip', widgetType: 'text', maxLength: 5 })];
+    const typed: Entry[] = [{ blank: 'w:3', type: 'text', text: '787011234' }];
+    expect(applyEntries({ items: [], formValues: {} }, capped, typed).content.formValues).toEqual({ Zip: '78701' });
+    expect((applyEntries({ items: [], formValues: {} }, capped, typed, { preview: true }).content.items[0] as TextItem).text).toBe('78701');
   });
 });
 
