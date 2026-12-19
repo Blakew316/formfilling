@@ -18,9 +18,10 @@
  * - profiles merge per profile, the copy changed most recently winning, with removed profiles kept as
  *   tombstones too.
  *
- * Page → app messages: syncHello, syncDocs {docs: JSON text[]}, syncPdf {sha, base64},
- * syncTombstones {tombstones}, syncProfiles {json, base}, syncWant {pdfs}.
- * App → page calls: syncApply(json), syncPdf(sha, base64), syncNeed(json), syncStop().
+ * Page → app messages: syncHello, syncDocs {docs: JSON text[]}, syncPdf {sha} with the bytes sent
+ * through the local server (bridge.ts postBytes), syncTombstones {tombstones}, syncProfiles {json, base},
+ * syncWant {pdfs}.
+ * App → page calls: syncApply(json), syncPdf(sha, token), syncNeed(json), syncStop().
  *
  * Everything above the client is pure and unit tested; the client takes its storage and bridge as
  * arguments so the whole exchange can be tested without a browser.
@@ -621,9 +622,9 @@ export interface SyncLibrary {
 export interface SyncDeps {
   library: SyncLibrary;
   post(type: string, payload?: object): void;
+  /** Sends a message with PDF bytes (bridge.ts postBytes). Resolves once the app has them. */
+  postBytes(type: string, payload: object, bytes: Uint8Array): Promise<void>;
   hash(bytes: Uint8Array): Promise<string>;
-  toBase64(bytes: Uint8Array): string;
-  fromBase64(base64: string): Uint8Array;
   memory: { load(): SyncMemory; store(memory: SyncMemory): void };
   /** Merge bases per document (loadBase / storeBase). */
   bases: { load(id: string): SyncBaseEntry | null; store(id: string, entry: SyncBaseEntry | null): void };
@@ -640,8 +641,8 @@ export interface SyncDeps {
 export interface SyncClient {
   /** syncApply: records and tombstones from iCloud, all of them when `full`. */
   apply(json: string): Promise<void>;
-  /** syncPdf: bytes asked for with syncWant. */
-  pdf(sha: string, base64: string): Promise<void>;
+  /** syncPdf: bytes asked for with syncWant, or null when they could not be fetched (asked for again later). */
+  pdf(sha: string, bytes: Uint8Array | null): Promise<void>;
   /** syncNeed: iCloud lacks these PDFs; send them if this device has them. */
   need(json: string): Promise<void>;
   /** syncStop: sync was turned off or became unavailable. */
@@ -899,11 +900,14 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
       if (result.changed) deps.changed();
     });
 
-  const pdf = (sha: string, base64: string) =>
+  const pdf = (sha: string, bytes: Uint8Array | null) =>
     serial(async () => {
+      if (!bytes) {
+        asked.delete(sha);
+        return;
+      }
       const queue = waiting.get(sha);
       if (!queue) return;
-      const bytes = deps.fromBase64(base64);
       if ((await deps.hash(bytes)) !== sha) return;
       waiting.delete(sha);
       asked.delete(sha);
@@ -924,7 +928,8 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
       const metas = await library.list();
       for (const sha of pdfs) {
         const bytes = await findBytes(sha, metas, undefined, true);
-        if (bytes) post('syncPdf', { sha, base64: deps.toBase64(bytes) });
+        // One at a time, so a large library never holds more than one PDF in flight. A failed send is asked for again.
+        if (bytes) await deps.postBytes('syncPdf', { sha }, bytes).catch(() => undefined);
       }
     });
 

@@ -8,7 +8,7 @@ import { deleteDoc, listDocs, loadDoc, putDoc, watchLibrary } from '../state/lib
 import type { ProfileStore } from '../state/profiles';
 import { forgetScan } from '../state/scanCache';
 import { createSyncClient, loadBase, loadMemory, storeBase, storeMemory, type SyncClient } from '../state/sync';
-import { isNative, post, toBase64, useNativeActions } from './bridge';
+import { fetchBlob, isNative, post, postBytes, useNativeActions } from './bridge';
 
 interface SyncHooks {
   store: ProfileStore;
@@ -17,13 +17,6 @@ interface SyncHooks {
   refresh: () => unknown;
   /** The document open in the editor, if any. */
   openId: string | null;
-}
-
-function fromBase64(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
 }
 
 export function useCloudSync(p: SyncHooks): void {
@@ -44,9 +37,8 @@ export function useCloudSync(p: SyncHooks): void {
             },
           },
           post,
+          postBytes,
           hash: sha256Hex,
-          toBase64,
-          fromBase64,
           memory: { load: loadMemory, store: storeMemory },
           bases: { load: loadBase, store: storeBase },
           profiles: {
@@ -61,7 +53,11 @@ export function useCloudSync(p: SyncHooks): void {
 
   useNativeActions({
     syncApply: (json) => client?.apply(json),
-    syncPdf: (sha, base64) => client?.pdf(sha, base64),
+    syncPdf: (sha, token) =>
+      fetchBlob(token).then(
+        (bytes) => client?.pdf(sha, bytes),
+        () => client?.pdf(sha, null),
+      ),
     syncNeed: (json) => client?.need(json),
     syncStop: () => client?.stop(),
   });

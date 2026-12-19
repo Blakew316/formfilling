@@ -277,8 +277,6 @@ describe('profile merge rules', () => {
 // Simulated devices and iCloud
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
-const unb64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64'));
 
 interface Sent {
   device: string;
@@ -315,9 +313,9 @@ class Device {
         remove: async (docId) => void this.docs.delete(docId),
       },
       post: (type, payload = {}) => this.online && cloud.queue.push({ device: name, type, payload: payload as Record<string, unknown> }),
+      // As bridge.ts postBytes: the bytes travel beside the message, never inside it as text.
+      postBytes: async (type, payload, bytes) => void (this.online && cloud.queue.push({ device: name, type, payload: { ...payload, bytes } })),
       hash: sha256Hex,
-      toBase64: b64,
-      fromBase64: unb64,
       memory: { load: () => structuredClone(this.memory), store: (m) => void (this.memory = structuredClone(m)) },
       bases: {
         load: (docId) => structuredClone(this.bases.get(docId) ?? null),
@@ -450,14 +448,15 @@ class FakeCloud {
         break;
       }
       case 'syncPdf': {
-        const bytes = unb64(payload.base64 as string);
+        expect(payload).not.toHaveProperty('base64');
+        const bytes = payload.bytes as Uint8Array;
         const hash = payload.sha as string;
         if ((await sha256Hex(bytes)) !== hash) break;
         this.pdfs.set(hash, bytes);
         for (const [who, hashes] of this.wanted) {
           if (!hashes.delete(hash)) continue;
           const other = this.device(who);
-          if (other.online) void other.client.pdf(hash, b64(bytes));
+          if (other.online) void other.client.pdf(hash, bytes);
         }
         break;
       }
@@ -484,7 +483,7 @@ class FakeCloud {
       case 'syncWant':
         for (const hash of payload.pdfs as string[]) {
           const bytes = this.pdfs.get(hash);
-          if (bytes) void device.client.pdf(hash, b64(bytes));
+          if (bytes) void device.client.pdf(hash, bytes);
           else this.wanted.set(name, (this.wanted.get(name) ?? new Set()).add(hash));
         }
         break;

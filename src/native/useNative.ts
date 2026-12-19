@@ -15,7 +15,7 @@ import { setTheme } from '../state/theme';
 import type { OpenDocument } from '../ui/context';
 import { displayName, type FillAgainMode } from '../ui/Landing';
 import { overflows } from '../ui/textMetrics';
-import { fileFromBase64, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
+import { fetchBlob, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
 import { shortcutLists, templateActions } from './shortcuts';
 
 const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'pen'];
@@ -53,9 +53,16 @@ export function useNativeApp(p: AppHooks): void {
     missing: () => post('toast', { text: 'Template not found.' }),
   });
   useNativeActions({
-    openPdf: async (name, base64) => {
+    openPdf: async (name, token) => {
+      let bytes: Uint8Array;
+      try {
+        bytes = await fetchBlob(token);
+      } catch {
+        post('toast', { text: 'Open failed.' });
+        return;
+      }
       await run('back');
-      await p.openFile(fileFromBase64(name, base64));
+      await p.openFile(new File([bytes as BlobPart], name, { type: 'application/pdf' }));
     },
     openSaved: async (id) => {
       await run('back');
