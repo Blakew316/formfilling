@@ -48,6 +48,7 @@ private struct DocumentScanSheet: ViewModifier {
                     finish(outcome)
                 }
                 .ignoresSafeArea()
+                .lockCover()
             }
             .overlay {
                 if composing { BusyView() }

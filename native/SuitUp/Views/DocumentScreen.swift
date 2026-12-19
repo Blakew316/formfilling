@@ -61,6 +61,7 @@ struct DocumentScreen: View {
             }
         }) {
             AutofillSheet(fill: $fillOnDismiss)
+                .lockCover()
                 #if os(iOS)
                 .navigationTransition(.zoom(sourceID: "autofill", in: sheetSource))
                 #endif
