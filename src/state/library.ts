@@ -20,7 +20,10 @@ export interface SavedDocMeta {
   updatedAt: number;
   /** Number of things placed on the document; 0 means opened but not filled. */
   filled: number;
+  /** A signature is placed (initials alone do not count). */
   signed: boolean;
+  /** The person's blanks still empty when the editor last counted them; absent until it has. */
+  left?: number;
   /** Small JPEG data URL of the first page, for the document gallery. */
   thumb?: string;
   /** SHA-256 (hex) of the original PDF; used to recognise the same document when restoring a backup. */
@@ -63,6 +66,9 @@ const tabs: BroadcastChannel | null = (() => {
   try {
     const channel = new BroadcastChannel('suitup-library');
     channel.onmessage = (e: MessageEvent<unknown>) => {
+      // Details alone (tellDetails): the content this tab knows is still what is stored.
+      const details = (e.data as { details?: unknown } | null)?.details;
+      if (typeof details === 'string') return void known.delete(details);
       if (typeof e.data !== 'string') return;
       known.delete(e.data);
       sharedOf.delete(e.data);
@@ -80,6 +86,19 @@ const tabs: BroadcastChannel | null = (() => {
 function tell(id: string): void {
   try {
     tabs?.postMessage(id);
+  } catch {
+    // No other tab hears it; each still writes whole records.
+  }
+}
+
+/**
+ * Tells the other tabs that only a document's details changed, not what is placed on it. They forget the details
+ * they keep, as for tell(), but an editor open on the document has nothing to take in (src/ui/useOtherWindow.ts
+ * listens for the plain id), so it neither saves early nor reads the file again.
+ */
+function tellDetails(id: string): void {
+  try {
+    tabs?.postMessage({ details: id });
   } catch {
     // No other tab hears it; each still writes whole records.
   }
@@ -250,7 +269,7 @@ export async function loadDoc(id: string): Promise<SavedDoc | null> {
 export function summarize(content: Content): Pick<SavedDocMeta, 'filled' | 'signed'> {
   return {
     filled: content.items.length + Object.values(content.formValues).filter(Boolean).length,
-    signed: content.items.some((it) => it.type === 'image'),
+    signed: content.items.some((it) => it.type === 'image' && it.role === 'signature'),
   };
 }
 
@@ -354,23 +373,47 @@ export async function allDocs(): Promise<SavedDoc[]> {
 
 /**
  * Writes a whole document (metadata, file and content) under its own id, adding or replacing it.
- * Used by restore, and `quiet` by iCloud sync for documents changed on another device.
+ * Used by restore, and `quiet` by iCloud sync for documents changed on another device. `shared` (from
+ * shareFile, for the same bytes) stores a key to that copy instead of the bytes, as createDoc does.
  */
-export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Promise<void> {
+export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean; shared?: { key: string; sha: string } | null } = {}): Promise<void> {
   const { bytes, content, ...meta } = doc;
+  const shared = opts.shared ?? undefined;
+  if (shared) meta.sha ??= shared.sha;
   const before = known.get(doc.id)?.sha;
   const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta satisfies SavedDocMeta);
-  tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, doc.id);
+  const datas = tx.objectStore(DATA);
+  datas.put((shared ? { file: shared.key, content } : { bytes, content }) satisfies DataRecord, doc.id);
+  if (shared) {
+    // Written again if a sweep took it after shareFile, so the key never points at nothing.
+    const there = datas.count(shared.key);
+    there.onsuccess = () => void (there.result || datas.put({ bytes }, shared.key));
+  }
   await done(tx);
   known.set(doc.id, meta);
   const followed = lineage.get(doc.id);
   if (followed) followed.stored = content;
-  // Now its own copy: a shared PDF it used may have no other user left.
-  sharedOf.delete(doc.id);
+  // Otherwise its own copy now: a shared PDF it used may have no other user left.
+  if (shared) sharedOf.set(doc.id, shared.key);
+  else sharedOf.delete(doc.id);
   await sweep(before ?? meta.sha).catch(() => undefined);
   if (!opts.quiet) changed(doc.id, false, true);
   else tell(doc.id);
+}
+
+/**
+ * Writes the documents a backup restores. Documents on one PDF (a batch, which the backup holds once and
+ * parseBackup gives as the very same bytes) share one stored copy again instead of keeping a copy each.
+ */
+export async function restoreDocs(docs: SavedDoc[]): Promise<void> {
+  const uses = new Map<Uint8Array, number>();
+  for (const d of docs) uses.set(d.bytes, (uses.get(d.bytes) ?? 0) + 1);
+  const files = new Map<Uint8Array, { key: string; sha: string } | null>();
+  for (const d of docs) {
+    if (uses.get(d.bytes)! > 1 && !files.has(d.bytes)) files.set(d.bytes, await shareFile(d.bytes).catch(() => null));
+    await putDoc(d, { shared: files.get(d.bytes) });
+  }
 }
 
 /** Bytes this site keeps in the browser (documents, previews, settings), when the browser reports it. */
@@ -463,6 +506,20 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
 export async function setThumb(id: string, thumb: string): Promise<void> {
   if (await patchMeta(id, () => ({ thumb }))) tell(id);
+}
+
+/**
+ * Records how many of the person's blanks are still empty, for the library tile. Written to the details alone and
+ * only when the count changed, so it never adds a save of the content or touches the modified time.
+ */
+export async function setLeft(id: string, left: number): Promise<void> {
+  if (known.get(id)?.left === left) return;
+  if (await patchMeta(id, () => ({ left }))) tellDetails(id);
+}
+
+/** Signed, with none of the person's blanks left empty when the editor last counted (unknown counts as none). */
+export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left'>): boolean {
+  return meta.signed && !meta.left;
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */

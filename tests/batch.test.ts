@@ -512,6 +512,30 @@ describe('createBatch', () => {
     expect(ids.every((id) => parsed.docs.some((d) => d.id === id))).toBe(true);
   });
 
+  it('restoring a batch stores its PDF once again, not once per document', async () => {
+    const { buildBackup, parseBackup } = await import('../src/state/backup');
+    const ids = await batch.createBatch(job([['Acme'], ['Beta'], ['Gamma']]));
+    const own = await lib.createDoc('Other.pdf', bytes.slice(), 2);
+    const before = await lib.allDocs();
+    const profiles = { activeId: 'p', profiles: [{ id: 'p', profile: profile, signature: null, initials: null, updatedAt: 1 }] };
+    const parsed = await parseBackup(new Uint8Array(await buildBackup(before, profiles).arrayBuffer()));
+    fake = new FakeIndexedDB();
+    vi.stubGlobal('indexedDB', fake);
+    vi.resetModules();
+    const other = await import('../src/state/library');
+    await other.restoreDocs(parsed.docs);
+    // One shared copy for the three batch documents, and the other document's own.
+    const copies = [...data()].filter(([, v]) => (v as { bytes?: Uint8Array }).bytes);
+    expect(copies.map(([k]) => (k.startsWith('file:') ? 'shared' : k)).sort()).toEqual([own, 'shared'].sort());
+    for (const id of ids) expect(data().get(id)).toEqual({ file: expect.stringMatching(/^file:/), content: expect.anything() });
+    for (const d of before) expect(await other.loadDoc(d.id)).toEqual(d);
+    // The shared copy stays while any of them uses it, through saves, and goes with the last.
+    await other.saveContent(ids[0], blank, bytes);
+    expect(data().get(ids[0])).toHaveProperty('file');
+    for (const id of ids) await other.deleteDoc(id);
+    expect([...data().keys()]).toEqual([own]);
+  });
+
   it('zips every document as Download makes it', async () => {
     const ids = await batch.createBatch(job([['Acme'], ['Beta']]));
     const zip = await batch.zipBatch(ids, { pages: sample.pages, fields: sample.fields, widgets: sample.widgets, sealed: false });

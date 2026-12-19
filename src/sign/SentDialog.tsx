@@ -2,8 +2,9 @@
  * "Sent" as a dialog, for the native app: its library is drawn by the app, which hides the start screen's own Sent
  * list, so the app asks the page for this instead (showSent in src/native/useNative.ts).
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Icon } from '../ui/Icons';
+import { useDialogFocus } from '../ui/useDialogFocus';
 import { SentList } from './SentList';
 import type { SendRecord } from './flow';
 import type { Sends } from './useSends';
@@ -18,6 +19,8 @@ interface Props {
 }
 
 export function SentDialog({ sends, onClose, ...list }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -26,7 +29,7 @@ export function SentDialog({ sends, onClose, ...list }: Props) {
 
   return (
     <div className="scrim scrim-sheet scrim-page" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="sent-title">
+      <div ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-labelledby="sent-title">
         <header className="dialog-head">
           <h2 id="sent-title">Sent</h2>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>

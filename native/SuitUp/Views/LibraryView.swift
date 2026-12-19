@@ -110,7 +110,9 @@ private struct DocumentCard: View {
 
     private var subtitle: String {
         let pages = doc.pages == 1 ? "1 page" : "\(doc.pages) pages"
-        return "\(pages) · \(doc.updated.formatted(.dateTime.month(.abbreviated).day()))"
+        let date = doc.updated.formatted(.dateTime.month(.abbreviated).day())
+        guard let left = doc.left, left > 0 else { return "\(pages) · \(date)" }
+        return "\(left) left · \(pages) · \(date)"
     }
 }
 

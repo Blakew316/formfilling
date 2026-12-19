@@ -268,6 +268,58 @@ describe('library saves', () => {
     expect(meta(id)).toBeUndefined();
     expect(stored(id)).toBeUndefined();
   });
+
+  it('counts a document as signed only when a signature is placed, not initials alone', async () => {
+    const ink = (role: 'signature' | 'initials') => ({ id: role, type: 'image', page: 0, x: 0, y: 0, w: 60, h: 20, src: 'data:image/png;base64,AA', role }) as Content['items'][number];
+    const initialled: Content = { items: [ink('initials')], formValues: {} };
+    expect(lib.summarize(initialled)).toEqual({ filled: 1, signed: false });
+    expect(lib.summarize({ items: [ink('initials'), ink('signature')], formValues: {} })).toEqual({ filled: 2, signed: true });
+    const id = await lib.createDoc('Reseller.pdf', bytes, 1);
+    await lib.saveContent(id, initialled, bytes);
+    expect(meta(id).signed).toBe(false);
+  });
+
+  it('keeps the count of blanks left in the details alone, once per change, and later saves keep it', async () => {
+    const id = await lib.createDoc('Reseller.pdf', bytes, 3);
+    const heard: string[] = [];
+    lib.watchLibrary((c) => heard.push(c.id));
+    const opened = meta(id).updatedAt;
+    let before = fake.transactions.length;
+    await lib.setLeft(id, 34);
+    // One write to the details; no save of the content, and nothing for iCloud sync to send.
+    expect(fake.transactions.slice(before)).toMatchObject([{ names: ['docs'], mode: 'readwrite', writes: 1 }]);
+    expect(meta(id)).toMatchObject({ left: 34, updatedAt: opened });
+    expect(heard).toEqual([]);
+    before = fake.transactions.length;
+    await lib.setLeft(id, 34);
+    expect(fake.transactions.length).toBe(before);
+    await lib.saveContent(id, content('Acme'), bytes);
+    expect(meta(id)).toMatchObject({ left: 34, filled: 1 });
+    await lib.setLeft(id, 0);
+    expect((await lib.listDocs())[0]).toMatchObject({ id, left: 0 });
+  });
+
+  it('tells other tabs of a new count without their open editor taking the document in again', async () => {
+    const id = await lib.createDoc('Reseller.pdf', bytes, 1);
+    await lib.loadDoc(id);
+    vi.resetModules();
+    const other = await import('../src/state/library');
+    await other.loadDoc(id);
+    // What an open editor listens for (src/ui/useOtherWindow.ts): the bare id means the content changed.
+    const messages: unknown[] = [];
+    const ear = new BroadcastChannel('suitup-library');
+    ear.onmessage = (e) => messages.push(e.data);
+    try {
+      await lib.setLeft(id, 12);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(messages).not.toContain(id);
+      // The other tab forgot the details it kept, so its next quick save keeps the new count.
+      await other.saveContent(id, content('x'), bytes);
+      expect(meta(id)).toMatchObject({ left: 12, filled: 1 });
+    } finally {
+      ear.close();
+    }
+  });
 });
 
 describe('scan cache', () => {

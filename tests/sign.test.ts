@@ -3,6 +3,7 @@
  * checking the partner's entries, laying them onto the owner's copy, and the whole trip from the
  * owner's export to a signed library copy, through the relay running in memory.
  */
+import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -452,6 +453,18 @@ describe('applying entries', () => {
     // The partner's preview shows the same.
     const preview = applyEntries({ items: [], formValues: {} }, blanks, typed, { preview: true }).content.items as TextItem[];
     expect(preview.map((it) => it.text)).toEqual(['TX', 'Northwind Payments LLC']);
+  });
+});
+
+describe('send and sent dialogs', () => {
+  // These tests have no DOM, so this checks both use the shared hook (src/ui/useDialogFocus.ts) on their dialog box.
+  it.each(['src/sign/SendDialog.tsx', 'src/sign/SentDialog.tsx'])('%s keeps Tab inside it, as the other dialogs do', (file) => {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    expect(source).toMatch(/useDialogFocus\((\w+)\)/);
+    const ref = /useDialogFocus\((\w+)\)/.exec(source)![1];
+    const dialog = /<div[^>]*role="dialog"[^>]*>/.exec(source)![0];
+    expect(dialog).toContain(`ref={${ref}}`);
+    expect(dialog).toContain('tabIndex={-1}');
   });
 });
 

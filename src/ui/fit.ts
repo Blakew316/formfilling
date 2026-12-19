@@ -3,6 +3,8 @@
  * printed words after it, or leaves the page; Auto-fill, one-click filling and typing share this rule.
  */
 import type { Field, TextItem } from '../engine/types';
+import { textsForField } from './fill';
+import type { FormatContext } from './format';
 import { MIN_FIT_SIZE, textWidth } from './textMetrics';
 
 /** Slack past the blank's end, in points: the same allowance as textMetrics' overflows(). */
@@ -23,4 +25,16 @@ export function spills(field: Field, item: TextItem, pageWidth: number, smallest
   if (!item.text.trim()) return false;
   const right = textRight(item, smallest && !item.spans?.length ? Math.min(item.fontSize, MIN_FIT_SIZE) : item.fontSize);
   return right > field.rect.x + field.rect.w + SLACK || right > pageWidth;
+}
+
+/**
+ * The answer laid out for each blank it fits, measured as it will be written (a state code, a date in the
+ * document's pattern, template pieces); nothing for a blank it would spill out of, which is left for the
+ * person. Auto-fill, one-click filling and the app's count of what Auto-fill would fill all use it.
+ */
+export function fittingTexts(fields: Field[], text: string, ctx: FormatContext, pageWidth: (page: number) => number): TextItem[] {
+  return fields.flatMap((f) => {
+    const items = textsForField(f, text, ctx);
+    return items.some((it) => spills(f, it, pageWidth(f.page))) ? [] : items;
+  });
 }
