@@ -156,6 +156,16 @@ describe('rebuilding the file', () => {
     expect(pageObjects(await PDFDocument.load(bytes))).toBe(4);
   });
 
+  it('dates the file when its pages change', async () => {
+    const old = await PDFDocument.load(await makeDoc(['ONE', 'TWO']));
+    old.setModificationDate(new Date('2001-02-03T04:05:06Z'));
+    const start = Date.now() - 1000;
+    const bytes = await applyPagePlan(await old.save(), planFor({ type: 'delete', pages: [1] }, 2));
+    const date = (await PDFDocument.load(bytes, { updateMetadata: false })).getModificationDate()!.getTime();
+    expect(date).toBeGreaterThanOrEqual(start);
+    expect(date).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+
   it('pushes inherited rotation down so new pages are not turned with it', async () => {
     const src = await makeDoc(['A', 'B'], { rootRotate: 90 });
     const bytes = await applyPagePlan(src, planFor({ type: 'blank', at: 1, width: 612, height: 792 }, 2));
@@ -232,6 +242,26 @@ describe('room for initials', () => {
     expect(page.isClear(placed)).toBe(true);
     expect(placed.y).toBeGreaterThan(712);
     expect(placed.x).toBeGreaterThan(300);
+  });
+
+  it('leaves a clear gap between the initials and a page number or logo beside them', () => {
+    const { w, h } = initialsSize(2);
+    const gap = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+      Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
+    // Reseller page 16: the page number sits low, inside the right margin.
+    const numbered = new Occupancy(612, 792);
+    numbered.markRect({ x: 72, y: 72, w: 468, h: 640 });
+    const number = { x: 531, y: 738, w: 11, h: 9 };
+    numbered.markRect(number);
+    // Rental page 1: a logo in the bottom-right corner.
+    const branded = new Occupancy(612, 792);
+    branded.markRect({ x: 36, y: 40, w: 540, h: 690 });
+    const logo = { x: 528, y: 744, w: 48, h: 30 };
+    branded.markRect(logo);
+    const [a, b] = chooseSpots([numbered, branded], w, h);
+    expect(a.covered || b.covered).toBe(false);
+    expect(gap({ x: a.x, y: a.y, w, h }, number)).toBeGreaterThanOrEqual(12);
+    expect(gap({ x: b.x, y: b.y, w, h }, logo)).toBeGreaterThanOrEqual(12);
   });
 
   it('lines pages up on one spot and moves only the page that needs it', () => {

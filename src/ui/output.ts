@@ -66,12 +66,26 @@ async function protect(bytes: Uint8Array, password: string): Promise<Uint8Array>
   return doc.save();
 }
 
+/** Nothing placed and no form field changed from what the file already holds (unchecked is '' or 'Off'). */
+function addsNothing(d: Delivery): boolean {
+  const blank = (v: string) => v === '' || v === 'Off';
+  return (
+    d.content.items.length === 0 &&
+    Object.entries(d.content.formValues).every(([name, value]) => {
+      const had = d.widgets?.find((w) => w.name === name)?.value ?? '';
+      return value === had || (blank(value) && blank(had));
+    })
+  );
+}
+
 /**
  * The file the person receives. Adds the signing record page when that is switched on (never on a sealed
  * document), and keeps a password-protected original protected with the same password when downloaded.
  * Printing stays unencrypted because the copy never leaves the device and the print frame cannot ask for it.
+ * A sealed document with nothing added goes out as the original bytes, so its seal still verifies.
  */
 export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Promise<Uint8Array> {
+  if (d.sealed && addsNothing(d) && (mode === 'download' || !d.password)) return d.bytes;
   let bytes = await finishedPdf(d.bytes, d.pages, d.content, { password: d.password, widgets: d.widgets });
   const encrypt = mode === 'download' && !!d.password;
   if (recordEnabled() && !d.sealed) {

@@ -136,6 +136,9 @@ export async function burnIn(pdf: Uint8Array, pages: RedactedPage[], rasters: Pa
     if (!page || !info) throw new Error('Redacted pages couldn’t be prepared.');
     const raster = rasters[i];
     const image = raster.format === 'png' ? await doc.embedPng(raster.data) : await doc.embedJpg(raster.data);
+    // pdf-lib writes an embedded image's object only on save. Write it now, or the sweep below sees a
+    // reference to nothing, nulls it, and the page saves blank.
+    await image.embed();
     const node = page.node;
     for (const key of node.keys()) if (key !== TYPE && key !== PARENT) node.delete(key);
     const box = context.obj([0, 0, info.width, info.height]);
