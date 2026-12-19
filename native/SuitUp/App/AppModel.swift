@@ -133,6 +133,8 @@ final class AppModel {
     private(set) var initials: Ink?
     var toast: Toast?
     var importing = false
+    /// The document camera is up (iPhone, iPad): Scan in Documents, or Scan Form from Siri and Shortcuts.
+    var scanning = false
     var inkRequest: InkRequest?
     private(set) var successTick = 0
     private(set) var selectTick = 0
@@ -153,6 +155,7 @@ final class AppModel {
         let root = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Web", isDirectory: true)
         server = LocalServer(root: root)
         web.onMessage = { [weak self] message in self?.handle(message) }
+        IntentInbox.shared.connect { [weak self] request in self?.route(request) }
         cloud.connect(web)
         server.start()
         web.load()
@@ -227,6 +230,7 @@ final class AppModel {
         case .shortcuts(let lists):
             libraryLoaded = true
             known = Set(lists.docs.map(\.id))
+            if ShortcutStore.save(lists) { SuitUpShortcuts.updateAppShortcutParameters() }
             resolvePendingOpen()
         }
     }
@@ -264,6 +268,19 @@ final class AppModel {
     }
 
     // MARK: Handoff, Siri and Shortcuts
+
+    /// Runs a Siri or Shortcuts request (Intents.swift). Calls to the page wait in the bridge until it is ready.
+    private func route(_ request: ShortcutRequest) {
+        switch request {
+        case .fillTemplate(let id, let keepDetails):
+            // The page resolves the template to its newest copy and runs Fill again, closing any open document first.
+            web.call("fillTemplate", [id, keepDetails ? "mine" : "blank"])
+        case .openDocument(let id):
+            openWhenAvailable(id)
+        case .scan:
+            scanning = true
+        }
+    }
 
     /// How long a handed-off document may take to arrive through iCloud before it is no longer opened.
     private static let arrivalWindow = Duration.seconds(60)

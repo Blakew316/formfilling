@@ -71,6 +71,7 @@ struct RootView: View {
                 return true
             }
             .importsDeviceScans()
+            .documentScanner(isPresented: scanning)
             .documentHandoff()
             #if os(iOS)
             .onOpenURL { url in model.open(url: url) }
@@ -83,6 +84,14 @@ struct RootView: View {
             .sensoryFeedback(.selection, trigger: model.selectTick)
             .tint(Palette.accent)
             .preferredColorScheme(appearance.scheme)
+    }
+
+    /// The document camera (Scan, or Scan Form from Siri and Shortcuts), held back while the lock screen is up.
+    private var scanning: Binding<Bool> {
+        Binding(
+            get: { model.scanning && !lock.locked },
+            set: { model.scanning = $0 }
+        )
     }
 }
 
