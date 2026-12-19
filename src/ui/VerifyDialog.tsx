@@ -101,7 +101,7 @@ export function VerifyDialog({ file, verdict, matches, onClose }: Props) {
         )}
         {hasRecord && (
           <p className="verify-note">
-            Checked against the record inside the file. A copy rebuilt with a new record would pass that too; a match with a copy made here would not.
+            This checks the file against the record inside it. A forged copy with a new record would pass too. Only a match with a copy made here rules that out.
           </p>
         )}
         <footer className="dialog-foot dialog-foot-end">
