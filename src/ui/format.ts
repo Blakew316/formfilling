@@ -5,7 +5,9 @@
  */
 import type { Field, Item } from '../engine/types';
 
-export { dateHintIn } from '../engine/dateHint';
+import { formatDateLike } from '../engine/dateHint';
+
+export { dateHintIn, formatDateLike } from '../engine/dateHint';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
@@ -41,15 +43,6 @@ function make(y: number, mo: number, d: number): Date | null {
   if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
   const date = new Date(y, mo - 1, d);
   return date.getMonth() === mo - 1 ? date : null;
-}
-
-export function formatDateLike(date: Date, pattern: string): string {
-  const y = String(date.getFullYear());
-  const mo = date.getMonth() + 1;
-  const d = date.getDate();
-  return pattern.replace(/YYYY|YY|MM|DD|M|D/g, (token) =>
-    ({ YYYY: y, YY: y.slice(2), MM: String(mo).padStart(2, '0'), DD: String(d).padStart(2, '0'), M: String(mo), D: String(d) })[token]!,
-  );
 }
 
 /** The numeric date pattern the person already typed elsewhere in the document, if they used one. */

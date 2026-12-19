@@ -6,6 +6,7 @@
  * stays a one-click suggestion in the UI. A signature on the counterparty's line
  * is a worse outcome than an empty blank.
  */
+import { formatDateLike } from './dateHint';
 import { formatDate, valueFor, type Profile } from './profile';
 import { fitCells } from './template';
 import type { Field, FormWidget, SignatureBlock } from './types';
@@ -73,11 +74,22 @@ export function planAutofill(input: AutofillInput): FillAction[] {
     } else if (field.kind === 'initials') {
       if (input.hasInitials) actions.push({ type: 'image', field, role: 'initials' });
     } else {
-      const text = valueFor(field.kind, input.profile, input.today);
+      const text = field.kind === 'date' ? dateFor(field, input.profile, input.today) : valueFor(field.kind, input.profile, input.today);
       if (text) actions.push({ type: 'text', field, text });
     }
   }
   return actions;
+}
+
+/**
+ * Today's date as the blank asks for it: in the pattern printed with it ("MM/DD/YY", "the ___ day of"),
+ * as numbers for a "___/___/____" template, otherwise in the saved style. Written this way up front,
+ * the value is measured against the blank as it will be written, not as a long date that does not fit.
+ */
+function dateFor(field: Field, profile: Profile, today: Date): string {
+  if (field.dateHint) return formatDateLike(today, field.dateHint);
+  if (field.slots?.length) return formatDate(today, 'us');
+  return valueFor('date', profile, today);
 }
 
 /**

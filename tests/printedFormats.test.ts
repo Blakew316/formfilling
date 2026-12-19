@@ -1,0 +1,148 @@
+/**
+ * Blanks whose printed wording or template says how the answer is written: a date pattern next to
+ * the line, "the ___ day of ___, 20__", a "Date Signed" caption, a two-letter "ST" box. Each case
+ * runs the way the editor does it: detect, plan Auto-fill, drop what overflows, lay the text out.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { planAutofill } from '../src/engine/autofill';
+import { classifyBlank, classifyLabel } from '../src/engine/classify';
+import { detectFields } from '../src/engine/detect';
+import { EMPTY_PROFILE, type Profile } from '../src/engine/profile';
+import type { Field } from '../src/engine/types';
+import { extractDocument } from '../src/pdf/extract';
+import { textsForField } from '../src/ui/fill';
+import { formatDateLike } from '../src/ui/format';
+import { overflows } from '../src/ui/textMetrics';
+
+vi.mock('../src/ui/textMetrics', async () => {
+  const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+  const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+  const textWidth = (text: string, size: number) => [...text].reduce((w, ch) => w + font.widthOfTextAtSize(ch, size), 0);
+  return {
+    DOC_FONT: 'Helvetica',
+    DOC_LINE_HEIGHT: 1.2,
+    MIN_FIT_SIZE: 8,
+    baselineRatio: () => 0.9,
+    textWidth,
+    fitFontSize: (text: string, maxWidth: number, preferred: number) => {
+      const natural = textWidth(text, preferred);
+      return natural <= maxWidth ? preferred : Math.max(8, Math.floor(((preferred * maxWidth) / natural) * 10) / 10);
+    },
+    overflows: (text: string, width: number) => textWidth(text, 8) > width + 2,
+  };
+});
+
+const profile: Profile = {
+  ...EMPTY_PROFILE,
+  fullName: 'Jordan Ellison',
+  company: 'Northwind Payments LLC',
+  title: 'Managing Member',
+  email: 'jordan@northwind.example',
+  phone: '(512) 555-0147',
+  street: '1200 Lavaca Street',
+  city: 'Austin',
+  state: 'Texas',
+  zip: '78701',
+  dateFormat: 'long',
+};
+const today = new Date(2026, 11, 19);
+
+/** A one-page PDF with each line set in 11pt Helvetica, 30pt apart. */
+async function detectLines(lines: string[]): Promise<Field[]> {
+  const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([612, 792]);
+  lines.forEach((t, i) => page.drawText(t, { x: 72, y: 692 - i * 30, size: 11, font }));
+  const bytes = await doc.save();
+  const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+  const ex = await extractDocument(pdfjs as never, pdf as never, bytes);
+  return detectFields(ex.texts).fields;
+}
+
+/** What Auto-fill writes on each blank, as the editor runs it (values that cannot fit are left out). */
+async function autofilled(lines: string[], who: Profile = profile): Promise<{ fields: Field[]; written: Map<Field, string> }> {
+  const fields = await detectLines(lines);
+  const plan = planAutofill({ fields, blocks: [], profile: who, today, filled: new Set(), hasSignature: true, hasInitials: true });
+  const written = new Map<Field, string>();
+  for (const a of plan) {
+    if (a.type !== 'text') written.set(a.field, `<${a.role}>`);
+    else if (!overflows(a.text, a.field.rect.w)) written.set(a.field, textsForField(a.field, a.text).map((t) => t.text).join(' '));
+  }
+  return { fields, written };
+}
+
+describe('captions that name the date', () => {
+  it('reads "Date Signed", "Signature Date" and "Today’s Date" as the date, not a signature line', () => {
+    for (const label of ['Date Signed', 'Signature Date', 'Today’s Date', "Today's Date", 'Date of Signing', 'Date (MM/DD/YYYY)']) {
+      expect(classifyLabel(`${label}:`), label).toBe('date');
+    }
+  });
+
+  it('does not take the place of signing for a signature', () => {
+    expect(classifyBlank('Signed at', ', Texas').kind).not.toBe('signature');
+  });
+
+  it('puts the date, not ink, on a "Date Signed:" line', async () => {
+    const { fields, written } = await autofilled(['Date Signed: ____________________']);
+    expect(fields.map((f) => f.kind)).toEqual(['date']);
+    expect([...written.values()]).toEqual(['December 19, 2026']);
+  });
+});
+
+describe('date patterns printed with the blank', () => {
+  it('writes the pattern printed after the line', async () => {
+    const { written } = await autofilled(['Date: ______________ (MM/DD/YY)', 'Start: ______________ (DD/MM/YYYY)']);
+    expect([...written.values()]).toEqual(['12/19/26']);
+  });
+
+  it('writes the pattern printed in the caption', async () => {
+    const { written } = await autofilled(['Date (DD/MM/YYYY): ______________']);
+    expect([...written.values()]).toEqual(['19/12/2026']);
+  });
+
+  it('fills a ___/___/____ template even when the saved date style is written out', async () => {
+    const { written } = await autofilled(['Date: ___/___/____']);
+    expect([...written.values()]).toEqual(['12/19/2026']);
+  });
+});
+
+describe('"this ___ day of ___, 20__"', () => {
+  const line = 'Signed this ______ day of ______________, 20____.';
+
+  it('reads the day, month and year blanks as parts of the date, with no signature among them', async () => {
+    const fields = await detectLines([line]);
+    expect(fields.map((f) => f.kind)).toEqual(['date', 'date', 'date']);
+    expect(fields.map((f) => f.dateHint)).toEqual(['Do', 'MMMM', 'YY']);
+  });
+
+  it('writes each part as the sentence reads when filled', async () => {
+    const fields = await detectLines([line]);
+    const texts = fields.map((f) => textsForField(f, formatDateLike(today, 'MM/DD/YYYY'))[0].text);
+    expect(texts).toEqual(['19th', 'December', '26']);
+  });
+
+  it('writes ordinals as they are read', () => {
+    const days = [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map((d) => formatDateLike(new Date(2026, 0, d), 'Do'));
+    expect(days).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '31st']);
+  });
+});
+
+describe('address captions', () => {
+  it('reads "ST" as the state and writes the two-letter code', async () => {
+    expect(classifyLabel('ST:')).toBe('state');
+    const { written } = await autofilled(['City: ______________  ST: ________  ZIP: __________']);
+    expect([...written.values()]).toEqual(['Austin', 'TX', '78701']);
+  });
+
+  it('reads "City, State, ZIP" and "City, State ZIP" as the whole line', async () => {
+    expect(classifyBlank('City, State, ZIP:', '').kind).toBe('cityStateZip');
+    expect(classifyBlank('City, State ZIP:', '').kind).toBe('cityStateZip');
+    expect(classifyBlank('Address, City, State, Zip:', '').kind).toBe('address');
+  });
+
+  it('keeps a street abbreviation away from the state', () => {
+    expect(classifyLabel('St. Address:')).not.toBe('state');
+  });
+});

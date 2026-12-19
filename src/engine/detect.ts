@@ -203,6 +203,9 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       let after = seg.text.slice(end, afterEnd);
       if (afterEnd === seg.text.length && !after.trim()) after = lineBelow;
       const c = judged(classifyBlank(before, after), seg);
+      // A date pattern printed right after the line, or on the line under it: "____ (MM/DD/YYYY)".
+      const printedAfter = /^\s*\(?\s*([MDY]{1,4}([/.-])[MDY]{1,4}\2[MDY]{2,4})\b/i.exec(after)?.[1];
+      const dateHint = c.dateHint ?? dateHintIn(own) ?? (printedAfter && dateHintIn(printedAfter));
       const x = seg.x0[start];
       fields.push({
         id: `p${pageIndex}-f${n++}`,
@@ -221,6 +224,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
         fromRow,
         others: c.others,
         ...(writtenOver(seg, start, end, segments) ? { filled: true } : {}),
+        ...(dateHint ? { dateHint } : {}),
+        ...(c.kind === 'state' && /^st\.?:?$/i.test(own) ? { shortState: true } : {}),
         ...(run.slots ? { slots: run.slots, marks: run.marks } : {}),
       });
     });
