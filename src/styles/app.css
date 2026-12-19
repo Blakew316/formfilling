@@ -616,6 +616,11 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   .vault { margin-top: 28px; gap: 12px; }
   .vault-usage { margin-left: 0; flex: 1 1 100%; }
 }
+/* Touch screens: iOS zooms the page into any text field under 16px when it gets focus, and leaves it zoomed.
+   The library sort stays compact to share its row; on iOS the viewport (index.html) stops that zoom. */
+@media (pointer: coarse) {
+  .input, .search input, .tile-actions.is-rename .input { font-size: 16px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
