@@ -219,6 +219,11 @@ run_capped() {
   done
   wait "$pid" 2>/dev/null || true
 }
+# free_port: prints a loopback port nothing holds right now. Each run gets its own, because Simulator apps share
+# the Mac's loopback: the Simulator run's port can still be in use when the Mac run starts.
+free_port() {
+  python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
+}
 # selftest_check NAME LOG: fails the build unless LOG's last self-test line is a pass.
 selftest_check() {
   local result
@@ -265,12 +270,14 @@ for key in sorted((k for k in runtimes if plain.search(k)), key=version, reverse
   xcrun simctl bootstatus "$udid" -b > /dev/null
   xcrun simctl install "$udid" "$sim_app"
   run_capped 300 "$build/selftest-ios.log" \
-    xcrun simctl launch --console-pty --terminate-running-process "$udid" com.blakew316.suitup -SuitUpSelfTest YES
+    xcrun simctl launch --console-pty --terminate-running-process "$udid" com.blakew316.suitup -SuitUpSelfTest YES \
+    -SuitUpSelfTestPort "$(free_port)"
   xcrun simctl shutdown "$udid" || true
   selftest_check "iPhone Simulator" "$build/selftest-ios.log"
 
   echo "== Self-test, Mac"
-  run_capped 300 "$build/selftest-mac.log" "$mac_app/Contents/MacOS/$app" -SuitUpSelfTest YES
+  run_capped 300 "$build/selftest-mac.log" "$mac_app/Contents/MacOS/$app" -SuitUpSelfTest YES \
+    -SuitUpSelfTestPort "$(free_port)"
   selftest_check "Mac" "$build/selftest-mac.log"
 fi
 

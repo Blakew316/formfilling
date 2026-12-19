@@ -14,8 +14,8 @@ private let log = Logger(subsystem: "com.blakew316.suitup", category: "server")
 
 final class LocalServer: @unchecked Sendable {
     /// Never change: see the note at the top of the file.
-    /// The self-test (SelfTest.swift) serves on the next port so a run never shares storage with the real app.
-    static let port: UInt16 = SelfTest.isOn ? 41740 : 41739
+    /// The self-test (SelfTest.swift) serves on a port of its own so a run never shares storage with the real app.
+    static let port: UInt16 = SelfTest.isOn ? SelfTest.port : 41739
     static let origin = URL(string: "http://127.0.0.1:\(port)/")!
     /// The only Host header served, and the only Origin header accepted.
     private static let host = "127.0.0.1:\(port)"
@@ -60,7 +60,7 @@ final class LocalServer: @unchecked Sendable {
             listener = try NWListener(using: parameters)
         } catch {
             log.error("listener: \(error.localizedDescription, privacy: .public)")
-            retry()
+            retry(error.localizedDescription)
             return
         }
         let id = ObjectIdentifier(listener)
@@ -80,14 +80,19 @@ final class LocalServer: @unchecked Sendable {
             log.error("listener state: \(error.localizedDescription, privacy: .public)")
             current.cancel()
             listener = nil
-            retry()
+            retry(error.localizedDescription)
         default:
             break
         }
     }
 
-    private func retry() {
-        guard wanted, attempts < 10 else { return }
+    private func retry(_ reason: String) {
+        guard wanted else { return }
+        guard attempts < 10 else {
+            // Without the server the page never loads; say why now instead of at the 240 s watchdog.
+            if SelfTest.isOn { SelfTest.finish("SUITUP-SELFTEST FAIL local server on port \(Self.port): \(reason)", code: 3) }
+            return
+        }
         attempts += 1
         queue.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.bind() }
     }

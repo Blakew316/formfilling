@@ -8,6 +8,12 @@ import WebKit
 enum SelfTest {
     /// From the arguments domain of UserDefaults, so `-SuitUpSelfTest YES` turns it on.
     static let isOn = UserDefaults.standard.bool(forKey: "SuitUpSelfTest")
+    /// `-SuitUpSelfTestPort N`: build.sh hands each run a free port. Simulator apps share the Mac's loopback, so a
+    /// fixed port can still be held by the previous run (or anything else) and the page would never load.
+    static let port: UInt16 = {
+        let asked = UserDefaults.standard.integer(forKey: "SuitUpSelfTestPort")
+        return (1024...65535).contains(asked) ? UInt16(asked) : 41740
+    }()
     /// The page's own deadline is per step; this one catches a page that never loads.
     static let limit: TimeInterval = 240
 
