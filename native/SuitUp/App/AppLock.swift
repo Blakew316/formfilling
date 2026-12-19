@@ -64,7 +64,8 @@ final class AppLock {
     }
 
     init() {
-        let enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
+        // Off in the self-test (as `enabled` is): no lock screen or Face ID prompt over a build's test run.
+        let enabled = !SelfTest.isOn && UserDefaults.standard.bool(forKey: Self.enabledKey)
         locked = enabled
         promptOnActive = enabled
         #if os(macOS)
@@ -145,6 +146,10 @@ final class AppLock {
         locked = true
         promptOnActive = true
         awaySince = nil
+        #if os(iOS)
+        // The system presents a share sheet or print dialog above the lock screen; nothing may be sent from behind it.
+        Exporter.dismissForLock()
+        #endif
     }
 
     /// The system prompt itself makes the app inactive and active again; only the first activation prompts.

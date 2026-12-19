@@ -194,6 +194,9 @@ final class AppModel {
         case .ready:
             ready = true
             progress = nil
+            // A page that has just loaded has no document open. One it replaced (its web process ended) never said
+            // it closed, and a stale doc keeps Export and Print enabled and stops Open Document reopening that id.
+            doc = nil
             // A reloaded page starts counting profile edits from zero again.
             profileSeq = 0
             web.call("setTheme", [theme])
@@ -204,12 +207,16 @@ final class AppModel {
             app = status
         case .doc(let status):
             if let status, status.sealed, status.id != doc?.id { show("Sealed PDF. Editing voids the seal.") }
+            // An Export (⌘E) that ended at the page's blanks check sends no file; it must not turn a later Batch zip
+            // into a save panel.
+            if status == nil { exportIntent = .share }
             doc = status
         case .library(let list):
             docs = list
         case .saved(let saved):
-            // Ignore echoes of older edits while typing in Details.
-            if saved.seq >= profileSeq { profile = saved.profile }
+            // Ignore echoes of older edits while typing in Details. Before "ready" the page has had none of them (calls
+            // wait until then): a reloaded page counts from zero and sends its stored details first, which must stand.
+            if !web.isReady || saved.seq >= profileSeq { profile = saved.profile }
             signature = saved.signature
             initials = saved.initials
         case .share(let name, let data):

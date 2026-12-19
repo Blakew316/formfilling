@@ -90,8 +90,12 @@ export interface Spot {
   cost: number;
 }
 
-/** Distance kept from the paper edge, and from anything printed. */
-export const EDGE = { right: 36, bottom: 26, top: 18, clearance: 4 };
+/**
+ * Distance kept from the paper edge, and from anything printed. The clearance is wide enough that
+ * initials never read as part of a page number or logo beside them, and stays under 14 so the
+ * right-margin candidates still fit on the page.
+ */
+export const EDGE = { right: 36, bottom: 26, top: 18, clearance: 12 };
 
 /**
  * Candidate top-left corners for a `w` by `h` box, best first: the bottom margin near the

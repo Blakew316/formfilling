@@ -94,6 +94,20 @@ describe('profile switching', () => {
     expect(setActive(edited, 'nope')).toBe(edited);
   });
 
+  it('remembers the pen colour of each profile, through a reload and from the older single profile', () => {
+    const blue = patchActive(base, { inkColor: 'blue' }, 7);
+    expect(activeSaved(blue).inkColor).toBe('blue');
+    expect(activeSaved(patchActive(blue, { inkColor: undefined })).inkColor).toBeUndefined();
+    // A signature repainted after the colour changed keeps the colour.
+    expect(activeSaved(patchActive(blue, { signature: ink('blue') })).inkColor).toBe('blue');
+    const two = addProfile(blue, () => 'b');
+    expect(activeSaved(two).inkColor).toBeUndefined();
+    expect(activeSaved(setActive(two, 'a')).inkColor).toBe('blue');
+    expect(normalizeStore(JSON.parse(JSON.stringify(blue)))).toEqual(blue);
+    expect(normalizeStore({ activeId: 'a', profiles: [{ id: 'a', inkColor: 'red' }] })!.profiles[0]).not.toHaveProperty('inkColor');
+    expect(activeSaved(migrateProfiles(null, { profile: { fullName: 'A' }, inkColor: 'blue' }, null)).inkColor).toBe('blue');
+  });
+
   it('labels profiles by name and company, and always keeps one', () => {
     expect(profileLabel(base.profiles[0])).toBe('Avery Stone · Lakeside');
     expect(profileLabel(entry('x', {}))).toBe('New profile');
@@ -113,6 +127,13 @@ describe('profile merge on restore', () => {
     const older = mergeProfiles(local, { activeId: 'a', profiles: [entry('a', { fullName: 'Old' }, 5)] });
     expect(older.updated).toBe(0);
     expect(older.store.profiles[0].profile.fullName).toBe('Avery');
+  });
+
+  it('brings back a pen colour changed after the details, as restoring the newer copy should', () => {
+    const local: ProfileStore = { activeId: 'a', profiles: [entry('a', { fullName: 'Avery' }, 10)] };
+    const merged = mergeProfiles(local, { activeId: 'a', profiles: [entry('a', { fullName: 'Avery' }, 20, { inkColor: 'blue' })] });
+    expect(merged.updated).toBe(1);
+    expect(merged.store.profiles[0].inkColor).toBe('blue');
   });
 
   it('does not duplicate an identical profile saved under another id, and adds different ones', () => {

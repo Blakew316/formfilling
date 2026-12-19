@@ -804,13 +804,19 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
     let changed = false;
     const uploads = [...plan.uploads];
     const want = new Set<string>();
+    // One document that cannot be written here (storage full, a damaged record) must not hold up the rest, the
+    // profiles or the uploads. Nothing is remembered for it, so the next full pass tries it again.
     for (const id of plan.deletes) {
       if (id === open) {
         heldDocs.delete(id);
         heldDeletes.add(id);
         continue;
       }
-      await library.remove(id);
+      try {
+        await library.remove(id);
+      } catch {
+        continue;
+      }
       forget(id);
       changed = true;
     }
@@ -821,7 +827,12 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
         heldDocs.set(record.id, record);
         continue;
       }
-      const result = await integrate(record, merge, metas, arrived);
+      let result: Outcome;
+      try {
+        result = await integrate(record, merge, metas, arrived);
+      } catch {
+        continue;
+      }
       if (result.changed) changed = true;
       if (result.upload) uploads.push(record.id);
       if (result.want) want.add(result.want);
@@ -842,24 +853,8 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
     let batch: string[] = [];
     for (const id of new Set(ids)) {
       if (!isSyncId(id)) continue;
-      let doc = await library.load(id);
-      if (!doc) continue;
-      const stamp = cloudStamps.get(id);
-      // iCloud has this very copy.
-      if (doc.updatedAt === stamp) continue;
-      const entry = bases.load(id) ?? { sent: [] };
-      const agreed = entry.base?.updatedAt ?? -Infinity;
-      const floor = Math.max(deletedInCloud[id] ?? -Infinity, memory.docs[id] ?? -Infinity, stamp ?? -Infinity);
-      if (doc.updatedAt <= floor || doc.updatedAt < agreed) {
-        // Changed here but stamped older than what iCloud holds: put back after a deletion (a backup restore), or this
-        // device's clock is behind the one that saved iCloud's copy. It is still the newest change, so it must win.
-        doc = { ...doc, updatedAt: Math.max(now(), floor + 1, agreed + 1) };
-        await library.put(doc);
-      }
-      const updatedAt = doc.updatedAt;
-      const seen = [...new Set([entry.base?.updatedAt, ...entry.sent.map((s) => s.updatedAt)])].filter((t): t is number => t !== undefined && t !== updatedAt);
-      const record = toSyncDoc(doc, await hashOf(id, doc.bytes), seen);
-      bases.store(id, { ...entry, sent: [...entry.sent.filter((s) => s.updatedAt !== updatedAt), baseOf(record)].slice(-SENT) });
+      const record = await recordFor(id, memory).catch(() => null);
+      if (!record) continue;
       batch.push(JSON.stringify(record));
       if (batch.length >= BATCH) {
         post('syncDocs', { docs: batch });
@@ -867,6 +862,29 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
       }
     }
     if (batch.length) post('syncDocs', { docs: batch });
+  }
+
+  /** The record to upload for a document here, noted as sent; null when iCloud already has this copy or it is gone. */
+  async function recordFor(id: string, memory: SyncMemory): Promise<SyncDoc | null> {
+    let doc = await library.load(id);
+    if (!doc) return null;
+    const stamp = cloudStamps.get(id);
+    // iCloud has this very copy.
+    if (doc.updatedAt === stamp) return null;
+    const entry = bases.load(id) ?? { sent: [] };
+    const agreed = entry.base?.updatedAt ?? -Infinity;
+    const floor = Math.max(deletedInCloud[id] ?? -Infinity, memory.docs[id] ?? -Infinity, stamp ?? -Infinity);
+    if (doc.updatedAt <= floor || doc.updatedAt < agreed) {
+      // Changed here but stamped older than what iCloud holds: put back after a deletion (a backup restore), or this
+      // device's clock is behind the one that saved iCloud's copy. It is still the newest change, so it must win.
+      doc = { ...doc, updatedAt: Math.max(now(), floor + 1, agreed + 1) };
+      await library.put(doc);
+    }
+    const updatedAt = doc.updatedAt;
+    const seen = [...new Set([entry.base?.updatedAt, ...entry.sent.map((s) => s.updatedAt)])].filter((t): t is number => t !== undefined && t !== updatedAt);
+    const record = toSyncDoc(doc, await hashOf(id, doc.bytes), seen);
+    bases.store(id, { ...entry, sent: [...entry.sent.filter((s) => s.updatedAt !== updatedAt), baseOf(record)].slice(-SENT) });
+    return record;
   }
 
   function pushProfiles(store: ProfileStore, removed: Record<string, number>): void {
@@ -952,7 +970,7 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
       if (!pdfs.length) return;
       const metas = await library.list();
       for (const sha of pdfs) {
-        const bytes = await findBytes(sha, metas, undefined, true);
+        const bytes = await findBytes(sha, metas, undefined, true).catch(() => null);
         // One at a time, so a large library never holds more than one PDF in flight. A failed send is asked for again.
         if (bytes) await deps.postBytes('syncPdf', { sha }, bytes).catch(() => undefined);
       }

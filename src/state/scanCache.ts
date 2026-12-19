@@ -39,18 +39,46 @@ export function scanKey(bytes: Uint8Array): Promise<string> {
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
+let opened: IDBDatabase | null = null;
 
 function db(): Promise<IDBDatabase> {
-  dbPromise ??= new Promise((resolve, reject) => {
+  dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => {
       req.result.createObjectStore(FILES);
       req.result.createObjectStore(PAGES);
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const database = req.result;
+      // Closed from outside, as iOS does for an app left in the background: open again next time.
+      database.onclose = () => lost(database);
+      resolve((opened = database));
+    };
     req.onerror = () => reject(req.error);
+  }).catch((cause: unknown) => {
+    // A failed open is often brief; keeping the rejection would turn the cache off until reload.
+    dbPromise = null;
+    throw cause;
   });
   return dbPromise;
+}
+
+function lost(database: IDBDatabase): void {
+  if (opened !== database) return;
+  opened = null;
+  dbPromise = null;
+}
+
+/** A transaction on the cache, opening it again first when the connection was lost. */
+async function begin(names: string | string[], mode: IDBTransactionMode = 'readonly'): Promise<IDBTransaction> {
+  const database = opened ?? (await db());
+  try {
+    return database.transaction(names, mode);
+  } catch (cause) {
+    if ((cause as DOMException | null)?.name !== 'InvalidStateError') throw cause;
+    lost(database);
+    return (await db()).transaction(names, mode);
+  }
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -72,7 +100,7 @@ export async function loadFile(fileKey: string): Promise<Map<number, ScanPage>> 
   const out = new Map<number, ScanPage>();
   if (!fileKey) return out;
   try {
-    const tx = (await db()).transaction([FILES, PAGES]);
+    const tx = await begin([FILES, PAGES]);
     const file = await request(tx.objectStore(FILES).get(fileKey) as IDBRequest<FileEntry | undefined>);
     if (file?.version !== VERSION) return out;
     for (const [index, pageKey] of Object.entries(file.pages)) {
@@ -89,7 +117,7 @@ export async function loadFile(fileKey: string): Promise<Map<number, ScanPage>> 
 export async function loadPage(pageKey: string): Promise<ScanPage | undefined> {
   if (!pageKey) return undefined;
   try {
-    const entry = await request((await db()).transaction(PAGES).objectStore(PAGES).get(pageKey) as IDBRequest<PageEntry | undefined>);
+    const entry = await request((await begin(PAGES)).objectStore(PAGES).get(pageKey) as IDBRequest<PageEntry | undefined>);
     return entry?.version === VERSION ? entry.page : undefined;
   } catch {
     return undefined;
@@ -100,7 +128,7 @@ export async function loadPage(pageKey: string): Promise<ScanPage | undefined> {
 export async function storePage(fileKey: string, index: number, pageKey: string, page: ScanPage): Promise<void> {
   if (!fileKey || !pageKey) return;
   try {
-    const tx = (await db()).transaction([FILES, PAGES], 'readwrite');
+    const tx = await begin([FILES, PAGES], 'readwrite');
     const files = tx.objectStore(FILES);
     tx.objectStore(PAGES).put({ version: VERSION, page } satisfies PageEntry, pageKey);
     const found = await request(files.get(fileKey) as IDBRequest<FileEntry | undefined>);
@@ -142,7 +170,7 @@ export async function forgetScan(bytes: Uint8Array): Promise<void> {
   try {
     const fileKey = await scanKey(bytes);
     if (!fileKey) return;
-    const tx = (await db()).transaction([FILES, PAGES], 'readwrite');
+    const tx = await begin([FILES, PAGES], 'readwrite');
     const file = await request(tx.objectStore(FILES).get(fileKey) as IDBRequest<FileEntry | undefined>);
     if (file) {
       tx.objectStore(FILES).delete(fileKey);

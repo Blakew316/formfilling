@@ -173,8 +173,10 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
     },
     exportPdf: () => p.output('download'),
     print: () => p.output('print'),
-    undo: () => p.undo(),
-    redo: () => p.redo(),
+    // The Mac's Edit › Undo (⌘Z) lands here whenever the web view has focus. While a box on the page takes typing,
+    // undo the typing there, as a browser does, rather than step the document back behind it.
+    undo: () => (typingIn(document.activeElement) ? void document.execCommand('undo') : p.undo()),
+    redo: () => (typingIn(document.activeElement) ? void document.execCommand('redo') : p.redo()),
     next: () => p.next(),
     zoom: (step) => p.setFactor((f) => (step === 'in' ? Math.min(3, f + 0.25) : step === 'out' ? Math.max(0.5, f - 0.25) : 1)),
   });
@@ -207,6 +209,16 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
     post('toast', { text: p.toast });
     if (p.toast.startsWith('Filled')) post('haptic', { style: 'success' });
   }, [p.toast]);
+}
+
+/** Input types that take typed text. Checkboxes, radios and buttons do not: undo for those is the document's. */
+const TEXT_INPUTS = new Set(['text', 'search', 'email', 'tel', 'url', 'password', 'number', '']);
+
+/** The element takes typed text: a text box on the page, a form field, a dialog's input. */
+export function typingIn(el: Element | null): boolean {
+  if (!el) return false;
+  if ((el as HTMLElement).isContentEditable || el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && TEXT_INPUTS.has(((el as HTMLInputElement).type ?? '').toLowerCase());
 }
 
 /** How many blanks Auto-fill would fill right now. Mirrors the filters in Workspace's autofill. */

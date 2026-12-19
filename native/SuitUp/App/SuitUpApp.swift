@@ -12,6 +12,7 @@ struct SuitUpApp: App {
 
     init() {
         HUDFont.register()
+        Exporter.removeStaleFiles()
     }
 
     var body: some Scene {

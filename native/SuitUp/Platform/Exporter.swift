@@ -10,13 +10,29 @@ import PDFKit
 
 @MainActor
 enum Exporter {
+    private static var folder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
+    }
+
     /// Writes the PDF to a temporary file under a safe name, for the share sheet.
     static func temporaryFile(_ data: Data, name: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
+        removeStaleFiles()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(safeName(name))
         try data.write(to: url, options: .atomic)
         return url
+    }
+
+    /// Removes copies made for the share sheet more than an hour ago; nothing else ever does. Newer ones stay: a share
+    /// (AirDrop, Mail) can still be reading its file after the sheet has closed.
+    static func removeStaleFiles() {
+        let manager = FileManager.default
+        guard let files = try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let cutoff = Date().addingTimeInterval(-3600)
+        for file in files {
+            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if modified < cutoff { try? manager.removeItem(at: file) }
+        }
     }
 
     static func safeName(_ name: String) -> String {
@@ -60,6 +76,23 @@ enum Exporter {
             controller.present(from: anchor(in: host.view), in: host.view, animated: true, completionHandler: nil)
         } else {
             controller.present(animated: true, completionHandler: nil)
+        }
+    }
+
+    /// Takes down a share sheet or print dialog when the app locks. UIKit presents them above the window, so the lock
+    /// screen and the privacy cover sit under them: the document could still be sent, and shows in the app switcher.
+    static func dismissForLock() {
+        UIPrintInteractionController.shared.dismiss(animated: false)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        for window in scenes.flatMap(\.windows) {
+            var host = window.rootViewController
+            while let next = host?.presentedViewController {
+                if next is UIActivityViewController {
+                    host?.dismiss(animated: false)
+                    break
+                }
+                host = next
+            }
         }
     }
 
