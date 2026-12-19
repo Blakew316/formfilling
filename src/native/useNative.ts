@@ -15,7 +15,8 @@ import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { setTheme } from '../state/theme';
 import type { OpenDocument } from '../ui/context';
 import { displayName, type FillAgainMode } from '../ui/Landing';
-import { overflows } from '../ui/textMetrics';
+import { fittingTexts } from '../ui/fit';
+import { datePatternOf } from '../ui/format';
 import { fetchBlob, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
 import { shortcutLists, templateActions } from './shortcuts';
 
@@ -190,7 +191,8 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
 
   const { doc, state, saved } = p;
   const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, saved.profile) !== 'other');
-  const ready = useMemo(() => readyCount(doc, state.present, saved), [doc, state.present, saved]);
+  // Only the app shows it; a browser does not measure every answer on every keystroke for nothing.
+  const ready = useMemo(() => (isNative() ? readyCount(doc, state.present, saved) : 0), [doc, state.present, saved]);
   // Auto-fill stops to ask for a signature first; the app draws its own pad when this is true.
   const needsSignature =
     !saved.signature && doc.fields.some((f) => f.kind === 'signature' && f.confidence === 'auto' && ownerOf(f, doc.blocks, saved.profile) === 'me');
@@ -229,7 +231,7 @@ export function typingIn(el: Element | null): boolean {
 }
 
 /** How many blanks Auto-fill would fill right now. Mirrors the filters in Workspace's autofill. */
-function readyCount(doc: OpenDocument, present: Content, saved: Saved): number {
+export function readyCount(doc: OpenDocument, present: Content, saved: Saved): number {
   const today = new Date();
   const plan = planAutofill({
     fields: doc.fields,
@@ -240,6 +242,9 @@ function readyCount(doc: OpenDocument, present: Content, saved: Saved): number {
     hasSignature: !!saved.signature,
     hasInitials: !!saved.initials,
   });
-  const fits = plan.filter((a) => a.type !== 'text' || !overflows(a.text, a.field.rect.w));
+  // Measured as Auto-fill writes it (a state code, a date in the document's pattern), not as stored.
+  const ctx = { datePattern: datePatternOf(present.items) };
+  const width = (page: number) => doc.pages[page]?.width ?? Infinity;
+  const fits = plan.filter((a) => a.type !== 'text' || fittingTexts([a.field], a.text, ctx, width).length > 0);
   return fits.length + Object.keys(planFormFill(doc.widgets, present.formValues, saved.profile, today)).length;
 }

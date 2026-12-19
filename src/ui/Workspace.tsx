@@ -27,7 +27,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
-import { spills } from './fit';
+import { fittingTexts, spills } from './fit';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
@@ -325,11 +325,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
 
   /** The answer laid out for each blank it fits; a blank it would spill out of is left for the person. */
   const fitting = useCallback(
-    (fields: Field[], text: string, ctx: FormatContext) =>
-      fields.flatMap((f) => {
-        const items = textsForField(f, text, ctx);
-        return items.some((it) => spills(f, it, doc.pages[f.page]?.width ?? Infinity)) ? [] : items;
-      }),
+    (fields: Field[], text: string, ctx: FormatContext) => fittingTexts(fields, text, ctx, (page) => doc.pages[page]?.width ?? Infinity),
     [doc.pages],
   );
 
