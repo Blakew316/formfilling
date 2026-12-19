@@ -1,0 +1,235 @@
+/**
+ * Batch, the work behind the screen (src/ui/Batch.tsx): a CSV row becomes fill-ins on the template,
+ * formatted the way Auto-fill formats them (src/ui/fill.ts: printed date patterns, phone brackets,
+ * comb boxes, state codes), then N library documents are written, and all of them can be exported
+ * as one zip through the normal download path (src/ui/output.ts).
+ *
+ * Mapping and naming are src/engine/batch.ts.
+ */
+import { batchName, uniqueName, type Target } from '../engine/batch';
+import { formatDate, type Profile } from '../engine/profile';
+import { fitCells } from '../engine/template';
+import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
+import { writeZip, type ZipEntry } from '../state/backup';
+import type { Content } from '../state/editor';
+import { createDoc, loadDoc, shareFile } from '../state/library';
+import { textsForField } from './fill';
+import { deliveredPdf, finishedPdf, outputName } from './output';
+import { datePatternOf, parseDate, type FormatContext } from './format';
+import { relayout } from './relayout';
+import { overflows } from './textMetrics';
+
+/** Everything a row needs to become a document's fill-ins. */
+export interface BatchPlan {
+  targets: Target[];
+  /** Target key per CSV column; null skips the column. */
+  mapping: (string | null)[];
+  /** What every document starts with: nothing, the signer's own details, or the template as it is. */
+  base: Content;
+  profile: Profile;
+}
+
+/** A cell as one line: line breaks inside a quoted cell become ", ", runs of spaces one space. */
+export function cellText(value: string | undefined): string {
+  return (value ?? '')
+    .split(/\s*[\r\n]+\s*/)
+    .filter(Boolean)
+    .join(', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The text a blank gets for a value. A plain date blank (no printed pattern, no date style used in
+ * the template) takes the signer's date style, as Auto-fill writes dates; everything else is laid out
+ * by textsForField.
+ */
+function textFor(field: Field, value: string, ctx: FormatContext, profile: Profile): string {
+  if (field.kind === 'date' && !field.dateHint && !ctx.datePattern && !field.slots?.length) {
+    const date = parseDate(value);
+    if (date) return formatDate(date, profile.dateFormat);
+  }
+  return value;
+}
+
+/** The value for one of the PDF's own text fields: fitted to comb cells, cut to the field's limit. */
+function widgetText(w: FormWidget, value: string): string {
+  if (w.comb && w.maxLength) return fitCells(value, w.maxLength);
+  return w.maxLength ? value.slice(0, w.maxLength) : value;
+}
+
+function taken(content: Content): Set<string> {
+  return new Set(content.items.flatMap((it) => (it.fieldId ? [it.fieldId] : [])));
+}
+
+/**
+ * The fill-ins for one row. Columns aimed at one blank replace whatever the template has there;
+ * columns aimed at every blank of a kind fill only blanks the template leaves empty and that no
+ * single-blank column claims. Empty cells change nothing.
+ */
+export function rowContent(plan: BatchPlan, row: string[]): Content {
+  const { base, profile } = plan;
+  const byKey = new Map(plan.targets.map((t) => [t.key, t]));
+  const ctx: FormatContext = { datePattern: datePatternOf(base.items) };
+  const used: { target: Target; value: string }[] = [];
+  plan.mapping.forEach((key, col) => {
+    const target = key ? byKey.get(key) : undefined;
+    const value = cellText(row[col]);
+    if (target && value) used.push({ target, value });
+  });
+  const claimed = new Set<string>();
+  const claimedForms = new Set<string>();
+  for (const { target } of used) {
+    if (target.type !== 'one') continue;
+    for (const f of target.fields) claimed.add(f.id);
+    for (const w of target.widgets) claimedForms.add(w.name);
+  }
+  const filled = taken(base);
+  const written = new Set<string>();
+  const added: Item[] = [];
+  const formValues = { ...base.formValues };
+  for (const { target, value } of used) {
+    const one = target.type === 'one';
+    for (const f of target.fields) {
+      if (written.has(f.id) || (!one && (claimed.has(f.id) || filled.has(f.id)))) continue;
+      written.add(f.id);
+      added.push(...textsForField(f, textFor(f, value, ctx, profile), ctx));
+    }
+    for (const w of target.widgets) {
+      if (!one && (claimedForms.has(w.name) || (base.formValues[w.name] ?? w.value).trim())) continue;
+      formValues[w.name] = widgetText(w, value);
+    }
+  }
+  const items = base.items.filter((it) => !(it.fieldId && written.has(it.fieldId)));
+  return { items: [...items, ...added], formValues };
+}
+
+/** What the first target field of a column shows for a value, and whether it fits its blank. */
+export function previewValue(plan: BatchPlan, target: Target, raw: string): { text: string; tight: boolean } {
+  const value = cellText(raw);
+  const field = target.fields[0];
+  if (!value || !field) return { text: value, tight: false };
+  const ctx: FormatContext = { datePattern: datePatternOf(plan.base.items) };
+  const [item] = textsForField(field, textFor(field, value, ctx, plan.profile), ctx);
+  const text = item.type === 'text' ? item.text : value;
+  return { text, tight: !field.slots?.length && overflows(text, field.rect.w) };
+}
+
+export interface BatchTemplate {
+  name: string;
+  bytes: Uint8Array;
+  pages: number;
+  thumb?: string;
+  locked?: boolean;
+}
+
+/** One document per row in the library. Waits a turn between rows so the screen keeps drawing. */
+export async function createBatch(job: {
+  template: BatchTemplate;
+  rows: string[][];
+  plan: BatchPlan;
+  nameColumn: number;
+  /** Names already in the library; batch names never repeat them. */
+  names: Iterable<string>;
+  onProgress?: (done: number) => void;
+  /** Checked before each row; true stops after the rows already written. */
+  stopped?: () => boolean;
+  /** Each document as it is written, so a failure part-way still reports the ones saved. */
+  onCreated?: (id: string) => void;
+}): Promise<string[]> {
+  const { template, rows, plan, nameColumn } = job;
+  // One copy of the PDF for the whole batch.
+  const shared = await shareFile(template.bytes).catch(() => null);
+  const names = new Set([...job.names].map((n) => n.toLowerCase()));
+  const ids: string[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (job.stopped?.()) break;
+    const content = rowContent(plan, rows[i]);
+    const name = uniqueName(batchName(template.name, cellText(rows[i][nameColumn]), i), names);
+    const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared });
+    ids.push(id);
+    job.onCreated?.(id);
+    job.onProgress?.(i + 1);
+    await nextTurn();
+  }
+  return ids;
+}
+
+export function nextTurn(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** What the template's PDF reads as, shared by every document of the batch. */
+export interface BatchPdf {
+  pages: PageInfo[];
+  fields: Field[];
+  widgets: FormWidget[];
+  sealed: boolean;
+  password?: string;
+}
+
+/** A name safe as a zip entry on every file system, never repeated within the zip. */
+function entryName(name: string, used: Set<string>): string {
+  const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim() || 'document.pdf';
+  return uniqueName(safe, used);
+}
+
+/**
+ * The finished PDFs of the batch in one zip, each exactly as Download makes it (signing record,
+ * password kept). The template is read once; each document only differs in its fill-ins.
+ */
+export async function zipBatch(
+  ids: string[],
+  pdf: BatchPdf,
+  opts: { onProgress?: (done: number) => void; stopped?: () => boolean } = {},
+): Promise<Blob | null> {
+  const entries: ZipEntry[] = [];
+  const used = new Set<string>();
+  for (let i = 0; i < ids.length; i++) {
+    if (opts.stopped?.()) return null;
+    const record = await loadDoc(ids[i]);
+    if (record) {
+      const content = relayout(record.content, pdf.fields);
+      const data = await deliveredPdf('download', {
+        bytes: record.bytes,
+        pages: pdf.pages,
+        content,
+        name: record.name,
+        sealed: pdf.sealed,
+        password: pdf.password,
+        widgets: pdf.widgets,
+      });
+      entries.push({ name: entryName(outputName(record.name, content), used), data });
+    }
+    opts.onProgress?.(i + 1);
+    await nextTurn();
+  }
+  return writeZip(entries);
+}
+
+/** "Reseller Agreement.pdf" → "Reseller Agreement-batch.zip". */
+export function zipName(template: string): string {
+  return `${template.replace(/\.pdf$/i, '')}-batch.zip`;
+}
+
+/** One row's finished PDF, open for drawing page by page in the preview. */
+export interface PreviewDoc {
+  /** Page (0-based) as an image URL. */
+  render: (page: number) => Promise<string>;
+  close: () => void;
+}
+
+/** Exports a row's document the way Download does (without the signing record) and opens it for drawing. */
+export async function openPreview(template: { bytes: Uint8Array }, pdf: BatchPdf, content: Content, width = 900): Promise<PreviewDoc> {
+  // Loaded here: the renderer needs a browser page, and the rest of this file runs in tests.
+  const { pdfjs, renderThumb } = await import('../pdf/pdfjs');
+  const bytes = await finishedPdf(template.bytes, pdf.pages, relayout(content, pdf.fields), { password: pdf.password, widgets: pdf.widgets });
+  // The export is written unencrypted, so no password is needed to draw it.
+  const assets = new URL('./pdfjs/', document.baseURI).href;
+  const task = pdfjs.getDocument({ data: bytes, cMapUrl: `${assets}cmaps/`, standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/` });
+  const proxy = await task.promise;
+  return {
+    render: (page) => renderThumb(proxy, width, Math.min(page, proxy.numPages - 1) + 1),
+    close: () => void task.destroy(),
+  };
+}
