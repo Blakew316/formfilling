@@ -64,7 +64,7 @@ archive() {
   echo "== Archive $1"
   xcodebuild -project "$native/SuitUp.xcodeproj" -scheme SuitUp -configuration Release \
     -destination "$1" -archivePath "$2" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} -quiet \
-    CURRENT_PROJECT_VERSION="$build_number" archive
+    CURRENT_PROJECT_VERSION="$build_number" SUITUP_UPDATE_URL="$base/version.json" archive
   [ -d "$2" ] || fail "archive not created: $2"
 }
 archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive"
@@ -166,9 +166,12 @@ sips -z 57 57 "$icon" --out "$install/icon-57.png" >/dev/null
 sips -z 512 512 "$icon" --out "$install/icon-512.png" >/dev/null
 sips -z 180 180 "$icon" --out "$install/apple-touch-icon.png" >/dev/null
 cp "$native/SuitUp/Fonts/Rajdhani-Bold.ttf" "$install/Rajdhani-Bold.ttf"
-# Netlify: serve the folder as is, never cache the manifest or the page (both name the current build).
+# The installed app reads this to offer an update (UpdateCheck.swift); SUITUP_UPDATE_URL above points at it.
+printf '{"build":"%s","ios":"itms-services://?action=download-manifest&url=%s/manifest.plist","mac":"%s/Suit-Up-mac.zip"}\n' \
+  "$build_number" "$base" "$base" > "$install/version.json"
+# Netlify: serve the folder as is, never cache the manifest, the page or version.json (all name the current build).
 printf '[build]\n  publish = "."\n  command = ""\n' > "$install/netlify.toml"
-printf '/manifest.plist\n  Content-Type: application/xml\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/*.ipa\n  Content-Type: application/octet-stream\n' > "$install/_headers"
+printf '/manifest.plist\n  Content-Type: application/xml\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/version.json\n  Content-Type: application/json\n  Cache-Control: no-cache\n/*.ipa\n  Content-Type: application/octet-stream\n' > "$install/_headers"
 
 mac_note=""
 if [ "$notarized" = "no" ]; then

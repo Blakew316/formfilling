@@ -8,6 +8,7 @@ struct SuitUpApp: App {
     #endif
     @State private var model = AppModel()
     @State private var lock = AppLock()
+    @State private var updates = UpdateCheck()
 
     init() {
         HUDFont.register()
@@ -34,8 +35,10 @@ struct SuitUpApp: App {
 
     private var root: some View {
         RootView()
+            .checksForUpdates(updates)
             .environment(model)
             .environment(lock)
+            .environment(updates)
     }
 }
 

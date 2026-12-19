@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(UpdateCheck.self) private var updates
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 14, alignment: .top)]
 
@@ -10,6 +11,9 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ScreenTitle("Documents")
+                if let latest = updates.available {
+                    UpdateButton(latest: latest) { updates.install() }
+                }
                 if model.docs.isEmpty {
                     EmptyLibrary()
                 } else {

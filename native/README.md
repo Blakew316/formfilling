@@ -35,7 +35,7 @@ native/scripts/build.sh https://HOST/suitup   # BASE_URL: where native/out/insta
 4. It exports the iOS build as Ad Hoc (`release-testing`), which writes `manifest.plist` for BASE_URL.
 5. It exports the Mac build as Developer ID.
 6. It notarizes and staples the Mac app if `~/Library/Application Support/Woodruff Family/AppStoreConnect/` holds `AuthKey_<KEYID>.p8` and `issuer.txt`. Without them, the app is signed but not notarized, and the install page says how to open it.
-7. It writes `native/out/install/` with `Suit Up.ipa`, `manifest.plist`, `Suit-Up-mac.zip`, the icons and `index.html`.
+7. It writes `native/out/install/` with `Suit Up.ipa`, `manifest.plist`, `Suit-Up-mac.zip`, `version.json`, the icons and `index.html`.
 
 The scripts never touch keychains, certificates or other projects.
 
@@ -50,6 +50,8 @@ For day-to-day work in Xcode, run `native/scripts/build-web.sh` and then `cd nat
 ## Updates
 
 Run `build.sh` again with the same BASE_URL, upload `out/install/` again, and install again from the page. Because the bundle id `com.blakew316.suitup` stays the same, the new build replaces the old one in place.
+
+Installed builds tell you. `build.sh` archives with `SUITUP_UPDATE_URL=BASE_URL/version.json` (Info.plist key `SuitUpUpdateURL`). At launch and on each return to the foreground, at most once an hour, the app reads `version.json`. When its `build` is newer than the app's `CFBundleVersion`, Documents shows **Update · <build>**. Tapping it opens the iOS install prompt (`itms-services`) or downloads the Mac zip. Nothing installs by itself. Builds run from Xcode have no address and never check.
 
 Documents, details and signatures survive updates. They live in the web view's storage (IndexedDB and localStorage) for the origin `http://127.0.0.1:41739`, inside the app's container. That port is the storage key: never change `LocalServer.port`. Deleting the app deletes the data.
 
