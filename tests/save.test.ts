@@ -145,6 +145,28 @@ describe('library saves', () => {
     expect(stored(id)).toEqual({ bytes, content: content('x') });
   });
 
+  it('keeps saving after the connection is lost, as iOS drops it for an app left in the background', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    await lib.loadDoc(id);
+    fake.loseConnection();
+    // Straight away, before the page hears 'close'.
+    await lib.saveContent(id, content('x'), bytes);
+    expect(stored(id).content).toEqual(content('x'));
+    fake.loseConnection();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((await lib.listDocs()).map((d) => d.id)).toEqual([id]);
+    await lib.renameDoc(id, 'b.pdf');
+    expect(meta(id).name).toBe('b.pdf');
+    expect(fake.opens).toBe(3);
+  });
+
+  it('opens the library again after an open that failed', async () => {
+    fake.refuseOpens = 1;
+    await expect(lib.loadDoc('x')).rejects.toThrow();
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    expect((await lib.listDocs()).map((d) => d.id)).toEqual([id]);
+  });
+
   it('does not bring back a deleted document', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.deleteDoc(id);
