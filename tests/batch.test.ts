@@ -284,6 +284,14 @@ describe('names', () => {
     expect(zipName('Reseller Agreement.pdf')).toBe('Reseller Agreement-batch.zip');
   });
 
+  it('drops dots and spaces a cell ends with, so "Acme, Inc." makes no ".." before the extension', () => {
+    expect(batchName('Reseller.pdf', 'Acme, Inc.', 0)).toBe('Reseller · Acme, Inc.pdf');
+    expect(batchName('Reseller.pdf', 'Acme Co . . ', 0)).toBe('Reseller · Acme Co.pdf');
+    expect(batchName('NDA', 'Acme, Inc.', 0)).toBe('NDA · Acme, Inc');
+    expect(batchName('NDA.pdf', '...', 2)).toBe('NDA · Row 3.pdf');
+    expect(batchName('NDA.pdf', `${'x'.repeat(79)}. y`, 0)).toBe(`NDA · ${'x'.repeat(79)}.pdf`);
+  });
+
   it('never repeats a name, ignoring case', () => {
     const taken = new Set(['nda · acme.pdf']);
     expect(uniqueName('NDA · Acme.pdf', taken)).toBe('NDA · Acme (2).pdf');

@@ -201,7 +201,10 @@ export function nameColumn(headers: string[]): number {
   return named >= 0 ? named : 0;
 }
 
-/** "Reseller Agreement.pdf" and "Acme Corp" make "Reseller Agreement · Acme Corp.pdf"; an empty cell uses the row number. */
+/**
+ * "Reseller Agreement.pdf" and "Acme Corp" make "Reseller Agreement · Acme Corp.pdf"; an empty cell uses
+ * the row number. Dots and spaces the cell ends with are dropped ("Acme, Inc." → "… · Acme, Inc.pdf").
+ */
 export function batchName(template: string, value: string, row: number): string {
   const ext = /\.pdf$/i.test(template) ? template.slice(-4) : '';
   const stem = (ext ? template.slice(0, -4) : template).trim();
@@ -210,7 +213,8 @@ export function batchName(template: string, value: string, row: number): string 
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80)
-    .trim();
+    // A trailing dot would read "Inc..pdf", and Windows drops it from file names anyway.
+    .replace(/[.\s]+$/, '');
   return `${stem} · ${part || `Row ${row + 1}`}${ext}`;
 }
 
