@@ -239,6 +239,18 @@ describe('row values', () => {
     expect(content.formValues.taxId).toBe(fitCells('12-3456789', widget.maxLength!));
   });
 
+  it('shortens values for capped form fields the way Auto-fill does, and never cuts one off', () => {
+    const capped = (name: string, kind: FormWidget['kind'], maxLength: number): FormWidget => ({ id: name, page: 0, rect: { x: 0, y: 0, w: 60, h: 14 }, name, type: 'text', kind, label: name, value: '', maxLength });
+    const widgets = [capped('st', 'state', 2), capped('signed', 'date', 8), capped('org', 'company', 10)];
+    const targets: Target[] = widgets.map((w) => ({ key: `form:${w.name}`, type: 'one', kind: w.kind, text: w.name, label: w.name, fields: [], widgets: [w] }));
+    const content = rowContent(plan(targets, ['form:st', 'form:signed', 'form:org']), ['Texas', '12/19/2026', 'Northwind Payments LLC']);
+    // "Texas" was cut to "Te"; the code says the same thing in two letters.
+    expect(content.formValues.st).toBe('TX');
+    expect(content.formValues.signed).toBe('12192026');
+    // A name has no shorter form: it is kept whole for the export to fit, not cut to "Northwind ".
+    expect(content.formValues.org).toBe('Northwind Payments LLC');
+  });
+
   it('fills only the blanks a kind leaves empty, and a single-blank column replaces what is there', () => {
     const targets = batchTargets(sample.fields, sample.widgets);
     const companies = sample.fields.filter((f) => f.kind === 'company');
