@@ -7,26 +7,21 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(UpdateCheck.self) private var updates
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 14, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 12, alignment: .top)]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 12) {
-                    ScreenTitle("Documents")
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 16) {
+                ScreenTitle("Documents") {
                     // Neighbouring glass shares one container so each samples the background, not the other.
-                    GlassEffectContainer(spacing: 10) {
-                        HStack(spacing: 10) {
+                    GlassEffectContainer(spacing: 8) {
+                        HStack(spacing: 4) {
                             if (model.app.sent ?? 0) > 0 {
-                                GlassIconButton(symbol: "paperplane", label: "Sent") { model.showSent() }
-                                    .hudGlass(Circle())
+                                TitleButton(symbol: "paperplane", label: "Sent") { model.showSent() }
                             }
-                            GlassIconButton(symbol: "checkmark.seal", label: "Verify a copy") { model.pick(.verify) }
-                                .hudGlass(Circle())
+                            TitleButton(symbol: "checkmark.seal", label: "Verify a copy") { model.pick(.verify) }
                             if DocumentScanner.isAvailable && !model.docs.isEmpty {
-                                GlassIconButton(symbol: "doc.viewfinder", label: "Scan") { model.scanning = true }
-                                    .hudGlass(Circle())
+                                TitleButton(symbol: "doc.viewfinder", label: "Scan") { model.scanning = true }
                             }
                         }
                     }
@@ -37,7 +32,7 @@ struct LibraryView: View {
                 if model.docs.isEmpty {
                     EmptyLibrary { model.scanning = true }
                 } else {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                         ForEach(model.docs) { doc in
                             DocumentCard(doc: doc)
                         }
@@ -45,9 +40,21 @@ struct LibraryView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.bottom, 16)
         }
         .background { HUDBackground() }
+    }
+}
+
+/// A round glass button in the title row: 40 points of glass inside a 44-point hit area.
+private struct TitleButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        GlassIconButton(symbol: symbol, label: label, action: action)
+            .hudGlass(Circle().inset(by: 2))
     }
 }
 
