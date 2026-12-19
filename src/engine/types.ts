@@ -79,6 +79,8 @@ export interface BlockFacts {
   name?: string;
   email?: string;
   title?: string;
+  /** Its signature line already holds a signature: someone has signed this block. */
+  signed?: boolean;
 }
 
 export interface SignatureBlock {

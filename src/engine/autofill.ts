@@ -18,17 +18,18 @@ function same(a: string | undefined, b: string): boolean {
 
 /**
  * Says whose signature block a blank belongs to.
- * A block with a printed name, title or email is someone else's unless that name or email is the signer's own.
- * A block with nothing printed is the signer's only when it is the single such block on its page.
+ * A block with a printed name, title or email, or one already signed, is someone else's unless that name or
+ * email is the signer's own. A block with nothing printed is the signer's only when it is the single such
+ * block on its page.
  */
 export function ownerOf(field: Field, blocks: SignatureBlock[], profile: Profile): Owner {
   if (!field.blockId) return 'me';
   const block = blocks.find((b) => b.id === field.blockId);
   if (!block) return 'me';
-  const { name, email, title } = block.facts;
+  const { name, email, title, signed } = block.facts;
   if (same(name, profile.fullName) || same(email, profile.email)) return 'me';
-  if (name || email || title) return 'other';
-  const openBlocks = blocks.filter((b) => b.page === block.page && !b.facts.name && !b.facts.email && !b.facts.title);
+  if (name || email || title || signed) return 'other';
+  const openBlocks = blocks.filter((b) => b.page === block.page && !b.facts.name && !b.facts.email && !b.facts.title && !b.facts.signed);
   return openBlocks.length === 1 ? 'me' : 'unknown';
 }
 

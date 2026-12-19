@@ -21,6 +21,8 @@ export interface PageText {
   rules?: Rules;
   /** The page's own form fields. A printed blank under one is that field's, not a second place to write. */
   widgets?: Rect[];
+  /** Pictures drawn on the page. One sitting on a blank's line is ink already there, such as a signature. */
+  images?: Rect[];
   /**
    * Set for scanned pages: the text and rules were read from a straightened copy of a scan that
    * is turned by this angle (radians), so found blanks are turned back onto the page as shown.
@@ -65,6 +67,11 @@ export interface Candidate extends Field {
   fromRow: boolean;
   /** True when the blank asks about someone else (a landlord, an emergency contact); layout rules leave it alone. */
   others?: boolean;
+  /**
+   * Writing or ink already sits on it: a copy filled earlier, or the other side's answers. It still
+   * shapes the layout (whose block is whose) but is not offered as a blank.
+   */
+  filled?: boolean;
 }
 
 const MIN_FREE_SPACE = 60;
@@ -130,6 +137,37 @@ function overlapsWidget(r: Rect, widgets: Rect[]): boolean {
   });
 }
 
+/** True when other text sits on the underscores from `start` to `end` of `seg`: the blank was filled in before. */
+function writtenOver(seg: Segment, start: number, end: number, segments: Segment[]): boolean {
+  const x0 = seg.x0[start];
+  const x1 = seg.x1[end - 1];
+  return segments.some((s) => {
+    // Typed answers sit on the line or a little above it, never a whole line away.
+    if (s.right < x0 || s.left > x1 || s.baseline < seg.baseline - seg.fontSize * 0.9 || s.baseline > seg.baseline + seg.fontSize * 0.3) return false;
+    for (let i = 0; i < s.text.length; i++) {
+      if ((s === seg && i >= start && i < end) || s.text[i] === ' ' || s.text[i] === '_') continue;
+      const mid = (s.x0[i] + s.x1[i]) / 2;
+      if (mid > x0 + 1 && mid < x1 - 1) return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * True when a picture already sits across the blank's writing line: a signature or initials put there
+ * before. Page-sized pictures (a scan, a background) say nothing about one blank, and checkboxes are
+ * left alone because forms often draw the empty square itself as a picture.
+ */
+function inked(f: Candidate, images: Rect[], page: PageText): boolean {
+  if (f.source === 'box') return false;
+  return images.some((im) => {
+    if (im.w < 6 || im.w > page.width * 0.6 || im.h > Math.min(80, page.height * 0.4)) return false;
+    const dx = Math.min(f.rect.x + f.rect.w, im.x + im.w) - Math.max(f.rect.x, im.x);
+    // Ink crosses the line: it starts above it and reaches down at least to the middle of the letters.
+    return dx > 0.3 * Math.min(f.rect.w, im.w) && im.y < f.baseline - 1 && im.y + im.h > f.baseline - f.fontSize * 0.5;
+  });
+}
+
 function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; facts: Fact[] } {
   const segments = buildSegments(page.items, page.charWidth);
   // Form-style rows under a heading about someone else (previous residence, emergency contact) are not the signer's.
@@ -182,6 +220,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
         before: fromRow ? before.trim() : own,
         fromRow,
         others: c.others,
+        ...(writtenOver(seg, start, end, segments) ? { filled: true } : {}),
         ...(run.slots ? { slots: run.slots, marks: run.marks } : {}),
       });
     });
@@ -233,6 +272,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   });
 
   fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
+  const images = page.images ?? [];
+  for (const f of fields) if (images.length && inked(f, images, page)) f.filled = true;
   // Where the PDF has its own form field over a printed blank, the form field is the place to write.
   const widgets = page.widgets ?? [];
   return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts };
@@ -292,7 +333,8 @@ function buildBlocks(fields: Candidate[], facts: Fact[], pageIndex: number): Sig
     const bottom = Math.min(nextSig ? nextSig.baseline - 30 : Infinity, sig.baseline + 200);
     const inBlock = (baseline: number) => baseline > sig.baseline - 48 && baseline < bottom;
     const id = `p${pageIndex}-b${i}`;
-    const block: SignatureBlock = { id, page: pageIndex, facts: {} };
+    // A line already signed belongs to whoever signed it; the rest of that block is not the signer's to fill.
+    const block: SignatureBlock = { id, page: pageIndex, facts: sig.filled ? { signed: true } : {} };
     for (const row of rows) {
       const column = row.source === 'underscore' && !row.before ? row.rect.x : row.column;
       if (sameColumn(column) && inBlock(row.baseline) && !row.blockId) row.blockId = id;
@@ -321,7 +363,7 @@ export function detectFields(pages: PageText[]): Detection {
     inferFromLayout(fields);
     blocks.push(...buildBlocks(fields, facts, pageIndex));
     unskew(fields, page);
-    all.push(...fields);
+    all.push(...fields.filter((f) => !f.filled));
   });
 
   const parties = new Set(all.map((f) => f.partyTerm).filter(Boolean));
@@ -343,7 +385,7 @@ export function detectFields(pages: PageText[]): Detection {
     }
   }
 
-  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, ...field }) => {
+  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, filled: _f, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);
     return dateHint ? { ...field, dateHint } : field;
   });
