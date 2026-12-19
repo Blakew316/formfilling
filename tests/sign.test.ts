@@ -18,7 +18,8 @@ import { buildSampleContract } from '../src/sample/sampleContract';
 import { applyEntries } from '../src/sign/apply';
 import { sendCandidates } from '../src/sign/blanks';
 import { aadFor, fromBase64Url, newKey, open, seal, SEAL_OVERHEAD, toBase64Url } from '../src/sign/crypto';
-import { checkSends, createSend, openLink, sendEntries, signedName, type SendRecord } from '../src/sign/flow';
+import { checkSends, createSend, openLink, sealEntries, sendEntries, signedName, type SendRecord } from '../src/sign/flow';
+import { submitEntries } from '../src/sign/api';
 import { apiBase, buildLink, isSignRoute, linkBase, parseLink, SITE } from '../src/sign/link';
 import { decodePackage, encodePackage, type Entry, type SendBlank } from '../src/sign/package';
 import { EntriesError, LIMITS, pngSize, validateEntries } from '../src/sign/validate';
@@ -509,6 +510,33 @@ describe('send for signature, end to end', () => {
     const [failed] = await checkSends([record], { api, now: clock.now, saveDoc: async () => 'x', put: async () => undefined });
     expect(failed.state).toBe('failed');
     expect(store.keys().filter((k) => !k.startsWith('r/'))).toEqual([]);
+  });
+
+  it('ends as sent when the answer to a submit that went through is lost and the partner tries again', async () => {
+    const store = memoryStore();
+    const clock = { now: 1_000_000 };
+    let loseNextCommit = true;
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await handleSign(new Request(input, init), { store, now: clock.now });
+      // The relay stored the submission; the connection dropped before the answer arrived.
+      if (loseNextCommit && init?.method === 'POST' && String(input).endsWith('/entries')) {
+        loseNextCommit = false;
+        throw new TypeError('network connection was lost');
+      }
+      return res;
+    }) as typeof fetch;
+    const api = { base: SITE, fetch: fetchFn };
+    const input = { docId: 'd', name: 'A.pdf', bytes: new Uint8Array(4), content: { items: [], formValues: {} }, pages: 1, pdf: new Uint8Array(10), blanks: [], sender: { name: '', company: '' }, now: clock.now };
+    const { record } = await createSend(api, input, SITE);
+    const payload = { v: 1 as const, signer: 'Dana', submittedAt: clock.now, entries: [] };
+    const sealed = await sealEntries(record.id, record.key, payload);
+    await expect(submitEntries(api, record.id, sealed)).rejects.toMatchObject({ status: 0 });
+    // Trying again with the same sealed bytes: the parts are refused as already signed, the commit is recognised.
+    await expect(submitEntries(api, record.id, sealed)).resolves.toBeUndefined();
+    // A different submission is still refused.
+    await expect(submitEntries(api, record.id, await sealEntries(record.id, record.key, payload))).rejects.toMatchObject({ status: 409 });
+    const [signed] = await checkSends([record], { api, now: clock.now, saveDoc: async () => 'doc', put: async () => undefined });
+    expect(signed).toMatchObject({ state: 'signed', signer: 'Dana' });
   });
 
   it('names the signed copy after the original', () => {

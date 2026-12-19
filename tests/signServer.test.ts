@@ -155,14 +155,33 @@ describe('signing relay', () => {
     expect(await download(r, link.id, link.owner, 'entries')).toEqual(entries);
   });
 
-  it('lets only one of two simultaneous submissions through', async () => {
+  it('stores one submission when two commits arrive together', async () => {
     const r = relay();
     const link = await sent(r, bytes(4000));
     const data = bytes(1000, 5);
     await r.call('PUT', `/api/sign/${link.id}/entries/0`, { body: data });
-    const commit = async () => r.call('POST', `/api/sign/${link.id}/entries`, { body: { size: data.length, parts: 1, sha256: await sha256Hex(data) } });
-    const statuses = (await Promise.all([commit(), commit()])).map((res) => res.status).sort();
-    expect(statuses).toEqual([204, 409]);
+    const commit = async (d: Uint8Array) => r.call('POST', `/api/sign/${link.id}/entries`, { body: { size: d.length, parts: 1, sha256: await sha256Hex(d) } });
+    // Copies of one submission both succeed (a browser retry); a commit naming other bytes is refused.
+    expect((await Promise.all([commit(data), commit(data), commit(bytes(1000, 6))])).map((res) => res.status)).toEqual([204, 204, 400]);
+    expect(r.store.keys().filter((k) => k.startsWith(`l/${link.id}`))).toHaveLength(1);
+    expect(await download(r, link.id, link.owner, 'entries')).toEqual(data);
+  });
+
+  it('answers the same submission sent again as done, so a retry after a lost answer is not "already signed"', async () => {
+    const r = relay();
+    const link = await sent(r, bytes(4000));
+    const data = bytes(PART + 500, 8);
+    expect((await submit(r, link.id, data)).status).toBe(204);
+    // The browser or the partner sends it again: the parts are refused, the commit of the same bytes succeeds.
+    expect((await r.call('PUT', `/api/sign/${link.id}/entries/0`, { body: data.subarray(0, PART) })).status).toBe(409);
+    const again = { size: data.length, parts: 2, sha256: await sha256Hex(data) };
+    expect((await r.call('POST', `/api/sign/${link.id}/entries`, { body: again })).status).toBe(204);
+    // Anything else is a second submission.
+    expect((await r.call('POST', `/api/sign/${link.id}/entries`, { body: { ...again, sha256: 'a'.repeat(64) } })).status).toBe(409);
+    expect((await r.call('POST', `/api/sign/${link.id}/entries`, { body: { ...again, size: data.length - 1 } })).status).toBe(409);
+    // The owner's status names the size and parts only.
+    expect(await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()).toMatchObject({ state: 'signed', entries: { size: PART + 500, parts: 2 } });
+    expect(Object.keys(((await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()) as { entries: object }).entries)).toEqual(['size', 'parts']);
   });
 
   it('reports waiting, then signed, to the owner, and shortens the life of fetched entries', async () => {

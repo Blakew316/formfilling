@@ -103,10 +103,18 @@ export async function fetchPackage(api: Api, id: string): Promise<{ data: Uint8A
   return { data: await getParts(api, (n) => `/${id}/package/${n}`, info.parts), expires: info.expires };
 }
 
-/** The partner's one submission. `part` matches the relay's 3 MiB. */
+/**
+ * The partner's one submission. `part` matches the relay's 3 MiB. When the link is already signed the
+ * parts are refused; the commit still goes, and the relay answers it as done only when these are the very
+ * bytes it took (a retry after a lost answer), otherwise as already signed.
+ */
 export async function submitEntries(api: Api, id: string, data: Uint8Array, part = 3 * 1024 * 1024): Promise<void> {
   const parts = Math.ceil(data.length / part);
-  for (let n = 0; n < parts; n++) await call(api, 'PUT', `/${id}/entries/${n}`, { body: data.subarray(n * part, (n + 1) * part) });
+  try {
+    for (let n = 0; n < parts; n++) await call(api, 'PUT', `/${id}/entries/${n}`, { body: data.subarray(n * part, (n + 1) * part) });
+  } catch (error) {
+    if (!(error instanceof SignApiError && error.status === 409)) throw error;
+  }
   await call(api, 'POST', `/${id}/entries`, { body: { size: data.length, parts, sha256: await sha256Hex(data) } });
 }
 
