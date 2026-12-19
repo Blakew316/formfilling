@@ -105,7 +105,8 @@ export function rowContent(plan: BatchPlan, row: string[]): Content {
   for (const { target, value } of used) {
     const one = target.type === 'one';
     for (const f of target.fields) {
-      if (written.has(f.id) || (!one && (claimed.has(f.id) || filled.has(f.id)))) continue;
+      // A blank the template's PDF already holds writing or ink on is never written over.
+      if (f.filled || written.has(f.id) || (!one && (claimed.has(f.id) || filled.has(f.id)))) continue;
       written.add(f.id);
       added.push(...textsForField(f, textFor(f, value, ctx, profile), ctx));
     }

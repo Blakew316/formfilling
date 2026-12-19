@@ -74,7 +74,8 @@ export function sendCandidates(src: SendSource, content: Content, profile: Profi
   const owners = new Map<string, ReturnType<typeof ownerOf>>();
   const blanks: SendBlank[] = [];
   for (const f of src.fields) {
-    if (taken.has(f.id) || covered(f, boxes)) continue;
+    // A blank that already holds writing or ink in the PDF is not the partner's to fill.
+    if (f.filled || taken.has(f.id) || covered(f, boxes)) continue;
     owners.set(f.id, ownerOf(f, src.blocks, profile));
     // The block is the owner's business; the partner's page needs only how to lay values out.
     const { blockId: _block, ...field } = f;

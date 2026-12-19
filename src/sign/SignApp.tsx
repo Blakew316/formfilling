@@ -455,8 +455,8 @@ export function SignApp() {
                     autoFocus
                     enterKeyHint="done"
                     aria-label={blankLabel(b)}
-                    // A PDF form field keeps only as many characters as it takes; a comb field drops separators first.
-                    maxLength={b.widget && b.maxLength && !b.comb ? Math.min(b.maxLength, LIMITS.text) : LIMITS.text}
+                    // A PDF form field over its limit takes the value's short form ("Texas" as "TX"), shown in the preview, so typing is not cut off here.
+                    maxLength={LIMITS.text}
                     defaultValue={value?.type === 'text' ? value.text : valueFor(b.kind, { ...EMPTY_PROFILE, fullName: signer }, new Date())}
                     onFocus={(e) => e.currentTarget.select()}
                     onBlur={(e) => commit(b, e.currentTarget.value)}

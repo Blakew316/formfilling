@@ -251,6 +251,17 @@ describe('row values', () => {
     expect(content.formValues.org).toBe('Northwind Payments LLC');
   });
 
+  it('does not write into a template’s blanks that already hold writing or ink', () => {
+    const fields = sample.fields.map((f) => (f.kind === 'company' && f.page === 0 && f.source === 'underscore' ? { ...f, filled: true } : f));
+    const written = fields.find((f) => f.filled)!;
+    const targets = batchTargets(fields, sample.widgets);
+    const all = rowContent(plan(targets, ['all:company']), ['Acme Corp']);
+    expect(texts(all, written)).toBe('');
+    expect(fields.filter((f) => f.kind === 'company' && !f.filled).every((f) => texts(all, f) === 'Acme Corp')).toBe(true);
+    const one = targets.find((t) => t.type === 'one' && t.fields.includes(written));
+    if (one) expect(texts(rowContent(plan(targets, [one.key]), ['Acme Corp']), written)).toBe('');
+  });
+
   it('fills only the blanks a kind leaves empty, and a single-blank column replaces what is there', () => {
     const targets = batchTargets(sample.fields, sample.widgets);
     const companies = sample.fields.filter((f) => f.kind === 'company');
