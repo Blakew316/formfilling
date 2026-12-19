@@ -219,7 +219,10 @@ describe('row values', () => {
     const placed = (field: Field) => content.items.filter((it) => it.fieldId === field.id).map(({ id: _, ...rest }) => rest);
     const expected = (field: Field, value: string) => textsForField(field, value, {}).map(({ id: _, ...rest }) => rest);
     expect(placed(phone)).toEqual(expected(phone, '512.555.0199'));
-    expect(placed(birth)).toEqual(expected(birth, '1990-04-07'));
+    // The two blanks share a grid row, so the date takes the phone's size: one size per printed line.
+    const size = (placed(phone)[0] as TextItem).fontSize;
+    expect(placed(birth)).toEqual(textsForField(birth, '1990-04-07', {}, size).map(({ id: _, ...rest }) => rest));
+    expect((placed(birth)[0] as TextItem).fontSize).toBe(size);
     // Laid into the printed brackets and slashes part by part.
     expect((placed(phone)[0] as TextItem).spans?.length).toBeGreaterThan(1);
     expect((placed(birth)[0] as TextItem).spans?.length).toBe(3);

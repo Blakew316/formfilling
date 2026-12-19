@@ -18,7 +18,7 @@ import type { SignatureBlock } from '../engine/types';
 import type { OpenedPdf } from '../pdf/pdfjs';
 import type { Content } from '../state/editor';
 import { loadDoc, type SavedDoc, type SavedDocMeta } from '../state/library';
-import { cellText, createBatch, createPreviewer, openPreview, previewValue, rowContent, zipBatch, zipName, type BatchPdf, type BatchPlan } from './batchRun';
+import { cellText, createBatch, createPreviewer, openPreview, previewValue, rowContent, rowLong, zipBatch, zipName, type BatchPdf, type BatchPlan } from './batchRun';
 import { isNative, nativeShare } from '../native/bridge';
 import { Icon } from './Icons';
 import { displayName } from './Landing';
@@ -87,6 +87,8 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
   const [shot, setShot] = useState<{ src: string; row: number; page: number } | null>(null);
   const [done, setDone] = useState(0);
   const [created, setCreated] = useState<string[]>([]);
+  /** Answers too long for their blank across the documents created, by the editor's rule. */
+  const [longCount, setLongCount] = useState(0);
   const [zipped, setZipped] = useState<number | null>(null);
   const stop = useRef(false);
   const input = useRef<HTMLInputElement>(null);
@@ -161,7 +163,9 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
     const laid = relayout(tpl.record.content, tpl.pdf.fields);
     return start === 'all' ? laid : carryOver(laid, tpl.pdf.fields, tpl.blocks, tpl.pdf.widgets, profile);
   }, [tpl, start, profile]);
-  const plan = useMemo<BatchPlan | null>(() => (tpl ? { targets: tpl.targets, mapping, base, profile } : null), [tpl, mapping, base, profile]);
+  const plan = useMemo<BatchPlan | null>(() => (tpl ? { targets: tpl.targets, mapping, base, profile, pages: tpl.pdf.pages } : null), [tpl, mapping, base, profile]);
+  // Columns whose first-row value lands in a blank too long for it (a joined address flags each of its parts).
+  const longCols = useMemo(() => (plan && sheet?.rows.length ? rowLong(plan, sheet.rows[0]).cols : new Set<number>()), [plan, sheet]);
   const mapped = mapping.filter(Boolean).length;
   const total = sheet?.rows.length ?? 0;
   const templateName = tpl?.record.name ?? docs.find((d) => d.id === templateId)?.name ?? '';
@@ -209,6 +213,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
       setError(cause instanceof Error ? cause.message : 'Couldn’t save every document.');
     }
     setCreated(ids);
+    setLongCount(sheet.rows.slice(0, ids.length).reduce((n, r) => n + rowLong(plan, r).count, 0));
     setStep('done');
     if (ids.length) onCreated(ids, tpl.record.id);
   };
@@ -347,7 +352,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
                 {sheet.headers.map((h, col) => {
                   const target = tpl.targets.find((t) => t.key === mapping[col]);
                   const raw = sheet.rows[0][col] ?? '';
-                  const value = target ? previewValue(plan, target, raw) : { text: cellText(raw), tight: false };
+                  const value = target ? previewValue(plan, target, raw) : { text: cellText(raw) };
                   return (
                     <div key={col} className={`batch-map-row${target ? ' is-mapped' : ''}`} role="row">
                       <span className="batch-col" role="cell" title={h}>
@@ -355,7 +360,11 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
                       </span>
                       <span className="batch-val" role="cell" title={raw}>
                         {value.text || <em>empty</em>}
-                        {value.tight && <span className="batch-tight">Long</span>}
+                        {target && longCols.has(col) && (
+                          <span className="batch-tight" title="Too long for its blank">
+                            Long
+                          </span>
+                        )}
                       </span>
                       <span className="batch-pick" role="cell">
                         <select className="input" aria-label={`Field for ${h}`} value={mapping[col] ?? ''} onChange={(e) => pick(col, e.target.value)}>
@@ -454,7 +463,10 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
                 <span style={{ width: `${(100 * count) / Math.max(1, of)}%` }} />
               </div>
               {step === 'done' && zipped === null && (
-                <p className="batch-note">{created.length === total ? 'Saved to Documents.' : `Stopped. ${created.length} of ${total} saved to Documents.`}</p>
+                <p className="batch-note">
+                  {created.length === total ? 'Saved to Documents.' : `Stopped. ${created.length} of ${total} saved to Documents.`}
+                  {longCount > 0 && ` ${longCount} ${longCount === 1 ? 'answer too long for its blank' : 'answers too long for their blanks'}.`}
+                </p>
               )}
             </div>
           )}

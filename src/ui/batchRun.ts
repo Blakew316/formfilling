@@ -14,10 +14,10 @@ import { writeZip, type ZipEntry } from '../state/backup';
 import type { Content } from '../state/editor';
 import { createDoc, loadDoc, shareFile } from '../state/library';
 import { textsForField } from './fill';
+import { evenLines, isLong } from './fit';
 import { deliveredPdf, finishedPdf, outputName } from './output';
 import { datePatternOf, parseDate, type FormatContext } from './format';
 import { relayout } from './relayout';
-import { overflows } from './textMetrics';
 
 /** Everything a row needs to become a document's fill-ins. */
 export interface BatchPlan {
@@ -27,6 +27,8 @@ export interface BatchPlan {
   /** What every document starts with: nothing, the signer's own details, or the template as it is. */
   base: Content;
   profile: Profile;
+  /** The template's page sizes, so an answer running off the page counts as too long for its blank. */
+  pages?: readonly { width: number }[];
 }
 
 /** A cell as one line: line breaks inside a quoted cell become ", ", runs of spaces one space. */
@@ -66,30 +68,44 @@ function taken(content: Content): Set<string> {
   return new Set(content.items.flatMap((it) => (it.fieldId ? [it.fieldId] : [])));
 }
 
+const pageWidthOf = (plan: BatchPlan) => (page: number) => plan.pages?.[page]?.width ?? Infinity;
+
 /**
  * The fill-ins for one row. Columns aimed at one blank replace whatever the template has there;
  * columns aimed at every blank of a kind fill only blanks the template leaves empty and that no
  * single-blank column claims, and so do combined blanks joined from the row's street, city, state and
- * ZIP. Empty cells change nothing. Blanks the template skips stay skipped unless filled.
+ * ZIP. Empty cells change nothing. Blanks the template skips stay skipped unless filled. Answers are
+ * sized as the editor sizes them: shrunk to fit, down to the readable floor, and one size per printed
+ * line (src/ui/fit.ts); one still too long is written and counted (rowLong), never dropped.
  */
 export function rowContent(plan: BatchPlan, row: string[]): Content {
+  return rowFill(plan, row).content;
+}
+
+/** rowContent, and the CSV columns each written fill-in came from (by item id). */
+function rowFill(plan: BatchPlan, row: string[]): { content: Content; from: Map<string, number[]> } {
   const { base, profile } = plan;
   const byKey = new Map(plan.targets.map((t) => [t.key, t]));
   const ctx: FormatContext = { datePattern: datePatternOf(base.items) };
-  const used: { target: Target; value: string }[] = [];
+  const used: { target: Target; value: string; cols: number[] }[] = [];
   plan.mapping.forEach((key, col) => {
     const target = key ? byKey.get(key) : undefined;
     const value = cellText(row[col]);
-    if (target && value) used.push({ target, value });
+    if (target && value) used.push({ target, value, cols: [col] });
   });
   // Combined blanks no column fills on its own ("City, State ZIP", a full "Address") are joined from the parts.
   const parts: Partial<Record<PartKind, string>> = {};
-  for (const { target, value } of used) if (isPart(target.kind)) parts[target.kind] ??= value;
-  for (const { kind } of COMBINED) {
+  const partCols: Partial<Record<PartKind, number>> = {};
+  for (const { target, value, cols } of used) {
+    if (!isPart(target.kind) || parts[target.kind]) continue;
+    parts[target.kind] = value;
+    partCols[target.kind] = cols[0];
+  }
+  for (const { kind, parts: from } of COMBINED) {
     const target = byKey.get(`all:${kind}`);
     if (!target || used.some((u) => u.target.type === 'all' && u.target.kind === kind)) continue;
     const value = combinedValue(kind, parts);
-    if (value) used.push({ target, value });
+    if (value) used.push({ target, value, cols: from.flatMap((p) => (partCols[p] === undefined ? [] : [partCols[p]!])) });
   }
   const claimed = new Set<string>();
   const claimedForms = new Set<string>();
@@ -101,35 +117,58 @@ export function rowContent(plan: BatchPlan, row: string[]): Content {
   const filled = taken(base);
   const written = new Set<string>();
   const added: Item[] = [];
+  const from = new Map<string, number[]>();
   const formValues = { ...base.formValues };
-  for (const { target, value } of used) {
+  for (const { target, value, cols } of used) {
     const one = target.type === 'one';
     for (const f of target.fields) {
       // A blank the template's PDF already holds writing or ink on is never written over.
       if (f.filled || written.has(f.id) || (!one && (claimed.has(f.id) || filled.has(f.id)))) continue;
       written.add(f.id);
-      added.push(...textsForField(f, textFor(f, value, ctx, profile), ctx));
+      const laid = textsForField(f, textFor(f, value, ctx, profile), ctx);
+      for (const it of laid) from.set(it.id, cols);
+      added.push(...laid);
     }
     for (const w of target.widgets) {
       if (!one && (claimedForms.has(w.name) || (base.formValues[w.name] ?? w.value).trim())) continue;
       formValues[w.name] = widgetText(w, value);
     }
   }
-  const items = base.items.filter((it) => !(it.fieldId && written.has(it.fieldId)));
+  const kept = base.items.filter((it) => !(it.fieldId && written.has(it.fieldId)));
+  const items = evenLines([...kept, ...added], plan.targets.flatMap((t) => t.fields), pageWidthOf(plan), ctx);
   // Blanks the template leaves empty on purpose stay that way, unless a column has just filled one.
   const skipped = base.skipped?.filter((id) => !written.has(id));
-  return skipped?.length ? { items: [...items, ...added], formValues, skipped } : { items: [...items, ...added], formValues };
+  return { content: skipped?.length ? { items, formValues, skipped } : { items, formValues }, from };
 }
 
-/** What the first target field of a column shows for a value, and whether it fits its blank. */
-export function previewValue(plan: BatchPlan, target: Target, raw: string): { text: string; tight: boolean } {
+/**
+ * What a row writes that is too long for its blank, by the editor's rule (isLong, src/ui/fit.ts):
+ * the CSV columns it came from (every part of a joined address) and how many answers.
+ */
+export function rowLong(plan: BatchPlan, row: string[]): { cols: Set<number>; count: number } {
+  const { content, from } = rowFill(plan, row);
+  const width = pageWidthOf(plan);
+  const fields = new Map(plan.targets.flatMap((t) => t.fields.map((f) => [f.id, f] as const)));
+  const cols = new Set<number>();
+  let count = 0;
+  for (const it of content.items) {
+    const source = from.get(it.id);
+    const field = it.fieldId ? fields.get(it.fieldId) : undefined;
+    if (!source || !field || !isLong(it, field, width(field.page))) continue;
+    count++;
+    for (const c of source) cols.add(c);
+  }
+  return { cols, count };
+}
+
+/** What the first target field of a column shows for a value. Whether it fits is rowLong's. */
+export function previewValue(plan: BatchPlan, target: Target, raw: string): { text: string } {
   const value = cellText(raw);
   const field = target.fields[0];
-  if (!value || !field) return { text: value, tight: false };
+  if (!value || !field) return { text: value };
   const ctx: FormatContext = { datePattern: datePatternOf(plan.base.items) };
   const [item] = textsForField(field, textFor(field, value, ctx, plan.profile), ctx);
-  const text = item.type === 'text' ? item.text : value;
-  return { text, tight: !field.slots?.length && overflows(text, field.rect.w) };
+  return { text: item.type === 'text' ? item.text : value };
 }
 
 export interface BatchTemplate {
@@ -215,6 +254,7 @@ export async function zipBatch(
         sealed: pdf.sealed,
         password: pdf.password,
         widgets: pdf.widgets,
+        fields: pdf.fields,
       });
       entries.push({ name: entryName(outputName(record.name, content), used), data });
     }
@@ -281,7 +321,7 @@ export function createPreviewer(report: { shot: (shot: PreviewShot) => void; fai
 export async function openPreview(template: { bytes: Uint8Array }, pdf: BatchPdf, content: Content, width = 900): Promise<PreviewDoc> {
   // Loaded here: the renderer needs a browser page, and the rest of this file runs in tests.
   const { pdfjs, renderThumb } = await import('../pdf/pdfjs');
-  const bytes = await finishedPdf(template.bytes, pdf.pages, relayout(content, pdf.fields), { password: pdf.password, widgets: pdf.widgets });
+  const bytes = await finishedPdf(template.bytes, pdf.pages, relayout(content, pdf.fields), { password: pdf.password, widgets: pdf.widgets, fields: pdf.fields });
   // The export is written unencrypted, so no password is needed to draw it.
   const assets = new URL('./pdfjs/', document.baseURI).href;
   const task = pdfjs.getDocument({ data: bytes, cMapUrl: `${assets}cmaps/`, standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/` });

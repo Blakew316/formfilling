@@ -32,6 +32,9 @@ const { asPrinted, evenLines, isLong, laidTexts, longAnswers, spills, textRight 
 const { relaidText, textForField, textsForField } = await import('../src/ui/fill');
 const { finishedPdf } = await import('../src/ui/output');
 const { relayout } = await import('../src/ui/relayout');
+const { rowContent, rowLong } = await import('../src/ui/batchRun');
+import { batchTargets } from '../src/engine/batch';
+import { EMPTY_PROFILE } from '../src/engine/profile';
 import type { Field, Item, TextItem } from '../src/engine/types';
 import { extractDocument } from '../src/pdf/extract';
 
@@ -176,5 +179,40 @@ describe('one size per printed line', () => {
     expect(alone[0].fontSize).toBe(one(name, 'Jordan A. Avery').fontSize);
     const reopened = relayout({ items: [one(name, 'Jordan A. Avery'), one(title, 'Managing Member')], formValues: {} }, [name, title]).items as TextItem[];
     expect(reopened[0].fontSize).toBe(reopened[1].fontSize);
+  });
+});
+
+describe('Batch', () => {
+  const street = (y: number) => blank({ id: `s${y}`, kind: 'company', rect: { x: 100, y, w: 300, h: 15 }, baseline: y + 11.4 });
+  const plan = (fields: Field[], mapping: (string | null)[]) => ({
+    targets: batchTargets(fields, []),
+    mapping,
+    base: { items: [], formValues: {} },
+    profile: EMPTY_PROFILE,
+    pages: [{ width: 612 }],
+  });
+
+  it('writes a joined address too long for its blank, and flags every column it came from', () => {
+    const p = plan([company, address], ['all:company', 'part:street', 'part:city', 'part:state', 'part:zip']);
+    const row = ['Acme Merchant Services Inc.', '77 Brickell Ave, Ste 900', 'Miami', 'FL', '33131'];
+    const content = rowContent(p, row);
+    const written = content.items.find((it) => it.fieldId === address.id) as TextItem;
+    expect(written.text).toBe('77 Brickell Ave, Ste 900, Miami, FL 33131');
+    expect(isLong(written, address, 612)).toBe(true);
+    const long = rowLong(p, row);
+    expect(long.count).toBe(1);
+    expect([...long.cols].sort()).toEqual([1, 2, 3, 4]);
+    expect(rowLong(p, ['Zeta POS', '12 Main St', '', '', '']).count).toBe(0);
+  });
+
+  it('flags a column whose value spills from any of its blanks, not only the first', () => {
+    const p = plan([street(300), midSentence], ['all:company']);
+    expect(rowLong(p, [LONG_COMPANY])).toEqual({ cols: new Set([0]), count: 1 });
+  });
+
+  it('gives the answers on one line one size', () => {
+    const p = plan([name, title], ['all:fullName', 'all:title']);
+    const items = rowContent(p, ['Jordan A. Avery', 'Managing Member']).items as TextItem[];
+    expect(items[0].fontSize).toBe(items[1].fontSize);
   });
 });
