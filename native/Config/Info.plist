@@ -22,6 +22,11 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- Handoff of the open document between iPhone, iPad and Mac (SuitUp/App/Handoff.swift). -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.blakew316.suitup.document</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan paper forms.</string>
 	<!-- version.json on the install site, passed by scripts/build.sh. Empty in development builds: no update check. -->

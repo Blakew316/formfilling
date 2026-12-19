@@ -1,9 +1,14 @@
 /**
- * The "progress" bridge message: while a scanned PDF is read, the app (which covers the page with its own
- * screens) shows the same text the web start screen shows, and clears it when the open ends.
+ * Bridge messages to and from the native app.
+ * - "progress": while a scanned PDF is read, the app (which covers the page with its own screens) shows the
+ *   same text the web start screen shows, and clears it when the open ends.
+ * - "shortcuts" and fillTemplate: the lists Siri and Shortcuts offer, and starting a new copy from a template.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { isNative, nativeProgress } from '../src/native/bridge';
+import { initNative, isNative, NATIVE_METHODS, nativeProgress, post } from '../src/native/bridge';
+import { shortcutLists, templateActions, templateKey, templateList, templateSource } from '../src/native/shortcuts';
+import type { SavedDocMeta } from '../src/state/library';
+import type { FillAgainMode } from '../src/ui/Landing';
 
 type Host = { window?: unknown };
 
@@ -17,6 +22,7 @@ function hostApp(postMessage?: (message: unknown) => void): unknown[] {
 
 afterEach(() => {
   delete (globalThis as Host).window;
+  delete (globalThis as { document?: unknown }).document;
 });
 
 describe('progress bridge message', () => {
@@ -49,5 +55,120 @@ describe('progress bridge message', () => {
     });
     expect(isNative()).toBe(true);
     expect(() => nativeProgress(null)).not.toThrow();
+  });
+});
+
+const meta = (id: string, name: string, updatedAt: number): SavedDocMeta => ({
+  id,
+  name,
+  pages: 2,
+  createdAt: updatedAt,
+  updatedAt,
+  filled: 3,
+  signed: false,
+  thumb: 'data:image/jpeg;base64,AAAA',
+});
+
+const LIBRARY = [
+  meta('a', 'Reseller_Agreement.pdf', 100),
+  meta('b', 'Reseller_Agreement (2).pdf', 300),
+  meta('c', 'Rental Application.pdf', 200),
+  meta('d', 'reseller_agreement (3).PDF', 250),
+];
+
+describe('shortcuts lists', () => {
+  it('folds "Fill again" copies into one template, most recently used first', () => {
+    expect(templateList(LIBRARY)).toEqual([
+      { id: 'reseller_agreement', name: 'Reseller Agreement' },
+      { id: 'rental application', name: 'Rental Application' },
+    ]);
+  });
+
+  it('keys a template by the name its copies share, whatever the copy number or case', () => {
+    expect(templateKey('Lease.pdf')).toBe('lease');
+    expect(templateKey('Lease (12).pdf')).toBe('lease');
+    expect(templateKey('LEASE (2)')).toBe('lease');
+    // A number that is part of the name is kept.
+    expect(templateKey('Form (2024 edition).pdf')).toBe('form (2024 edition)');
+  });
+
+  it('fills a template from its newest copy', () => {
+    expect(templateSource(LIBRARY, 'reseller_agreement')).toBe('b');
+    expect(templateSource(LIBRARY, 'rental application')).toBe('c');
+    expect(templateSource(LIBRARY, 'w-9')).toBeNull();
+    expect(templateSource([], 'reseller_agreement')).toBeNull();
+  });
+
+  it('lists every document newest first, with display names and no previews', () => {
+    const lists = shortcutLists(LIBRARY);
+    expect(lists.docs).toEqual([
+      { id: 'b', name: 'Reseller Agreement (2)', updatedAt: 300 },
+      { id: 'd', name: 'reseller agreement (3)', updatedAt: 250 },
+      { id: 'c', name: 'Rental Application', updatedAt: 200 },
+      { id: 'a', name: 'Reseller Agreement', updatedAt: 100 },
+    ]);
+    expect(JSON.stringify(lists)).not.toContain('data:image');
+    expect(shortcutLists([])).toEqual({ templates: [], docs: [] });
+  });
+
+  it('reaches the app as one "shortcuts" message', () => {
+    const sent = hostApp();
+    post('shortcuts', shortcutLists(LIBRARY.slice(2, 3)));
+    expect(sent).toEqual([
+      {
+        type: 'shortcuts',
+        templates: [{ id: 'rental application', name: 'Rental Application' }],
+        docs: [{ id: 'c', name: 'Rental Application', updatedAt: 200 }],
+      },
+    ]);
+  });
+});
+
+describe('fillTemplate', () => {
+  function harness(docs: SavedDocMeta[]) {
+    const calls: string[] = [];
+    const actions = templateActions({
+      list: async () => {
+        calls.push('list');
+        return docs;
+      },
+      close: async () => calls.push('close'),
+      fillAgain: async (id: string, mode: FillAgainMode) => {
+        calls.push(`fill ${id} ${mode}`);
+      },
+      missing: () => calls.push('missing'),
+    });
+    return { calls, ...actions };
+  }
+
+  it('closes the open document, then fills the newest copy again', async () => {
+    const h = harness(LIBRARY);
+    await h.fillTemplate('reseller_agreement', 'blank');
+    expect(h.calls).toEqual(['list', 'close', 'fill b blank']);
+  });
+
+  it('keeps the signer\'s details only when asked, and starts blank otherwise', async () => {
+    const h = harness(LIBRARY);
+    await h.fillTemplate('rental application', 'mine');
+    await h.fillTemplate('rental application');
+    await h.fillTemplate('rental application', 'everything');
+    expect(h.calls.filter((c) => c.startsWith('fill'))).toEqual(['fill c mine', 'fill c blank', 'fill c blank']);
+  });
+
+  it('leaves the open document alone when the template is gone', async () => {
+    const h = harness(LIBRARY.slice(2));
+    await h.fillTemplate('reseller_agreement (2)', 'blank');
+    await h.fillTemplate('w-9', 'blank');
+    expect(h.calls).toEqual(['list', 'missing', 'list', 'missing']);
+  });
+
+  it('is a method the app can call', async () => {
+    expect(NATIVE_METHODS).toContain('fillTemplate');
+    hostApp();
+    (globalThis as { document?: unknown }).document = { documentElement: { classList: { add: () => undefined } } };
+    initNative();
+    const api = (globalThis as { window: { suitupNative?: Record<string, (...args: string[]) => Promise<null>> } }).window.suitupNative;
+    // Nothing registered (no React tree here): the call resolves without doing anything.
+    await expect(api?.fillTemplate('lease', 'blank')).resolves.toBeNull();
   });
 });

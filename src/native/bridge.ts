@@ -46,6 +46,8 @@ export const NATIVE_METHODS = [
   'setTheme',
   'insets',
   'password',
+  // Siri and Shortcuts (src/native/shortcuts.ts)
+  'fillTemplate',
   // iCloud sync (src/state/sync.ts)
   'syncApply',
   'syncPdf',

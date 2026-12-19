@@ -56,7 +56,7 @@ struct RootView: View {
                 if lock.locked {
                     LockView()
                 } else if lock.coversContent(scenePhase) {
-                    HUDBackground()
+                    PrivacyCover()
                 }
             }
             .sheet(item: $model.inkRequest) { request in
@@ -71,6 +71,8 @@ struct RootView: View {
                 return true
             }
             .importsDeviceScans()
+            .documentScanner(isPresented: scanning)
+            .documentHandoff()
             #if os(iOS)
             .onOpenURL { url in model.open(url: url) }
             #endif
@@ -82,6 +84,14 @@ struct RootView: View {
             .sensoryFeedback(.selection, trigger: model.selectTick)
             .tint(Palette.accent)
             .preferredColorScheme(appearance.scheme)
+    }
+
+    /// The document camera (Scan, or Scan Form from Siri and Shortcuts), held back while the lock screen is up.
+    private var scanning: Binding<Bool> {
+        Binding(
+            get: { model.scanning && !lock.locked },
+            set: { model.scanning = $0 }
+        )
     }
 }
 
@@ -330,6 +340,21 @@ struct BusyView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text ?? "Opening")
+    }
+}
+
+/// Covers the window while the lock is on and the app is off screen or inactive: the mark, never a document. A click
+/// (Mac) checks the lock and lifts it, so a missed wake or unlock notice can't leave it up.
+private struct PrivacyCover: View {
+    @Environment(AppLock.self) private var lock
+
+    var body: some View {
+        ZStack {
+            HUDBackground()
+            JarvisMark(size: 96)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { lock.resume() }
     }
 }
 

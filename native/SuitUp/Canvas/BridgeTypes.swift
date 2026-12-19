@@ -94,6 +94,8 @@ enum BridgeMessage: Sendable {
     case progress(String?)
     /// iCloud sync (CloudSync.swift).
     case sync(SyncMessage)
+    /// Documents and templates for Handoff, Siri and Shortcuts (Shortcuts.swift), once the library has loaded.
+    case shortcuts(ShortcutLists)
 
     private struct Head: Decodable { let type: String }
     private struct Library: Decodable { let docs: [DocSummary] }
@@ -136,6 +138,8 @@ enum BridgeMessage: Sendable {
                 self = .toast(try decoder.decode(Text.self, from: data).text)
             case "progress":
                 self = .progress(try decoder.decode(Progress.self, from: data).text)
+            case "shortcuts":
+                self = .shortcuts(try decoder.decode(ShortcutLists.self, from: data))
             case let type where type.hasPrefix("sync"):
                 guard let message = SyncMessage(type: type, data: data) else { return nil }
                 self = .sync(message)

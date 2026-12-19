@@ -19,6 +19,9 @@ targets:
     type: application
     platform: auto
     supportedDestinations: [iOS, macOS]
+    dependencies:
+      # Siri and Shortcuts (SuitUp/App/Intents.swift). Linked explicitly so the build extracts the intents' metadata.
+      - sdk: AppIntents.framework
     sources:
       - path: SuitUp
       # Built web app (dist/), copied in by scripts/build-web.sh. A folder reference, so its layout is kept.
