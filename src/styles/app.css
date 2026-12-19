@@ -385,7 +385,9 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .zoom { display: flex; align-items: center; margin-left: auto; }
 .zoom-value { min-width: 50px; height: 30px; border-radius: var(--r-xs); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .zoom-value:hover { background: var(--well); }
-.side-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+/* Download, Print and Send share one row at every width down to 320px. */
+.side-actions { display: flex; gap: 8px; }
+.side-actions .button { flex: 1 1 auto; min-width: 0; padding: 0 12px; gap: 6px; font-size: 14px; }
 .fab { display: none; }
 
 .panel { padding: 18px 16px; border-bottom: 1px solid var(--hair); }

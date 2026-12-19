@@ -662,9 +662,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
                     <Icon name="print" size={18} />
                     Print
                   </button>
-                  <button className="button button-quiet side-send" disabled={saving} onClick={() => setSending(true)}>
+                  <button className="button button-quiet side-send" aria-label="Send for signature" title="Send for signature" disabled={saving} onClick={() => setSending(true)}>
                     <Icon name="send" size={18} />
-                    Send for signature
+                    Send
                   </button>
                 </div>
                 <RecordToggle sealed={doc.sealed} />
