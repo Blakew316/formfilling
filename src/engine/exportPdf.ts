@@ -18,6 +18,7 @@ import {
   PDFDict,
   PDFDocument,
   PDFDropdown,
+  PDFForm,
   PDFInvalidObject,
   PDFHexString,
   PDFName,
@@ -26,9 +27,13 @@ import {
   PDFSignature,
   PDFTextField,
   StandardFonts,
+  TextAlignment,
   appendBezierCurve,
   closePath,
   fill,
+  layoutCombedText,
+  layoutMultilineText,
+  layoutSinglelineText,
   lineTo,
   moveTo,
   popGraphicsState,
@@ -278,6 +283,49 @@ function withSize(da: string, size: number): string {
   return `${da.slice(0, last.index)}/${last[1]} ${size} Tf${da.slice(last.index! + last[0].length)}`;
 }
 
+/** The editor's text size for a field set to auto size: 11pt, or 72% of a shorter box (src/ui/PageView.tsx). */
+const AUTO_TEXT = 11;
+
+/**
+ * Text fields and dropdowns whose /DA asks for auto size (Acrobat's default). pdf-lib grows such text
+ * to fill the box, 17pt in an ordinary 21pt box and more in comb boxes, while the editor shows it at
+ * 11pt. Each widget about to be drawn gets the editor's size, or pdf-lib's fit where that is smaller
+ * (text too wide for its box). A size the form sets itself is left alone.
+ */
+function sizeAutoText(form: PDFForm, font: PDFFont): void {
+  for (const field of form.getFields()) {
+    if (!(field instanceof PDFTextField || field instanceof PDFDropdown)) continue;
+    try {
+      if (!field.needsAppearancesUpdate()) continue;
+      const text = field instanceof PDFTextField ? (field.getText() ?? '') : (field.getSelected()[0] ?? '');
+      if (!text) continue;
+      const fieldDa = field.acroField.getDefaultAppearance();
+      for (const widget of field.acroField.getWidgets()) {
+        const own = widget.getDefaultAppearance();
+        const da = daSize(own) !== undefined ? own : fieldDa;
+        if (daSize(da)) continue;
+        // The box as pdf-lib lays it out: turned with the widget, inside its border and padding.
+        const rect = widget.getRectangle();
+        const turned = (widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 !== 0;
+        const [w, h] = turned ? [rect.height, rect.width] : [rect.width, rect.height];
+        const comb = field instanceof PDFTextField && field.isCombed();
+        const inset = (widget.getBorderStyle()?.getWidth() ?? 0) + (comb ? 0 : 1);
+        const bounds = { x: inset, y: inset, width: w - 2 * inset, height: h - 2 * inset };
+        const fit =
+          field instanceof PDFTextField && field.isMultiline()
+            ? layoutMultilineText(text, { alignment: field.getAlignment(), fontSize: 0, font, bounds }).fontSize
+            : comb
+              ? layoutCombedText(text, { fontSize: 0, font, bounds, cellCount: field.getMaxLength() ?? 0 }).fontSize
+              : layoutSinglelineText(text, { alignment: TextAlignment.Left, fontSize: 0, font, bounds }).fontSize;
+        const size = Math.max(4, Math.floor(Math.min(fit, AUTO_TEXT, h * 0.72) * 10) / 10);
+        widget.setDefaultAppearance(daSize(da) === 0 ? withSize(da!, size) : `${da ?? ''} /Helv ${size} Tf`.trim());
+      }
+    } catch {
+      // pdf-lib's own fit stays for a field it cannot lay out here.
+    }
+  }
+}
+
 /**
  * pdf-lib draws a list from its first option and cannot scroll, so a pick further down would be
  * cut off in the download while the screen shows it. Shrinks the text until the last pick fits.
@@ -370,6 +418,7 @@ function applyFormValues(doc: PDFDocument, values: Record<string, string>): () =
       // One unwritable field (rich text, bad option) must not sink the whole export.
     }
   }
+  sizeAutoText(form, form.getDefaultFont());
   return () => {
     for (const [field, stored] of exports) {
       try {
