@@ -27,6 +27,8 @@
 	<!-- version.json on the install site, passed by scripts/build.sh. Empty in development builds: no update check. -->
 	<key>SuitUpUpdateURL</key>
 	<string>$(SUITUP_UPDATE_URL)</string>
+	<key>SuitUpICloud</key>
+	<string>$(SUITUP_ICLOUD)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

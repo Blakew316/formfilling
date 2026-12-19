@@ -291,6 +291,8 @@ final class CloudSync {
     }
 
     private static var missingReason: String {
+        // Release builds record whether they were signed with iCloud (SUITUP_ICLOUD in scripts/build.sh).
+        if Bundle.main.object(forInfoDictionaryKey: "SuitUpICloud") as? String == "NO" { return "This build has no iCloud access." }
         #if os(macOS)
         if !CloudFiles.signedForICloud { return "This build has no iCloud access." }
         #endif

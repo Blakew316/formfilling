@@ -60,27 +60,40 @@ echo "== Web bundle"
 echo "== Xcode project"
 (cd "$native" && xcodegen generate --spec project.yml)
 
-# archive DESTINATION ARCHIVE_PATH [ENTITLEMENTS]
+# archive DESTINATION ARCHIVE_PATH ICLOUD(YES|NO) [ENTITLEMENTS]
+# Returns non-zero instead of exiting, so a caller can retry. ICLOUD lands in Info.plist (SuitUpICloud) so
+# Settings can say "This build has no iCloud access." rather than asking the user to sign in.
 archive() {
-  echo "== Archive $1"
+  echo "== Archive $1 (iCloud $3)"
   local extra=()
-  if [ $# -ge 3 ]; then extra=(CODE_SIGN_ENTITLEMENTS="$3"); fi
+  if [ $# -ge 4 ]; then extra=(CODE_SIGN_ENTITLEMENTS="$4"); fi
+  rm -rf "$2"
   xcodebuild -project "$native/SuitUp.xcodeproj" -scheme SuitUp -configuration Release \
     -destination "$1" -archivePath "$2" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} -quiet \
-    CURRENT_PROJECT_VERSION="$build_number" SUITUP_UPDATE_URL="$base/version.json" ${extra[@]+"${extra[@]}"} archive
-  [ -d "$2" ] || fail "archive not created: $2"
+    CURRENT_PROJECT_VERSION="$build_number" SUITUP_UPDATE_URL="$base/version.json" SUITUP_ICLOUD="$3" \
+    ${extra[@]+"${extra[@]}"} archive || return 1
+  [ -d "$2" ] || return 1
 }
-# iCloud sync: a Mac app outside the App Store may carry the iCloud entitlement only when signed with
+# iCloud sync, iPhone/iPad: the App ID needs the iCloud capability and the iCloud.com.blakew316.suitup
+# container, which the App Store Connect key can't add from the command line. Until they exist (one visit to
+# Xcode > Signing & Capabilities, or developer.apple.com), the iCloud archive fails and the build retries
+# without iCloud.
+if ! archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" YES; then
+  echo "warning: the iOS archive with iCloud failed; building without iCloud sync (see native/README.md)." >&2
+  archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" NO "" || fail "iOS archive failed"
+fi
+# iCloud sync, Mac: a Mac app outside the App Store may carry the iCloud entitlement only when signed with
 # Developer ID. Without that identity the Mac build leaves iCloud out and Settings shows it Unavailable.
 mac_entitlements="$native/Config/SuitUp-macOS.entitlements"
+mac_icloud="NO"
 identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
 if grep -Eq "Developer ID Application: .*\($team\)" <<<"$identities"; then
   mac_entitlements="$native/Config/SuitUp-macOS-iCloud.entitlements"
+  mac_icloud="YES"
 else
   echo "warning: no Developer ID Application identity for $team; the Mac build has no iCloud sync." >&2
 fi
-archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive"
-archive "generic/platform=macOS" "$build/SuitUp-macOS.xcarchive" "$mac_entitlements"
+archive "generic/platform=macOS" "$build/SuitUp-macOS.xcarchive" "$mac_icloud" "$mac_entitlements" || fail "macOS archive failed"
 
 echo "== Export iPhone (Ad Hoc)"
 cat > "$build/ExportOptions-iOS.plist" <<PLIST
