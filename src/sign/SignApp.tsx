@@ -23,10 +23,10 @@ import { JarvisMark } from '../ui/Jarvis';
 import { SignatureDialog } from '../ui/SignatureDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, rasterizeText } from '../ui/textMetrics';
-import { defaultApi, SignApiError } from './api';
+import { defaultApi, SignApiError, submitEntries } from './api';
 import { applyEntries } from './apply';
 import { blankLabel } from './blanks';
-import { openLink, sendEntries, signedName, type OpenedLink } from './flow';
+import { openLink, sealEntries, signedName, type OpenedLink } from './flow';
 import { parseLink } from './link';
 import type { Entry, SendBlank } from './package';
 import { LIMITS } from './validate';
@@ -62,7 +62,8 @@ const INK_SIDE: Record<Role, number> = { signature: 1200, initials: 600 };
 function failureOf(error: unknown): Failure {
   if (error instanceof SignApiError) {
     if (error.status === 0) return { title: 'Offline', text: 'Can’t reach the server.', retry: true };
-    if (error.status === 404) return { title: 'Link not found', text: 'It was revoked or never existed. Ask the sender for a new one.' };
+    // Also what a partner sees after signing, once the sender's app has collected the entries and cleared the link.
+    if (error.status === 404) return { title: 'Link closed', text: 'It was signed or revoked. Ask the sender if you need a new one.' };
     if (error.status === 410 && error.code === 'signed') return { title: 'Already signed', text: 'This link has been used.' };
     if (error.status === 410) return { title: 'Link expired', text: 'Ask the sender for a new one.' };
     return { title: 'Server error', text: 'Try again in a moment.', retry: true };
@@ -205,6 +206,8 @@ export function SignApp() {
   const [fit, setFit] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  /** The last sealed submission: a retry sends the same bytes, so a submit whose answer was lost is recognised. */
+  const sealed = useRef<{ text: string; bytes: Uint8Array } | null>(null);
 
   // Open the link.
   useEffect(() => {
@@ -320,11 +323,16 @@ export function SignApp() {
     setPhase('sending');
     setSendError(null);
     try {
-      await sendEntries(defaultApi(), doc.id, doc.key, { v: 1, signer: signer.trim().slice(0, LIMITS.signer), submittedAt: Date.now(), entries: Object.values(values) });
+      const name = signer.trim().slice(0, LIMITS.signer);
+      const entries = Object.values(values);
+      const text = JSON.stringify([name, entries]);
+      if (sealed.current?.text !== text) sealed.current = { text, bytes: await sealEntries(doc.id, doc.key, { v: 1, signer: name, submittedAt: Date.now(), entries }) };
+      await submitEntries(defaultApi(), doc.id, sealed.current.bytes);
       setPhase('done');
     } catch (error) {
       setPhase('fill');
-      if (error instanceof SignApiError && (error.status === 409 || error.status === 410)) setFailure(failureOf(new SignApiError(410, error.status === 409 ? 'signed' : error.code)));
+      if (error instanceof SignApiError && error.status === 404) setFailure(failureOf(error));
+      else if (error instanceof SignApiError && (error.status === 409 || error.status === 410)) setFailure(failureOf(new SignApiError(410, error.status === 409 ? 'signed' : error.code)));
       else if (error instanceof SignApiError && error.status === 0) setSendError('Not sent. Check the connection and try again.');
       else if (error instanceof SignApiError && error.status === 413) setSendError('Too large to send. Sign with a simpler signature.');
       else setSendError(error instanceof Error && !(error instanceof SignApiError) ? error.message : 'Not sent. Try again.');
