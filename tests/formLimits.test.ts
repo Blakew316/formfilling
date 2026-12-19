@@ -100,3 +100,26 @@ describe('Fill again on a form with capped fields', () => {
     expect(again.formValues).toEqual({ State: 'TX', Zip: '78701', Phone: '5125550147', City: 'Austin' });
   });
 });
+
+describe('writing a value longer than its field allows', () => {
+  it('writes the short form when there is one, and the whole value when there is not', async () => {
+    const bytes = await cappedForm();
+    const ex = await open(bytes);
+    // Values from a batch row or an older copy, written before they were shortened.
+    const formValues = { State: 'Texas', Date: 'December 19, 2026', 'Full Name': 'Alexandra Montgomery-Whitfield' };
+    const out = await exportPdf({ bytes, pages: ex.pages, items: [], formValues, baselineRatio: 0.9, widgets: ex.widgets });
+    const printed = (await open(out)).texts[0].items.map((it) => it.str.trim()).join(' | ');
+    expect(printed).toContain('TX');
+    expect(printed).toContain('Alexandra Montgomery-Whitfield');
+    // A date written out in words has no shorter form the field can read back; it is printed whole too.
+    expect(printed).toContain('December 19, 2026');
+  });
+
+  it('prints the whole value even without the widget layout', async () => {
+    const bytes = await cappedForm();
+    const ex = await open(bytes);
+    const out = await exportPdf({ bytes, pages: ex.pages, items: [], formValues: { 'Full Name': 'Alexandra Montgomery-Whitfield' }, baselineRatio: 0.9 });
+    const printed = (await open(out)).texts[0].items.map((it) => it.str.trim()).join(' | ');
+    expect(printed).toContain('Alexandra Montgomery-Whitfield');
+  });
+});

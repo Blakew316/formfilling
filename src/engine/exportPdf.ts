@@ -51,6 +51,7 @@ import {
   type PDFImage,
   type PDFPage,
 } from '@cantoo/pdf-lib';
+import { shortForm } from './autofill';
 import { choiceLabels } from './choice';
 import { toUserSpace } from './geometry';
 import { discCurves, penOutline, plainStrokes } from './penInk';
@@ -256,11 +257,43 @@ function uncoveredFormText(input: ExportInput, charset: ReadonlySet<number>): { 
   return { values, overlays };
 }
 
-/** Draws a form value over its widget the way the editor shows it: inset 2pt, centred on one line or from the top when multi-line. */
-async function drawWidgetText(p: Painter, widget: FormWidget, text: string): Promise<void> {
+/**
+ * Values longer than their text field's character limit, which the field refuses. Each takes its
+ * short form (a state code, a date as digits) when that says the same thing. One without a short
+ * form is kept whole rather than cut or dropped: printed over its widget, or, where the widget's
+ * place is not known, written with the field's limit lifted.
+ */
+function overLimitText(form: PDFForm, values: Record<string, string>, widgets: FormWidget[] = []): { widget: FormWidget; text: string; fit: true }[] {
+  const overlays: { widget: FormWidget; text: string; fit: true }[] = [];
+  for (const [name, value] of Object.entries(values)) {
+    const field = form.getFieldMaybe(name);
+    if (!(field instanceof PDFTextField) || !value) continue;
+    const maxLength = field.getMaxLength();
+    if (maxLength === undefined || value.length <= maxLength) continue;
+    const comb = field.isCombed();
+    const placed = widgets.filter((w) => w.name === name && w.type === 'text');
+    const short = shortForm({ kind: placed[0]?.kind ?? 'unknown', maxLength, comb }, value);
+    if (short) values[name] = short;
+    else if (placed.length) {
+      values[name] = '';
+      for (const widget of placed) overlays.push({ widget, text: value, fit: true });
+    } else {
+      if (comb) field.disableCombing();
+      field.setMaxLength(undefined);
+    }
+  }
+  return overlays;
+}
+
+/**
+ * Draws a form value over its widget the way the editor shows it: inset 2pt, centred on one line or
+ * from the top when multi-line. With `fit`, a single line too long for the box is set smaller to fit.
+ */
+async function drawWidgetText(p: Painter, widget: FormWidget, text: string, fit = false): Promise<void> {
   const r = widget.rect;
   const lineHeight = p.input.lineHeight ?? 1.2;
-  const fontSize = Math.min(widget.fontSize || 11, widget.multiline ? 12 : r.h * 0.72);
+  let fontSize = Math.min(widget.fontSize || 11, widget.multiline ? 12 : r.h * 0.72);
+  if (fit && !widget.multiline) fontSize = Math.max(4, Math.min(fontSize, (r.w - 4) / Math.max(1e-6, p.font.widthOfTextAtSize(printable(text), 1))));
   const lines = widget.multiline ? text.split('\n') : [text.replace(/\n/g, ' ')];
   const top = widget.multiline ? r.y + 2 : r.y + (r.h - fontSize * lineHeight) / 2;
   for (let i = 0; i < lines.length; i++) {
@@ -570,8 +603,10 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const charset: ReadonlySet<number> = new Set(font.getCharacterSet());
   const { values, overlays } = uncoveredFormText(input, charset);
+  const fitted: { widget: FormWidget; text: string; fit?: true }[] = overlays;
   // Asking pdf-lib for the form creates one, so flat documents are left without.
   if (doc.catalog.has(PDFName.of('AcroForm'))) {
+    fitted.push(...overLimitText(doc.getForm(), values, input.widgets));
     settleForm(doc, applyFormValues(doc, values));
   }
 
@@ -582,9 +617,9 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
     const info = input.pages[index];
     return page && info ? { page, info, font, charset, images, input } : null;
   };
-  for (const { widget, text } of overlays) {
+  for (const { widget, text, fit } of fitted) {
     const p = painter(widget.page);
-    if (p) await drawWidgetText(p, widget, text);
+    if (p) await drawWidgetText(p, widget, text, fit);
   }
   for (const item of input.items) {
     const p = painter(item.page);
