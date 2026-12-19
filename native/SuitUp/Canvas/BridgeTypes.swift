@@ -92,6 +92,8 @@ enum BridgeMessage: Sendable {
     case toast(String)
     /// What an opening document is doing ("Reading scan… 2/3"); nil once the open ends.
     case progress(String?)
+    /// iCloud sync (CloudSync.swift).
+    case sync(SyncMessage)
 
     private struct Head: Decodable { let type: String }
     private struct Library: Decodable { let docs: [DocSummary] }
@@ -134,6 +136,9 @@ enum BridgeMessage: Sendable {
                 self = .toast(try decoder.decode(Text.self, from: data).text)
             case "progress":
                 self = .progress(try decoder.decode(Progress.self, from: data).text)
+            case let type where type.hasPrefix("sync"):
+                guard let message = SyncMessage(type: type, data: data) else { return nil }
+                self = .sync(message)
             default:
                 return nil
             }

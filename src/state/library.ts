@@ -31,6 +31,25 @@ export interface SavedDoc extends SavedDocMeta {
   content: Content;
 }
 
+/** A write to the library made in this tab. `file` means the PDF bytes changed too. */
+export interface LibraryChange {
+  id: string;
+  deleted: boolean;
+  file: boolean;
+}
+
+const watchers = new Set<(change: LibraryChange) => void>();
+
+/** Calls `fn` after every write made in this tab, except quiet ones (iCloud sync's own). Returns the unsubscribe. */
+export function watchLibrary(fn: (change: LibraryChange) => void): () => void {
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
+}
+
+function changed(id: string, deleted = false, file = false): void {
+  for (const fn of watchers) fn({ id, deleted, file });
+}
+
 const DB = 'suitup';
 const META = 'docs';
 const DATA = 'docData';
@@ -133,6 +152,7 @@ export async function createDoc(
   tx.objectStore(DATA).put({ bytes, content }, id);
   await done(tx);
   known.set(id, meta);
+  changed(id, false, true);
   return id;
 }
 
@@ -146,14 +166,18 @@ export async function allDocs(): Promise<SavedDoc[]> {
   return out;
 }
 
-/** Writes a whole document (metadata, file and content) under its own id, adding or replacing it. Used by restore. */
-export async function putDoc(doc: SavedDoc): Promise<void> {
+/**
+ * Writes a whole document (metadata, file and content) under its own id, adding or replacing it.
+ * Used by restore, and `quiet` by iCloud sync for documents changed on another device.
+ */
+export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Promise<void> {
   const { bytes, content, ...meta } = doc;
   const tx = (await db()).transaction([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta satisfies SavedDocMeta);
   tx.objectStore(DATA).put({ bytes, content }, doc.id);
   await done(tx);
   known.set(doc.id, meta);
+  if (!opts.quiet) changed(doc.id, false, true);
 }
 
 /** Bytes this site keeps in the browser (documents, previews, settings), when the browser reports it. */
@@ -195,6 +219,7 @@ export async function saveContent(id: string, content: Content, bytes?: Uint8Arr
     };
   }
   await done(tx);
+  changed(id);
 }
 
 /** Replaces a document's file after its pages were edited, together with the content moved to match. */
@@ -209,6 +234,7 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
   await done(tx);
   // Later quick saves reuse these details, so they must carry the new page count and preview.
   known.set(id, next);
+  changed(id, false, true);
 }
 
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
@@ -233,12 +259,15 @@ export async function renameDoc(id: string, name: string): Promise<void> {
   tx.objectStore(META).put(next);
   await done(tx);
   known.set(id, next);
+  changed(id);
 }
 
-export async function deleteDoc(id: string): Promise<void> {
+/** Deletes a document. `quiet` is iCloud sync applying a deletion made on another device. */
+export async function deleteDoc(id: string, opts: { quiet?: boolean } = {}): Promise<void> {
   const tx = (await db()).transaction([META, DATA], 'readwrite');
   tx.objectStore(META).delete(id);
   tx.objectStore(DATA).delete(id);
   known.delete(id);
   await done(tx);
+  if (!opts.quiet) changed(id, true);
 }

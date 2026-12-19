@@ -58,6 +58,9 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        # iCloud sync (SuitUp/Platform/CloudSync.swift). The Mac uses the iCloud variant only when
+        # scripts/build.sh finds a Developer ID identity; Mac builds from Xcode have no iCloud.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Config/SuitUp-iOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Config/SuitUp-macOS.entitlements
         "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO
