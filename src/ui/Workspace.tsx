@@ -34,6 +34,7 @@ import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
 import { spotsFrom } from './tabOrder';
 import { useOtherWindow } from './useOtherWindow';
+import { useTypingZoom } from './useTypingZoom';
 import { useNativeWorkspace } from '../native/useNative';
 import { useNativeActions } from '../native/bridge';
 
@@ -235,6 +236,20 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       break;
     }
   }, [zoom, doc.pages]);
+  // On a phone, the page zooms in while typing so the answer shows at about 16px, and back out after (src/ui/useTypingZoom.ts).
+  useTypingZoom({
+    scroller,
+    editingId: state.editingId,
+    fontSizeOf: (id) => {
+      const it = live.current.state.present.items.find((i) => i.id === id);
+      return it?.type === 'text' ? it.fontSize : undefined;
+    },
+    zoom,
+    fit,
+    factor: factorNow,
+    setFactor,
+    lastScroll,
+  });
 
   useEffect(() => {
     if (!toast) return;

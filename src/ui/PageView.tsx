@@ -64,6 +64,9 @@ function release(drawn: MutableRefObject<Drawn | null>): void {
   }
 }
 
+/** A touch tap's click comes this long after its pointerup, at most. */
+const CLICK_AFTER_TAP_MS = 500;
+
 /**
  * Runs `action` when the press that began with `e` ends as a tap. A swipe to scroll the page on a
  * phone ends in pointercancel or travels too far, so it never places anything or opens the keyboard.
@@ -76,7 +79,18 @@ function onTap(e: ReactPointerEvent, action: () => void) {
     if (ev.pointerId !== id) return;
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
-    if (ev.type === 'pointerup' && isTap(down, { x: ev.clientX, y: ev.clientY, t: performance.now() }, touch)) action();
+    if (ev.type !== 'pointerup' || !isTap(down, { x: ev.clientX, y: ev.clientY, t: performance.now() }, touch)) return;
+    action();
+    // The tap is done. Its click still follows, at the same spot; when the action zoomed the page in for typing
+    // (src/ui/useTypingZoom.ts), another blank now sits there and would take it.
+    if (touch) {
+      const swallow = (click: MouseEvent) => {
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), CLICK_AFTER_TAP_MS);
+    }
   };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
