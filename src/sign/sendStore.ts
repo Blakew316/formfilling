@@ -55,3 +55,24 @@ export async function deleteSend(id: string): Promise<void> {
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
 }
+
+/**
+ * Stores `record` only while the stored copy is still waiting, in one transaction. Two windows can
+ * check the same send; the one that finishes second must not turn a signed send back to expired.
+ */
+export async function settleSend(record: SendRecord): Promise<boolean> {
+  const tx = (await db()).transaction(STORE, 'readwrite');
+  const store = tx.objectStore(STORE);
+  let stored = false;
+  const current = store.get(record.id) as IDBRequest<SendRecord | undefined>;
+  current.onsuccess = () => {
+    if (current.result?.state !== 'waiting') return;
+    store.put(record);
+    stored = true;
+  };
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+  return stored;
+}

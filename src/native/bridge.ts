@@ -46,6 +46,8 @@ export const NATIVE_METHODS = [
   'setTheme',
   'insets',
   'password',
+  // Send for signature (src/sign/SendDialog.tsx)
+  'send',
   // iCloud sync (src/state/sync.ts)
   'syncApply',
   'syncPdf',
@@ -139,6 +141,11 @@ export function fileFromBase64(name: string, base64: string): File {
 /** Hands a finished PDF to the app, which shows the share sheet (iPhone) or a save panel (Mac). */
 export function nativeShare(bytes: Uint8Array, name: string): void {
   post('share', { name, base64: toBase64(bytes) });
+}
+
+/** Hands a link to the app's share sheet (iPhone) or sharing menu (Mac). */
+export function nativeShareLink(url: string, title: string): void {
+  post('shareLink', { url, title });
 }
 
 export function nativePrint(bytes: Uint8Array): void {
