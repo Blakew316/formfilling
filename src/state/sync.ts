@@ -86,6 +86,8 @@ export interface SyncBase {
   items: Record<string, string>;
   /** Form field name → fingerprint of its value. */
   form: Record<string, string>;
+  /** Blanks left empty on purpose (Content.skipped). Absent in bases saved before skips synced. */
+  skipped?: string[];
 }
 
 /** What this device keeps per document (localStorage, never synced). */
@@ -114,9 +116,18 @@ function parse(raw: unknown): Record<string, unknown> | null {
   }
 }
 
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
 function isContent(c: unknown): c is Content {
   const v = c as Content | null;
-  return !!v && typeof v === 'object' && Array.isArray(v.items) && !!v.formValues && typeof v.formValues === 'object';
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    Array.isArray(v.items) &&
+    !!v.formValues &&
+    typeof v.formValues === 'object' &&
+    (v.skipped === undefined || isStrings(v.skipped))
+  );
 }
 
 const isTime = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t);
@@ -220,6 +231,7 @@ export function baseOf(doc: Pick<SyncDoc, 'updatedAt' | 'name' | 'pdf' | 'conten
     pdf: doc.pdf,
     items: Object.fromEntries(doc.content.items.map((it) => [it.id, itemPrint(it)])),
     form: Object.fromEntries(Object.entries(doc.content.formValues).map(([k, v]) => [k, fingerprint(String(v))])),
+    skipped: [...(doc.content.skipped ?? [])],
   };
 }
 
@@ -293,9 +305,19 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
     if (value !== undefined) Object.defineProperty(formValues, key, { value, enumerable: true, writable: true, configurable: true });
   }
 
+  // Skips are a set: a blank skipped or un-skipped on one side only follows that side.
+  const ls = new Set(local.content.skipped ?? []);
+  const rs = new Set(remote.content.skipped ?? []);
+  const bs = base?.skipped ? new Set(base.skipped) : null;
+  const mark = (set: Set<string> | null, id: string) => (set?.has(id) ? '1' : undefined);
+  const skipped = [...new Set([...rs, ...ls])].filter((id) => {
+    const side = pick(mark(bs, id), mark(ls, id), mark(rs, id), localLater);
+    return side === 'local' ? ls.has(id) : side === 'remote' ? rs.has(id) : true;
+  });
+
   const name = pick(base?.name, local.name, remote.name, localLater) === 'local' ? local.name : remote.name;
   const source = file === 'local' ? local : remote;
-  const content: Content = { items, formValues };
+  const content: Content = skipped.length ? { items, formValues, skipped } : { items, formValues };
   const out: SyncDoc = {
     id: remote.id,
     name,
@@ -577,7 +599,10 @@ function readBase(raw: unknown): SyncBase | null {
   if (!v || !isTime(v.updatedAt) || typeof v.name !== 'string' || typeof v.pdf !== 'string') return null;
   const items = readPrints(v.items);
   const form = readPrints(v.form);
-  return items && form ? { updatedAt: v.updatedAt, name: v.name, pdf: v.pdf, items, form } : null;
+  if (!items || !form) return null;
+  const base: SyncBase = { updatedAt: v.updatedAt, name: v.name, pdf: v.pdf, items, form };
+  if (isStrings(v.skipped)) base.skipped = v.skipped;
+  return base;
 }
 
 /** A stored base entry (JSON text or object), cleaned, or null. */

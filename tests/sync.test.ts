@@ -217,6 +217,23 @@ describe('item-level merge', () => {
     expect(readBaseEntry('nope')).toBeNull();
     expect(readSyncDoc({ ...record(1, 5), seen: [4, 'x', 3] })?.seen).toEqual([4, 3]);
   });
+
+  it('skipped blanks merge as a set and survive the merge', () => {
+    const skips = (updatedAt: number, skipped: string[] | undefined) =>
+      record(1, updatedAt, { content: { ...withItems([txt('a', 'Avery')]), ...(skipped ? { skipped } : {}) } });
+    const b = baseOf(skips(10, ['f1', 'f2']));
+    // Here: skipped f3. There: un-skipped f1. Both kept, f2 untouched.
+    const merged = mergeDocs(b, skips(30, ['f1', 'f2', 'f3']), skips(20, ['f2']));
+    expect([...(merged.content.skipped ?? [])].sort()).toEqual(['f2', 'f3']);
+    expect(mergeDocs(b, skips(20, ['f2']), skips(30, ['f1', 'f2', 'f3'])).content.skipped?.sort()).toEqual(['f2', 'f3']);
+    // No base: everything either side skipped is kept.
+    expect(mergeDocs(null, skips(30, ['x']), skips(20, ['y'])).content.skipped?.sort()).toEqual(['x', 'y']);
+    // Nothing skipped anywhere: no key.
+    expect('skipped' in mergeDocs(b, skips(30, []), skips(20, undefined)).content).toBe(false);
+    // The base keeps skips and reads them back; junk is refused.
+    expect(readBaseEntry(JSON.stringify({ base: b, sent: [] }))?.base?.skipped).toEqual(['f1', 'f2']);
+    expect(readSyncDoc({ ...record(1, 5), content: { items: [], formValues: {}, skipped: [1] } })).toBeNull();
+  });
 });
 
 const canonicalItems = (d: SyncDoc) => JSON.stringify([...d.content.items].sort((x, y) => (x.id < y.id ? -1 : 1)));
