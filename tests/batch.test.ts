@@ -266,6 +266,30 @@ describe('row values', () => {
     expect(rowContent(plan(targets, ['all:company'], base), ['']).skipped).toEqual([company.id, other.id]);
   });
 
+  it('fills combined address blanks from street, city, state and ZIP columns, joined as Auto-fill joins them', () => {
+    const address = sample.fields.find((f) => f.kind === 'address')!;
+    const csz: Field = { ...address, id: 'csz', kind: 'cityStateZip', label: 'City, State ZIP', rect: { ...address.rect, y: address.rect.y + 40 } };
+    const targets = batchTargets([...sample.fields, csz], sample.widgets);
+    const headers = ['Company', 'Street', 'City', 'State', 'ZIP'];
+    const mapping = autoMap(headers, targets);
+    expect(mapping).toEqual(['all:company', 'part:street', 'part:city', 'part:state', 'part:zip']);
+    expect(targets.find((t) => t.key === 'part:city')!.text).toBe('City · into City, State ZIP + Address');
+    const expected = (field: Field, value: string) => textsForField(field, value, {}).map((it) => (it as TextItem).text).join('|');
+    const row = ['Blue Ridge Payments, LLC', '12 Main St', 'Charlotte', 'NC', '28202'];
+    const content = rowContent(plan(targets, mapping), row);
+    expect(texts(content, csz)).toBe(expected(csz, 'Charlotte, NC 28202'));
+    expect(texts(content, address)).toBe(expected(address, '12 Main St, Charlotte, NC 28202'));
+    // A column for the combined blank itself wins; an empty part is left out; no street, no full address.
+    const own = rowContent(plan(targets, [null, 'part:street', 'part:city', 'part:state', 'all:address']), ['', '12 Main St', 'Charlotte', '', '9 Elm Rd, Boone']);
+    expect(texts(own, address)).toBe(expected(address, '9 Elm Rd, Boone'));
+    expect(texts(own, csz)).toBe(expected(csz, 'Charlotte'));
+    const noStreet = rowContent(plan(targets, [null, null, 'part:city', 'part:state', 'part:zip']), ['', '', 'Charlotte', 'NC', '28202']);
+    expect(texts(noStreet, address)).toBe('');
+    // Blanks the template fills are left alone.
+    const kept = rowContent(plan(targets, mapping, { items: textsForField(address, '1 Lake Dr', {}), formValues: {} }), row);
+    expect(texts(kept, address)).toBe('1 Lake Dr');
+  });
+
   it('changes nothing for an empty cell, and joins lines of a quoted cell', () => {
     const targets = batchTargets(sample.fields, sample.widgets);
     expect(rowContent(plan(targets, ['all:company']), ['  '])).toEqual(blank);
