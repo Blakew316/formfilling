@@ -233,6 +233,21 @@ describe('signing relay', () => {
     expect(await download(r, live.id)).toEqual(bytes(100, 3));
   });
 
+  it('keeps the parts of a link created while the purge is running', async () => {
+    const r = relay();
+    // The purge lists the links, and only then a new link is created and uploaded before it lists the parts.
+    const real = r.store.list.bind(r.store);
+    let late: { id: string } | null = null;
+    r.store.list = async (prefix: string) => {
+      if (prefix === 'p/' && !late) late = await sent(r, bytes(100, 7));
+      return real(prefix);
+    };
+    await purgeExpired(r.store, r.clock.now);
+    r.store.list = real;
+    expect(late).not.toBeNull();
+    expect(await download(r, late!.id)).toEqual(bytes(100, 7));
+  });
+
   it('caps sizes: 25 MB per package, 5 MB of entries, one part per request, checked before reading', async () => {
     const r = relay();
     expect((await r.call('POST', '/api/sign', { body: { size: MAX_PACKAGE + 1 } })).status).toBe(413);

@@ -393,7 +393,13 @@ export async function purgeExpired(store: SignStore, now: number): Promise<{ lin
   }
   for (const prefix of ['p/', 'e/', 'l/']) {
     for (const key of await store.list(prefix)) {
-      if (live.has(key.split('/')[1])) continue;
+      const id = key.split('/')[1];
+      if (live.has(id)) continue;
+      // A link created after the list above was read is not a stray: its upload must survive.
+      if (await store.getJSON<Meta>(keys.meta(id))) {
+        live.add(id);
+        continue;
+      }
       await store.delete(key);
       strays++;
     }
