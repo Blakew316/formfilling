@@ -107,6 +107,9 @@ export function displayName(file: string): string {
   return file.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/(?<=\S)-(?=\d{4}\b)/g, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
+/** A finger held on a library tile this long (ms) shows its whole name instead of opening it. */
+const HOLD_MS = 450;
+
 /** Two-digit instrument readout. */
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -134,6 +137,24 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
   const [usage, setUsage] = useState<number | null>(null);
   const [pending, setPending] = useState<'backup' | 'restore' | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // A tile name is one line. A finger held on a tile shows the whole name there (a title tooltip needs a mouse), and
+  // letting go then opens nothing; the next touch anywhere puts it back to one line.
+  const [fullName, setFullName] = useState<string | null>(null);
+  const hold = useRef<{ timer: number; shown: boolean } | null>(null);
+  const endHold = () => hold.current && window.clearTimeout(hold.current.timer);
+  const pressTile = (id: string, pointer: string) => {
+    endHold();
+    hold.current = null;
+    if (pointer === 'mouse') return;
+    const h = { shown: false, timer: window.setTimeout(() => ((h.shown = true), setFullName(id)), HOLD_MS) };
+    hold.current = h;
+  };
+  useEffect(() => {
+    if (!fullName) return;
+    const hide = () => setFullName(null);
+    document.addEventListener('pointerdown', hide);
+    return () => document.removeEventListener('pointerdown', hide);
+  }, [fullName]);
 
   const updateGallery = (patch: Partial<typeof gallery>) =>
     setGallery((g) => {
@@ -331,10 +352,26 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
               const status = tileStatus(d);
               return (
                 <li key={d.id} className="tile">
-                  <button className="tile-open" disabled={busy} onClick={() => onOpen(d.id)} aria-label={`Open ${displayName(d.name)}`}>
+                  <button
+                    className="tile-open"
+                    disabled={busy}
+                    onPointerDown={(e) => pressTile(d.id, e.pointerType)}
+                    onPointerUp={endHold}
+                    onPointerCancel={endHold}
+                    onContextMenu={(e) => hold.current?.shown && e.preventDefault()}
+                    onClick={(e) => {
+                      // A key press (detail 0) always opens; a finger lifted after the hold does not.
+                      const held = e.detail > 0 && hold.current?.shown;
+                      hold.current = null;
+                      if (!held) onOpen(d.id);
+                    }}
+                    aria-label={`Open ${displayName(d.name)}`}
+                  >
                     <span className="tile-sheet">{d.thumb ? <img src={d.thumb} alt="" /> : <span className="tile-blank" />}</span>
                     <span className="tile-body">
-                      <strong title={d.name}>{displayName(d.name)}</strong>
+                      <strong title={d.name} className={fullName === d.id ? 'is-full' : undefined}>
+                        {displayName(d.name)}
+                      </strong>
                       <span className={`status status-${status.kind}`}>{status.label}</span>
                       <span className="tile-meta">
                         {d.locked && (
