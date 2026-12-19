@@ -8,7 +8,8 @@ import { extractDocument } from '../src/pdf/extract';
 import { deliveredPdf, downloadName, finishedPdf, type Delivery } from '../src/ui/output';
 
 // The real module measures text with a canvas, which tests do not have.
-vi.mock('../src/ui/textMetrics', () => ({ baselineRatio: () => 0.9, DOC_LINE_HEIGHT: 1.2, rasterizeText: async () => null }));
+// Text is measured to keep it inside its blank and on the page (src/ui/fit.ts); a rough width does here.
+vi.mock('../src/ui/textMetrics', () => ({ baselineRatio: () => 0.9, DOC_LINE_HEIGHT: 1.2, MIN_FIT_SIZE: 8, textWidth: (t: string, size: number) => t.length * size * 0.5, rasterizeText: async () => null }));
 
 /** A one-page PDF with a text field and a signature field whose value carries a /ByteRange, as a sealed file does. */
 async function buildSealed(): Promise<Uint8Array> {

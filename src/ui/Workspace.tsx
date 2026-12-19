@@ -1,7 +1,8 @@
 /**
  * The editing screen. Owns the actions (fill a blank, Auto-fill, place, download)
  * and provides them to the page and panel components through context.
- * Download, Print and Share first list the person's blanks still empty (BlankCheck).
+ * Download, Print and Share first list the person's blanks still empty and the answers too long for
+ * their blank (BlankCheck); Send lists the long answers.
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
@@ -27,7 +28,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
-import { fittingTexts, spills } from './fit';
+import { fittingTexts, longAnswers, spills } from './fit';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
@@ -99,7 +100,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const [panelOpen, setPanelOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   /** The check before export is showing, for this kind of output. */
-  const [check, setCheck] = useState<'download' | 'print' | null>(null);
+  const [check, setCheck] = useState<'download' | 'print' | 'send' | null>(null);
   const [sending, setSending] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const live = useRef({ state, saved });
@@ -285,6 +286,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     if (saveNow.current === 'error') return setToast('Not saved. Try again, or Download.');
     onClose();
   }, [autosave, onClose]);
+
+  const pageWidth = useCallback((page: number) => doc.pages[page]?.width ?? Infinity, [doc.pages]);
 
   const addItems = useCallback(
     (items: Item[], select?: string | null, editing?: string | null) =>
@@ -542,15 +545,20 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     return openBlanks({ fields: doc.fields, items: s.present.items, skipped: s.present.skipped, isOthers: isOthersFor(doc.blocks, sv.profile) });
   }, [doc.blocks, doc.fields]);
 
-  /** Scrolls a blank into view, makes it pulse and focuses it, so Enter or a tap fills it. */
+  /**
+   * Scrolls a blank into view, makes it pulse and focuses it, so Enter or a tap fills it. A blank that
+   * holds an answer (one too long for it, picked in the check before export) opens the answer for editing.
+   */
   const goToBlank = useCallback(
     (target: Pick<OpenBlank, 'id' | 'page' | 'rect'>) => {
       if (live.current.state.tool) dispatch({ type: 'tool', tool: null });
-      setPulseId(target.id);
+      const answer = live.current.state.present.items.find((it) => it.fieldId === target.id && it.type === 'text');
+      setPulseId(answer ? null : target.id);
       setPanelOpen(false);
       const el = scroller.current;
       const page = el?.querySelector<HTMLElement>(`[data-page="${target.page}"]`);
       if (el && page) el.scrollTo({ top: page.offsetTop + target.rect.y * zoomRef.current - el.clientHeight / 3, behavior: 'smooth' });
+      if (answer) return dispatch({ type: 'select', id: answer.id, editing: true });
       requestAnimationFrame(() => document.getElementById(`slot-${target.id}`)?.focus({ preventScroll: true }));
     },
     [dispatch],
@@ -577,28 +585,37 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const { state: s } = live.current;
       setSaving(true);
       try {
-        await deliver(mode, { id: doc.id, bytes: doc.bytes, pages: doc.pages, content: s.present, name: doc.name, sealed: doc.sealed, password: doc.password, widgets: doc.widgets });
+        await deliver(mode, { id: doc.id, bytes: doc.bytes, pages: doc.pages, content: s.present, name: doc.name, sealed: doc.sealed, password: doc.password, widgets: doc.widgets, fields: doc.fields });
       } catch (error) {
         setToast(error instanceof Error ? error.message : 'Couldn’t prepare the PDF.');
       } finally {
         setSaving(false);
       }
     },
-    [doc.id, doc.bytes, doc.name, doc.pages, doc.sealed, doc.password, doc.widgets],
+    [doc.id, doc.bytes, doc.name, doc.pages, doc.sealed, doc.password, doc.widgets, doc.fields],
   );
 
-  /** Download, Print and Share: straight through when every blank is done, otherwise the check first. */
+  /** Answers too long for their blank: outlined on the page, listed in the check before export. */
+  const longLeft = useCallback(() => longAnswers(doc.fields, live.current.state.present.items, pageWidth), [doc.fields, pageWidth]);
+
+  /** Download, Print and Share: straight through when every blank is done and every answer fits, otherwise the check first. */
   const output = useCallback(
     async (mode: 'download' | 'print') => {
-      if (blanksLeft().length) setCheck(mode);
+      if (blanksLeft().length || longLeft().length) setCheck(mode);
       else await deliverNow(mode);
     },
-    [blanksLeft, deliverNow],
+    [blanksLeft, longLeft, deliverNow],
   );
+  /** Send: the blanks left are for the other party to fill, so only answers too long for their blank are checked first. */
+  const send = useCallback(() => (longLeft().length ? setCheck('send') : setSending(true)), [longLeft]);
   const left = useMemo(
-    () => (check ? openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }) : []),
+    () =>
+      check && check !== 'send'
+        ? openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) })
+        : [],
     [check, doc.fields, doc.blocks, state.present, saved.profile],
   );
+  const tooLong = useMemo(() => (check ? longAnswers(doc.fields, state.present.items, pageWidth) : []), [check, doc.fields, state.present.items, pageWidth]);
   const closeCheck = useCallback(() => setCheck(null), []);
   // The library tile says how many of the person's blanks are still empty (the count the panel shows). Kept in the
   // document's details alone, as its preview is, so it adds no save of the content.
@@ -610,7 +627,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
 
   const { undo, redo } = pages;
   useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next: nextBlank, setFactor, requestInk, undo, redo, pageBusy: pages.busy });
-  useNativeActions({ send: () => setSending(true) });
+  useNativeActions({ send });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -707,7 +724,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
                     <Icon name="print" size={18} />
                     Print
                   </button>
-                  <button className="button button-quiet side-send" aria-label="Send for signature" title="Send for signature" disabled={saving} onClick={() => setSending(true)}>
+                  <button className="button button-quiet side-send" aria-label="Send for signature" title="Send for signature" disabled={saving} onClick={send}>
                     <Icon name="send" size={18} />
                     Send
                   </button>
@@ -752,6 +769,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         {check && (
           <BlankCheck
             blanks={left}
+            long={tooLong}
             mode={check}
             onGo={(b) => {
               setCheck(null);
@@ -761,7 +779,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             onFill={closeCheck}
             onProceed={() => {
               setCheck(null);
-              void deliverNow(check);
+              if (check === 'send') setSending(true);
+              else void deliverNow(check);
             }}
           />
         )}

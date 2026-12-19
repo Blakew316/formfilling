@@ -10,7 +10,7 @@ import type { Item, PageInfo, PenItem, Rect, TextItem } from '../engine/types';
 import { useWorkspace } from './context';
 import { Icon } from './Icons';
 import { ItemBar } from './ItemBar';
-import { spills } from './fit';
+import { asPrinted, isLong } from './fit';
 import { frameOf, handlesOf, HIGHLIGHT_RGB, HIT_PAD, moveItem, penStrokes, placedByHand, resizeItem, strokePath, type Handle } from './markup';
 import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
 
@@ -151,7 +151,12 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
   const remove = () =>
     dispatch({ type: 'edit', select: null, editing: null, update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== item.id) }) });
 
-  const frame = itemFrame(item);
+  const pageWidth = doc.pages[item.page]?.width ?? Infinity;
+  const field = item.type === 'text' && item.fieldId ? doc.fields.find((f) => f.id === item.fieldId) : undefined;
+  // Shown as it is exported (src/ui/fit.ts): an answer too long for its blank ends where the blank ends,
+  // and nothing runs off the page. While typing, the whole answer shows at the size it is stored.
+  const shown = item.type === 'text' && !editing ? asPrinted(item, field, pageWidth) : item;
+  const frame = itemFrame(shown);
   const thin = item.type === 'line' || item.type === 'pen';
   const style = {
     left: frame.x * zoom,
@@ -160,12 +165,11 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
     height: frame.h * zoom,
     color: item.type === 'text' ? item.color : undefined,
   };
-  const font = item.type === 'text' ? `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` : undefined;
+  const font = shown.type === 'text' ? `${shown.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` : undefined;
   // The typed run, which can outgrow the template it will be laid into.
   const typed = item.type === 'text' ? textBox({ text: item.text, fontSize: item.fontSize }) : frame;
   // An answer on its blank that runs past it (over the printed words) or off the page, even once shrunk.
-  const field = item.type === 'text' && item.fieldId && item.placed !== 'user' ? doc.fields.find((f) => f.id === item.fieldId) : undefined;
-  const long = !!field && item.type === 'text' && spills(field, item, doc.pages[item.page]?.width ?? Infinity, editing);
+  const long = isLong(item, field, pageWidth, editing);
 
   return (
     <div
@@ -210,12 +214,12 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
             // Focus moving elsewhere in the app finishes too; switching to another window does not.
             onBlur={() => document.hasFocus() && dispatch({ type: 'finish', id: item.id })}
           />
-        ) : item.spans?.length ? (
+        ) : shown.type === 'text' && shown.spans?.length ? (
           // Parts laid into a printed template: each at its own offset, all on one baseline.
           <div key="parts" className="item-text" style={{ font, position: 'relative', width: frame.w * zoom, height: frame.h * zoom }}>
-            {item.spans.map((s, i) => {
-              const size = s.fontSize ?? item.fontSize;
-              const top = (item.fontSize - size) * baselineRatio() * zoom;
+            {shown.spans.map((s, i) => {
+              const size = s.fontSize ?? shown.fontSize;
+              const top = (shown.fontSize - size) * baselineRatio() * zoom;
               return (
                 <span key={i} style={{ position: 'absolute', left: s.dx * zoom, top, fontSize: size * zoom }}>
                   {s.text}

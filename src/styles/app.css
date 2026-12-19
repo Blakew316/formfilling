@@ -546,6 +546,11 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .blanks-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 560; }
 .blanks-page { flex: none; white-space: pre; color: var(--steel); font-variant-numeric: tabular-nums; }
 .blanks-skip { flex: none; width: 32px; height: 32px; color: var(--steel); }
+/* Answers too long for their blank: listed first, under a line in the outline's colour; the empty blanks follow under their own. */
+.blanks-long, .blanks-left { margin: 0 0 4px; font-size: 13px; font-weight: 560; color: var(--danger); }
+.blanks-left { margin-top: 14px; color: var(--ink-2); }
+/* Shorter when the empty blanks follow, so both lists show. */
+.blanks-list-long.is-capped { max-height: min(24vh, 180px); }
 .is-native .scrim-sheet { padding-top: calc(var(--native-top, 0px) + 16px); padding-bottom: calc(var(--native-bottom, 0px) + 16px); }
 @media (max-width: 600px) {
   /* Phones: sheets rise from the bottom edge. */

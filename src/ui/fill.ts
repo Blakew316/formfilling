@@ -129,8 +129,12 @@ function onBlank(field: Field, item: TextItem): boolean {
  */
 export function relaidText(field: Field, item: TextItem, ctx: FormatContext = {}): TextItem[] | null {
   const [next] = textsForField(field, item.text.trim(), ctx);
-  // Moved or sized by hand: the person's placement stands and only the wording changes.
-  if (item.placed !== 'user' && onBlank(field, item)) return next.text === item.text && !next.spans && !item.spans ? null : [{ ...next, id: item.id, ...(item.color && { color: item.color }) }];
+  // Moved or sized by hand: the person's placement stands and only the wording changes. Otherwise a
+  // typed run is also sized to its blank, which typing alone never does.
+  if (item.placed !== 'user' && onBlank(field, item)) {
+    const same = next.text === item.text && !next.spans && !item.spans && next.fontSize === item.fontSize && next.x === item.x && next.y === item.y;
+    return same ? null : [{ ...next, id: item.id, ...(item.color && { color: item.color }) }];
+  }
   return next.text === item.text && !item.spans ? null : [{ ...item, text: next.text, spans: undefined }];
 }
 

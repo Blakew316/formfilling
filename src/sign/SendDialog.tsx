@@ -79,7 +79,7 @@ export default function SendDialog({ doc, content, profile, onClose }: Props) {
     setError(null);
     const api = defaultApi();
     try {
-      const pdf = await finishedPdf(doc.bytes, doc.pages, content, { password: doc.password, widgets: doc.widgets });
+      const pdf = await finishedPdf(doc.bytes, doc.pages, content, { password: doc.password, widgets: doc.widgets, fields: doc.fields });
       if (pdf.length > MAX_PDF) throw new Error('Too large to send (25 MB limit).');
       const saved = (await listDocs()).find((d) => d.id === doc.id);
       const { record, link } = await createSend(
