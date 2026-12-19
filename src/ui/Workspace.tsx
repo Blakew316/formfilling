@@ -1,9 +1,11 @@
 /**
  * The editing screen. Owns the actions (fill a blank, Auto-fill, place, download)
  * and provides them to the page and panel components through context.
+ * Download, Print and Share first list the person's blanks still empty (BlankCheck).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
 import type { Field, ImageItem, Item } from '../engine/types';
 import { newId, useEditor, type Content } from '../state/editor';
@@ -27,6 +29,7 @@ import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
 import { overflows } from './textMetrics';
 import { deliver } from './output';
+import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
 import { useNativeWorkspace } from '../native/useNative';
 
@@ -37,6 +40,8 @@ interface Props {
   saved: Saved;
   updateSaved: (patch: Partial<Saved>) => void;
   onClose: () => void;
+  /** A blank to go to once the document is open (picked in the library's check before export). */
+  focus?: string;
 }
 
 const TOOL_HINT = {
@@ -64,7 +69,7 @@ function pagesOpenPref(): boolean {
 /** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
-export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }: Props) {
+export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus }: Props) {
   // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
   const [doc, setDoc] = useState(opened);
   const [state, dispatch] = useEditor(initial);
@@ -75,6 +80,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }:
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** The check before export is showing, for this kind of output. */
+  const [check, setCheck] = useState<'download' | 'print' | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const live = useRef({ state, saved });
   live.current = { state, saved };
@@ -97,6 +104,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }:
     return () => observer.disconnect();
   }, [widest]);
   const zoom = fit * factor;
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
 
   useEffect(() => {
     if (!toast) return;
@@ -325,20 +334,43 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }:
     setToast(`Filled ${count}${tight ? ` · ${tight} too long, fill by hand` : ''}`);
   }, [dispatch, doc.blocks, doc.fields, doc.widgets, requestInk]);
 
-  const nextBlank = useCallback(() => {
+  /** The person's blanks still empty, as the check before export lists them. */
+  const blanksLeft = useCallback((): OpenBlank[] => {
     const { state: s, saved: sv } = live.current;
-    const taken = new Set(s.present.items.map((it) => it.fieldId));
-    const open = doc.fields.filter((f) => f.kind !== 'check' && !taken.has(f.id) && ownerOf(f, doc.blocks, sv.profile) !== 'other');
+    return openBlanks({ fields: doc.fields, items: s.present.items, skipped: s.present.skipped, isOthers: isOthersFor(doc.blocks, sv.profile) });
+  }, [doc.blocks, doc.fields]);
+
+  /** Scrolls a blank into view, makes it pulse and focuses it, so Enter or a tap fills it. */
+  const goToBlank = useCallback(
+    (target: Pick<OpenBlank, 'id' | 'page' | 'rect'>) => {
+      if (live.current.state.tool) dispatch({ type: 'tool', tool: null });
+      setPulseId(target.id);
+      setPanelOpen(false);
+      const el = scroller.current;
+      const page = el?.querySelector<HTMLElement>(`[data-page="${target.page}"]`);
+      if (el && page) el.scrollTo({ top: page.offsetTop + target.rect.y * zoomRef.current - el.clientHeight / 3, behavior: 'smooth' });
+      requestAnimationFrame(() => document.getElementById(`slot-${target.id}`)?.focus({ preventScroll: true }));
+    },
+    [dispatch],
+  );
+
+  const nextBlank = useCallback(() => {
+    const open = blanksLeft();
     if (!open.length) return;
     const at = open.findIndex((f) => f.id === pulseId);
-    const target = open[(at + 1) % open.length];
-    setPulseId(target.id);
-    setPanelOpen(false);
-    const page = scroller.current!.querySelector<HTMLElement>(`[data-page="${target.page}"]`);
-    if (page) scroller.current!.scrollTo({ top: page.offsetTop + target.rect.y * zoom - scroller.current!.clientHeight / 3, behavior: 'smooth' });
-  }, [doc.blocks, doc.fields, pulseId, zoom]);
+    goToBlank(open[(at + 1) % open.length]);
+  }, [blanksLeft, goToBlank, pulseId]);
 
-  const output = useCallback(
+  // Opened from the library's check before export: go to the blank that was picked once the pages are laid out.
+  useEffect(() => {
+    const field = focus && doc.fields.find((f) => f.id === focus);
+    if (!field) return;
+    const timer = setTimeout(() => goToBlank(field), 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const deliverNow = useCallback(
     async (mode: 'download' | 'print') => {
       const { state: s } = live.current;
       setSaving(true);
@@ -353,12 +385,26 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }:
     [doc.bytes, doc.name, doc.pages, doc.sealed, doc.password, doc.widgets],
   );
 
+  /** Download, Print and Share: straight through when every blank is done, otherwise the check first. */
+  const output = useCallback(
+    async (mode: 'download' | 'print') => {
+      if (blanksLeft().length) setCheck(mode);
+      else await deliverNow(mode);
+    },
+    [blanksLeft, deliverNow],
+  );
+  const left = useMemo(
+    () => (check ? openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }) : []),
+    [check, doc.fields, doc.blocks, state.present, saved.profile],
+  );
+  const closeCheck = useCallback(() => setCheck(null), []);
+
   const { undo, redo } = pages;
   useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next: nextBlank, setFactor, requestInk, undo, redo, pageBusy: pages.busy });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || dialog) return;
+      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || dialog || check) return;
       const { state: s } = live.current;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
@@ -390,7 +436,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }:
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, dispatch, undo, redo, doc.pages]);
+  }, [dialog, check, dispatch, undo, redo, doc.pages]);
 
   const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
 
@@ -484,6 +530,22 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose }:
           <div className="toast" role="status">
             {toast}
           </div>
+        )}
+        {check && (
+          <BlankCheck
+            blanks={left}
+            mode={check}
+            onGo={(b) => {
+              setCheck(null);
+              goToBlank(b);
+            }}
+            onSkip={(b) => dispatch({ type: 'edit', update: (c) => ({ ...c, skipped: [...(c.skipped ?? []), b.id] }) })}
+            onFill={closeCheck}
+            onProceed={() => {
+              setCheck(null);
+              void deliverNow(check);
+            }}
+          />
         )}
         {dialog && (
           <SignatureDialog

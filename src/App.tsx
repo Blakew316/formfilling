@@ -1,9 +1,12 @@
 /**
  * Top of the app: saved signer profiles, the saved-documents list, and switching between
  * the start screen and the editor. Every opened PDF is stored (src/state/library.ts)
- * so it can be reopened, downloaded or printed later.
+ * so it can be reopened, downloaded or printed later. Download and Print from the library
+ * list blanks still empty first, as the editor does.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isOthersFor } from './engine/autofill';
+import { openBlanks, type OpenBlank } from './engine/blanks';
 import { detectFields } from './engine/detect';
 import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
@@ -15,9 +18,11 @@ import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patc
 import type { Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
 import { Landing, type FillAgainMode } from './ui/Landing';
+import { isNative } from './native/bridge';
 import { useNativeApp } from './native/useNative';
 import { useCloudSync } from './native/useSync';
-import { deliver, downloadBlob } from './ui/output';
+import { BlankCheck } from './ui/BlankCheck';
+import { deliver, downloadBlob, type Delivery } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
 import { ProfilesCtx, type ProfilesApi } from './ui/ProfileSwitch';
 import type { OpenedPdf } from './pdf/pdfjs';
@@ -30,7 +35,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export function App() {
   const [store, setStore] = useState<ProfileStore>(loadProfiles);
-  const [doc, setDoc] = useState<{ open: OpenDocument; content?: Content } | null>(null);
+  /** `focus`: a blank to go to once open (picked in the check before a library download). */
+  const [doc, setDoc] = useState<{ open: OpenDocument; content?: Content; focus?: string } | null>(null);
   const [docs, setDocs] = useState<SavedDocMeta[]>([]);
   const [busy, setBusy] = useState(false);
   /** Scanned pages being read while busy, e.g. "Reading scan… 2/3". */
@@ -40,6 +46,8 @@ export function App() {
   const [ask, setAsk] = useState<{ name: string; retry: boolean; answer: (password: string | null) => void } | null>(null);
   /** Passwords typed this visit, by document id, so a protected file is asked for once. Never stored. */
   const passwords = useRef(new Map<string, string>());
+  /** A library download or print waiting on the check for blanks still empty. */
+  const [check, setCheck] = useState<{ id: string; mode: 'download' | 'print'; blanks: OpenBlank[]; delivery: Delivery } | null>(null);
 
   // Profiles: the editor sees the active one as `saved`; every change is written straight to storage.
   const storeRef = useRef(store);
@@ -115,10 +123,10 @@ export function App() {
   }, []);
 
   const openBytes = useCallback(
-    async (id: string, name: string, bytes: Uint8Array, content?: Content, opened?: OpenedPdf) => {
+    async (id: string, name: string, bytes: Uint8Array, content?: Content, opened?: OpenedPdf, focus?: string) => {
       // A new file arrives already parsed; a saved one is opened here, asking for its password if it has one.
       const doc = await openDocument(id, name, bytes, opened ?? (await open(bytes, name, id)));
-      setDoc({ open: doc, content: content && relayout(content, doc.fields) });
+      setDoc({ open: doc, content: content && relayout(content, doc.fields), focus });
     },
     [open],
   );
@@ -146,11 +154,11 @@ export function App() {
   );
 
   const openSaved = useCallback(
-    (id: string) =>
+    (id: string, focus?: string) =>
       guarded(async () => {
         const record = await loadDoc(id);
         if (!record) throw new Error('That document is no longer saved.');
-        await openBytes(id, record.name, record.bytes, record.content);
+        await openBytes(id, record.name, record.bytes, record.content, undefined, focus);
       }),
     [guarded, openBytes],
   );
@@ -162,8 +170,13 @@ export function App() {
         if (!record) throw new Error('That document is no longer saved.');
         const pdf = await open(record.bytes, record.name, id);
         pdf.proxy.loadingTask.destroy();
-        const content = relayout(record.content, detectFields(pdf.texts).fields);
-        await deliver(mode, { bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets });
+        const { fields, blocks } = detectFields(pdf.texts);
+        const content = relayout(record.content, fields);
+        const delivery: Delivery = { bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets };
+        // The app's own library has no place for this sheet, so there the copy goes straight out.
+        const blanks = isNative() ? [] : openBlanks({ fields, items: content.items, skipped: content.skipped, isOthers: isOthersFor(blocks, activeEntry(storeRef.current).profile) });
+        if (blanks.length) setCheck({ id, mode, blanks, delivery });
+        else await deliver(mode, delivery);
       }),
     [guarded, open],
   );
@@ -329,7 +342,7 @@ export function App() {
   if (doc)
     return (
       <ProfilesCtx.Provider value={profilesApi}>
-        <Workspace key={doc.open.id} doc={doc.open} initial={doc.content} saved={saved} updateSaved={updateSaved} onClose={close} />
+        <Workspace key={doc.open.id} doc={doc.open} initial={doc.content} focus={doc.focus} saved={saved} updateSaved={updateSaved} onClose={close} />
       </ProfilesCtx.Provider>
     );
   return (
@@ -351,6 +364,25 @@ export function App() {
         onRestore={restore}
       />
       {prompt}
+      {check && (
+        <BlankCheck
+          blanks={check.blanks}
+          mode={check.mode}
+          onGo={(b) => {
+            setCheck(null);
+            openSaved(check.id, b.id);
+          }}
+          onFill={() => {
+            setCheck(null);
+            openSaved(check.id, check.blanks[0]?.id);
+          }}
+          onProceed={() => {
+            setCheck(null);
+            guarded(() => deliver(check.mode, check.delivery));
+          }}
+          onClose={() => setCheck(null)}
+        />
+      )}
     </>
   );
 }

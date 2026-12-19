@@ -3,7 +3,8 @@
  * and the tools for placing things by hand.
  */
 import type { ReactNode } from 'react';
-import { ownerOf } from '../engine/autofill';
+import { isOthersFor, ownerOf } from '../engine/autofill';
+import { openBlanks } from '../engine/blanks';
 import type { DateFormat, Profile } from '../engine/profile';
 import { formatDate } from '../engine/profile';
 import type { Tool } from '../state/editor';
@@ -48,9 +49,9 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open,
   const profile = saved.profile;
   const setProfile = (patch: Partial<Profile>) => updateSaved({ profile: { ...profile, ...patch } });
 
-  const taken = new Set(state.present.items.map((it) => it.fieldId));
   const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, profile) !== 'other');
-  const left = mine.filter((f) => !taken.has(f.id)).length;
+  // The same count the check before export lists: skipped blanks are not left.
+  const left = openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, profile) }).length;
   const today = new Date();
 
   const pick = (tool: Tool) => {

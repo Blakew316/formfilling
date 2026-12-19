@@ -10,6 +10,8 @@ import type { Item } from '../engine/types';
 export interface Content {
   items: Item[];
   formValues: Record<string, string>;
+  /** Detected blanks the person chose to leave empty; the check before export does not list them. */
+  skipped?: string[];
 }
 
 export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;
