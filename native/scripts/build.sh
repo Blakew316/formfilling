@@ -63,13 +63,15 @@ echo "== Xcode project"
 # archive DESTINATION ARCHIVE_PATH ICLOUD(YES|NO) [ENTITLEMENTS]
 # Returns non-zero instead of exiting, so a caller can retry. ICLOUD lands in Info.plist (SuitUpICloud) so
 # Settings can say "This build has no iCloud access." rather than asking the user to sign in.
+archive_key="yes"  # "no": sign the archive with profiles Xcode already saved on this Mac, without the API key
 archive() {
-  echo "== Archive $1 (iCloud $3)"
-  local extra=()
+  echo "== Archive $1 (iCloud $3, key $archive_key)"
+  local extra=() keyargs=()
   if [ $# -ge 4 ]; then extra=(CODE_SIGN_ENTITLEMENTS="$4"); fi
+  if [ "$archive_key" = "yes" ]; then keyargs=(${auth[@]+"${auth[@]}"}); fi
   rm -rf "$2"
   xcodebuild -project "$native/SuitUp.xcodeproj" -scheme SuitUp -configuration Release \
-    -destination "$1" -archivePath "$2" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} -quiet \
+    -destination "$1" -archivePath "$2" -allowProvisioningUpdates ${keyargs[@]+"${keyargs[@]}"} -quiet \
     CURRENT_PROJECT_VERSION="$build_number" SUITUP_UPDATE_URL="$base/version.json" SUITUP_ICLOUD="$3" \
     ${extra[@]+"${extra[@]}"} archive || return 1
   [ -d "$2" ] || return 1
@@ -78,9 +80,16 @@ archive() {
 # container, which the App Store Connect key can't add from the command line. Until they exist (one visit to
 # Xcode > Signing & Capabilities, or developer.apple.com), the iCloud archive fails and the build retries
 # without iCloud.
+# The key gets a 401 when Xcode tries to add iCloud to the App ID; once Xcode has done that and saved the iCloud
+# development profile here (Signing & Capabilities), the archive signs with that profile without the key.
 if ! archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" YES; then
-  echo "warning: the iOS archive with iCloud failed; building without iCloud sync (see native/README.md)." >&2
-  archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" NO "" || fail "iOS archive failed"
+  archive_key="no"
+  if ! archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" YES; then
+    archive_key="yes"
+    echo "warning: the iOS archive with iCloud failed; building without iCloud sync (see native/README.md)." >&2
+    archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" NO "" || fail "iOS archive failed"
+  fi
+  archive_key="yes"
 fi
 # iCloud sync, Mac: a Mac app outside the App Store may carry the iCloud entitlement only when signed with
 # Developer ID. Without that identity the Mac build leaves iCloud out and Settings shows it Unavailable.
