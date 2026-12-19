@@ -177,11 +177,13 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   // Every change is saved to the document library shortly after it happens, and at once on close or when
   // the page is hidden. Undoing back to what is stored cancels a waiting save instead of writing it.
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  // Read straight after a flush, before the state above has rendered.
+  const saveNow = useRef<SaveState>('saved');
   // Page edits replace the file, so a save always writes the file currently open, not the one opened first.
   const bytes = useRef(doc.bytes);
   bytes.current = doc.bytes;
   const [autosave] = useState(() =>
-    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: setSaveState }),
+    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: (s) => setSaveState((saveNow.current = s)) }),
   );
   const flush = useCallback(() => autosave.flush(), [autosave]);
   // An empty text box only exists while it is being typed into; it is never stored.
@@ -203,6 +205,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   }, [autosave]);
   const close = useCallback(async () => {
     await autosave.flush();
+    // The write failed and is still queued (src/state/autosave.ts): stay open rather than leave the last
+    // changes behind. Closing again tries the write again.
+    if (saveNow.current === 'error') return setToast('Not saved. Try again, or Download.');
     onClose();
   }, [autosave, onClose]);
 
