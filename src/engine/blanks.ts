@@ -1,7 +1,7 @@
 /**
  * The check before a document leaves the app: which detected blanks are still empty.
  *
- * A blank counts when nothing is placed on it, it is not a checkbox (those are optional by
+ * A blank counts when nothing is placed on it and nothing is written on it in the PDF itself, it is not a checkbox (those are optional by
  * nature), it is not a term both parties settle (the effective date), it does not belong to the other party (the same rule Initial every page uses, see
  * isOthersFor in src/engine/autofill.ts), the person has not skipped it and it is not under a
  * redaction or whiteout (removed on purpose). One pass over the items and one over the blanks, so a
@@ -88,7 +88,7 @@ export function openBlanks({ fields, items, skipped, isOthers }: BlankInput): Op
   const boxes = coverBoxes(items);
   const out: OpenBlank[] = [];
   for (const f of fields) {
-    if (f.kind === 'check' || f.shared || filled.has(f.id) || skip.has(f.id) || covered(f, boxes) || isOthers(f)) continue;
+    if (f.kind === 'check' || f.shared || f.filled || filled.has(f.id) || skip.has(f.id) || covered(f, boxes) || isOthers(f)) continue;
     out.push({ id: f.id, page: f.page, rect: f.rect, label: blankLabel(f) });
   }
   return out.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x);

@@ -6,9 +6,9 @@
  *
  * Mapping and naming are src/engine/batch.ts.
  */
+import { shortForm } from '../engine/autofill';
 import { batchName, combinedValue, COMBINED, isPart, uniqueName, type PartKind, type Target } from '../engine/batch';
 import { formatDate, type Profile } from '../engine/profile';
-import { fitCells } from '../engine/template';
 import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
 import { writeZip, type ZipEntry } from '../state/backup';
 import type { Content } from '../state/editor';
@@ -52,10 +52,14 @@ function textFor(field: Field, value: string, ctx: FormatContext, profile: Profi
   return value;
 }
 
-/** The value for one of the PDF's own text fields: fitted to comb cells, cut to the field's limit. */
+/**
+ * The value for one of the PDF's own text fields. Over the field's limit it takes the short form
+ * Auto-fill writes (a state code, a date as digits); a value with no short form is kept whole, never
+ * cut, and the export prints it in full.
+ */
 function widgetText(w: FormWidget, value: string): string {
-  if (w.comb && w.maxLength) return fitCells(value, w.maxLength);
-  return w.maxLength ? value.slice(0, w.maxLength) : value;
+  if (!w.maxLength) return value;
+  return shortForm(w, value, w.kind === 'date' ? (parseDate(value) ?? undefined) : undefined) || value;
 }
 
 function taken(content: Content): Set<string> {

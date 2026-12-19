@@ -169,7 +169,8 @@ export interface InitialsTarget {
 
 /**
  * The pages "Initial every page" should act on: every page with no initials yet. A page with its own
- * unfilled initials blanks gets those filled (except blanks belonging to the other party); any other
+ * unfilled initials blanks gets those filled (except blanks belonging to the other party and blanks
+ * already initialed in the PDF itself); any other
  * page gets initials in its margin.
  */
 export function initialsTargets(pageCount: number, fields: Field[], items: Item[], isOthers: (f: Field) => boolean): InitialsTarget[] {
@@ -178,7 +179,7 @@ export function initialsTargets(pageCount: number, fields: Field[], items: Item[
   const out: InitialsTarget[] = [];
   for (let page = 0; page < pageCount; page++) {
     if (initialed.has(page)) continue;
-    out.push({ page, fields: fields.filter((f) => f.page === page && f.kind === 'initials' && !taken.has(f.id) && !isOthers(f)) });
+    out.push({ page, fields: fields.filter((f) => f.page === page && f.kind === 'initials' && !f.filled && !taken.has(f.id) && !isOthers(f)) });
   }
   return out;
 }
