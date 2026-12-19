@@ -428,14 +428,19 @@ async function drawItem(item: Item, p: Painter): Promise<void> {
       [item.x + s * 0.88, item.y + s * 0.2],
     ];
     const user = points.map(([x, y]) => toUserSpace(info.viewTransform, x, y));
-    for (let i = 0; i < 2; i++) {
-      page.drawLine({
-        start: { x: user[i].x, y: user[i].y },
-        end: { x: user[i + 1].x, y: user[i + 1].y },
-        thickness: s * 0.12 * user[i].scale,
-        color: inkOf(item.color),
-      });
-    }
+    // One path with a mitred corner and flat ends, like the screen's SVG; two separate lines leave a notch.
+    page.pushOperators(
+      pushGraphicsState(),
+      setStrokingColor(inkOf(item.color)),
+      setLineWidth(s * 0.12 * user[0].scale),
+      setLineCap(LineCapStyle.Butt),
+      setLineJoin(LineJoinStyle.Miter),
+      moveTo(user[0].x, user[0].y),
+      lineTo(user[1].x, user[1].y),
+      lineTo(user[2].x, user[2].y),
+      stroke(),
+      popGraphicsState(),
+    );
     return;
   }
   if (item.spans?.length) {
