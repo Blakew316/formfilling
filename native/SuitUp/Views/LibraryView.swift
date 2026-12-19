@@ -63,30 +63,33 @@ private struct DocumentCard: View {
     let doc: DocSummary
     @State private var confirmDelete = false
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+    /// Concentric with the thumbnail: card radius = thumbnail radius + padding.
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
 
     var body: some View {
         Button {
             model.openSaved(doc.id)
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Thumbnail(dataURL: doc.thumb)
-                Text(doc.title)
-                    .font(.hud(15, relativeTo: .headline))
-                    .tracking(0.75)
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                HStack(spacing: 6) {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(Palette.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if doc.signed { SignedPill() }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(doc.title)
+                        .font(.hud(14, relativeTo: .subheadline))
+                        .tracking(0.4)
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    HStack(spacing: 6) {
+                        Text(subtitle)
+                            .font(.caption2)
+                            .foregroundStyle(Palette.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if doc.signed { SignedPill() }
+                    }
                 }
             }
-            .padding(10)
+            .padding(8)
             .background(Palette.card, in: shape)
             .overlay { shape.strokeBorder(Palette.rim, lineWidth: 1) }
             .contentShape(shape)
@@ -128,7 +131,7 @@ private struct Thumbnail: View {
                 }
             }
             .background(Palette.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .task(id: dataURL) {
                 image = dataURL.flatMap(imageFromDataURL)
             }
