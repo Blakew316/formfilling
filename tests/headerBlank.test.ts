@@ -27,7 +27,7 @@ vi.mock('../src/ui/textMetrics', async () => {
   };
 });
 
-const { fittingTexts } = await import('../src/ui/fit');
+const { laidTexts } = await import('../src/ui/fit');
 
 type Page = import('@cantoo/pdf-lib').PDFPage;
 type Font = import('@cantoo/pdf-lib').PDFFont;
@@ -74,7 +74,9 @@ describe('a highlighted blank in a running header', () => {
       // Still short of the page number at the right margin.
       expect(f.rect.x + f.rect.w).toBeLessThan(534);
     }
-    expect(fittingTexts(found, 'Northwind Payments LLC', {}, () => 612)).toHaveLength(3);
+    const laid = laidTexts(found, 'Northwind Payments LLC', {}, () => 612);
+    expect(laid.items).toHaveLength(3);
+    expect(laid.long).toBe(0);
   });
 
   it('still stops before printed text later on its row', async () => {

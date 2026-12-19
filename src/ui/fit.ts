@@ -116,17 +116,6 @@ export function laidTexts(fields: Field[], text: string, ctx: FormatContext, pag
   return { items, long };
 }
 
-/**
- * The answer laid out for each blank it fits, measured as it will be written; nothing for a blank it is
- * too long for, which laidTexts writes all the same, flagged.
- */
-export function fittingTexts(fields: Field[], text: string, ctx: FormatContext, pageWidth: (page: number) => number): TextItem[] {
-  return fields.flatMap((f) => {
-    const items = textsForField(f, text, ctx);
-    return items.some((it) => spills(f, it, pageWidth(f.page))) ? [] : items;
-  });
-}
-
 /** Baselines closer than this are one printed line; the cells of a grid row share theirs exactly. */
 const SAME_LINE = 2;
 
