@@ -428,12 +428,13 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 
 /* Overlays */
 .toast, .hint {
-  position: fixed; left: 50%; bottom: 24px; z-index: 40; transform: translateX(-50%); max-width: calc(100vw - 32px);
+  position: fixed; left: 50%; bottom: 24px; z-index: 40; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
   padding: 10px 16px; border-radius: var(--r-s); background: rgba(4, 18, 26, 0.94); color: #d6f5ff; font-size: 14px; font-weight: 500;
   border: 1px solid rgba(95, 214, 248, 0.45); box-shadow: 0 0 18px rgba(60, 200, 255, 0.25), var(--lift-2); animation: rise 0.22s var(--ease);
 }
 .hint .link { color: #6fd8fb; margin-left: 14px; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes drop { from { opacity: 0; transform: translate(-50%, -8px); } }
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(8, 11, 15, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade 0.16s; }
 @keyframes fade { from { opacity: 0; } }
 .dialog { width: 100%; max-width: 560px; padding: 22px 24px 24px; border-radius: var(--r-l); background: var(--panel); box-shadow: var(--lift-3); animation: pop 0.18s var(--ease); }
@@ -604,6 +605,8 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   }
   .sidebar.is-open { transform: none; }
   .sidebar-grip { display: block; flex: none; width: 40px; height: 5px; margin: 2px auto 4px; border-radius: 3px; background: var(--hair-strong); }
+  /* Messages show under the page bar, clear of the round buttons and the open sheet's tools. */
+  .toast, .hint { top: calc(62px + env(safe-area-inset-top)); bottom: auto; animation-name: drop; }
 }
 @media (max-width: 900px) {
   /* The sort goes under the filters when both do not fit, rather than off the edge. */

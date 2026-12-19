@@ -208,8 +208,14 @@
   }
   .pagebar.is-open { border-radius: 0 30px 30px 0; }
 }
-/* Messages over a white page stay readable. */
+/* Messages over a white page stay readable. On phones they sit over the page's top, solid like the other phone controls. */
 .toast, .hint { background: var(--glass-sheen), var(--glass-strong); }
+@media (max-width: 900px) {
+  .toast, .hint {
+    background: var(--glass-sheen), var(--glass-solid);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-float);
+  }
+}
 
 /* Item bar: a control floating over the white sheet, so smoked glass in both themes, as a capsule. */
 .item-bar {
