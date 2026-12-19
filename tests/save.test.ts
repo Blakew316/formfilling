@@ -156,6 +156,23 @@ describe('library saves', () => {
     expect(meta(id)).toMatchObject({ name: 'Rental Application.pdf', thumb: 'thumb', filled: 2, signed: false });
   });
 
+  it('records whether the PDF arrived signed when it is stored, and checks documents saved before that once', async () => {
+    const sealedPdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj << /Type /Sig /ByteRange [0 10 20 30] >> endobj\n%%EOF');
+    const a1 = await lib.createDoc('A1.pdf', sealedPdf, 1);
+    const plain = await lib.createDoc('Rental.pdf', bytes, 1);
+    expect(meta(a1).sealed).toBe(true);
+    expect(meta(plain).sealed).toBe(false);
+    // Saved before seals were recorded: unknown until checked, then recorded without touching the modified time.
+    const old = { ...meta(a1), id: 'old', sealed: undefined };
+    delete old.sealed;
+    fake.stores.get('docs')!.set('old', old);
+    fake.stores.get('docData')!.set('old', { bytes: sealedPdf, content: { items: [], formValues: {} } });
+    expect((await lib.listDocs()).find((d) => d.id === 'old')).not.toHaveProperty('sealed');
+    expect(await lib.checkSeals(['old', a1, 'gone'])).toEqual({ old: true });
+    expect(meta('old')).toMatchObject({ sealed: true, updatedAt: old.updatedAt });
+    expect(await lib.checkSeals(['old'])).toEqual({});
+  });
+
   it('keeps a rename and a new preview made in this tab when saving afterwards', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.renameDoc(id, 'Lease 2027.pdf');

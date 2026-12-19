@@ -130,6 +130,10 @@ describe('document merge rules', () => {
     expect(readSyncDoc({ ...record(1, 5), left: -1 })).not.toHaveProperty('left');
     expect(readSyncDoc({ ...record(1, 5), left: 2.5 })).not.toHaveProperty('left');
     expect(readSyncDoc({ ...record(1, 5), left: '3' })).not.toHaveProperty('left');
+    // Whether the PDF arrived signed survives too; only true or false.
+    expect(readSyncDoc({ ...record(1, 5), sealed: true })?.sealed).toBe(true);
+    expect(readSyncDoc({ ...record(1, 5), sealed: false })?.sealed).toBe(false);
+    expect(readSyncDoc({ ...record(1, 5), sealed: 'yes' })).not.toHaveProperty('sealed');
     const payload = readPayload(JSON.stringify({ full: true, docs: [JSON.stringify(record(1, 5)), 'junk'], tombstones: [{ id: id(2), deletedAt: 3 }, { id: 'a/b', deletedAt: 1 }], pending: [id(3), '..'] }));
     expect(payload.docs).toHaveLength(1);
     expect(payload.tombstones).toEqual([{ id: id(2), deletedAt: 3 }]);

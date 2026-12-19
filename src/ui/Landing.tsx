@@ -111,12 +111,12 @@ export function displayName(file: string): string {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * What a tile says: the blanks still empty while there are any, then Signed only when a signature is placed.
- * A document the editor has not counted yet (saved before counts were kept) says what it did before.
+ * What a tile says: the blanks still empty while there are any, then Signed only when a signature is placed or the
+ * PDF arrived signed. A document the editor has not counted yet (saved before counts were kept) says what it did before.
  */
-export function tileStatus(d: Pick<SavedDocMeta, 'filled' | 'signed' | 'left'>): { kind: 'signed' | 'filled' | 'new'; label: string } {
+export function tileStatus(d: Pick<SavedDocMeta, 'filled' | 'signed' | 'left' | 'sealed'>): { kind: 'signed' | 'filled' | 'new'; label: string } {
   if (d.left) return { kind: d.filled ? 'filled' : 'new', label: `${d.left} left` };
-  if (d.signed) return { kind: 'signed', label: 'Signed' };
+  if (d.signed || d.sealed) return { kind: 'signed', label: 'Signed' };
   if (!d.filled) return { kind: 'new', label: 'Not started' };
   return { kind: 'filled', label: d.left === 0 ? 'Filled' : 'In progress' };
 }

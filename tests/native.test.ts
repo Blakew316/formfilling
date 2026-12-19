@@ -149,6 +149,13 @@ describe('library cards', () => {
     // Not counted yet: the key is still sent, as null, for DocSummary's optional `left`.
     expect(JSON.parse(JSON.stringify(card(true)))).toMatchObject({ signed: true, left: null });
   });
+
+  it('calls a PDF that arrived signed (sealed, nothing placed) signed', () => {
+    const sealed = (left?: number) => librarySummary({ ...meta('a', 'A1.pdf', 100), filled: 0, signed: false, sealed: true, left });
+    expect(sealed(0)).toMatchObject({ signed: true, left: 0 });
+    expect(sealed()).toMatchObject({ signed: true, left: null });
+    expect(sealed(2)).toMatchObject({ signed: false, left: 2 });
+  });
 });
 
 describe('fillTemplate', () => {
