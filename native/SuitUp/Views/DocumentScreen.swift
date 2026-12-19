@@ -74,15 +74,28 @@ struct DocumentScreen: View {
     #else
     private static let topClearance: CGFloat = 0
     #endif
-    private static let bottomClearance: CGFloat = 78
+    /// 8 below the capsule, the capsule (53 tall, 56 at its xLarge cap) and 8 above it.
+    private static let bottomClearance: CGFloat = 72
 
     #if os(iOS)
+    /// Back, the document's name and share/print on one row. The name takes the room between the two controls and
+    /// centres in it (147 points on a 375-point phone), shrinking a little before it truncates.
     private func topBar(_ doc: DocStatus?) -> some View {
         GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 GlassIconButton(symbol: "chevron.left", label: "All documents") { model.back() }
                     .hudGlass(Circle())
-                Spacer(minLength: 0)
+                Text(doc?.title ?? "")
+                    .hudLabel(15, relativeTo: .headline)
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .allowsTightening(true)
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
+                    .hudGlass(Capsule(), interactive: false)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity)
                 HStack(spacing: 0) {
                     GlassIconButton(symbol: "signature", label: "Send for signature") { model.sendForSignature() }
                     GlassIconButton(symbol: "printer", label: "Print") { model.printCurrent() }
@@ -90,17 +103,6 @@ struct DocumentScreen: View {
                 }
                 .padding(.horizontal, 2)
                 .hudGlass(Capsule())
-            }
-            .overlay {
-                Text(doc?.title ?? "")
-                    .hudLabel(15, relativeTo: .headline)
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(1)
-                    .padding(.horizontal, 16)
-                    .frame(height: 44)
-                    .hudGlass(Capsule(), interactive: false)
-                    .padding(.horizontal, 152)
-                    .accessibilityAddTraits(.isHeader)
             }
         }
     }
