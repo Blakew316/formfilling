@@ -240,7 +240,6 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
             <dd>{busy ? 'LOADING' : 'ONLINE'}</dd>
           </div>
         </dl>
-        <p className="hero-line">Agreements, filled and signed.</p>
         <button className="button button-hud button-hero" disabled={busy} onClick={choose}>
           <Icon name="upload" size={20} />
           {busy && !pending ? progress || 'Opening…' : 'Open PDF'}

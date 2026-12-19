@@ -176,7 +176,6 @@ button:disabled { cursor: default; }
 .datastrip div + div { border-left: 1px solid var(--hair); }
 .datastrip dt { font-family: var(--hud); font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--steel); }
 .datastrip dd { margin: 2px 0 0; font-family: var(--hud); font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: var(--reactor-ink); text-shadow: 0 0 10px var(--glow); font-variant-numeric: tabular-nums; }
-.hero-line { margin-top: 18px; font-family: var(--hud); font-size: 18px; font-weight: 500; letter-spacing: 0.08em; color: var(--ink-2); }
 .button-hud {
   position: relative; font-family: var(--hud); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
   color: var(--ink); background: linear-gradient(180deg, rgba(95, 214, 248, 0.16), rgba(95, 214, 248, 0.06)); border: 1px solid var(--hair-strong); border-radius: 2px;
@@ -581,7 +580,6 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 @media (max-width: 900px) {
   .home { padding: 0 18px 48px; }
   .hero { padding-top: 40px; }
-  .hero-line { font-size: 17px; }
   .shelf { margin-top: 48px; }
   .search { width: 100%; margin: 6px 0 0; }
   .shelf-head { flex-wrap: wrap; margin-bottom: 8px; }
