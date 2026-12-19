@@ -10,6 +10,7 @@
  */
 import { sha256Hex } from '../engine/hash';
 import type { Content } from './editor';
+import { baseOf, mergeDocs } from './sync';
 
 export interface SavedDocMeta {
   id: string;
@@ -65,6 +66,8 @@ const tabs: BroadcastChannel | null = (() => {
       if (typeof e.data !== 'string') return;
       known.delete(e.data);
       sharedOf.delete(e.data);
+      const followed = lineage.get(e.data);
+      if (followed) followed.stored = undefined;
     };
     // Never keeps a test runner alive (Node only).
     (channel as { unref?: () => void }).unref?.();
@@ -148,6 +151,40 @@ async function begin(names: string | string[], mode: IDBTransactionMode = 'reado
 }
 
 /**
+ * For the documents this tab opened or saved last: `base`, the content its editor went on from (as loaded, or as
+ * it last wrote it), and `stored`, what this tab knows the record holds now. When another tab saved the document
+ * meanwhile, a save merges the two tabs' changes against `base` instead of writing one over the other. Only a
+ * few are kept: the document being edited is used at every save.
+ */
+interface Lineage {
+  base: Content;
+  /** Unknown (undefined) once another tab says it saved the document. */
+  stored?: Content;
+}
+const lineage = new Map<string, Lineage>();
+const LINEAGE = 8;
+
+function follow(id: string, base: Content, stored: Content | undefined): void {
+  lineage.delete(id);
+  lineage.set(id, { base, stored });
+  if (lineage.size > LINEAGE) lineage.delete(lineage.keys().next().value!);
+}
+
+const contentKey = (c: Content) => JSON.stringify(c);
+
+/**
+ * What to write when this tab's editor saves `mine`, given what the record holds now (`now`, as read or as this
+ * tab knows it). Unchanged since the editor's base: `mine` as it is. Changed by another tab: both tabs' changes,
+ * this save winning where both changed the same thing (see mergeDocs, which merges iCloud copies the same way).
+ */
+function toWrite(id: string, mine: Content, now: Content | undefined, meta: SavedDocMeta): Content {
+  const base = lineage.get(id)?.base;
+  if (!base || !now || now === base || contentKey(now) === contentKey(base)) return mine;
+  const doc = (content: Content, updatedAt: number) => ({ ...meta, updatedAt, pdf: '', content });
+  return mergeDocs(baseOf(doc(base, 0)), doc(mine, 2), doc(now, 1)).content;
+}
+
+/**
  * Metadata as this tab last read or wrote it. Lets saveContent write in a single step with nothing to
  * read first: a page being closed runs no more callbacks, so a write queued behind a read never happens.
  */
@@ -205,6 +242,7 @@ export async function loadDoc(id: string): Promise<SavedDoc | null> {
   if (meta) known.set(id, meta);
   if (data?.file) sharedOf.set(id, data.file);
   else sharedOf.delete(id);
+  if (data) follow(id, data.content, data.content);
   return meta && data?.bytes ? { ...meta, bytes: data.bytes, content: data.content } : null;
 }
 
@@ -326,6 +364,8 @@ export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Pro
   tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, doc.id);
   await done(tx);
   known.set(doc.id, meta);
+  const followed = lineage.get(doc.id);
+  if (followed) followed.stored = content;
   // Now its own copy: a shared PDF it used may have no other user left.
   sharedOf.delete(doc.id);
   await sweep(before ?? meta.sha).catch(() => undefined);
@@ -355,22 +395,24 @@ export async function saveContent(id: string, content: Content, bytes?: Uint8Arr
   const tx = (opened && start(opened, [META, DATA], 'readwrite')) || (await begin([META, DATA], 'readwrite'));
   const metas = tx.objectStore(META);
   const datas = tx.objectStore(DATA);
-  const write = (m: SavedDocMeta, record: Omit<DataRecord, 'content'>) => {
-    const next = { ...m, updatedAt: Date.now(), ...summarize(content) };
+  const write = (m: SavedDocMeta, record: Omit<DataRecord, 'content'>, now: Content | undefined) => {
+    const merged = toWrite(id, content, now, m);
+    const next = { ...m, updatedAt: Date.now(), ...summarize(merged) };
     metas.put(next);
     // A document on a shared PDF keeps pointing at it.
-    datas.put((record.file ? { file: record.file, content } : { bytes: record.bytes, content }) satisfies DataRecord, id);
+    datas.put((record.file ? { file: record.file, content: merged } : { bytes: record.bytes, content: merged }) satisfies DataRecord, id);
     known.set(id, next);
+    follow(id, content, merged);
   };
   if (meta && bytes) {
-    write(meta, { bytes, file: sharedOf.get(id) });
+    write(meta, { bytes, file: sharedOf.get(id) }, lineage.get(id)?.stored);
     tx.commit?.();
   } else {
     const m = metas.get(id) as IDBRequest<SavedDocMeta | undefined>;
     const d = datas.get(id) as IDBRequest<DataRecord | undefined>;
     d.onsuccess = () => {
       if (!m.result || !d.result) return;
-      write(m.result, d.result);
+      write(m.result, d.result, d.result.content);
       if (d.result.file) sharedOf.set(id, d.result.file);
       else sharedOf.delete(id);
     };
@@ -412,6 +454,8 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
   sharedOf.delete(id);
   const meta = await patchMeta(id, (m) => ({ pages, thumb: thumb ?? m.thumb, updatedAt: now, ...summarize(content) }), { bytes, content });
   if (!meta) return;
+  // The editor's own content on the new pages: what it goes on from, and what is stored.
+  follow(id, content, content);
   await sweep(meta.sha).catch(() => undefined);
   changed(id, false, true);
 }
@@ -435,6 +479,7 @@ export async function deleteDoc(id: string, opts: { quiet?: boolean } = {}): Pro
   tx.objectStore(DATA).delete(id);
   known.delete(id);
   sharedOf.delete(id);
+  lineage.delete(id);
   await done(tx);
   // The last document on a shared PDF takes it along.
   await sweep(sha).catch(() => undefined);

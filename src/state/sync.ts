@@ -10,7 +10,7 @@
  *   (mergeDocs). Items merge by id, form values by field name, the name and the file as single values.
  *   A change made on one side only is kept; a deletion wins over an unchanged item and loses to an edit;
  *   when both sides changed the same thing, the copy saved later wins. The base is kept per document on
- *   this device only, as fingerprints (loadBase), and never synced;
+ *   this device only, as fingerprints (loadBase, kept in IndexedDB), and never synced;
  * - each uploaded record lists the copies it includes (`seen`), so the receiver can merge against a copy
  *   it knows both sides have, including one it uploaded itself;
  * - a tombstone at least as new as a copy deletes it, so a deleted document never comes back from a
@@ -90,7 +90,7 @@ export interface SyncBase {
   skipped?: string[];
 }
 
-/** What this device keeps per document (localStorage, never synced). */
+/** What this device keeps per document (IndexedDB, see loadBase; never synced). */
 export interface SyncBaseEntry {
   /** The last copy from iCloud this device took in. */
   base?: SyncBase;
@@ -584,9 +584,17 @@ export function storeMemory(memory: SyncMemory): void {
   }
 }
 
-// Bases, one localStorage key per document. Without one, a merge keeps everything either side has.
+// Bases. Without one, a merge keeps everything either side has.
+//
+// Kept in IndexedDB (database 'suitup-sync') and read into memory once, so the client reads and writes them
+// without waiting; the client waits for that first read (basesReady) before its first pass. They used to be
+// in localStorage, one key per document: there a large library filled the 5 MB a site gets, which the saved
+// signatures share, and saving a signature failed. Those keys are moved over on first use. Where IndexedDB
+// cannot be opened they stay in localStorage, as before.
 
 const BASE_KEY = 'suitup.sync.base.';
+const BASE_DB = 'suitup-sync';
+const BASE_STORE = 'bases';
 
 function readPrints(raw: unknown): Record<string, string> | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -615,7 +623,60 @@ export function readBaseEntry(raw: unknown): SyncBaseEntry | null {
   return entry.base || entry.sent.length ? entry : null;
 }
 
-export function loadBase(id: string): SyncBaseEntry | null {
+/** Every base, once read from IndexedDB; null before then, or when it cannot be used. */
+let held: Map<string, SyncBaseEntry> | null = null;
+/** Writes made before the first read finished: id → entry, or null to forget it. */
+const early = new Map<string, SyncBaseEntry | null>();
+let ready: Promise<void> | null = null;
+/** The first read is over, whichever way it went. */
+let settled = false;
+/** IndexedDB writes, in order. */
+let writes: Promise<void> = Promise.resolve();
+let basesDb: Promise<IDBDatabase> | null = null;
+
+function openBases(): Promise<IDBDatabase> {
+  basesDb ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(BASE_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(BASE_STORE);
+    req.onsuccess = () => {
+      const database = req.result;
+      // Closed from outside, as iOS does for an app left in the background: open again next time.
+      database.onclose = () => void (basesDb = null);
+      resolve(database);
+    };
+    req.onerror = () => reject(req.error);
+  }).catch((cause: unknown) => {
+    basesDb = null;
+    throw cause;
+  });
+  return basesDb;
+}
+
+async function basesTx(mode: IDBTransactionMode): Promise<IDBTransaction> {
+  try {
+    return (await openBases()).transaction(BASE_STORE, mode);
+  } catch (cause) {
+    if ((cause as DOMException | null)?.name !== 'InvalidStateError') throw cause;
+    basesDb = null;
+    return (await openBases()).transaction(BASE_STORE, mode);
+  }
+}
+
+function idbRequest<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function idbDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
+
+function readLocal(id: string): SyncBaseEntry | null {
   try {
     return readBaseEntry(localStorage.getItem(BASE_KEY + id));
   } catch {
@@ -623,14 +684,101 @@ export function loadBase(id: string): SyncBaseEntry | null {
   }
 }
 
-/** Stores the entry for a document, or forgets it (null). */
-export function storeBase(id: string, entry: SyncBaseEntry | null): void {
+function storeLocal(id: string, entry: SyncBaseEntry | null): void {
   try {
     if (entry) localStorage.setItem(BASE_KEY + id, JSON.stringify(entry));
     else localStorage.removeItem(BASE_KEY + id);
   } catch {
     // Storage full or blocked: the next merge has an older base or none, and keeps more rather than less.
   }
+}
+
+/** Bases still in localStorage, by document id. */
+function localBases(): Map<string, SyncBaseEntry> {
+  const out = new Map<string, SyncBaseEntry>();
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(BASE_KEY)) continue;
+      const entry = readBaseEntry(localStorage.getItem(key));
+      if (entry) out.set(key.slice(BASE_KEY.length), entry);
+    }
+  } catch {
+    // Storage blocked: nothing to move.
+  }
+  return out;
+}
+
+async function readBases(): Promise<void> {
+  const tx = await basesTx('readonly');
+  const store = tx.objectStore(BASE_STORE);
+  const [keys, values] = await Promise.all([idbRequest(store.getAllKeys()), idbRequest(store.getAll())]);
+  const all = new Map<string, SyncBaseEntry>();
+  keys.forEach((key, i) => {
+    const entry = readBaseEntry(values[i]);
+    if (entry) all.set(String(key), entry);
+  });
+  // Moved from localStorage, and removed there once safely written. A key left there was written after the
+  // copy in IndexedDB (in a session where it could not be opened), so it wins.
+  const moving = localBases();
+  if (moving.size) {
+    const move = await basesTx('readwrite');
+    for (const [id, entry] of moving) move.objectStore(BASE_STORE).put(entry, id);
+    await idbDone(move);
+    for (const [id, entry] of moving) {
+      all.set(id, entry);
+      storeLocal(id, null);
+    }
+  }
+  held = all;
+  for (const [id, entry] of early) storeBase(id, entry);
+}
+
+/** Resolves once the bases are read into memory (or found to stay in localStorage). Never rejects. */
+export function basesReady(): Promise<void> {
+  ready ??= readBases()
+    .catch(() => {
+      held = null;
+      for (const [id, entry] of early) storeLocal(id, entry);
+    })
+    .finally(() => {
+      early.clear();
+      settled = true;
+    });
+  return ready;
+}
+
+/** Resolves once every base stored so far is written. Never rejects. */
+export function basesSaved(): Promise<void> {
+  return basesReady().then(() => writes);
+}
+
+export function loadBase(id: string): SyncBaseEntry | null {
+  void basesReady();
+  const entry = held ? held.get(id) : early.has(id) ? early.get(id) : readLocal(id);
+  return entry ? structuredClone(entry) : null;
+}
+
+/** Stores the entry for a document, or forgets it (null). */
+export function storeBase(id: string, entry: SyncBaseEntry | null): void {
+  void basesReady();
+  const copy = entry && structuredClone(entry);
+  if (!held) {
+    if (settled) storeLocal(id, copy);
+    else early.set(id, copy);
+    return;
+  }
+  if (copy) held.set(id, copy);
+  else held.delete(id);
+  writes = writes
+    .then(async () => {
+      const tx = await basesTx('readwrite');
+      if (copy) tx.objectStore(BASE_STORE).put(copy, id);
+      else tx.objectStore(BASE_STORE).delete(id);
+      await idbDone(tx);
+    })
+    // Not written: the next merge has an older base or none, and keeps more rather than less.
+    .catch(() => undefined);
 }
 
 // Client
@@ -724,7 +872,8 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
   const dirty = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  let chain: Promise<unknown> = Promise.resolve();
+  // Bases kept by this module (loadBase / storeBase) are read from IndexedDB before the first pass.
+  let chain: Promise<unknown> = bases.load === loadBase ? basesReady() : Promise.resolve();
   function serial<T>(task: () => Promise<T>): Promise<T> {
     const next = chain.then(task, task);
     chain = next.catch(() => undefined);

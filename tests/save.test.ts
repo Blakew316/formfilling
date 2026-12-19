@@ -235,6 +235,32 @@ describe('library saves', () => {
     expect(stored(id)).toBeUndefined();
   });
 
+  it('edits made in two tabs on the same document are all kept', async () => {
+    const item = (iid: string, text: string) => ({ id: iid, type: 'text', page: 0, x: 10, y: 10, fontSize: 11, text }) as Content['items'][number];
+    const texts = () => stored(id).content.items.map((it) => (it as { text: string }).text);
+    const id = await lib.createDoc('Rental.pdf', bytes, 1, undefined, { content: { items: [item('x', 'Unit 4B')], formValues: {} } });
+    const one = (await lib.loadDoc(id))!;
+    vi.resetModules();
+    const other = await import('../src/state/library');
+    const two = (await other.loadDoc(id))!;
+    const heard = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+    // Tab 1 fills a blank; tab 2, still showing the document as it opened, fills another.
+    await lib.saveContent(id, { items: [...one.content.items, item('a', 'Tab A')], formValues: {} }, bytes);
+    await heard();
+    const b = { items: [...two.content.items, item('b', 'Tab B')], formValues: {} };
+    await other.saveContent(id, b, bytes);
+    expect(texts()).toEqual(['Unit 4B', 'Tab A', 'Tab B']);
+    // Tab 2 types on, straight away.
+    await other.saveContent(id, { items: [...b.items, item('c', 'Tab C')], formValues: {} }, bytes);
+    expect(texts()).toEqual(['Unit 4B', 'Tab A', 'Tab B', 'Tab C']);
+    await heard();
+    // Tab 1 changes its answer and clears the unit, never having seen B or C.
+    await lib.saveContent(id, { items: [item('a', 'Tab A2')], formValues: {} }, bytes);
+    expect(texts()).toEqual(['Tab A2', 'Tab B', 'Tab C']);
+    expect(meta(id).filled).toBe(3);
+  });
+
   it('does not bring back a deleted document', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.deleteDoc(id);
