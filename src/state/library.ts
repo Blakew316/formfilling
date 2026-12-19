@@ -20,7 +20,10 @@ export interface SavedDocMeta {
   updatedAt: number;
   /** Number of things placed on the document; 0 means opened but not filled. */
   filled: number;
+  /** A signature is placed (initials alone do not count). */
   signed: boolean;
+  /** The person's blanks still empty when the editor last counted them; absent until it has. */
+  left?: number;
   /** Small JPEG data URL of the first page, for the document gallery. */
   thumb?: string;
   /** SHA-256 (hex) of the original PDF; used to recognise the same document when restoring a backup. */
@@ -63,6 +66,9 @@ const tabs: BroadcastChannel | null = (() => {
   try {
     const channel = new BroadcastChannel('suitup-library');
     channel.onmessage = (e: MessageEvent<unknown>) => {
+      // Details alone (tellDetails): the content this tab knows is still what is stored.
+      const details = (e.data as { details?: unknown } | null)?.details;
+      if (typeof details === 'string') return void known.delete(details);
       if (typeof e.data !== 'string') return;
       known.delete(e.data);
       sharedOf.delete(e.data);
@@ -80,6 +86,19 @@ const tabs: BroadcastChannel | null = (() => {
 function tell(id: string): void {
   try {
     tabs?.postMessage(id);
+  } catch {
+    // No other tab hears it; each still writes whole records.
+  }
+}
+
+/**
+ * Tells the other tabs that only a document's details changed, not what is placed on it. They forget the details
+ * they keep, as for tell(), but an editor open on the document has nothing to take in (src/ui/useOtherWindow.ts
+ * listens for the plain id), so it neither saves early nor reads the file again.
+ */
+function tellDetails(id: string): void {
+  try {
+    tabs?.postMessage({ details: id });
   } catch {
     // No other tab hears it; each still writes whole records.
   }
@@ -250,7 +269,7 @@ export async function loadDoc(id: string): Promise<SavedDoc | null> {
 export function summarize(content: Content): Pick<SavedDocMeta, 'filled' | 'signed'> {
   return {
     filled: content.items.length + Object.values(content.formValues).filter(Boolean).length,
-    signed: content.items.some((it) => it.type === 'image'),
+    signed: content.items.some((it) => it.type === 'image' && it.role === 'signature'),
   };
 }
 
@@ -463,6 +482,20 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
 export async function setThumb(id: string, thumb: string): Promise<void> {
   if (await patchMeta(id, () => ({ thumb }))) tell(id);
+}
+
+/**
+ * Records how many of the person's blanks are still empty, for the library tile. Written to the details alone and
+ * only when the count changed, so it never adds a save of the content or touches the modified time.
+ */
+export async function setLeft(id: string, left: number): Promise<void> {
+  if (known.get(id)?.left === left) return;
+  if (await patchMeta(id, () => ({ left }))) tellDetails(id);
+}
+
+/** Signed, with none of the person's blanks left empty when the editor last counted (unknown counts as none). */
+export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left'>): boolean {
+  return meta.signed && !meta.left;
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */

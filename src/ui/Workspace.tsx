@@ -9,7 +9,7 @@ import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
-import { saveContent } from '../state/library';
+import { saveContent, setLeft } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
 import { datePatternOf, type FormatContext } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
@@ -604,6 +604,13 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [check, doc.fields, doc.blocks, state.present, saved.profile],
   );
   const closeCheck = useCallback(() => setCheck(null), []);
+  // The library tile says how many of the person's blanks are still empty (the count the panel shows). Kept in the
+  // document's details alone, as its preview is, so it adds no save of the content.
+  const remaining = useMemo(
+    () => openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
+    [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile],
+  );
+  useEffect(() => void setLeft(doc.id, remaining).catch(() => undefined), [doc.id, remaining]);
 
   const { undo, redo } = pages;
   useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next: nextBlank, setFactor, requestInk, undo, redo, pageBusy: pages.busy });

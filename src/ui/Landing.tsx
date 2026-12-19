@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatBytes } from '../state/backup';
-import { storageUsed, type SavedDocMeta } from '../state/library';
+import { isSigned, storageUsed, type SavedDocMeta } from '../state/library';
 import { JarvisCore } from './Jarvis';
 import { Icon } from './Icons';
 import { RecordToggle } from './RecordToggle';
@@ -110,11 +110,16 @@ export function displayName(file: string): string {
 /** Two-digit instrument readout. */
 const pad = (n: number) => String(n).padStart(2, '0');
 
-const STATUS = {
-  signed: 'Signed',
-  filled: 'In progress',
-  new: 'Not started',
-} as const;
+/**
+ * What a tile says: the blanks still empty while there are any, then Signed only when a signature is placed.
+ * A document the editor has not counted yet (saved before counts were kept) says what it did before.
+ */
+export function tileStatus(d: Pick<SavedDocMeta, 'filled' | 'signed' | 'left'>): { kind: 'signed' | 'filled' | 'new'; label: string } {
+  if (d.left) return { kind: d.filled ? 'filled' : 'new', label: `${d.left} left` };
+  if (d.signed) return { kind: 'signed', label: 'Signed' };
+  if (!d.filled) return { kind: 'new', label: 'Not started' };
+  return { kind: 'filled', label: d.left === 0 ? 'Filled' : 'In progress' };
+}
 
 export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBatch, onBackup, onRestore, onVerify, sent }: Props) {
   const input = useRef<HTMLInputElement>(null);
@@ -162,7 +167,7 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = docs.filter(
-      (d) => (!q || d.name.toLowerCase().includes(q)) && (gallery.filter === 'all' || (gallery.filter === 'signed') === d.signed),
+      (d) => (!q || d.name.toLowerCase().includes(q)) && (gallery.filter === 'all' || (gallery.filter === 'signed') === isSigned(d)),
     );
     if (gallery.sort === 'name') {
       const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -172,8 +177,8 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
   }, [docs, query, gallery]);
 
   const choose = () => input.current?.click();
-  const signed = docs.filter((d) => d.signed).length;
-  const inProgress = docs.filter((d) => !d.signed && d.filled).length;
+  const signed = docs.filter(isSigned).length;
+  const inProgress = docs.filter((d) => !isSigned(d) && d.filled).length;
   const compact = useNarrow();
   const counts: Record<Filter, number> = { all: docs.length, signed, unsigned: docs.length - signed };
   const menuDoc = menu && docs.find((d) => d.id === menu.id);
@@ -323,14 +328,14 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
           )}
           <ul className="grid">
             {shown.map((d) => {
-              const status = d.signed ? 'signed' : d.filled ? 'filled' : 'new';
+              const status = tileStatus(d);
               return (
                 <li key={d.id} className="tile">
                   <button className="tile-open" disabled={busy} onClick={() => onOpen(d.id)} aria-label={`Open ${displayName(d.name)}`}>
                     <span className="tile-sheet">{d.thumb ? <img src={d.thumb} alt="" /> : <span className="tile-blank" />}</span>
                     <span className="tile-body">
                       <strong title={d.name}>{displayName(d.name)}</strong>
-                      <span className={`status status-${status}`}>{STATUS[status]}</span>
+                      <span className={`status status-${status.kind}`}>{status.label}</span>
                       <span className="tile-meta">
                         {d.locked && (
                           <span className="tile-lock" title="Password-protected">

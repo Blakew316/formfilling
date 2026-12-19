@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { initNative, isNative, NATIVE_METHODS, nativeProgress, post } from '../src/native/bridge';
 import { shortcutLists, templateActions, templateKey, templateList, templateSource } from '../src/native/shortcuts';
-import { typingIn } from '../src/native/useNative';
+import { librarySummary, typingIn } from '../src/native/useNative';
 import type { SavedDocMeta } from '../src/state/library';
 import type { FillAgainMode } from '../src/ui/Landing';
 
@@ -137,6 +137,17 @@ describe('shortcuts lists', () => {
         docs: [{ id: 'c', name: 'Rental Application', updatedAt: 200 }],
       },
     ]);
+  });
+});
+
+describe('library cards', () => {
+  it('never calls a document signed while blanks are left, and says how many', () => {
+    const card = (signed: boolean, left?: number) => librarySummary({ ...meta('r', 'Reseller_Agreement.pdf', 100), signed, left });
+    expect(card(true, 46)).toMatchObject({ signed: false, left: 46, title: 'Reseller Agreement' });
+    expect(card(true, 0)).toMatchObject({ signed: true, left: 0 });
+    expect(card(false, 0)).toMatchObject({ signed: false, left: 0 });
+    // Not counted yet: the key is still sent, as null, for DocSummary's optional `left`.
+    expect(JSON.parse(JSON.stringify(card(true)))).toMatchObject({ signed: true, left: null });
   });
 });
 

@@ -15,7 +15,8 @@ import type { Field, FormWidget, Item, SignatureBlock } from '../src/engine/type
 import { extractDocument } from '../src/pdf/extract';
 import { buildSampleContract } from '../src/sample/sampleContract';
 import { buildBackup, crc32, parseBackup, planDocMerge, readZip, writeZip, type DocKey } from '../src/state/backup';
-import type { SavedDoc } from '../src/state/library';
+import { isSigned, type SavedDoc } from '../src/state/library';
+import { tileStatus } from '../src/ui/Landing';
 import {
   activeSaved,
   addProfile,
@@ -260,6 +261,16 @@ describe('backup file', () => {
     expect(names[1]).toBe('documents/Reseller_Agreement_ v2 doc-1.pdf');
   });
 
+  it('keeps the count of blanks left, and drops one that is not a count', async () => {
+    const pdf = await buildSampleContract();
+    const doc = (id: string, left: unknown) => ({ id, name: `${id}.pdf`, pages: 1, createdAt: 1, updatedAt: 2, filled: 1, signed: false, left, bytes: pdf, content: { items: [], formValues: {} } }) as unknown as SavedDoc;
+    const store: ProfileStore = { activeId: 'p', profiles: [entry('p', {})] };
+    const blob = buildBackup([doc('a', 12), doc('b', 0), doc('c', 'lots'), doc('d', -3), doc('e', undefined)], store);
+    const back = await parseBackup(new Uint8Array(await blob.arrayBuffer()));
+    expect(back.docs.map((d) => d.left)).toEqual([12, 0, undefined, undefined, undefined]);
+    expect(back.docs.filter((d) => 'left' in d).map((d) => d.id)).toEqual(['a', 'b']);
+  });
+
   it('reads a backup a Mac unzipped and zipped again: one folder around it, __MACOSX and .DS_Store', async () => {
     const doc: SavedDoc = {
       id: 'doc-1',
@@ -299,6 +310,31 @@ describe('backup file', () => {
     await expect(parseBackup(new Uint8Array(await other.arrayBuffer()))).rejects.toThrow('Not a Suit Up backup');
     const newer = writeZip([{ name: 'suitup-backup.json', data: new TextEncoder().encode('{"format":"suitup-backup","version":2}') }]);
     await expect(parseBackup(new Uint8Array(await newer.arrayBuffer()))).rejects.toThrow('newer version');
+  });
+});
+
+describe('library tile status', () => {
+  const tile = (filled: number, signed: boolean, left?: number) => tileStatus({ filled, signed, left });
+
+  it('counts the blanks still empty, signed or not, until there are none', () => {
+    // Reseller with a signature and 46 blanks still empty: not "Signed".
+    expect(tile(5, true, 46)).toEqual({ kind: 'filled', label: '46 left' });
+    expect(tile(3, false, 12)).toEqual({ kind: 'filled', label: '12 left' });
+    expect(tile(0, false, 34)).toEqual({ kind: 'new', label: '34 left' });
+    expect(isSigned({ signed: true, left: 46 })).toBe(false);
+  });
+
+  it('says Signed only once nothing is left and a signature is placed', () => {
+    expect(tile(40, true, 0)).toEqual({ kind: 'signed', label: 'Signed' });
+    expect(isSigned({ signed: true, left: 0 })).toBe(true);
+    expect(tile(40, false, 0)).toEqual({ kind: 'filled', label: 'Filled' });
+    expect(isSigned({ signed: false, left: 0 })).toBe(false);
+  });
+
+  it('keeps the earlier wording for a document not counted yet', () => {
+    expect(tile(0, false)).toEqual({ kind: 'new', label: 'Not started' });
+    expect(tile(4, false)).toEqual({ kind: 'filled', label: 'In progress' });
+    expect(tile(4, true)).toEqual({ kind: 'signed', label: 'Signed' });
   });
 });
 

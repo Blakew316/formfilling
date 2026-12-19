@@ -10,7 +10,7 @@ import { openBlanks } from '../engine/blanks';
 import { EMPTY_PROFILE } from '../engine/profile';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState, Tool } from '../state/editor';
-import { listDocs, type SavedDocMeta } from '../state/library';
+import { isSigned, listDocs, type SavedDocMeta } from '../state/library';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { setTheme } from '../state/theme';
 import type { OpenDocument } from '../ui/context';
@@ -113,18 +113,7 @@ export function useNativeApp(p: AppHooks): void {
   useEffect(() => {
     if (isNative()) nativeProgress(p.progress);
   }, [p.progress]);
-  useNativePost('library', {
-    docs: p.docs.map((d) => ({
-      id: d.id,
-      name: d.name,
-      title: displayName(d.name),
-      pages: d.pages,
-      updatedAt: d.updatedAt,
-      filled: d.filled,
-      signed: d.signed,
-      thumb: d.thumb ?? null,
-    })),
-  });
+  useNativePost('library', { docs: p.docs.map(librarySummary) });
   // Lists for Siri and Shortcuts, only once the library has been read: an empty list before then would wipe the app's copy.
   const shortcuts = JSON.stringify(shortcutLists(p.docs));
   useEffect(() => {
@@ -137,6 +126,24 @@ export function useNativeApp(p: AppHooks): void {
   useEffect(() => {
     if (isNative()) post('ready');
   }, []);
+}
+
+/**
+ * A document as the app's library card shows it (DocSummary in native/SuitUp/Canvas/BridgeTypes.swift): signed only
+ * when a signature is placed and none of the person's blanks is left, and how many are left when counted.
+ */
+export function librarySummary(d: SavedDocMeta) {
+  return {
+    id: d.id,
+    name: d.name,
+    title: displayName(d.name),
+    pages: d.pages,
+    updatedAt: d.updatedAt,
+    filled: d.filled,
+    signed: isSigned(d),
+    left: d.left ?? null,
+    thumb: d.thumb ?? null,
+  };
 }
 
 interface WorkspaceHooks {
