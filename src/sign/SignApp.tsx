@@ -271,6 +271,7 @@ export function SignApp() {
   const color = inks.inkColor === 'blue' ? ('blue' as const) : undefined;
   const set = useCallback((id: string, entry: Entry | null) => {
     setPhase((p) => (p === 'confirm' ? 'fill' : p));
+    setSendError(null);
     setValues((cur) => {
       const next = { ...cur };
       if (entry) next[id] = entry;
@@ -304,19 +305,28 @@ export function SignApp() {
   }, [doc, values]);
 
   const left = doc ? doc.blanks.filter((b) => !values[b.id]) : [];
+  /** Signatures and initials must be filled before submitting: the link takes one submission. */
+  const unsigned = left.filter(isInk);
 
-  const next = () => {
-    if (!doc || !left.length) return;
-    const at = left.findIndex((b) => b.id === pulse);
-    const target = left[(at + 1) % left.length];
+  const show = (target: SendBlank) => {
     setPulse(target.id);
     const el = scroller.current!;
     const page = el.querySelector<HTMLElement>(`[data-page="${target.page}"]`);
     if (page) el.scrollTo({ top: page.offsetTop + target.rect.y * fit - el.clientHeight / 3, behavior: 'smooth' });
   };
 
+  const next = () => {
+    if (!doc || !left.length) return;
+    const at = left.findIndex((b) => b.id === pulse);
+    show(left[(at + 1) % left.length]);
+  };
+
   const submit = async () => {
     if (!doc) return;
+    if (unsigned.length) {
+      setSendError(`${unsigned.length} left to sign.`);
+      return show(unsigned[0]);
+    }
     if (!signer.trim()) {
       setNameMissing(true);
       nameInput.current?.focus();
