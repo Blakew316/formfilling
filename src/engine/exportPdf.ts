@@ -23,6 +23,9 @@ import {
   PDFSignature,
   PDFTextField,
   StandardFonts,
+  appendBezierCurve,
+  closePath,
+  fill,
   lineTo,
   moveTo,
   popGraphicsState,
@@ -31,6 +34,7 @@ import {
   rgb,
   setLineCap,
   setLineJoin,
+  setFillingColor,
   setLineWidth,
   setStrokingColor,
   stroke,
@@ -41,6 +45,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { choiceLabels } from './choice';
 import { toUserSpace } from './geometry';
+import { discCurves, penOutline, plainStrokes } from './penInk';
 import { fitCells } from './template';
 import type { BoxItem, FormWidget, Item, LineItem, PageInfo, PenItem, TextItem } from './types';
 
@@ -104,22 +109,45 @@ function drawMarkup(item: BoxItem | LineItem | PenItem, page: PDFPage, info: Pag
     page.drawLine({ start: { x: a.x, y: a.y }, end: { x: b.x, y: b.y }, thickness: item.width * a.scale, color: inkOf(item.color), lineCap: LineCapStyle.Round });
     return;
   }
-  const scale = toUserSpace(info.viewTransform, item.x, item.y).scale;
-  const path = item.strokes.flatMap((s) =>
+  const at = (x: number, y: number) => toUserSpace(info.viewTransform, x, y);
+  const scale = at(item.x, item.y).scale;
+  // Strokes drawn without pressure: one line of the item's width, as always.
+  const path = plainStrokes(item).flatMap((s) =>
     Array.from({ length: s.length / 2 }, (_, i) => {
-      const p = toUserSpace(info.viewTransform, item.x + s[i * 2], item.y + s[i * 2 + 1]);
+      const p = at(s[i * 2], s[i * 2 + 1]);
       return i === 0 ? moveTo(p.x, p.y) : lineTo(p.x, p.y);
     }),
   );
-  if (!path.length) return;
+  // Stylus strokes: the same filled outline the screen shows (src/engine/penInk.ts), one nonzero fill.
+  // A thousandth of a point is far finer than any printer, and keeps the numbers short.
+  const fine = (x: number, y: number) => {
+    const p = at(x, y);
+    return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };
+  };
+  const outline = penOutline(item).flatMap((shape) => {
+    if (shape.type === 'quad') {
+      const q = shape.pts;
+      const corners = [0, 2, 4, 6].map((k) => fine(q[k], q[k + 1]));
+      return [moveTo(corners[0].x, corners[0].y), ...corners.slice(1).map((c) => lineTo(c.x, c.y)), closePath()];
+    }
+    const { start, curves } = discCurves(shape.x, shape.y, shape.r);
+    const s0 = fine(start[0], start[1]);
+    return [
+      moveTo(s0.x, s0.y),
+      ...curves.map((c) => {
+        const [a, b, e] = [fine(c[0], c[1]), fine(c[2], c[3]), fine(c[4], c[5])];
+        return appendBezierCurve(a.x, a.y, b.x, b.y, e.x, e.y);
+      }),
+      closePath(),
+    ];
+  });
+  if (!path.length && !outline.length) return;
   page.pushOperators(
     pushGraphicsState(),
-    setStrokingColor(inkOf(item.color)),
-    setLineWidth(item.width * scale),
-    setLineCap(LineCapStyle.Round),
-    setLineJoin(LineJoinStyle.Round),
-    ...path,
-    stroke(),
+    ...(path.length
+      ? [setStrokingColor(inkOf(item.color)), setLineWidth(item.width * scale), setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round), ...path, stroke()]
+      : []),
+    ...(outline.length ? [setFillingColor(inkOf(item.color)), ...outline, fill()] : []),
     popGraphicsState(),
   );
 }

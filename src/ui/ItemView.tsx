@@ -5,7 +5,8 @@
  * only here. What is drawn here must match what src/engine/exportPdf.ts writes.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { Item, PageInfo, Rect, TextItem } from '../engine/types';
+import { outlinePath, penOutline, penReach, plainStrokes } from '../engine/penInk';
+import type { Item, PageInfo, PenItem, Rect, TextItem } from '../engine/types';
 import { useWorkspace } from './context';
 import { Icon } from './Icons';
 import { ItemBar } from './ItemBar';
@@ -26,6 +27,18 @@ export function itemFrame(item: Item): Rect {
 }
 
 const HIGHLIGHT = `rgb(${HIGHLIGHT_RGB.join(' ')})`;
+
+/** Path data for a drawing, kept per item: items are replaced, never changed, when edited. */
+const penPaths = new WeakMap<PenItem, { plain: string; filled: string; all: string }>();
+
+function pathsOf(item: PenItem) {
+  let paths = penPaths.get(item);
+  if (!paths) {
+    paths = { plain: strokePath(plainStrokes(item)), filled: outlinePath(penOutline(item)), all: strokePath(penStrokes(item)) };
+    penPaths.set(item, paths);
+  }
+  return paths;
+}
 
 /** The visible mark for an item inside its frame; also used for the live preview while drawing. */
 export function ItemFace({ item, frame }: { item: Item; frame: Rect }) {
@@ -49,11 +62,14 @@ export function ItemFace({ item, frame }: { item: Item; frame: Rect }) {
         </svg>
       );
     case 'pen': {
-      const d = strokePath(penStrokes(item));
+      // Plain strokes are one width; stylus strokes are filled outlines that follow the pressure (src/engine/penInk.ts).
+      const { plain, filled, all } = pathsOf(item);
+      const ink = item.color ?? 'currentColor';
       return (
         <svg viewBox={viewBox} preserveAspectRatio="none" aria-label="Drawing">
-          <path d={d} fill="none" stroke={item.color ?? 'currentColor'} strokeWidth={item.width} strokeLinecap="round" strokeLinejoin="round" />
-          <path className="item-hit" d={d} fill="none" stroke="transparent" strokeWidth={item.width + HIT_PAD * 2} strokeLinecap="round" strokeLinejoin="round" />
+          {plain && <path d={plain} fill="none" stroke={ink} strokeWidth={item.width} strokeLinecap="round" strokeLinejoin="round" />}
+          {filled && <path d={filled} fill={ink} fillRule="nonzero" />}
+          <path className="item-hit" d={all} fill="none" stroke="transparent" strokeWidth={penReach(item) * 2 + HIT_PAD * 2} strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     }
