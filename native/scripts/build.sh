@@ -77,11 +77,8 @@ archive() {
   [ -d "$2" ] || return 1
 }
 # iCloud sync, iPhone/iPad: the App ID needs the iCloud capability and the iCloud.com.blakew316.suitup
-# container, which the App Store Connect key can't add from the command line. Until they exist (one visit to
-# Xcode > Signing & Capabilities, or developer.apple.com), the iCloud archive fails and the build retries
-# without iCloud.
-# The key gets a 401 when Xcode tries to add iCloud to the App ID; once Xcode has done that and saved the iCloud
-# development profile here (Signing & Capabilities), the archive signs with that profile without the key.
+# container. The App Store Connect key gets a 401 adding them; Xcode's signed-in account can, so the archive
+# retries without the key, then without iCloud.
 if ! archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" YES; then
   archive_key="no"
   if ! archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" YES; then
@@ -91,19 +88,6 @@ if ! archive "generic/platform=iOS" "$build/SuitUp-iOS.xcarchive" YES; then
   fi
   archive_key="yes"
 fi
-# iCloud sync, Mac: a Mac app outside the App Store may carry the iCloud entitlement only when signed with
-# Developer ID. Without that identity the Mac build leaves iCloud out and Settings shows it Unavailable.
-mac_entitlements="$native/Config/SuitUp-macOS.entitlements"
-mac_icloud="NO"
-identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
-if grep -Eq "Developer ID Application: .*\($team\)" <<<"$identities"; then
-  mac_entitlements="$native/Config/SuitUp-macOS-iCloud.entitlements"
-  mac_icloud="YES"
-else
-  echo "warning: no Developer ID Application identity for $team; the Mac build has no iCloud sync." >&2
-fi
-archive "generic/platform=macOS" "$build/SuitUp-macOS.xcarchive" "$mac_icloud" "$mac_entitlements" || fail "macOS archive failed"
-
 echo "== Export iPhone (Ad Hoc)"
 cat > "$build/ExportOptions-iOS.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -136,7 +120,6 @@ ipa="$(find "$build/ios" -maxdepth 1 -name '*.ipa' | head -n 1)"
 [ -n "$ipa" ] || fail "iOS export did not produce an .ipa"
 [ -f "$build/ios/manifest.plist" ] || fail "iOS export did not produce manifest.plist"
 
-echo "== Export Mac (Developer ID)"
 cat > "$build/ExportOptions-macOS.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -151,15 +134,40 @@ cat > "$build/ExportOptions-macOS.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-developer_id="yes"
-if ! xcodebuild -exportArchive -archivePath "$build/SuitUp-macOS.xcarchive" \
-    -exportOptionsPlist "$build/ExportOptions-macOS.plist" -exportPath "$build/mac" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}; then
-  # No Developer ID certificate (only the Account Holder can create one): ship the archive's app, signed
-  # Apple Development with sandbox-only entitlements and no profile, so it runs on any Mac after Open Anyway.
-  echo "warning: Developer ID export failed; using the Apple Development build from the archive." >&2
-  developer_id="no"
-  mkdir -p "$build/mac"
-  ditto "$build/SuitUp-macOS.xcarchive/Products/Applications/$app.app" "$build/mac/$app.app"
+# export_mac KEY(yes|no): Developer ID export of the macOS archive into $build/mac.
+export_mac() {
+  echo "== Export Mac (Developer ID, key $1)"
+  local keyargs=()
+  if [ "$1" = "yes" ]; then keyargs=(${auth[@]+"${auth[@]}"}); fi
+  rm -rf "$build/mac"
+  xcodebuild -exportArchive -archivePath "$build/SuitUp-macOS.xcarchive" \
+    -exportOptionsPlist "$build/ExportOptions-macOS.plist" -exportPath "$build/mac" \
+    -allowProvisioningUpdates ${keyargs[@]+"${keyargs[@]}"}
+}
+# iCloud sync, Mac: outside the App Store the iCloud entitlement needs Developer ID signing. The App Store
+# Connect key isn't allowed cloud-managed Developer ID signing; Xcode's signed-in account is, so the Mac is
+# archived and exported without the key first. If that fails, the Mac build leaves iCloud out.
+developer_id="no"
+mac_icloud="NO"
+archive_key="no"
+if archive "generic/platform=macOS" "$build/SuitUp-macOS.xcarchive" YES "$native/Config/SuitUp-macOS-iCloud.entitlements"; then
+  if export_mac no || export_mac yes; then developer_id="yes"; mac_icloud="YES"; fi
+fi
+archive_key="yes"
+if [ "$mac_icloud" = "NO" ]; then
+  echo "warning: no Developer ID signing with iCloud; the Mac build has no iCloud sync." >&2
+  archive "generic/platform=macOS" "$build/SuitUp-macOS.xcarchive" NO "$native/Config/SuitUp-macOS.entitlements" \
+    || fail "macOS archive failed"
+  if export_mac no || export_mac yes; then
+    developer_id="yes"
+  else
+    # No Developer ID certificate: ship the archive's app, signed Apple Development with sandbox-only
+    # entitlements and no profile, so it runs on any Mac after Open Anyway.
+    echo "warning: Developer ID export failed; using the Apple Development build from the archive." >&2
+    rm -rf "$build/mac"
+    mkdir -p "$build/mac"
+    ditto "$build/SuitUp-macOS.xcarchive/Products/Applications/$app.app" "$build/mac/$app.app"
+  fi
 fi
 mac_app="$(find "$build/mac" -maxdepth 1 -name '*.app' | head -n 1)"
 [ -n "$mac_app" ] || fail "Mac export did not produce an .app"
