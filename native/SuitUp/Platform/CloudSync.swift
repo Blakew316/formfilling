@@ -632,7 +632,8 @@ final class CloudSync {
         }
         guard !jobs.isEmpty else { return }
         busy += 1
-        let saved = await io { () -> [Bool] in jobs.map { (try? files.write($0.data, to: $0.key)) != nil } }
+        let pending = jobs
+        let saved = await io { () -> [Bool] in pending.map { (try? files.write($0.data, to: $0.key)) != nil } }
         busy -= 1
         guard generation == self.generation else { return }
         for (tombstone, ok) in zip(stones, saved) where ok {
