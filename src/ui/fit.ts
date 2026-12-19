@@ -5,7 +5,7 @@
  */
 import { blankLabel, type OpenBlank } from '../engine/blanks';
 import type { Field, Item, TextItem } from '../engine/types';
-import { textsForField } from './fill';
+import { onBlank, textsForField } from './fill';
 import type { FormatContext } from './format';
 import { baselineRatio, MIN_FIT_SIZE, textWidth } from './textMetrics';
 
@@ -109,4 +109,56 @@ export function fittingTexts(fields: Field[], text: string, ctx: FormatContext, 
     const items = textsForField(f, text, ctx);
     return items.some((it) => spills(f, it, pageWidth(f.page))) ? [] : items;
   });
+}
+
+/** Baselines closer than this are one printed line; the cells of a grid row share theirs exactly. */
+const SAME_LINE = 2;
+
+/**
+ * Gives the answers on one printed line, or one grid row, one size: the largest at which every one of
+ * them fits its blank, never below the readable floor. An answer too long for its blank even at the
+ * floor stays at the floor on its own (it is flagged, see isLong) and does not pull the line down.
+ * Each answer is laid out afresh, so a line grows back once the answer that held it down is shortened.
+ * Only the size changes, never the wording. Answers moved or sized by hand, broken over lines, or laid
+ * into comb boxes (sized by their boxes) keep their own size. Returns `items` itself when nothing changes.
+ */
+export function evenLines(items: Item[], fields: readonly Field[], pageWidth: (page: number) => number, ctx: FormatContext = {}): Item[] {
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  let ratio: number | undefined;
+  const entries: { index: number; item: TextItem; field: Field; natural: TextItem; long: boolean; base: number }[] = [];
+  items.forEach((item, index) => {
+    if (item.type !== 'text' || !item.fieldId || item.placed === 'user' || !item.text.trim() || item.text.includes('\n')) return;
+    const field = byId.get(item.fieldId);
+    if (!field || field.slots?.some((s) => s.boxes) || !onBlank(field, item)) return;
+    const laid = textsForField(field, item.text.trim(), ctx);
+    if (laid.length !== 1 || laid[0].text !== item.text) return;
+    const natural = laid[0];
+    ratio ??= baselineRatio();
+    entries.push({ index, item, field, natural, long: spills(field, natural, pageWidth(field.page)), base: natural.y + natural.fontSize * ratio });
+  });
+  entries.sort((a, b) => a.field.page - b.field.page || a.base - b.base);
+  const lines: (typeof entries)[] = [];
+  for (const e of entries) {
+    const line = lines[lines.length - 1];
+    const last = line?.[line.length - 1];
+    if (last && last.field.page === e.field.page && e.base - last.base <= SAME_LINE) line.push(e);
+    else lines.push([e]);
+  }
+  let out = items;
+  for (const line of lines) {
+    const fitting = line.filter((e) => !e.long);
+    const size = fitting.length ? Math.max(MIN_FIT_SIZE, Math.min(...fitting.map((e) => e.natural.fontSize))) : Infinity;
+    for (const e of line) {
+      const next = !e.long && e.natural.fontSize > size ? textsForField(e.field, e.item.text, ctx, size)[0] : e.natural;
+      const same =
+        next.fontSize === e.item.fontSize &&
+        next.x === e.item.x &&
+        next.y === e.item.y &&
+        JSON.stringify(next.spans ?? null) === JSON.stringify(e.item.spans ?? null);
+      if (same) continue;
+      if (out === items) out = [...items];
+      out[e.index] = { ...next, id: e.item.id, ...(e.item.color && { color: e.item.color }) };
+    }
+  }
+  return out;
 }

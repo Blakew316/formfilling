@@ -28,7 +28,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
-import { fittingTexts, longAnswers, spills } from './fit';
+import { evenLines, fittingTexts, longAnswers, spills } from './fit';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
@@ -288,6 +288,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   }, [autosave, onClose]);
 
   const pageWidth = useCallback((page: number) => doc.pages[page]?.width ?? Infinity, [doc.pages]);
+  /** Answers on one printed line or grid row take one size (src/ui/fit.ts); run whenever answers are laid out. */
+  const even = useCallback((items: Item[]) => evenLines(items, doc.fields, pageWidth, { datePattern: datePatternOf(items) }), [doc.fields, pageWidth]);
 
   const addItems = useCallback(
     (items: Item[], select?: string | null, editing?: string | null) =>
@@ -297,9 +299,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         editing,
         // A box opened for typing and the typing that follows are one undo step.
         coalesce: editing ? `text:${editing}` : undefined,
-        update: (c) => ({ ...c, items: [...c.items, ...withInk(items, live.current.saved.inkColor)] }),
+        update: (c) => ({ ...c, items: even([...c.items, ...withInk(items, live.current.saved.inkColor)]) }),
       }),
-    [dispatch],
+    [dispatch, even],
   );
 
   const requestInk = useCallback((role: ImageItem['role'], then?: (ink: SavedInk) => void) => setDialog({ role, then }), []);
@@ -404,7 +406,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const next = relaidText(field, item, ctx);
-      if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
+      if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: even(c.items.flatMap((it) => (it.id === id ? next : [it]))) }) });
       const laid = (next ?? [item]).filter((it): it is TextItem => it.type === 'text');
       const long = item.placed !== 'user' && laid.some((it) => spills(field, it, doc.pages[field.page]?.width ?? Infinity));
       if (long) setToast('Too long to fit. Shorten it.');
@@ -428,7 +430,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       addItems(copies);
       if (!long) setToast(`Filled ${new Set(copies.map((it) => it.fieldId)).size} more`);
     },
-    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, fitting, updateSaved],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, even, fitting, updateSaved],
   );
 
   // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
@@ -535,9 +537,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       if (empty) setPanelOpen(true);
       return;
     }
-    dispatch({ type: 'edit', select: null, update: (c) => ({ items: [...c.items, ...withInk(items, sv.inkColor)], formValues: { ...c.formValues, ...formFill } }) });
+    dispatch({ type: 'edit', select: null, update: (c) => ({ items: even([...c.items, ...withInk(items, sv.inkColor)]), formValues: { ...c.formValues, ...formFill } }) });
     setToast(`Filled ${count}${tight ? ` · ${tight} too long, fill by hand` : ''}`);
-  }, [dispatch, doc.blocks, doc.fields, doc.widgets, fitting, requestInk]);
+  }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, fitting, requestInk]);
 
   /** The person's blanks still empty, as the check before export lists them. */
   const blanksLeft = useCallback((): OpenBlank[] => {

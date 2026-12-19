@@ -19,8 +19,16 @@ function textStart(field: Field): number {
   return last?.open ? last.x : field.rect.x + 2;
 }
 
-export function textForField(field: Field, text: string): TextItem {
-  const preferred = Math.min(12, Math.max(8, field.fontSize));
+/**
+ * The size an answer starts from: the blank's printed size, kept between 8 and 12 points. `cap`
+ * lowers it, so an answer can match the others on its printed line (evenLines, src/ui/fit.ts).
+ */
+function startSize(field: Field, cap = Infinity): number {
+  return Math.min(cap, 12, Math.max(8, field.fontSize));
+}
+
+export function textForField(field: Field, text: string, cap?: number): TextItem {
+  const preferred = startSize(field, cap);
   const x = textStart(field);
   const fontSize = text ? fitFontSize(text, field.rect.x + field.rect.w - 2 - x, preferred) : preferred;
   return {
@@ -45,11 +53,11 @@ const MIN_BOX_SIZE = 6;
  * last printed mark starting just past it. Null when there is no template or the answer does not
  * have its shape.
  */
-function templated(field: Field, text: string, ctx: FormatContext): TextItem | null {
+function templated(field: Field, text: string, ctx: FormatContext, cap?: number): TextItem | null {
   const t = templateParts(field, text, ctx);
   if (!t) return null;
   const slots = field.slots!;
-  const preferred = Math.min(12, Math.max(8, field.fontSize));
+  const preferred = startSize(field, cap);
   // The part after the template is sized like a plain answer; parts in closed spaces shrink only if they must.
   const tail = slots.findIndex((s) => s.open);
   const ref = tail >= 0 && t.parts[tail] ? fitFontSize(t.parts[tail], field.rect.x + field.rect.w - 2 - slots[tail].x, preferred) : preferred;
@@ -108,15 +116,16 @@ function templated(field: Field, text: string, ctx: FormatContext): TextItem | n
  * "-   -", comb boxes) the answer is laid into it part by part; a value without the template's
  * shape is written as one run after the template.
  */
-export function textsForField(field: Field, raw: string, ctx: FormatContext = {}): TextItem[] {
-  const preferred = Math.min(12, Math.max(8, field.fontSize));
+export function textsForField(field: Field, raw: string, ctx: FormatContext = {}, cap?: number): TextItem[] {
+  // The wording does not depend on `cap`: a line's shared size never turns "Texas" into "TX".
+  const preferred = startSize(field);
   const room = field.rect.x + field.rect.w - 2 - textStart(field);
   const text = raw ? conform(field, raw, ctx, (s) => textWidth(s, preferred) <= room) : raw;
-  return [(text && templated(field, text, ctx)) || textForField(field, text)];
+  return [(text && templated(field, text, ctx, cap)) || textForField(field, text, cap)];
 }
 
 /** True when an answer still sits where its blank put it, rather than where it was dragged. */
-function onBlank(field: Field, item: TextItem): boolean {
+export function onBlank(field: Field, item: TextItem): boolean {
   if (!item.spans) return Math.abs(item.x - textStart(field)) < 4;
   const base = item.y + item.fontSize * baselineRatio() + 1;
   const left = Math.min(field.rect.x, field.slots?.[0]?.x ?? Infinity) - 6;

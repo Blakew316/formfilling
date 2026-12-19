@@ -28,9 +28,10 @@ vi.mock('../src/ui/textMetrics', async () => {
   };
 });
 
-const { asPrinted, isLong, longAnswers, spills, textRight } = await import('../src/ui/fit');
+const { asPrinted, evenLines, isLong, longAnswers, spills, textRight } = await import('../src/ui/fit');
 const { relaidText, textForField, textsForField } = await import('../src/ui/fill');
 const { finishedPdf } = await import('../src/ui/output');
+const { relayout } = await import('../src/ui/relayout');
 import type { Field, Item, TextItem } from '../src/engine/types';
 import { extractDocument } from '../src/pdf/extract';
 
@@ -40,7 +41,9 @@ const blank = (over: Partial<Field> & Pick<Field, 'id' | 'kind' | 'rect' | 'base
 // Reseller p1: "Company ____ Address ____" on one line, the Address blank 78 points short of the page's edge.
 const company = blank({ id: 'p0-f0', kind: 'company', label: 'Company', rect: { x: 139.7, y: 130.6, w: 181.3, h: 15 }, baseline: 142 });
 const address = blank({ id: 'p0-f1', kind: 'address', label: 'Address', rect: { x: 446.2, y: 130.6, w: 88.1, h: 15 }, baseline: 142 });
-// Addendum p1: a short Company blank in the middle of the sentence.
+// Addendum p1: Name and Title on one line, and a short Company blank in the middle of the sentence.
+const name = blank({ id: 'p0-f3', kind: 'fullName', label: 'Name', rect: { x: 338.8, y: 218.5, w: 85.7, h: 15 }, baseline: 229.9 });
+const title = blank({ id: 'p0-f4', kind: 'title', label: 'Title', rect: { x: 444.9, y: 218.5, w: 91.8, h: 15 }, baseline: 229.9 });
 const midSentence = blank({ id: 'p0-f1b', kind: 'company', label: 'Company', rect: { x: 74.8, y: 218.5, w: 41.9, h: 15 }, baseline: 229.9 });
 // Rental application: the Monthly Rent cell, after its printed "$".
 const rent = blank({ id: 'p0-g21', kind: 'unknown', label: 'Monthly Rent', source: 'cell', prefix: '$', fontSize: 8.8, rect: { x: 45.1, y: 242.3, w: 88.7, h: 10.7 }, baseline: 251.8 });
@@ -129,5 +132,36 @@ describe('an answer in a grid cell', () => {
     // Exported inside the cell, clear of the line.
     expect(textRight(asPrinted(item, rent, 576))).toBeLessThanOrEqual(rent.rect.x + rent.rect.w + 0.01);
     expect(spills(rent, one(rent, '$1,850.00'), 576)).toBe(false);
+  });
+});
+
+describe('one size per printed line', () => {
+  it('gives Name and Title on one line the largest size at which both fit', () => {
+    const items: Item[] = [one(name, 'Jordan A. Avery'), one(title, 'Managing Member')];
+    const sizes = items.map((it) => (it as TextItem).fontSize);
+    expect(sizes[0]).not.toBe(sizes[1]);
+    const even = evenLines(items, [name, title], width) as TextItem[];
+    expect(even[0].fontSize).toBe(Math.min(...sizes));
+    expect(even[1].fontSize).toBe(Math.min(...sizes));
+    expect(even.map((it) => it.text)).toEqual(['Jordan A. Avery', 'Managing Member']);
+    expect(even.every((it, i) => it.id === items[i].id && !spills([name, title][i], it, 612))).toBe(true);
+    // Already even: nothing changes.
+    expect(evenLines(even, [name, title], width)).toBe(even);
+  });
+
+  it('lets an answer too long even at the floor shrink alone, without pulling the line down', () => {
+    const items: Item[] = [one(company, 'Northwind Payments LLC'), one(address, ADDRESS)];
+    const even = evenLines(items, [company, address], width) as TextItem[];
+    expect(even[0].fontSize).toBe(12);
+    expect(even[1].fontSize).toBe(8);
+    expect(isLong(even[1], address, 612)).toBe(true);
+  });
+
+  it('grows the line back once the answer that held it down is gone, and keeps one size on reopening', () => {
+    const small = evenLines([one(name, 'Jordan A. Avery'), one(title, 'Managing Member')], [name, title], width) as TextItem[];
+    const alone = evenLines([small[0]], [name, title], width) as TextItem[];
+    expect(alone[0].fontSize).toBe(one(name, 'Jordan A. Avery').fontSize);
+    const reopened = relayout({ items: [one(name, 'Jordan A. Avery'), one(title, 'Managing Member')], formValues: {} }, [name, title]).items as TextItem[];
+    expect(reopened[0].fontSize).toBe(reopened[1].fontSize);
   });
 });
