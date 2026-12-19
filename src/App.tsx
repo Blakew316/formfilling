@@ -120,6 +120,27 @@ export function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+  // Another tab saved, renamed or deleted a document (src/state/library.ts says which): list it afresh.
+  // Changes made here arrive too and saves come in bursts, so a burst refreshes once, and not while a
+  // document is open: the list is not on screen then, and closing lists it afresh anyway.
+  useEffect(() => {
+    if (typeof BroadcastChannel !== 'function') return;
+    let channel: BroadcastChannel;
+    try {
+      channel = new BroadcastChannel('suitup-library');
+    } catch {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    channel.onmessage = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void (editing.current || refresh()), 300);
+    };
+    return () => {
+      clearTimeout(timer);
+      channel.close();
+    };
+  }, [refresh]);
 
   const updateSaved = useCallback((patch: Partial<Saved>) => changeStore((s) => patchActive(s, patch)), [changeStore]);
 
