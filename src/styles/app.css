@@ -433,6 +433,8 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   border: 1px solid rgba(95, 214, 248, 0.45); box-shadow: 0 0 18px rgba(60, 200, 255, 0.25), var(--lift-2); animation: rise 0.22s var(--ease);
 }
 .hint .link { color: #6fd8fb; margin-left: 14px; }
+/* A message has nothing to press, so a tap on whatever it floats over still lands there. */
+.toast { pointer-events: none; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes drop { from { opacity: 0; transform: translate(-50%, -8px); } }
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(8, 11, 15, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade 0.16s; }
