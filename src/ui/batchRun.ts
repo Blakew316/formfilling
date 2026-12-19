@@ -65,7 +65,7 @@ function taken(content: Content): Set<string> {
 /**
  * The fill-ins for one row. Columns aimed at one blank replace whatever the template has there;
  * columns aimed at every blank of a kind fill only blanks the template leaves empty and that no
- * single-blank column claims. Empty cells change nothing.
+ * single-blank column claims. Empty cells change nothing. Blanks the template skips stay skipped unless filled.
  */
 export function rowContent(plan: BatchPlan, row: string[]): Content {
   const { base, profile } = plan;
@@ -101,7 +101,9 @@ export function rowContent(plan: BatchPlan, row: string[]): Content {
     }
   }
   const items = base.items.filter((it) => !(it.fieldId && written.has(it.fieldId)));
-  return { items: [...items, ...added], formValues };
+  // Blanks the template leaves empty on purpose stay that way, unless a column has just filled one.
+  const skipped = base.skipped?.filter((id) => !written.has(id));
+  return skipped?.length ? { items: [...items, ...added], formValues, skipped } : { items: [...items, ...added], formValues };
 }
 
 /** What the first target field of a column shows for a value, and whether it fits its blank. */

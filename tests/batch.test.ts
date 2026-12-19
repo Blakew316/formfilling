@@ -77,6 +77,27 @@ describe('parseCsv', () => {
     expect(detectDelimiter('Name')).toBe(',');
   });
 
+  it('follows the delimiter every line agrees on, not a stray one in a column name', () => {
+    const csv = parseCsv('Company,Terms (net; 30; days)\nAcme,Net 30\nBeta,Net 60\n');
+    expect(csv.delimiter).toBe(',');
+    expect(csv.headers).toEqual(['Company', 'Terms (net; 30; days)']);
+    expect(csv.rows).toEqual([
+      ['Acme', 'Net 30'],
+      ['Beta', 'Net 60'],
+    ]);
+    expect(detectDelimiter('Name;Phone, fax;City\nA;1;B\n')).toBe(';');
+  });
+
+  it('reads the "sep=" line spreadsheet exports put first, and does not take it for the header', () => {
+    for (const [line, delimiter] of [['sep=;', ';'], ['sep=,', ','], ['sep=\t', '\t'], ['"sep=;"', ';']] as const) {
+      const d = delimiter;
+      const csv = parseCsv(`\uFEFF${line}\r\nName${d}Company\r\nAvery${d}Acme, Inc.\r\n`);
+      expect(csv.delimiter).toBe(delimiter);
+      expect(csv.headers).toEqual(['Name', 'Company']);
+      expect(csv.rows).toEqual([['Avery', d === ',' ? 'Acme' : 'Acme, Inc.']]);
+    }
+  });
+
   it('pads short rows with blanks, ignores extra cells and skips empty rows', () => {
     const csv = parseCsv('A,B,C\n1\n,,\n1,2,3,4\n');
     expect(csv.rows).toEqual([
@@ -104,6 +125,22 @@ describe('decodeCsv', () => {
   it('reads UTF-8 and falls back to Windows-1252', () => {
     expect(decodeCsv(new TextEncoder().encode('Name\nCafé'))).toBe('Name\nCafé');
     expect(decodeCsv(new Uint8Array([0x4e, 0x61, 0x6d, 0x65, 0x0a, 0x43, 0x61, 0x66, 0xe9]))).toBe('Name\nCafé');
+  });
+
+  it('reads UTF-16 files, as Excel “Unicode text” and some exports are saved', () => {
+    const text = 'Name\tCompany\r\nRenée\tAcmé GmbH\r\n';
+    const le = new Uint8Array(2 + text.length * 2);
+    const be = new Uint8Array(2 + text.length * 2);
+    le.set([0xff, 0xfe]);
+    be.set([0xfe, 0xff]);
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      le.set([c & 0xff, c >> 8], 2 + i * 2);
+      be.set([c >> 8, c & 0xff], 2 + i * 2);
+    }
+    expect(decodeCsv(le)).toBe(text);
+    expect(decodeCsv(be)).toBe(text);
+    expect(parseCsv(decodeCsv(le)).rows).toEqual([['Renée', 'Acmé GmbH']]);
   });
 
   it('turns down files over 5 MB', () => {
@@ -216,6 +253,17 @@ describe('row values', () => {
     const replaced = rowContent(plan(targets, ['all:company', one.key], base), ['Acme Corp', 'Acme Holdings']);
     expect(texts(replaced, mine)).toBe('Acme Holdings');
     expect(replaced.items.filter((it) => it.fieldId === mine.id)).toHaveLength(1);
+  });
+
+  it('keeps the template’s blanks left empty on purpose, except ones a column now fills', () => {
+    const targets = batchTargets(sample.fields, sample.widgets);
+    const company = sample.fields.find((f) => f.kind === 'company')!;
+    const other = sample.fields.find((f) => f.kind === 'date')!;
+    const base: Content = { items: [], formValues: {}, skipped: [company.id, other.id] };
+    const content = rowContent(plan(targets, ['all:company'], base), ['Acme Corp']);
+    expect(texts(content, company)).toBe('Acme Corp');
+    expect(content.skipped).toEqual([other.id]);
+    expect(rowContent(plan(targets, ['all:company'], base), ['']).skipped).toEqual([company.id, other.id]);
   });
 
   it('changes nothing for an empty cell, and joins lines of a quoted cell', () => {
@@ -331,6 +379,30 @@ describe('createBatch', () => {
     await lib.deleteDoc(ids[1]);
     expect([...data().keys()].filter((k) => k.startsWith('file:'))).toHaveLength(0);
     expect((await lib.loadDoc(ids[0]))!.bytes).toEqual(bytes);
+  });
+
+  it('backs up a batch with its PDF once, and a restore brings every document back exactly', async () => {
+    const { buildBackup, parseBackup, readZip } = await import('../src/state/backup');
+    const ids = await batch.createBatch(job([['Acme'], ['Beta'], ['Gamma']]));
+    const own = await lib.createDoc('Other.pdf', bytes.slice(), 2, 'thumb', { content: { items: [], formValues: { a: 'b' }, skipped: ['x'] } });
+    const before = await lib.allDocs();
+    expect(before).toHaveLength(4);
+    const profiles = { activeId: 'p', profiles: [{ id: 'p', profile: profile, signature: null, initials: null, updatedAt: 1 }] };
+    const zip = new Uint8Array(await buildBackup(before, profiles).arrayBuffer());
+    const pdfs = (await readZip(zip)).filter((e) => e.name.startsWith('documents/'));
+    // The three batch documents share one stored PDF; the other document has its own.
+    expect(pdfs).toHaveLength(2);
+    expect(zip.length).toBeLessThan(bytes.length * 2 + 20_000);
+    const parsed = await parseBackup(zip);
+    // Restored into an empty library on another browser.
+    fake = new FakeIndexedDB();
+    vi.stubGlobal('indexedDB', fake);
+    vi.resetModules();
+    const other = await import('../src/state/library');
+    for (const d of parsed.docs) await other.putDoc(d);
+    for (const d of before) expect(await other.loadDoc(d.id)).toEqual(d);
+    expect((await other.loadDoc(own))!.content.skipped).toEqual(['x']);
+    expect(ids.every((id) => parsed.docs.some((d) => d.id === id))).toBe(true);
   });
 
   it('zips every document as Download makes it', async () => {

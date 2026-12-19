@@ -3,6 +3,10 @@
  * (closing the document, hiding or leaving the page), and not at all when the content on screen is
  * the content last written. That last rule is what lets undoing back to the saved state count as a
  * change: it is compared with what was written, not with what the document opened with.
+ *
+ * A write that fails stays queued until a newer change replaces it, so the next flush (closing the
+ * document, hiding the page) writes it again instead of closing without it. There is no retry on a
+ * timer: one firing after the document was closed and opened again would write over newer work.
  */
 
 export type SaveState = 'saved' | 'saving' | 'error';
@@ -48,6 +52,8 @@ export function createAutosave<T extends object>({ saved, write, delay, onState 
     } catch {
       if (written === content) written = null;
       onState('error');
+      // Nothing newer to write: kept, so closing the document tries it again rather than losing it.
+      queued ??= content;
     }
   }
 
