@@ -590,7 +590,8 @@ export function storeMemory(memory: SyncMemory): void {
 // without waiting; the client waits for that first read (basesReady, passed as bases.ready) before its first
 // pass. They used to be in localStorage, one key per document: there a large library filled the 5 MB a site
 // gets, which the saved signatures share, and saving a signature failed. Those keys are moved over on first
-// use. Where IndexedDB cannot be opened they stay in localStorage, as before.
+// use, and the ones that cannot be read are removed. Where IndexedDB cannot be opened they stay in
+// localStorage, as before.
 
 const BASE_KEY = 'suitup.sync.base.';
 const BASE_DB = 'suitup-sync';
@@ -693,20 +694,22 @@ function storeLocal(id: string, entry: SyncBaseEntry | null): void {
   }
 }
 
-/** Bases still in localStorage, by document id. */
-function localBases(): Map<string, SyncBaseEntry> {
-  const out = new Map<string, SyncBaseEntry>();
+/** Bases still in localStorage, by document id, and the ids of keys there that cannot be read. */
+function localBases(): { readable: Map<string, SyncBaseEntry>; unreadable: string[] } {
+  const readable = new Map<string, SyncBaseEntry>();
+  const unreadable: string[] = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key?.startsWith(BASE_KEY)) continue;
       const entry = readBaseEntry(localStorage.getItem(key));
-      if (entry) out.set(key.slice(BASE_KEY.length), entry);
+      if (entry) readable.set(key.slice(BASE_KEY.length), entry);
+      else unreadable.push(key.slice(BASE_KEY.length));
     }
   } catch {
     // Storage blocked: nothing to move.
   }
-  return out;
+  return { readable, unreadable };
 }
 
 async function readBases(): Promise<void> {
@@ -720,7 +723,7 @@ async function readBases(): Promise<void> {
   });
   // Moved from localStorage, and removed there once safely written. A key left there was written after the
   // copy in IndexedDB (in a session where it could not be opened), so it wins.
-  const moving = localBases();
+  const { readable: moving, unreadable } = localBases();
   if (moving.size) {
     const move = await basesTx('readwrite');
     for (const [id, entry] of moving) move.objectStore(BASE_STORE).put(entry, id);
@@ -730,6 +733,8 @@ async function readBases(): Promise<void> {
       storeLocal(id, null);
     }
   }
+  // Torn or from an older build: no merge can use them, and they would sit in the 5 MB for good.
+  for (const id of unreadable) storeLocal(id, null);
   held = all;
   for (const [id, entry] of early) storeBase(id, entry);
 }

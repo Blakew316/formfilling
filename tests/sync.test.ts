@@ -1162,6 +1162,18 @@ describe('merge bases on this device', () => {
     for (const d of [reopened, phone]) expect(d.texts(doc).map(([iid]) => iid)).toEqual(['a', 'c']);
   });
 
+  it('drops the old localStorage keys it cannot read once the readable ones are moved', async () => {
+    const good = entry(100, 3);
+    storage.setItem('suitup.sync.base.good', JSON.stringify(good));
+    storage.setItem('suitup.sync.base.torn', '{"base":{"updatedAt":1');
+    storage.setItem('suitup.sync.base.empty', '{"sent":[]}');
+    storage.setItem('suitup.profiles', '{"profiles":[]}');
+    const sync = await import('../src/state/sync');
+    await sync.basesReady();
+    expect(sync.loadBase('good')).toEqual(good);
+    expect(storage.keys()).toEqual(['suitup.profiles']);
+  });
+
   it('stay in localStorage where IndexedDB cannot be opened', async () => {
     fake.refuseOpens = 5;
     const sync = await import('../src/state/sync');
