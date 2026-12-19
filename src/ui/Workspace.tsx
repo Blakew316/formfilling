@@ -32,6 +32,7 @@ import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
 import { spotsFrom } from './tabOrder';
+import { useOtherWindow } from './useOtherWindow';
 import { useNativeWorkspace } from '../native/useNative';
 import { useNativeActions } from '../native/bridge';
 
@@ -258,6 +259,19 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       now();
     };
   }, [autosave]);
+  // The document saved in another window comes in here too (src/ui/useOtherWindow.ts).
+  useOtherWindow({
+    doc,
+    setDoc,
+    present: state.present,
+    editingId: state.editingId,
+    dispatch,
+    flush: async () => {
+      await autosave.flush();
+      return saveNow.current !== 'error';
+    },
+    notify: setToast,
+  });
   const close = useCallback(async () => {
     await autosave.flush();
     // The write failed and is still queued (src/state/autosave.ts): stay open rather than leave the last
