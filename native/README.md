@@ -5,12 +5,12 @@ One SwiftUI app for iPhone, iPad and Mac. It is a native macOS app, not Catalyst
 ```
 native/
   project.yml            XcodeGen spec (one multiplatform target, iOS 26 / macOS 26, Swift 6)
-  Config/                Info.plist keys, macOS entitlements
+  Config/                Info.plist keys, entitlements (iOS with iCloud; macOS with and without)
   SuitUp/App             entry point, app state (AppModel), Face ID / Touch ID lock
   SuitUp/Canvas          local web server, web view, bridge message types
   SuitUp/Views           Documents, Signature, Details, Settings, document controls, sheets
   SuitUp/Theme           JARVIS palette, Rajdhani, glass modifier, backdrop, arc-reactor mark
-  SuitUp/Platform        share sheet / save panel / print
+  SuitUp/Platform        share sheet / save panel / print, iCloud sync (CloudSync, CloudFiles)
   SuitUp/Fonts           Rajdhani SemiBold + Bold (OFL)
   Icon/                  icon sources (SVG) and the scripts that render AppIcon.appiconset
   scripts/               build-web.sh, build.sh
@@ -52,6 +52,19 @@ For day-to-day work in Xcode, run `native/scripts/build-web.sh` and then `cd nat
 Run `build.sh` again with the same BASE_URL, upload `out/install/` again, and install again from the page. Because the bundle id `com.blakew316.suitup` stays the same, the new build replaces the old one in place.
 
 Documents, details and signatures survive updates. They live in the web view's storage (IndexedDB and localStorage) for the origin `http://127.0.0.1:41739`, inside the app's container. That port is the storage key: never change `LocalServer.port`. Deleting the app deletes the data.
+
+## iCloud sync
+
+Settings › Sync › iCloud keeps the document library and signer profiles the same on every device signed in to the same iCloud account. It is on by default. Nothing goes anywhere except that account's iCloud Drive container `iCloud.com.blakew316.suitup`, under `Sync/` (hidden from the Files app):
+
+- `docs/<id>.json`: a document without its PDF, with `updatedAt`
+- `pdf/<sha256>.pdf`: PDF bytes, stored once per content, so edits to fields never upload the PDF again
+- `tombstones/<id>.json`: a deletion, so the document never comes back from a device that still had it
+- `profiles.json`: signer profiles and removed profile ids
+
+Each device's IndexedDB stays the source of truth. The merge rules live in `src/state/sync.ts` (tests: `tests/sync.test.ts`): the newer `updatedAt` wins, a tombstone at least as new deletes, profiles merge per id. Changes to the document open in the editor wait until it closes. "Clear details" clears this device only.
+
+iPhone and iPad builds always carry the iCloud entitlement (`Config/SuitUp-iOS.entitlements`). A Mac app outside the App Store may use iCloud only when signed with Developer ID, so `build.sh` archives the Mac build with `Config/SuitUp-macOS-iCloud.entitlements` only when the keychain has a "Developer ID Application" identity for the team; otherwise it uses `Config/SuitUp-macOS.entitlements` and Settings shows iCloud as Unavailable. Mac builds run from Xcode have no iCloud.
 
 ## How it fits together
 
