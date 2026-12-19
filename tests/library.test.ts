@@ -260,6 +260,40 @@ describe('backup file', () => {
     expect(names[1]).toBe('documents/Reseller_Agreement_ v2 doc-1.pdf');
   });
 
+  it('reads a backup a Mac unzipped and zipped again: one folder around it, __MACOSX and .DS_Store', async () => {
+    const doc: SavedDoc = {
+      id: 'doc-1',
+      name: 'Lease.pdf',
+      pages: 1,
+      createdAt: 1,
+      updatedAt: 2,
+      filled: 1,
+      signed: false,
+      bytes: await buildSampleContract(),
+      content: { items: [], formValues: { a: 'b' } },
+    };
+    const profiles: ProfileStore = { activeId: 'p', profiles: [entry('p', { fullName: 'Avery Stone' })] };
+    const zip = new Uint8Array(await buildBackup([doc], profiles, new Date(2026, 11, 18)).arrayBuffer());
+    const original = await parseBackup(zip);
+    const entries = await readZip(zip);
+    const folder = 'suitup-backup-2026-12-18';
+    const apple = new Uint8Array([0, 5, 22, 7, 0, 2, 0, 0]);
+    const rezipped = writeZip([
+      { name: `${folder}/`, data: new Uint8Array() },
+      ...entries.map((e) => ({ name: `${folder}/${e.name}`, data: e.data })),
+      { name: `${folder}/.DS_Store`, data: new Uint8Array([0, 0, 0, 1, 66, 117, 100, 49]) },
+      { name: `${folder}/documents/.DS_Store`, data: new Uint8Array([0, 0, 0, 1]) },
+      { name: '__MACOSX/', data: new Uint8Array() },
+      ...entries.map((e) => ({ name: `__MACOSX/${folder}/${e.name.replace(/[^/]+$/, (base) => `._${base}`)}`, data: apple })),
+    ]);
+    const back = await parseBackup(new Uint8Array(await rezipped.arrayBuffer()));
+    expect(back).toEqual(original);
+    expect(back.docs).toHaveLength(1);
+    // Two folders, or a manifest buried deeper, is not a backup this app wrote.
+    const two = writeZip([...entries.map((e) => ({ name: `a/${e.name}`, data: e.data })), { name: 'b/notes.txt', data: new Uint8Array([1]) }]);
+    await expect(parseBackup(new Uint8Array(await two.arrayBuffer()))).rejects.toThrow('Not a Suit Up backup');
+  });
+
   it('refuses files that are not Suit Up backups', async () => {
     const other = writeZip([{ name: 'readme.txt', data: new Uint8Array([1]) }]);
     await expect(parseBackup(new Uint8Array(await other.arrayBuffer()))).rejects.toThrow('Not a Suit Up backup');

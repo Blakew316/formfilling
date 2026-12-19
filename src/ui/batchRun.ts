@@ -6,7 +6,7 @@
  *
  * Mapping and naming are src/engine/batch.ts.
  */
-import { batchName, uniqueName, type Target } from '../engine/batch';
+import { batchName, combinedValue, COMBINED, isPart, uniqueName, type PartKind, type Target } from '../engine/batch';
 import { formatDate, type Profile } from '../engine/profile';
 import { fitCells } from '../engine/template';
 import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
@@ -65,7 +65,8 @@ function taken(content: Content): Set<string> {
 /**
  * The fill-ins for one row. Columns aimed at one blank replace whatever the template has there;
  * columns aimed at every blank of a kind fill only blanks the template leaves empty and that no
- * single-blank column claims. Empty cells change nothing. Blanks the template skips stay skipped unless filled.
+ * single-blank column claims, and so do combined blanks joined from the row's street, city, state and
+ * ZIP. Empty cells change nothing. Blanks the template skips stay skipped unless filled.
  */
 export function rowContent(plan: BatchPlan, row: string[]): Content {
   const { base, profile } = plan;
@@ -77,6 +78,15 @@ export function rowContent(plan: BatchPlan, row: string[]): Content {
     const value = cellText(row[col]);
     if (target && value) used.push({ target, value });
   });
+  // Combined blanks no column fills on its own ("City, State ZIP", a full "Address") are joined from the parts.
+  const parts: Partial<Record<PartKind, string>> = {};
+  for (const { target, value } of used) if (isPart(target.kind)) parts[target.kind] ??= value;
+  for (const { kind } of COMBINED) {
+    const target = byKey.get(`all:${kind}`);
+    if (!target || used.some((u) => u.target.type === 'all' && u.target.kind === kind)) continue;
+    const value = combinedValue(kind, parts);
+    if (value) used.push({ target, value });
+  }
   const claimed = new Set<string>();
   const claimedForms = new Set<string>();
   for (const { target } of used) {
@@ -219,6 +229,47 @@ export interface PreviewDoc {
   /** Page (0-based) as an image URL. */
   render: (page: number) => Promise<string>;
   close: () => void;
+}
+
+export interface PreviewShot {
+  src: string;
+  row: number;
+  page: number;
+}
+
+/**
+ * The preview's drawing, outside React so it can be tested: keeps one row's document open while its
+ * pages are drawn, opens another when the row or the plan changes, and reports the drawn page, or that
+ * drawing failed. Only the latest request reports. A page that draws clears an earlier failure, and a
+ * row whose document failed to open is opened again when asked for again.
+ */
+export function createPreviewer(report: { shot: (shot: PreviewShot) => void; failed: (failed: boolean) => void }) {
+  let cached: { row: number; plan: BatchPlan; doc: Promise<PreviewDoc> } | null = null;
+  let seq = 0;
+  return {
+    show(row: number, plan: BatchPlan, page: number, open: () => Promise<PreviewDoc>): Promise<void> {
+      const n = ++seq;
+      if (!cached || cached.row !== row || cached.plan !== plan) {
+        cached?.doc.then((d) => d.close()).catch(() => undefined);
+        const entry = { row, plan, doc: open() };
+        // A document that failed to open is opened again next time, not kept as a failure.
+        entry.doc.catch(() => void (cached === entry && (cached = null)));
+        cached = entry;
+      }
+      return cached.doc
+        .then((d) => d.render(page))
+        .then((src) => {
+          if (n !== seq) return;
+          report.shot({ src, row, page });
+          report.failed(false);
+        })
+        .catch(() => void (n === seq && report.failed(true)));
+    },
+    close(): void {
+      cached?.doc.then((d) => d.close()).catch(() => undefined);
+      cached = null;
+    },
+  };
 }
 
 /** Exports a row's document the way Download does (without the signing record) and opens it for drawing. */

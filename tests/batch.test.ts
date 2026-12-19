@@ -39,7 +39,7 @@ vi.mock('../src/ui/textMetrics', async () => {
   };
 });
 
-const { cellText, createBatch, previewValue, rowContent, zipName } = await import('../src/ui/batchRun');
+const { cellText, createBatch, createPreviewer, previewValue, rowContent, zipName } = await import('../src/ui/batchRun');
 
 const profile: Profile = { ...EMPTY_PROFILE, fullName: 'Avery Stone', company: 'Lakeside Trading LLC', dateFormat: 'long' };
 const blank: Content = { items: [], formValues: {} };
@@ -266,12 +266,88 @@ describe('row values', () => {
     expect(rowContent(plan(targets, ['all:company'], base), ['']).skipped).toEqual([company.id, other.id]);
   });
 
+  it('fills combined address blanks from street, city, state and ZIP columns, joined as Auto-fill joins them', () => {
+    const address = sample.fields.find((f) => f.kind === 'address')!;
+    const csz: Field = { ...address, id: 'csz', kind: 'cityStateZip', label: 'City, State ZIP', rect: { ...address.rect, y: address.rect.y + 40 } };
+    const targets = batchTargets([...sample.fields, csz], sample.widgets);
+    const headers = ['Company', 'Street', 'City', 'State', 'ZIP'];
+    const mapping = autoMap(headers, targets);
+    expect(mapping).toEqual(['all:company', 'part:street', 'part:city', 'part:state', 'part:zip']);
+    expect(targets.find((t) => t.key === 'part:city')!.text).toBe('City · into City, State ZIP + Address');
+    const expected = (field: Field, value: string) => textsForField(field, value, {}).map((it) => (it as TextItem).text).join('|');
+    const row = ['Blue Ridge Payments, LLC', '12 Main St', 'Charlotte', 'NC', '28202'];
+    const content = rowContent(plan(targets, mapping), row);
+    expect(texts(content, csz)).toBe(expected(csz, 'Charlotte, NC 28202'));
+    expect(texts(content, address)).toBe(expected(address, '12 Main St, Charlotte, NC 28202'));
+    // A column for the combined blank itself wins; an empty part is left out; no street, no full address.
+    const own = rowContent(plan(targets, [null, 'part:street', 'part:city', 'part:state', 'all:address']), ['', '12 Main St', 'Charlotte', '', '9 Elm Rd, Boone']);
+    expect(texts(own, address)).toBe(expected(address, '9 Elm Rd, Boone'));
+    expect(texts(own, csz)).toBe(expected(csz, 'Charlotte'));
+    const noStreet = rowContent(plan(targets, [null, null, 'part:city', 'part:state', 'part:zip']), ['', '', 'Charlotte', 'NC', '28202']);
+    expect(texts(noStreet, address)).toBe('');
+    // Blanks the template fills are left alone.
+    const kept = rowContent(plan(targets, mapping, { items: textsForField(address, '1 Lake Dr', {}), formValues: {} }), row);
+    expect(texts(kept, address)).toBe('1 Lake Dr');
+  });
+
   it('changes nothing for an empty cell, and joins lines of a quoted cell', () => {
     const targets = batchTargets(sample.fields, sample.widgets);
     expect(rowContent(plan(targets, ['all:company']), ['  '])).toEqual(blank);
     expect(cellText('1 Main St\r\nSuite 2')).toBe('1 Main St, Suite 2');
     const address = targets.find((t) => t.key === 'all:address')!;
     expect(previewValue(plan(targets, ['all:address']), address, '1 Main St\nSuite 2').text).toBe('1 Main St, Suite 2');
+  });
+});
+
+describe('preview', () => {
+  const plan = {} as BatchPlan;
+  function setup() {
+    const shots: { src: string; row: number; page: number }[] = [];
+    const failures: boolean[] = [];
+    const preview = createPreviewer({ shot: (s) => shots.push(s), failed: (f) => failures.push(f) });
+    let opens = 0;
+    let closes = 0;
+    let broken = new Set<number>();
+    /** A row's document; rows in `broken` fail to draw, as a document whose export throws would. */
+    const open = (row: number) => () => {
+      opens++;
+      if (broken.has(row)) return Promise.reject(new Error('Could not draw'));
+      return Promise.resolve({ render: async (page: number) => `row ${row} page ${page}`, close: () => void closes++ });
+    };
+    return { preview, shots, failures, open, opens: () => opens, closes: () => closes, breakRows: (...rows: number[]) => (broken = new Set(rows)) };
+  }
+
+  it('clears the failure once a later row draws, and draws a row that failed again when asked again', async () => {
+    const t = setup();
+    t.breakRows(0);
+    await t.preview.show(0, plan, 0, t.open(0));
+    expect(t.failures.at(-1)).toBe(true);
+    await t.preview.show(1, plan, 0, t.open(1));
+    expect(t.shots.at(-1)).toEqual({ src: 'row 1 page 0', row: 1, page: 0 });
+    expect(t.failures.at(-1)).toBe(false);
+    // A row that failed on its own (a brief error), drawn again on the next page or a return to it.
+    t.breakRows(2);
+    await t.preview.show(2, plan, 0, t.open(2));
+    expect(t.failures.at(-1)).toBe(true);
+    t.breakRows();
+    await t.preview.show(2, plan, 1, t.open(2));
+    expect(t.shots.at(-1)).toEqual({ src: 'row 2 page 1', row: 2, page: 1 });
+    expect(t.failures.at(-1)).toBe(false);
+  });
+
+  it('keeps one row open across its pages, closes the one it leaves, and reports only the latest request', async () => {
+    const t = setup();
+    await t.preview.show(0, plan, 0, t.open(0));
+    await t.preview.show(0, plan, 1, t.open(0));
+    expect(t.opens()).toBe(1);
+    const first = t.preview.show(1, plan, 0, t.open(1));
+    const second = t.preview.show(2, plan, 0, t.open(2));
+    await Promise.all([first, second]);
+    expect(t.shots.map((s) => s.row)).toEqual([0, 0, 2]);
+    expect(t.closes()).toBe(2);
+    t.preview.close();
+    await Promise.resolve();
+    expect(t.closes()).toBe(3);
   });
 });
 
@@ -282,6 +358,14 @@ describe('names', () => {
     expect(batchName('NDA', 'A/B: "C"', 0)).toBe('NDA · A B C');
     expect(batchName('NDA.pdf', 'x'.repeat(200), 0)).toBe(`NDA · ${'x'.repeat(80)}.pdf`);
     expect(zipName('Reseller Agreement.pdf')).toBe('Reseller Agreement-batch.zip');
+  });
+
+  it('drops dots and spaces a cell ends with, so "Acme, Inc." makes no ".." before the extension', () => {
+    expect(batchName('Reseller.pdf', 'Acme, Inc.', 0)).toBe('Reseller · Acme, Inc.pdf');
+    expect(batchName('Reseller.pdf', 'Acme Co . . ', 0)).toBe('Reseller · Acme Co.pdf');
+    expect(batchName('NDA', 'Acme, Inc.', 0)).toBe('NDA · Acme, Inc');
+    expect(batchName('NDA.pdf', '...', 2)).toBe('NDA · Row 3.pdf');
+    expect(batchName('NDA.pdf', `${'x'.repeat(79)}. y`, 0)).toBe(`NDA · ${'x'.repeat(79)}.pdf`);
   });
 
   it('never repeats a name, ignoring case', () => {

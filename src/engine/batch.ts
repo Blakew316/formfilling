@@ -7,11 +7,15 @@
  * - "all": every blank of one kind (every Company blank, the running header included) and the PDF's
  *   own text fields of that kind. Blanks the template already fills are left alone.
  * - "one": a single blank, with its copies on other pages, or one PDF text field. Always written.
+ * - "part": a part of a combined blank ("City" of "City, State ZIP" or of a full "Address") the template
+ *   has no blank of its own for. A row's parts are joined into the combined blanks, as Auto-fill joins
+ *   the profile's (combinedValue); a part with blanks of its own feeds them too.
  * Columns are matched to targets by header: a header that names a blank's own caption ("SSN",
  * "Birth Date") goes to that blank; one that names a kind of detail ("Company", "Contact", "Zip",
  * a profile key such as "fullName") goes to every blank of that kind.
  */
 import { classifyLabel, kindLabel } from './classify';
+import { EMPTY_PROFILE, valueFor } from './profile';
 import type { Field, FieldKind, FormWidget } from './types';
 
 export interface Target {
@@ -24,6 +28,23 @@ export interface Target {
   label: string;
   fields: Field[];
   widgets: FormWidget[];
+}
+
+export type PartKind = 'street' | 'city' | 'state' | 'zip';
+const PART_KINDS: PartKind[] = ['street', 'city', 'state', 'zip'];
+export const isPart = (kind: FieldKind): kind is PartKind => (PART_KINDS as FieldKind[]).includes(kind);
+
+/** Blanks that hold several parts, and the parts each is joined from. */
+export const COMBINED: { kind: FieldKind; parts: PartKind[] }[] = [
+  { kind: 'cityStateZip', parts: ['city', 'state', 'zip'] },
+  { kind: 'address', parts: ['street', 'city', 'state', 'zip'] },
+];
+
+/** A combined blank's text from a row's parts, as Auto-fill joins the profile's: "12 Main St, Charlotte, NC 28202". */
+export function combinedValue(kind: FieldKind, parts: Partial<Record<PartKind, string>>): string {
+  // A full address without its street is only a city.
+  if (kind === 'address' && !parts.street) return '';
+  return valueFor(kind, { ...EMPTY_PROFILE, ...parts }, new Date());
 }
 
 /** Kinds a column can never fill: ink and marks. */
@@ -110,6 +131,14 @@ export function batchTargets(fields: Field[], widgets: FormWidget[]): Target[] {
     const count = own.length + forms.length;
     const label = kindLabel(kind);
     out.push({ key: `all:${kind}`, type: 'all', kind, label, text: count === 1 ? `${label} · ${own.length ? pageSpan(own[0]) : 'form'}` : `${label} · all ${count}`, fields: own.flat(), widgets: forms });
+  }
+  // A column for each part of a combined blank that has no blank of its own.
+  for (const part of PART_KINDS) {
+    if (kinds.includes(part)) continue;
+    const into = COMBINED.filter((c) => kinds.includes(c.kind) && c.parts.includes(part)).map((c) => kindLabel(c.kind));
+    if (!into.length) continue;
+    const label = kindLabel(part);
+    out.push({ key: `part:${part}`, type: 'all', kind: part, label, text: `${label} · into ${into.join(' + ')}`, fields: [], widgets: [] });
   }
   for (const place of places) {
     const f = place[0];
@@ -201,7 +230,10 @@ export function nameColumn(headers: string[]): number {
   return named >= 0 ? named : 0;
 }
 
-/** "Reseller Agreement.pdf" and "Acme Corp" make "Reseller Agreement · Acme Corp.pdf"; an empty cell uses the row number. */
+/**
+ * "Reseller Agreement.pdf" and "Acme Corp" make "Reseller Agreement · Acme Corp.pdf"; an empty cell uses
+ * the row number. Dots and spaces the cell ends with are dropped ("Acme, Inc." → "… · Acme, Inc.pdf").
+ */
 export function batchName(template: string, value: string, row: number): string {
   const ext = /\.pdf$/i.test(template) ? template.slice(-4) : '';
   const stem = (ext ? template.slice(0, -4) : template).trim();
@@ -210,7 +242,8 @@ export function batchName(template: string, value: string, row: number): string 
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80)
-    .trim();
+    // A trailing dot would read "Inc..pdf", and Windows drops it from file names anyway.
+    .replace(/[.\s]+$/, '');
   return `${stem} · ${part || `Row ${row + 1}`}${ext}`;
 }
 
