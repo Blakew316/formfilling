@@ -67,11 +67,6 @@ export interface Candidate extends Field {
   fromRow: boolean;
   /** True when the blank asks about someone else (a landlord, an emergency contact); layout rules leave it alone. */
   others?: boolean;
-  /**
-   * Writing or ink already sits on it: a copy filled earlier, or the other side's answers. It still
-   * shapes the layout (whose block is whose) but is not offered as a blank.
-   */
-  filled?: boolean;
 }
 
 const MIN_FREE_SPACE = 60;
@@ -441,7 +436,7 @@ export function detectFields(pages: PageText[]): Detection {
     inferFromLayout(fields);
     blocks.push(...buildBlocks(fields, facts, pageIndex));
     unskew(fields, page);
-    all.push(...fields.filter((f) => !f.filled));
+    all.push(...fields);
   });
 
   const parties = new Set(all.map((f) => f.partyTerm).filter(Boolean));
@@ -470,7 +465,7 @@ export function detectFields(pages: PageText[]): Detection {
     if (f.kind === 'initials' && f.confidence === 'auto' && !f.repeatKey && signedPages.has(f.page)) f.confidence = 'suggest';
   }
 
-  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, filled: _f, ...field }) => {
+  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);
     return dateHint ? { ...field, dateHint } : field;
   });

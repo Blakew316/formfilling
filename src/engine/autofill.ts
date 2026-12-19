@@ -67,7 +67,8 @@ export interface AutofillInput {
 export function planAutofill(input: AutofillInput): FillAction[] {
   const actions: FillAction[] = [];
   for (const field of input.fields) {
-    if (field.confidence !== 'auto' || input.filled.has(field.id)) continue;
+    // Blanks already written on in the PDF itself are never written over.
+    if (field.confidence !== 'auto' || field.filled || input.filled.has(field.id)) continue;
     if (ownerOf(field, input.blocks, input.profile) !== 'me') continue;
     if (field.kind === 'signature') {
       if (input.hasSignature) actions.push({ type: 'image', field, role: 'signature' });
