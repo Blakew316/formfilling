@@ -601,7 +601,3 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
-
-/* The native app draws its own library over the page; this keeps the page's copy from showing around a dialog
-   (Batch, Verify a copy) when the app uncovers the web view for one. */
-.is-native .home { visibility: hidden; }

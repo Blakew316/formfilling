@@ -257,7 +257,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
 
   return (
     <div
-      className="scrim"
+      className="scrim scrim-page"
       onPointerDown={(e) => e.target === e.currentTarget && closable && onClose()}
       // Files dropped while Batch is open are read here (a CSV on the CSV step), never opened as a PDF behind it.
       onDragOver={(e) => {

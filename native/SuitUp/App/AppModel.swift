@@ -300,6 +300,8 @@ final class AppModel {
     }
 
     func openSaved(_ id: String) { web.call("openSaved", [id]) }
+    /// The page's Sent list (links sent for signature) as a dialog over the library.
+    func showSent() { web.call("showSent") }
     func delete(_ id: String) { web.call("deleteDoc", [id]) }
     func printSaved(_ id: String) { web.call("printDoc", [id]) }
 

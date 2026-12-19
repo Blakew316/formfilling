@@ -74,7 +74,7 @@ export function VerifyDialog({ file, verdict, matches, onClose }: Props) {
   const checked = verdict.status !== 'locked' && verdict.status !== 'unreadable';
   const hasRecord = verdict.status === 'unchanged' || verdict.status === 'changed';
   return (
-    <div className="scrim scrim-sheet" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim scrim-sheet scrim-page" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog dialog-narrow" role="dialog" aria-modal="true" aria-labelledby="verify-title">
         <header className="dialog-head">
           <h2 id="verify-title">

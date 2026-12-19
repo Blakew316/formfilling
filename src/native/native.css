@@ -8,8 +8,9 @@
 .is-native .fab,
 .is-native .hint,
 .is-native .toast,
-/* The password prompt for a protected PDF is asked natively. */
-.is-native .home ~ .scrim {
+/* The password prompt for a protected PDF is asked natively. Batch, Verify a copy and Sent have no native twin:
+   their scrims carry .scrim-page and stay, and the app uncovers the web view while one is up (app status modal). */
+.is-native .home ~ .scrim:not(.scrim-page) {
   display: none;
 }
 

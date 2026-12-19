@@ -3,6 +3,7 @@
  * Waiting links can be copied again or revoked; a signed one opens its signed copy.
  */
 import { useState } from 'react';
+import { isNative, nativeShareLink } from '../native/bridge';
 import { Icon } from '../ui/Icons';
 import { displayName } from '../ui/Landing';
 import type { SendRecord } from './flow';
@@ -18,6 +19,8 @@ interface Props {
   onOpen: (id: string) => void;
   onRevoke: Sends['revoke'];
   onRemove: Sends['remove'];
+  /** Leaves out the "Sent" heading, for a dialog that has its own (SentDialog). */
+  bare?: boolean;
 }
 
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -37,7 +40,7 @@ function meta(s: SendRecord): string {
 
 const LABEL = { waiting: 'Waiting', signed: 'Signed', expired: 'Expired', failed: 'Failed' } as const;
 
-export function SentList({ sends, docIds, onOpen, onRevoke, onRemove }: Props) {
+export function SentList({ sends, docIds, onOpen, onRevoke, onRemove, bare }: Props) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ id: string; text: string } | null>(null);
   if (!sends.length) return null;
@@ -48,6 +51,8 @@ export function SentList({ sends, docIds, onOpen, onRevoke, onRemove }: Props) {
   };
 
   const copy = async (s: SendRecord) => {
+    // The app's share sheet has Copy, and Messages and Mail beside it.
+    if (isNative()) return nativeShareLink(linkOf(s, linkBase()), displayName(s.name));
     try {
       await navigator.clipboard.writeText(linkOf(s, linkBase()));
       say(s.id, 'Copied');
@@ -67,10 +72,12 @@ export function SentList({ sends, docIds, onOpen, onRevoke, onRemove }: Props) {
 
   return (
     <section className="shelf sent">
-      <div className="shelf-head">
-        <h2>Sent</h2>
-        <span className="shelf-count">{sends.length}</span>
-      </div>
+      {!bare && (
+        <div className="shelf-head">
+          <h2>Sent</h2>
+          <span className="shelf-count">{sends.length}</span>
+        </div>
+      )}
       <ul className="sent-list">
         {sends.map((s) => (
           <li key={s.id} className="sent-row">
@@ -91,8 +98,8 @@ export function SentList({ sends, docIds, onOpen, onRevoke, onRemove }: Props) {
                 </>
               ) : s.state === 'waiting' ? (
                 <>
-                  <button className="icon-button" aria-label="Copy link" title="Copy link" onClick={() => copy(s)}>
-                    <Icon name="copy" size={18} />
+                  <button className="icon-button" aria-label={isNative() ? 'Share link' : 'Copy link'} title={isNative() ? 'Share link' : 'Copy link'} onClick={() => copy(s)}>
+                    <Icon name={isNative() ? 'share' : 'copy'} size={18} />
                   </button>
                   <button className="icon-button" aria-label="Revoke" title="Revoke" onClick={() => setConfirm(s.id)}>
                     <Icon name="trash" size={18} />

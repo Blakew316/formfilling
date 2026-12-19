@@ -1,5 +1,5 @@
 // Documents: every PDF opened so far, newest first, as cards. Tap to reopen; long-press for Share, Print, Fill from
-// CSV (Batch) and Delete. Verify a copy sits by the title.
+// CSV (Batch) and Delete. Sent (links out for signature) and Verify a copy sit by the title.
 // Scan (iPhone and iPad with a camera) sits by the title, and by Import PDF when the library is empty.
 import SwiftUI
 
@@ -18,6 +18,10 @@ struct LibraryView: View {
                     // Neighbouring glass shares one container so each samples the background, not the other.
                     GlassEffectContainer(spacing: 10) {
                         HStack(spacing: 10) {
+                            if (model.app.sent ?? 0) > 0 {
+                                GlassIconButton(symbol: "paperplane", label: "Sent") { model.showSent() }
+                                    .hudGlass(Circle())
+                            }
                             GlassIconButton(symbol: "checkmark.seal", label: "Verify a copy") { model.pick(.verify) }
                                 .hudGlass(Circle())
                             if DocumentScanner.isAvailable && !model.docs.isEmpty {

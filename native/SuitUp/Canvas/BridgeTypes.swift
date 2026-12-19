@@ -54,6 +54,8 @@ struct AppStatus: Decodable, Equatable, Sendable {
     var open: Bool
     /// A page dialog (Batch, Verify a copy) is up over the library, so the web view must not be covered.
     var modal: Bool?
+    /// Links sent for signature that the page lists (src/sign/SentList.tsx); Documents shows Sent when there are any.
+    var sent: Int?
     var busy: Bool
     var error: String?
     /// A protected PDF is waiting for its password.

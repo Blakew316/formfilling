@@ -33,6 +33,7 @@ import type { OpenedPdf } from './pdf/pdfjs';
 import { openDocument } from './ui/openDocument';
 import { VerifyDialog } from './ui/VerifyDialog';
 import { Workspace } from './ui/Workspace';
+import { SentDialog } from './sign/SentDialog';
 import { SentList } from './sign/SentList';
 import { useSends } from './sign/useSends';
 
@@ -343,6 +344,11 @@ export function App() {
     refresh();
   }, [doc, refresh]);
 
+  // Links sent for signature: a signed one comes back as a new document (src/sign/useSends.ts).
+  const sends = useSends({ refresh });
+  const docIds = useMemo(() => new Set(docs.map((d) => d.id)), [docs]);
+  /** Sent as a dialog: the native app's own library has no Sent list (src/sign/SentDialog.tsx). */
+  const [sentOpen, setSentOpen] = useState(false);
   useNativeApp({
     docs,
     loaded,
@@ -351,7 +357,9 @@ export function App() {
     progress,
     error,
     open: !!doc,
-    modal: !doc && (!!batch || !!verified),
+    modal: !doc && (!!batch || !!verified || sentOpen),
+    sent: sends.sends.length,
+    showSent: () => setSentOpen(true),
     ask: ask && { name: ask.name, retry: ask.retry },
     answer: (password) => {
       ask?.answer(password);
@@ -367,9 +375,6 @@ export function App() {
     verify,
   });
   useCloudSync({ store, storeRef, changeStore, refresh, openId: doc?.open.id ?? null });
-  // Links sent for signature: a signed one comes back as a new document (src/sign/useSends.ts).
-  const sends = useSends({ refresh });
-  const docIds = useMemo(() => new Set(docs.map((d) => d.id)), [docs]);
 
   const prompt = ask && (
     <PasswordDialog
@@ -447,6 +452,19 @@ export function App() {
             guarded(() => deliver(check.mode, check.delivery));
           }}
           onClose={() => setCheck(null)}
+        />
+      )}
+      {sentOpen && (
+        <SentDialog
+          sends={sends.sends}
+          docIds={docIds}
+          onOpen={(id) => {
+            setSentOpen(false);
+            void openSaved(id);
+          }}
+          onRevoke={sends.revoke}
+          onRemove={sends.remove}
+          onClose={() => setSentOpen(false)}
         />
       )}
       {verified && <VerifyDialog file={verified.file} verdict={verified.verdict} matches={verified.matches} onClose={() => setVerified(null)} />}

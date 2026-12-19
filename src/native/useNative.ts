@@ -36,6 +36,9 @@ interface AppHooks {
   open: boolean;
   /** A page dialog (Batch, Verify a copy) is up over the library; the app uncovers the web view while it is. */
   modal: boolean;
+  /** How many links sent for signature are listed; the app shows Sent when there are any. */
+  sent: number;
+  showSent: () => void;
   /** A protected PDF is waiting for its password (the app asks natively; the web prompt is hidden under native screens). */
   ask: { name: string; retry: boolean } | null;
   /** The typed password, or null to cancel the open. */
@@ -83,6 +86,7 @@ export function useNativeApp(p: AppHooks): void {
       if (!bytes) return post('toast', { text: 'Open failed.' });
       p.batch(id, new File([bytes as BlobPart], name || 'rows.csv', { type: 'text/csv' }));
     },
+    showSent: () => p.showSent(),
     verifyFile: async (name, token) => {
       const bytes = await fetchBlob(token).catch(() => null);
       if (!bytes) return post('toast', { text: 'Open failed.' });
@@ -105,7 +109,7 @@ export function useNativeApp(p: AppHooks): void {
     password: (value) => p.answer(value ? value : null),
   });
 
-  useNativePost('app', { open: p.open, modal: p.modal, busy: p.busy, error: p.error, ask: p.ask });
+  useNativePost('app', { open: p.open, modal: p.modal, sent: p.sent, busy: p.busy, error: p.error, ask: p.ask });
   useEffect(() => {
     if (isNative()) nativeProgress(p.progress);
   }, [p.progress]);
