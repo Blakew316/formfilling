@@ -156,6 +156,16 @@ describe('rebuilding the file', () => {
     expect(pageObjects(await PDFDocument.load(bytes))).toBe(4);
   });
 
+  it('dates the file when its pages change', async () => {
+    const old = await PDFDocument.load(await makeDoc(['ONE', 'TWO']));
+    old.setModificationDate(new Date('2001-02-03T04:05:06Z'));
+    const start = Date.now() - 1000;
+    const bytes = await applyPagePlan(await old.save(), planFor({ type: 'delete', pages: [1] }, 2));
+    const date = (await PDFDocument.load(bytes, { updateMetadata: false })).getModificationDate()!.getTime();
+    expect(date).toBeGreaterThanOrEqual(start);
+    expect(date).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+
   it('pushes inherited rotation down so new pages are not turned with it', async () => {
     const src = await makeDoc(['A', 'B'], { rootRotate: 90 });
     const bytes = await applyPagePlan(src, planFor({ type: 'blank', at: 1, width: 612, height: 792 }, 2));

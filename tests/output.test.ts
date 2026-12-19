@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { extractDocument } from '../src/pdf/extract';
-import { deliveredPdf, type Delivery } from '../src/ui/output';
+import { deliveredPdf, finishedPdf, type Delivery } from '../src/ui/output';
 
 // The real module measures text with a canvas, which tests do not have.
 vi.mock('../src/ui/textMetrics', () => ({ baselineRatio: () => 0.9, DOC_LINE_HEIGHT: 1.2, rasterizeText: async () => null }));
@@ -53,5 +53,35 @@ describe('downloading a sealed PDF', () => {
     expect(same(await deliveredPdf('download', d), bytes)).toBe(false);
     const filled = await delivery(bytes, { items: [], formValues: { Note: 'Typed' } });
     expect(same(await deliveredPdf('download', filled), bytes)).toBe(false);
+  });
+});
+
+describe('the modification date of the finished file', () => {
+  async function dated(): Promise<Uint8Array> {
+    const { PDFDocument } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]);
+    doc.setModificationDate(new Date('2001-02-03T04:05:06Z'));
+    return doc.save();
+  }
+
+  async function modDate(bytes: Uint8Array): Promise<number | undefined> {
+    const { PDFDocument } = await import('@cantoo/pdf-lib');
+    return (await PDFDocument.load(bytes, { updateMetadata: false })).getModificationDate()?.getTime();
+  }
+
+  it('is the time of export once something is added', async () => {
+    const bytes = await dated();
+    const d = await delivery(bytes, { items: [{ id: 't', type: 'text', page: 0, x: 50, y: 50, fontSize: 11, text: 'Added' }], formValues: {} });
+    const start = Date.now() - 1000;
+    const date = await modDate(await finishedPdf(d.bytes, d.pages, d.content));
+    expect(date).toBeGreaterThanOrEqual(start);
+    expect(date).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+
+  it('stays as it was when nothing is added', async () => {
+    const bytes = await dated();
+    const d = await delivery(bytes, { items: [], formValues: {} });
+    expect(await modDate(await finishedPdf(d.bytes, d.pages, d.content))).toBe(Date.parse('2001-02-03T04:05:06Z'));
   });
 });

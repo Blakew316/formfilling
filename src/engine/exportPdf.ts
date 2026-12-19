@@ -566,6 +566,7 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const doc = await openForWriting(input.bytes, input.password);
   // A copy of a copy: the old signing record's numbers describe a file that no longer exists.
   doc.catalog.delete(PDFName.of(RECORD_KEY));
+  if (input.items.length || Object.keys(input.formValues).length) doc.setModificationDate(new Date());
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const charset: ReadonlySet<number> = new Set(font.getCharacterSet());
   const { values, overlays } = uncoveredFormText(input, charset);
