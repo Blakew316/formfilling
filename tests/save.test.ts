@@ -213,6 +213,28 @@ describe('library saves', () => {
     expect(meta(id)).toMatchObject({ name: 'Lease.pdf', pages: 2, thumb: 'again', filled: 1 });
   });
 
+  it('a rename, a preview or a deletion made in another tab is not undone by a save in this one', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1, 'thumb');
+    await lib.loadDoc(id);
+    // A second tab of the site, on the same storage.
+    vi.resetModules();
+    const other = await import('../src/state/library');
+    const heard = () => new Promise((resolve) => setTimeout(resolve, 20));
+    await other.renameDoc(id, 'Lease.pdf');
+    await heard();
+    await lib.saveContent(id, content('x'), bytes);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', filled: 1 });
+    await other.setThumb(id, 'preview');
+    await heard();
+    await lib.saveContent(id, content('x', 'y'), bytes);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', thumb: 'preview', filled: 2 });
+    await other.deleteDoc(id);
+    await heard();
+    await lib.saveContent(id, content('x', 'y', 'z'), bytes);
+    expect(meta(id)).toBeUndefined();
+    expect(stored(id)).toBeUndefined();
+  });
+
   it('does not bring back a deleted document', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.deleteDoc(id);

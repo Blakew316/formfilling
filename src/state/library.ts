@@ -49,7 +49,37 @@ export function watchLibrary(fn: (change: LibraryChange) => void): () => void {
 }
 
 function changed(id: string, deleted = false, file = false): void {
+  tell(id);
   for (const fn of watchers) fn({ id, deleted, file });
+}
+
+/**
+ * The site's other tabs hear which document changed and forget the details they keep for it, so their next
+ * quick save reads the stored record instead of writing old details (a name, a preview) over the change,
+ * or bringing back a document deleted here.
+ */
+const tabs: BroadcastChannel | null = (() => {
+  try {
+    const channel = new BroadcastChannel('suitup-library');
+    channel.onmessage = (e: MessageEvent<unknown>) => {
+      if (typeof e.data !== 'string') return;
+      known.delete(e.data);
+      sharedOf.delete(e.data);
+    };
+    // Never keeps a test runner alive (Node only).
+    (channel as { unref?: () => void }).unref?.();
+    return channel;
+  } catch {
+    return null;
+  }
+})();
+
+function tell(id: string): void {
+  try {
+    tabs?.postMessage(id);
+  } catch {
+    // No other tab hears it; each still writes whole records.
+  }
 }
 
 const DB = 'suitup';
@@ -300,6 +330,7 @@ export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Pro
   sharedOf.delete(doc.id);
   await sweep(before ?? meta.sha).catch(() => undefined);
   if (!opts.quiet) changed(doc.id, false, true);
+  else tell(doc.id);
 }
 
 /** Bytes this site keeps in the browser (documents, previews, settings), when the browser reports it. */
@@ -338,7 +369,10 @@ export async function saveContent(id: string, content: Content, bytes?: Uint8Arr
     const m = metas.get(id) as IDBRequest<SavedDocMeta | undefined>;
     const d = datas.get(id) as IDBRequest<DataRecord | undefined>;
     d.onsuccess = () => {
-      if (m.result && d.result) write(m.result, d.result);
+      if (!m.result || !d.result) return;
+      write(m.result, d.result);
+      if (d.result.file) sharedOf.set(id, d.result.file);
+      else sharedOf.delete(id);
     };
   }
   await done(tx);
@@ -384,7 +418,7 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
 
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
 export async function setThumb(id: string, thumb: string): Promise<void> {
-  await patchMeta(id, () => ({ thumb }));
+  if (await patchMeta(id, () => ({ thumb }))) tell(id);
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */
@@ -405,4 +439,5 @@ export async function deleteDoc(id: string, opts: { quiet?: boolean } = {}): Pro
   // The last document on a shared PDF takes it along.
   await sweep(sha).catch(() => undefined);
   if (!opts.quiet) changed(id, true);
+  else tell(id);
 }
