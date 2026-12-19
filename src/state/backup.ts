@@ -190,9 +190,22 @@ function isContent(c: unknown): c is Content {
   return !!v && Array.isArray(v.items) && !!v.formValues && typeof v.formValues === 'object';
 }
 
+/**
+ * The backup's files as this app wrote them. A Mac that unzipped a backup and compressed the folder again
+ * puts one folder around everything and adds __MACOSX/ and .DS_Store files; those are taken off.
+ */
+function backupEntries(all: ZipEntry[]): ZipEntry[] {
+  const entries = all.filter((e) => !e.name.startsWith('__MACOSX/') && !/(^|\/)\.DS_Store$/.test(e.name));
+  if (entries.some((e) => e.name === MANIFEST)) return entries;
+  const top = entries[0]?.name.split('/')[0];
+  const prefix = `${top}/`;
+  if (!top || !entries.every((e) => e.name.startsWith(prefix))) return entries;
+  return entries.map((e) => ({ name: e.name.slice(prefix.length), data: e.data }));
+}
+
 /** Reads a backup file. Documents whose PDF is missing or not a PDF are left out rather than failing the whole restore. */
 export async function parseBackup(bytes: Uint8Array): Promise<Backup> {
-  const entries = await readZip(bytes);
+  const entries = backupEntries(await readZip(bytes));
   const manifestEntry = entries.find((e) => e.name === MANIFEST);
   if (!manifestEntry) throw new Error('Not a Suit Up backup.');
   let manifest: { format?: string; version?: number; exportedAt?: number; docs?: BackupDoc[]; profiles?: unknown };
