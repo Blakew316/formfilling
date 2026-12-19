@@ -8,7 +8,7 @@ import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/auto
 import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
 import type { Field, ImageItem, Item } from '../engine/types';
-import { newId, useEditor, type Content } from '../state/editor';
+import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
 import { saveContent } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
 import { datePatternOf } from './format';
@@ -123,25 +123,74 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   // scroll offset as it was, which showed another page once the pages above grew or shrank.
   const lastScroll = useRef({ top: 0, left: 0 });
   const shown = useRef({ zoom, pages: doc.pages });
+  /** Set by a pinch: the point between the fingers, inside the scroller's box, to zoom about instead of the middle. */
+  const pinchAt = useRef<{ x: number; y: number } | null>(null);
+  const factorNow = useRef(factor);
+  factorNow.current = factor;
   useEffect(() => {
     const el = scroller.current!;
     const note = () => (lastScroll.current = { top: el.scrollTop, left: el.scrollLeft });
     el.addEventListener('scroll', note, { passive: true });
     return () => el.removeEventListener('scroll', note);
   }, []);
+
+  // Two fingers on the document zoom it, as in any viewer on a phone or tablet. The pages turn the
+  // browser's own pinch off (touch-action in app.css), which would scale the whole app instead.
+  useEffect(() => {
+    const el = scroller.current!;
+    let start: { spread: number; factor: number } | null = null;
+    let frame = 0;
+    const spread = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+    const onStart = (e: TouchEvent) => {
+      // A markup tool draws with the finger; two fingers there are not a zoom.
+      if (e.touches.length === 2 && !isMarkupTool(live.current.state.tool)) start = { spread: spread(e.touches), factor: factorNow.current };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start || e.touches.length !== 2) return;
+      e.preventDefault();
+      const t = e.touches;
+      const next = Math.min(3, Math.max(0.5, (start.factor * spread(t)) / start.spread));
+      const box = el.getBoundingClientRect();
+      const at = { x: (t[0].clientX + t[1].clientX) / 2 - box.left, y: (t[0].clientY + t[1].clientY) / 2 - box.top };
+      cancelAnimationFrame(frame);
+      // One zoom per frame: every move would lay out every page again.
+      frame = requestAnimationFrame(() => {
+        if (Math.abs(next - factorNow.current) < 0.005) return;
+        pinchAt.current = at;
+        lastScroll.current = { top: el.scrollTop, left: el.scrollLeft };
+        setFactor(next);
+      });
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) start = null;
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
   useLayoutEffect(() => {
     const was = shown.current;
     shown.current = { zoom, pages: doc.pages };
     const el = scroller.current;
     const from = lastScroll.current;
-    // A page edit lays out other pages (it scrolls to the edited one itself); at the very top there is nothing to keep.
-    if (!el || was.zoom === zoom || was.pages !== doc.pages || (from.top === 0 && from.left === 0)) return;
+    const pinched = pinchAt.current;
+    pinchAt.current = null;
+    // A page edit lays out other pages (it scrolls to the edited one itself); at the very top there is nothing to keep, unless a pinch says where.
+    if (!el || was.zoom === zoom || was.pages !== doc.pages || (!pinched && from.top === 0 && from.left === 0)) return;
     const style = getComputedStyle(el);
     const padLeft = parseFloat(style.paddingLeft);
     const padRight = parseFloat(style.paddingRight);
     const gap = parseFloat(style.rowGap) || 0;
-    const ax = (padLeft + el.clientWidth - padRight) / 2;
-    const ay = el.clientHeight / 2;
+    const ax = pinched ? pinched.x : (padLeft + el.clientWidth - padRight) / 2;
+    const ay = pinched ? pinched.y : el.clientHeight / 2;
     const x = from.left + ax;
     const y = from.top + ay;
     const box = el.getBoundingClientRect();
