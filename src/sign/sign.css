@@ -83,6 +83,11 @@
 .sign-card .button { margin-top: 6px; }
 .sign-loading { font-family: var(--hud); font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; }
 
+/* Phones: iOS zooms the page into any text field under 16px when it gets focus, and leaves it zoomed. */
+@media (pointer: coarse) {
+  .sign .input { font-size: 16px; }
+}
+
 @media (max-width: 900px) {
   .sign-pages { padding: 16px 8px 280px; }
   .sign-panel {

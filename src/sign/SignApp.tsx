@@ -17,6 +17,7 @@ import type { Item, PageInfo } from '../engine/types';
 import type { EditorState } from '../state/editor';
 import type { InkId, Saved, SavedInk } from '../state/storage';
 import { Ctx, type WorkspaceContext } from '../ui/context';
+import { hitPads } from '../ui/hitPads';
 import { Icon } from '../ui/Icons';
 import { itemFrame, ItemFace } from '../ui/ItemView';
 import { JarvisMark } from '../ui/Jarvis';
@@ -56,6 +57,8 @@ const isCheck = (b: SendBlank) => (b.widget ? b.widgetType === 'checkbox' : b.ki
 
 /** Same canvas budget as the editor's pages (src/ui/PageView.tsx). */
 const MAX_PIXELS = 9_000_000;
+/** Phones and tablets: blanks get the editor's touch margins (src/ui/hitPads.ts) and text fields stay at 16px, below which iOS zooms the page on focus. */
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** Longest side kept for ink: plenty for print, small enough that many initials fit the 5 MB reply. */
 const INK_SIDE: Record<Role, number> = { signature: 1200, initials: 600 };
 
@@ -407,6 +410,8 @@ export function SignApp() {
 
   const zoom = fit;
   const byPage = (i: number) => doc.blanks.filter((b) => b.page === i);
+  /** Invisible margins that bring small blanks up to a fingertip, never past half the gap to the next one. */
+  const pads = TOUCH ? doc.pages.map((p) => hitPads(byPage(p.index).map((b) => ({ x: b.rect.x * zoom, y: b.rect.y * zoom, w: b.rect.w * zoom, h: b.rect.h * zoom })), 36)) : null;
 
   return (
     <div className="sign">
@@ -419,15 +424,16 @@ export function SignApp() {
               .map((it, i) => (
                 <Mark key={`${it.fieldId}-${i}`} item={it} zoom={zoom} />
               ))}
-            {byPage(p.index).map((b) => {
+            {byPage(p.index).map((b, i) => {
               const style = { left: b.rect.x * zoom, top: b.rect.y * zoom, width: b.rect.w * zoom, height: b.rect.h * zoom };
+              const pad = pads?.[p.index][i];
               const value = values[b.id];
               if (editing === b.id)
                 return (
                   <input
                     key={b.id}
                     className="sign-input"
-                    style={{ ...style, minWidth: 120, fontSize: Math.max(12, Math.min(b.field.fontSize, b.rect.h * 1.1) * zoom) }}
+                    style={{ ...style, minWidth: 120, fontSize: Math.max(TOUCH ? 16 : 12, Math.min(b.field.fontSize, b.rect.h * 1.1) * zoom) }}
                     autoFocus
                     enterKeyHint="done"
                     aria-label={blankLabel(b)}
@@ -445,7 +451,11 @@ export function SignApp() {
                 <button
                   key={b.id}
                   className={`slot sign-slot${isCheck(b) ? ' slot-check' : ''}${value ? ' is-filled' : ''}${pulse === b.id ? ' is-pulsing' : ''}`}
-                  style={{ ...style, fontSize: Math.min(11, Math.max(8, b.rect.h * zoom * 0.6)) }}
+                  style={{
+                    ...style,
+                    fontSize: Math.min(11, Math.max(8, b.rect.h * zoom * 0.6)),
+                    ...(pad && { '--hit-t': `${pad.t}px`, '--hit-r': `${pad.r}px`, '--hit-b': `${pad.b}px`, '--hit-l': `${pad.l}px` }),
+                  }}
                   title={blankLabel(b)}
                   aria-label={`${blankLabel(b)}${value ? ', filled' : ''}`}
                   onClick={() => fill(b)}
