@@ -26,6 +26,7 @@ import { EntriesError, LIMITS, pngSize, validateEntries } from '../src/sign/vali
 import { crc32 } from '../src/state/backup';
 import type { Content } from '../src/state/editor';
 import { inkForField, textsForField } from '../src/ui/fill';
+import { outputName } from '../src/ui/output';
 
 // Placement measures text with the browser canvas; here it measures with the export font's own metrics.
 vi.mock('../src/ui/textMetrics', async () => {
@@ -555,5 +556,10 @@ describe('send for signature, end to end', () => {
   it('names the signed copy after the original', () => {
     expect(signedName('Reseller Agreement.pdf')).toBe('Reseller Agreement · signed.pdf');
     expect(signedName('Scan')).toBe('Scan · signed');
+    // The owner's download of the returned copy carries "signed" once.
+    const ink: Item = { id: 'i', type: 'image', page: 0, x: 0, y: 0, w: 10, h: 5, src: 'data:image/png;base64,' } as Item;
+    expect(outputName(signedName('Reseller'), { items: [ink], formValues: {} })).toBe('Reseller · signed.pdf');
+    expect(outputName(signedName('Reseller'), { items: [], formValues: {} })).toBe('Reseller · signed.pdf');
+    expect(outputName('Reseller', { items: [ink], formValues: {} })).toBe('Reseller-signed.pdf');
   });
 });

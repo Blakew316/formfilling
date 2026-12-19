@@ -103,6 +103,8 @@ export async function deliver(mode: 'download' | 'print', d: Delivery): Promise<
 
 /** File name for the finished copy: "<original>-signed.pdf" once a signature is on it, otherwise "-filled". */
 export function outputName(name: string, content: Content): string {
+  // A copy a partner signed is already named "<original> · signed" (signedName, src/sign/flow.ts).
+  if (/ · signed(\.pdf)?$/i.test(name)) return `${name.replace(/\.pdf$/i, '')}.pdf`;
   const signed = content.items.some((it) => it.type === 'image');
   return `${name.replace(/\.pdf$/i, '')}-${signed ? 'signed' : 'filled'}.pdf`;
 }
