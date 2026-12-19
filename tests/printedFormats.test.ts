@@ -123,6 +123,12 @@ describe('"this ___ day of ___, 20__"', () => {
     expect(texts).toEqual(['19th', 'December', '26']);
   });
 
+  it('reads a year blank written out after the month', async () => {
+    const fields = await detectLines(['Dated this ____ day of ______________, ________.']);
+    expect(fields.map((f) => f.dateHint)).toEqual(['Do', 'MMMM', 'YYYY']);
+    expect(textsForField(fields[2], formatDateLike(today, 'MM/DD/YYYY'))[0].text).toBe('2026');
+  });
+
   it('writes ordinals as they are read', () => {
     const days = [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map((d) => formatDateLike(new Date(2026, 0, d), 'Do'));
     expect(days).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '31st']);

@@ -205,7 +205,12 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       else if (labelStart === 0) before = `${lineAbove} ${before}`;
       let after = seg.text.slice(end, afterEnd);
       if (afterEnd === seg.text.length && !after.trim()) after = lineBelow;
-      const c = judged(classifyBlank(before, after), seg);
+      let c = judged(classifyBlank(before, after), seg);
+      // "day of ________, ________": the blank after the month, with only a comma between, is the year.
+      const prior = fields[fields.length - 1];
+      if (c.kind === 'unknown' && r > 0 && /^,?$/.test(own) && prior?.dateHint === 'MMMM' && prior.baseline === seg.baseline) {
+        c = { ...c, kind: 'date', confidence: 'suggest', label: 'Year', prose: true, dateHint: 'YYYY' };
+      }
       // A date pattern printed right after the line, or on the line under it: "____ (MM/DD/YYYY)".
       const printedAfter = /^\s*\(?\s*([MDY]{1,4}([/.-])[MDY]{1,4}\2[MDY]{2,4})\b/i.exec(after)?.[1];
       const dateHint = c.dateHint ?? dateHintIn(own) ?? (printedAfter && dateHintIn(printedAfter));
