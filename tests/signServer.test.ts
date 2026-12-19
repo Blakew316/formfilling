@@ -50,6 +50,13 @@ function relay(start = Date.UTC(2026, 11, 1)) {
 
 const bytes = (n: number, seed = 1) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) & 255);
 
+/** Byte-for-byte equality. toEqual walks a typed array one element at a time: seconds for a package of several MB. */
+function expectBytes(actual: Uint8Array, expected: Uint8Array) {
+  expect(actual.length).toBe(expected.length);
+  // The first differing byte, looked for only when there is one.
+  expect(Buffer.compare(actual, expected) === 0 ? -1 : actual.findIndex((b, i) => b !== expected[i])).toBe(-1);
+}
+
 /** Creates a link and uploads + seals `data` as its package. */
 async function sent(r: ReturnType<typeof relay>, data: Uint8Array) {
   const res = await r.call('POST', '/api/sign', { body: { size: data.length } });
@@ -116,7 +123,7 @@ describe('signing relay', () => {
     const link = await sent(r, data);
     const info = await (await r.call('GET', `/api/sign/${link.id}`)).json();
     expect(info).toEqual({ size: data.length, parts: 3, expires: link.expires });
-    expect(await download(r, link.id)).toEqual(data);
+    expectBytes(await download(r, link.id), data);
   });
 
   it('hides a link from the partner until its upload is sealed, and refuses a seal that does not match', async () => {
@@ -152,17 +159,36 @@ describe('signing relay', () => {
     expect(await partner.json()).toEqual({ error: 'signed' });
     expect((await r.call('GET', `/api/sign/${link.id}/package/0`)).status).toBe(410);
     // The first entries are the ones kept.
-    expect(await download(r, link.id, link.owner, 'entries')).toEqual(entries);
+    expectBytes(await download(r, link.id, link.owner, 'entries'), entries);
   });
 
-  it('lets only one of two simultaneous submissions through', async () => {
+  it('stores one submission when two commits arrive together', async () => {
     const r = relay();
     const link = await sent(r, bytes(4000));
     const data = bytes(1000, 5);
     await r.call('PUT', `/api/sign/${link.id}/entries/0`, { body: data });
-    const commit = async () => r.call('POST', `/api/sign/${link.id}/entries`, { body: { size: data.length, parts: 1, sha256: await sha256Hex(data) } });
-    const statuses = (await Promise.all([commit(), commit()])).map((res) => res.status).sort();
-    expect(statuses).toEqual([204, 409]);
+    const commit = async (d: Uint8Array) => r.call('POST', `/api/sign/${link.id}/entries`, { body: { size: d.length, parts: 1, sha256: await sha256Hex(d) } });
+    // Copies of one submission both succeed (a browser retry); a commit naming other bytes is refused.
+    expect((await Promise.all([commit(data), commit(data), commit(bytes(1000, 6))])).map((res) => res.status)).toEqual([204, 204, 400]);
+    expect(r.store.keys().filter((k) => k.startsWith(`l/${link.id}`))).toHaveLength(1);
+    expectBytes(await download(r, link.id, link.owner, 'entries'), data);
+  });
+
+  it('answers the same submission sent again as done, so a retry after a lost answer is not "already signed"', async () => {
+    const r = relay();
+    const link = await sent(r, bytes(4000));
+    const data = bytes(PART + 500, 8);
+    expect((await submit(r, link.id, data)).status).toBe(204);
+    // The browser or the partner sends it again: the parts are refused, the commit of the same bytes succeeds.
+    expect((await r.call('PUT', `/api/sign/${link.id}/entries/0`, { body: data.subarray(0, PART) })).status).toBe(409);
+    const again = { size: data.length, parts: 2, sha256: await sha256Hex(data) };
+    expect((await r.call('POST', `/api/sign/${link.id}/entries`, { body: again })).status).toBe(204);
+    // Anything else is a second submission.
+    expect((await r.call('POST', `/api/sign/${link.id}/entries`, { body: { ...again, sha256: 'a'.repeat(64) } })).status).toBe(409);
+    expect((await r.call('POST', `/api/sign/${link.id}/entries`, { body: { ...again, size: data.length - 1 } })).status).toBe(409);
+    // The owner's status names the size and parts only.
+    expect(await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()).toMatchObject({ state: 'signed', entries: { size: PART + 500, parts: 2 } });
+    expect(Object.keys(((await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()) as { entries: object }).entries)).toEqual(['size', 'parts']);
   });
 
   it('reports waiting, then signed, to the owner, and shortens the life of fetched entries', async () => {
@@ -175,7 +201,7 @@ describe('signing relay', () => {
     const signed = (await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()) as { state: string; entries: unknown };
     expect(signed).toEqual({ state: 'signed', expires: link.expires, entries: { size: PART + 10, parts: 2 } });
     r.clock.now += 1000;
-    expect(await download(r, link.id, link.owner, 'entries')).toEqual(bytes(PART + 10, 4));
+    expectBytes(await download(r, link.id, link.owner, 'entries'), bytes(PART + 10, 4));
     const after = (await (await r.call('GET', `/api/sign/${link.id}/status`, { token: link.owner })).json()) as { expires: number };
     expect(after.expires).toBe(r.clock.now + FETCHED_TTL);
     r.clock.now += FETCHED_TTL;
@@ -231,6 +257,21 @@ describe('signing relay', () => {
     expect(r.store.keys().some((k) => k.includes(old.id))).toBe(false);
     expect(r.store.keys().filter((k) => k.startsWith('r/'))).toEqual([]);
     expect(await download(r, live.id)).toEqual(bytes(100, 3));
+  });
+
+  it('keeps the parts of a link created while the purge is running', async () => {
+    const r = relay();
+    // The purge lists the links, and only then a new link is created and uploaded before it lists the parts.
+    const real = r.store.list.bind(r.store);
+    let late: { id: string } | null = null;
+    r.store.list = async (prefix: string) => {
+      if (prefix === 'p/' && !late) late = await sent(r, bytes(100, 7));
+      return real(prefix);
+    };
+    await purgeExpired(r.store, r.clock.now);
+    r.store.list = real;
+    expect(late).not.toBeNull();
+    expect(await download(r, late!.id)).toEqual(bytes(100, 7));
   });
 
   it('caps sizes: 25 MB per package, 5 MB of entries, one part per request, checked before reading', async () => {

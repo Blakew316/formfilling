@@ -22,6 +22,8 @@ export interface SendBlank {
   /** Set for one of the PDF's own form fields: the field name, filled through form values on the owner's side. */
   widget?: string;
   widgetType?: 'text' | 'checkbox';
+  /** A check box's on-value: boxes sharing one name (Yes and No) each have their own, and ticking one sets it. */
+  exportValue?: string;
   maxLength?: number;
   comb?: boolean;
 }

@@ -16,15 +16,17 @@ import type { Field, FormWidget, ImageItem, Item, SignatureBlock, TextItem } fro
 import { extractDocument } from '../src/pdf/extract';
 import { buildSampleContract } from '../src/sample/sampleContract';
 import { applyEntries } from '../src/sign/apply';
-import { sendCandidates } from '../src/sign/blanks';
+import { blankLabel, sendCandidates } from '../src/sign/blanks';
 import { aadFor, fromBase64Url, newKey, open, seal, SEAL_OVERHEAD, toBase64Url } from '../src/sign/crypto';
-import { checkSends, createSend, openLink, sendEntries, signedName, type SendRecord } from '../src/sign/flow';
+import { checkSends, createSend, openLink, sealEntries, sendEntries, signedName, type SendRecord } from '../src/sign/flow';
+import { submitEntries } from '../src/sign/api';
 import { apiBase, buildLink, isSignRoute, linkBase, parseLink, SITE } from '../src/sign/link';
 import { decodePackage, encodePackage, type Entry, type SendBlank } from '../src/sign/package';
 import { EntriesError, LIMITS, pngSize, validateEntries } from '../src/sign/validate';
 import { crc32 } from '../src/state/backup';
 import type { Content } from '../src/state/editor';
 import { inkForField, textsForField } from '../src/ui/fill';
+import { outputName } from '../src/ui/output';
 
 // Placement measures text with the browser canvas; here it measures with the export font's own metrics.
 vi.mock('../src/ui/textMetrics', async () => {
@@ -150,6 +152,27 @@ describe('link', () => {
     expect(isSignRoute('')).toBe(false);
   });
 
+  it('reads links copied with trailing punctuation, encoded by a mail or chat app, or broken across lines', () => {
+    const want = { id, key };
+    // Pasted with the end of the sentence, or the brackets a mail app puts round a link.
+    for (const tail of ['.', ',', ')', ').', '>', '"', "'", ']', '!', ';', ':', '%3E', '%22', '%29', '%20', '%20Thanks'])
+      expect(parseLink(`#/sign/${id}?k=${key}${tail}`), tail).toEqual(want);
+    // The ? and = percent-encoded inside the fragment, or the whole fragment encoded.
+    expect(parseLink(`#/sign/${id}%3Fk%3D${key}`)).toEqual(want);
+    expect(parseLink(`#/sign/${id}?k%3D${key}`)).toEqual(want);
+    expect(parseLink(`#%2Fsign%2F${id}%3Fk%3D${key}`)).toEqual(want);
+    expect(isSignRoute(`#%2Fsign%2F${id}%3Fk%3D${key}`)).toBe(true);
+    // A plain-text mail wrapped the link: the break arrives as an encoded space or line feed.
+    expect(parseLink(`#/sign/${id}?k=${key.slice(0, 20)}%20${key.slice(20)}`)).toEqual(want);
+    expect(parseLink(`#/sign/${id.slice(0, 9)}%0A${id.slice(9)}?k=${key}`)).toEqual(want);
+    expect(parseLink(`#/sign/${id}/?k=${key}`)).toEqual(want);
+    // Never guesses: an extra key character, a short key, or text run into the key are refused.
+    expect(parseLink(`#/sign/${id}?k=${key}A`)).toBeNull();
+    expect(parseLink(`#/sign/${id}?k=${key.slice(0, 42)}%20`)).toBeNull();
+    expect(parseLink(`#/sign/${id}?k=${key}%E0%A4%A`)).toEqual(want);
+    expect(parseLink(`#/sign/${id}x?k=${key}`)).toBeNull();
+  });
+
   it('calls the site from the native app and local servers, and its own origin on the site', () => {
     const at = (href: string) => {
       const u = new URL(href);
@@ -223,6 +246,28 @@ describe('partner blanks', () => {
       ['w:w3', 'Agree', 'checkbox', 'check'],
     ]);
   });
+
+  it('offers each box of a Yes/No pair, and ticks the one the partner picked', () => {
+    const box = (id: string, exportValue: string, x: number): FormWidget => ({ id, page: 0, rect: { x, y: 50, w: 12, h: 12 }, name: 'Married', type: 'checkbox', kind: 'unknown', label: '', value: 'Off', exportValue });
+    // A box repeated with the same on-value is the same answer, so it is offered once.
+    const widgets = [box('w1', 'Yes', 50), box('w2', 'No', 150), box('w3', 'No', 250)];
+    const { blanks } = sendCandidates({ fields: [], blocks: [], widgets }, { items: [], formValues: {} }, owner);
+    expect(blanks.map((b) => [b.id, blankLabel(b), b.exportValue])).toEqual([
+      ['w:w1', 'Married: Yes', 'Yes'],
+      ['w:w2', 'Married: No', 'No'],
+    ]);
+    expect(applyEntries({ items: [], formValues: {} }, blanks, [{ blank: 'w:w2', type: 'check' }]).content.formValues).toEqual({ Married: 'No' });
+    expect(applyEntries({ items: [], formValues: {} }, blanks, [{ blank: 'w:w1', type: 'check' }]).content.formValues).toEqual({ Married: 'Yes' });
+    // Answered on the owner's copy already: neither box is offered.
+    expect(sendCandidates({ fields: [], blocks: [], widgets }, { items: [], formValues: { Married: 'No' } }, owner).blanks).toEqual([]);
+  });
+
+  it('names every blank it offers, also a form box with no caption of its own', () => {
+    const widgets: FormWidget[] = [{ id: 'w1', page: 0, rect: { x: 50, y: 50, w: 120, h: 16 }, name: 'topmostSubform[0].Page1[0].TaxId[0]', type: 'text', kind: 'unknown', label: '', value: '' }];
+    const loose = field({ id: 'f', kind: 'unknown', label: '', rect: { x: 50, y: 300, w: 160, h: 14 } });
+    const { blanks } = sendCandidates({ fields: [loose], blocks: [], widgets }, { items: [], formValues: {} }, owner);
+    expect(blanks.map(blankLabel)).toEqual(['Tax Id', 'Blank']);
+  });
 });
 
 describe('entry checks', () => {
@@ -295,6 +340,17 @@ describe('entry checks', () => {
     expect(v.signer).toHaveLength(LIMITS.signer);
   });
 
+  it('strips direction overrides, so a name or amount cannot read differently on screen than in the PDF', () => {
+    // U+202E flips what follows: "Dana \u202Enodnol" shows as "Dana london", "$\u202E0001" as "$1000".
+    const v = validateEntries(
+      payload([{ blank: 'name', type: 'text', text: 'Pay $\u202E0001\u202C now \u2066x\u2069' }], { signer: 'Dana \u202Enodnol\u202C' }),
+      blanks,
+      opts,
+    );
+    expect(v.signer).toBe('Dana nodnol');
+    expect((v.entries[0] as { text: string }).text).toBe('Pay $0001 now x');
+  });
+
   it('refuses something that is not a set of entries', () => {
     expect(() => validateEntries(null, blanks, opts)).toThrow(EntriesError);
     expect(() => validateEntries({ v: 2, entries: [] }, blanks, opts)).toThrow(EntriesError);
@@ -336,6 +392,12 @@ describe('applying entries', () => {
     expect(content.items).toEqual([mine]);
   });
 
+  it('keeps the blanks the owner chose to skip, so the signed copy does not list them again', () => {
+    const out = applyEntries({ items: [mine], formValues: {}, skipped: ['other-1', 'other-2'] }, [blankOf(name)], [entries[0]]);
+    expect(out.applied).toBe(1);
+    expect(out.content.skipped).toEqual(['other-1', 'other-2']);
+  });
+
   it('leaves a blank the owner has filled since as the owner filled it', () => {
     const owners: TextItem = { ...mine, id: 'o2', fieldId: 'name', text: 'Owner wrote this' };
     const out = applyEntries({ items: [owners], formValues: {} }, [blankOf(name)], [entries[0]]);
@@ -356,6 +418,12 @@ describe('applying entries', () => {
     expect(out.content.items).toEqual([]);
     const preview = applyEntries({ items: [], formValues: {} }, blanks, values, { preview: true });
     expect(preview.content.items.map((it) => it.type)).toEqual(['text', 'check']);
+    // The partner's preview shows what the field will hold, not more.
+    expect((preview.content.items[0] as TextItem).text).toBe('AB12');
+    const capped = [blankOf(field({ id: 'w:3', kind: 'zip', source: 'cell' }), { widget: 'Zip', widgetType: 'text', maxLength: 5 })];
+    const typed: Entry[] = [{ blank: 'w:3', type: 'text', text: '787011234' }];
+    expect(applyEntries({ items: [], formValues: {} }, capped, typed).content.formValues).toEqual({ Zip: '78701' });
+    expect((applyEntries({ items: [], formValues: {} }, capped, typed, { preview: true }).content.items[0] as TextItem).text).toBe('78701');
   });
 });
 
@@ -473,8 +541,40 @@ describe('send for signature, end to end', () => {
     expect(store.keys().filter((k) => !k.startsWith('r/'))).toEqual([]);
   });
 
+  it('ends as sent when the answer to a submit that went through is lost and the partner tries again', async () => {
+    const store = memoryStore();
+    const clock = { now: 1_000_000 };
+    let loseNextCommit = true;
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await handleSign(new Request(input, init), { store, now: clock.now });
+      // The relay stored the submission; the connection dropped before the answer arrived.
+      if (loseNextCommit && init?.method === 'POST' && String(input).endsWith('/entries')) {
+        loseNextCommit = false;
+        throw new TypeError('network connection was lost');
+      }
+      return res;
+    }) as typeof fetch;
+    const api = { base: SITE, fetch: fetchFn };
+    const input = { docId: 'd', name: 'A.pdf', bytes: new Uint8Array(4), content: { items: [], formValues: {} }, pages: 1, pdf: new Uint8Array(10), blanks: [], sender: { name: '', company: '' }, now: clock.now };
+    const { record } = await createSend(api, input, SITE);
+    const payload = { v: 1 as const, signer: 'Dana', submittedAt: clock.now, entries: [] };
+    const sealed = await sealEntries(record.id, record.key, payload);
+    await expect(submitEntries(api, record.id, sealed)).rejects.toMatchObject({ status: 0 });
+    // Trying again with the same sealed bytes: the parts are refused as already signed, the commit is recognised.
+    await expect(submitEntries(api, record.id, sealed)).resolves.toBeUndefined();
+    // A different submission is still refused.
+    await expect(submitEntries(api, record.id, await sealEntries(record.id, record.key, payload))).rejects.toMatchObject({ status: 409 });
+    const [signed] = await checkSends([record], { api, now: clock.now, saveDoc: async () => 'doc', put: async () => undefined });
+    expect(signed).toMatchObject({ state: 'signed', signer: 'Dana' });
+  });
+
   it('names the signed copy after the original', () => {
     expect(signedName('Reseller Agreement.pdf')).toBe('Reseller Agreement · signed.pdf');
     expect(signedName('Scan')).toBe('Scan · signed');
+    // The owner's download of the returned copy carries "signed" once.
+    const ink: Item = { id: 'i', type: 'image', page: 0, x: 0, y: 0, w: 10, h: 5, src: 'data:image/png;base64,' } as Item;
+    expect(outputName(signedName('Reseller'), { items: [ink], formValues: {} })).toBe('Reseller · signed.pdf');
+    expect(outputName(signedName('Reseller'), { items: [], formValues: {} })).toBe('Reseller · signed.pdf');
+    expect(outputName('Reseller', { items: [ink], formValues: {} })).toBe('Reseller-signed.pdf');
   });
 });

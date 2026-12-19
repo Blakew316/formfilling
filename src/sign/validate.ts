@@ -35,9 +35,17 @@ export interface ValidEntries {
   dropped: string[];
 }
 
-/** Line breaks and other control characters become spaces; runs of space collapse. */
+/**
+ * Line breaks and other control characters become spaces; runs of space collapse. Direction overrides and
+ * isolates (U+202A–202E, U+2066–2069) are removed: the page shows text in the order they force, the PDF
+ * draws it as stored, so "$\u202E0001" would read $1000 on screen and $0001 on paper.
+ */
 export function cleanText(value: string): string {
-  return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  return value
+    .replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 function decodeBase64(text: string): Uint8Array | null {

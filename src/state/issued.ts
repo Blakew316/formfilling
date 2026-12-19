@@ -1,6 +1,6 @@
 /**
- * Copies made on this device with a signing record: the fingerprint of each filled document, the
- * original it came from, and which saved document it was. Verify (src/engine/verify.ts) compares a
+ * Copies made on this device: the fingerprint of each filled document (for a copy without a signing
+ * record, the whole file), the original it came from, and which saved document it was. Verify (src/engine/verify.ts) compares a
  * copy against this list, which is the check a rebuilt record cannot pass.
  *
  * Kept in this browser's storage, newest first and capped, so it never grows without bound.

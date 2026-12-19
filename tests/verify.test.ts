@@ -10,6 +10,12 @@ import { appendRecord, RECORD_KEY } from '../src/engine/record';
 import type { PageInfo } from '../src/engine/types';
 import { matchLibrary, verifyCopy } from '../src/engine/verify';
 import { buildSampleContract } from '../src/sample/sampleContract';
+import type { Content } from '../src/state/editor';
+import { loadIssued } from '../src/state/issued';
+import { deliveredPdf } from '../src/ui/output';
+
+// Text measuring needs a canvas; the copies here hold no text that needs it.
+vi.mock('../src/ui/textMetrics', () => ({ baselineRatio: () => 0.9, DOC_LINE_HEIGHT: 1.2, rasterizeText: async () => null }));
 
 const NAME = 'Café – Services Agreement.pdf';
 const SIGNED = Date.UTC(2026, 11, 18, 15, 4, 5);
@@ -150,5 +156,37 @@ describe('library matches', () => {
   it('finds the same file for a copy without a record', () => {
     const docs = [{ id: 'a', name: 'Lease.pdf', sha: 'w'.repeat(64) }];
     expect(matchLibrary({ status: 'none', sha: 'w'.repeat(64) }, 'w'.repeat(64), docs, [])).toEqual([{ kind: 'file', name: 'Lease.pdf', id: 'a' }]);
+  });
+
+  it('names the document saved first when later copies hold the same file', () => {
+    // Newest first, as the library lists them: a partner's signed return and a "Fill again" copy share the original.
+    const docs = [
+      { id: 's', name: 'Reseller · signed', sha: 'o'.repeat(64), createdAt: 30 },
+      { id: 'r', name: 'Reseller', sha: 'o'.repeat(64), createdAt: 10 },
+      { id: 'c', name: 'Reseller', sha: 'o'.repeat(64), createdAt: 20 },
+    ];
+    expect(matchLibrary({ status: 'none', sha: 'o'.repeat(64) }, 'o'.repeat(64), docs, [])).toEqual([{ kind: 'file', name: 'Reseller', id: 'r' }]);
+    expect(matchLibrary({ status: 'unchanged', record, sha: 'f'.repeat(64) }, 'w'.repeat(64), docs, [])).toEqual([{ kind: 'original', name: 'Reseller', id: 'r' }]);
+  });
+
+  it('recognises a copy made here without a record by the whole file', () => {
+    const issued = [{ filled: 'w'.repeat(64), original: 'o'.repeat(64), id: 'a', name: 'Lease.pdf', at: 5 }];
+    expect(matchLibrary({ status: 'none', sha: 'w'.repeat(64) }, 'w'.repeat(64), [], issued)).toEqual([{ kind: 'issued', name: 'Lease.pdf', at: 5, id: 'a' }]);
+  });
+});
+
+describe('copies made here', () => {
+  it('notes a download made with the signing record off, so Verify can match it', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    try {
+      const original = await buildSampleContract();
+      const content = { items: [{ id: 't', type: 'text', page: 0, x: 120, y: 300, fontSize: 11, text: 'Avery Stone' }], formValues: {} } as Content;
+      const out = await deliveredPdf('download', { id: 'doc1', bytes: original, pages: await pagesOf(original), content, name: 'Lease.pdf', sealed: false });
+      expect((await verifyCopy(out)).status).toBe('none');
+      expect(loadIssued()).toEqual([{ filled: await sha256Hex(out), original: await sha256Hex(original), id: 'doc1', name: 'Lease.pdf', at: expect.any(Number) }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

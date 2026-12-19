@@ -49,6 +49,8 @@ export function applyEntries(
     const blank = byId.get(e.blank);
     if (!blank) continue;
     const color = e.type !== 'image' && e.color === 'blue' ? { color: BLUE } : {};
+    // What a PDF form field will hold: its cells, or as many characters as it takes. The preview shows the same.
+    const text = e.type !== 'text' ? '' : !blank.widget ? e.text : blank.comb && blank.maxLength ? fitCells(e.text, blank.maxLength) : e.text.slice(0, blank.maxLength || undefined);
     if (!opts.preview && covered(blank, boxes)) {
       skipped++;
       continue;
@@ -59,8 +61,9 @@ export function applyEntries(
         skipped++;
         continue;
       }
-      if (e.type === 'check') formValues[blank.widget] = 'true';
-      else if (e.type === 'text') formValues[blank.widget] = blank.comb && blank.maxLength ? fitCells(e.text, blank.maxLength) : e.text.slice(0, blank.maxLength || undefined);
+      // A box's own on-value ticks that box, not its pair (src/engine/exportPdf.ts setCheckBox).
+      if (e.type === 'check') formValues[blank.widget] = blank.exportValue ?? 'true';
+      else if (e.type === 'text') formValues[blank.widget] = text;
       else continue;
       applied++;
       continue;
@@ -70,7 +73,7 @@ export function applyEntries(
       continue;
     }
     if (e.type === 'check') items.push({ ...checkFor(blank), ...color });
-    else if (e.type === 'text') items.push(...textsForField(blank.field, e.text).map((it) => ({ ...it, ...color })));
+    else if (e.type === 'text') items.push(...textsForField(blank.field, text).map((it) => ({ ...it, ...color })));
     else {
       const ink = inkForField(blank.field, { src: e.png, aspect: e.aspect }, e.role);
       items.push({ ...ink, placedAt: e.at, signer: opts.signer || undefined });
@@ -78,5 +81,6 @@ export function applyEntries(
     taken.add(blank.field.id);
     applied++;
   }
-  return { content: { items: [...content.items, ...items], formValues }, applied, skipped };
+  // Everything else the owner set (the blanks they skipped) carries over to the signed copy.
+  return { content: { ...content, items: [...content.items, ...items], formValues }, applied, skipped };
 }
