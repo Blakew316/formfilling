@@ -21,13 +21,23 @@ struct LatestBuild: Decodable, Equatable, Sendable {
     /// The signed Mac app, zipped.
     let mac: String
 
-    /// The install link for this platform.
-    var installURL: URL? {
+    /// The install link for this platform, only when it leads back to the site version.json came from: an
+    /// itms-services download of an https manifest there (iOS), or an https file there (Mac). Anything else in the
+    /// file is ignored, so a tampered version.json can't make the app open an arbitrary link.
+    func installURL(from source: URL) -> URL? {
+        guard let host = source.host?.lowercased(), !host.isEmpty else { return nil }
         #if os(iOS)
-        URL(string: ios)
+        guard let link = URL(string: ios), link.scheme?.lowercased() == "itms-services",
+              let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems,
+              items.first(where: { $0.name == "action" })?.value == "download-manifest",
+              let manifest = items.first(where: { $0.name == "url" })?.value,
+              let target = URL(string: manifest) else { return nil }
         #else
-        URL(string: mac)
+        guard let link = URL(string: mac) else { return nil }
+        let target = link
         #endif
+        guard target.scheme?.lowercased() == "https", target.host?.lowercased() == host else { return nil }
+        return link
     }
 }
 
@@ -64,13 +74,14 @@ final class UpdateCheck {
             self.checking = false
             // Silent on any failure: keep whatever an earlier check found.
             guard let latest else { return }
-            self.available = Self.isNewer(latest.build, than: self.installed) ? latest : nil
+            let usable = Self.isNewer(latest.build, than: self.installed) && latest.installURL(from: source) != nil
+            self.available = usable ? latest : nil
         }
     }
 
     /// iPhone / iPad: the system install prompt. Mac: the zip downloads.
     func install() {
-        guard let url = available?.installURL else { return }
+        guard let source, let url = available?.installURL(from: source) else { return }
         #if os(iOS)
         UIApplication.shared.open(url, options: [:], completionHandler: nil)
         #else
