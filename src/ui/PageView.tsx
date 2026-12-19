@@ -153,7 +153,7 @@ export function PageView({ page }: { page: PageInfo }) {
   const drawn = useRef<Drawn | null>(null);
   const widgets = doc.widgets.filter((w) => w.page === page.index);
   const hasWidgets = widgets.length > 0;
-  const draw = useMarkupDraw(page);
+  const draw = useMarkupDraw(page, frame);
 
   useEffect(() => {
     const el = frame.current!;
@@ -231,7 +231,7 @@ export function PageView({ page }: { page: PageInfo }) {
   return (
     <div
       ref={frame}
-      className={`page${state.tool ? ' is-placing' : ''}${isMarkupTool(state.tool) ? ` is-drawing is-${state.tool}` : ''}`}
+      className={`page${state.tool ? ' is-placing' : ''}${isMarkupTool(state.tool) ? ` is-drawing is-${state.tool}${draw.fingersPan ? ' is-pen-only' : ''}` : ''}`}
       style={{ width: page.width * zoom, height: page.height * zoom }}
       data-page={page.index}
       onPointerDown={(e) => {

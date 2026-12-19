@@ -2,10 +2,10 @@
  * Dialog for creating a signature or initials by drawing, by typing a name in a
  * handwriting face, or from a photo or scan of a real signature (the paper is
  * removed and the ink cropped). Hands back trimmed ink; saving it is the caller's job.
- * The chosen ink colour becomes the remembered pen colour.
+ * The chosen ink colour becomes the remembered pen colour. Drawing follows a stylus's
+ * pressure and ignores a resting palm (src/ui/inkPad.ts).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import SignaturePad from 'signature_pad';
 import { initialsOf } from '../engine/profile';
 import type { ImageItem } from '../engine/types';
 import type { InkId, SavedInk } from '../state/storage';
@@ -13,6 +13,7 @@ import { cutout, inkFromCutout, prepare, readImage, type Cutout, type Prepared }
 import { Icon } from './Icons';
 import { INK_COLORS, INK_STYLES, loadInkFonts, trimToInk, typedInk } from './ink';
 import { useInk } from './inkColor';
+import { useInkPad } from './inkPad';
 
 interface Props {
   role: ImageItem['role'];
@@ -147,10 +148,9 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
   const [typed, setTyped] = useState(role === 'initials' ? initialsOf(fullName) : fullName);
   const [styleId, setStyleId] = useState(INK_STYLES[0].id);
   const [fontsReady, setFontsReady] = useState(false);
-  const [hasInk, setHasInk] = useState(false);
   const [uploaded, setUploaded] = useState<SavedInk | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const pad = useRef<SignaturePad | null>(null);
+  const { hasInk, clear } = useInkPad(canvas, mode === 'draw', color);
   const noun = role === 'signature' ? 'signature' : 'initials';
 
   useEffect(() => {
@@ -158,34 +158,6 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-
-  useEffect(() => {
-    if (mode !== 'draw' || !canvas.current) return;
-    const el = canvas.current;
-    // Backing store at 3x the layout size so the saved ink stays crisp in print.
-    const ratio = 3;
-    el.width = el.offsetWidth * ratio;
-    el.height = el.offsetHeight * ratio;
-    el.getContext('2d')!.scale(ratio, ratio);
-    const instance = new SignaturePad(el, { penColor: color, minWidth: 0.8, maxWidth: 2.6, throttle: 8 });
-    instance.addEventListener('endStroke', () => setHasInk(!instance.isEmpty()));
-    pad.current = instance;
-    setHasInk(false);
-    return () => {
-      instance.off();
-      pad.current = null;
-    };
-    // The pad is rebuilt only when the tab changes; colour changes are applied below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-
-  useEffect(() => {
-    const instance = pad.current;
-    if (!instance) return;
-    instance.penColor = color;
-    // Strokes already drawn take the new colour too, so the whole signature is one ink.
-    if (!instance.isEmpty()) instance.fromData(instance.toData().map((g) => ({ ...g, penColor: color })));
-  }, [color]);
 
   useEffect(() => {
     if (mode === 'type' && !fontsReady) loadInkFonts().then(() => setFontsReady(true), () => setFontsReady(true));
@@ -230,13 +202,7 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
             <span className="pad-line" />
             {!hasInk && <span className="pad-hint">Sign here</span>}
             {hasInk && (
-              <button
-                className="pad-clear"
-                onClick={() => {
-                  pad.current?.clear();
-                  setHasInk(false);
-                }}
-              >
+              <button className="pad-clear" onClick={clear}>
                 Clear
               </button>
             )}

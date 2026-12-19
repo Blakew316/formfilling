@@ -1,6 +1,11 @@
 // Signature: the saved signature and initials, and the pad to draw them. The ink is sent to the page as a
-// trimmed transparent PNG, the same format the web signature dialog produces.
+// trimmed transparent PNG, the same format the web signature dialog produces. On iPhone and iPad the pad
+// is PencilKit (PencilPad.swift): Apple Pencil pressure and palm rejection. The Mac keeps its own pad.
 import ImageIO
+#if os(iOS)
+import PencilKit
+import UIKit
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -68,9 +73,23 @@ struct InkPadSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let request: InkRequest
+    #if os(iOS)
+    @State private var drawing = PKDrawing()
+    /// Bumped when `drawing` is replaced here (Clear, colour), so the canvas takes it.
+    @State private var revision = 0
+    #else
     @State private var strokes: [[CGPoint]] = []
     @State private var current: [CGPoint] = []
+    #endif
     @State private var blue = false
+
+    private var hasInk: Bool {
+        #if os(iOS)
+        return !drawing.strokes.isEmpty
+        #else
+        return !strokes.isEmpty
+        #endif
+    }
 
     private static let lineWidth: CGFloat = 2.6
     private var color: Color { blue ? Palette.inkBlue : Palette.inkBlack }
@@ -96,13 +115,18 @@ struct InkPadSheet: View {
                     .frame(height: 1)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 44)
+                #if os(iOS)
+                PencilPad(drawing: $drawing, revision: revision, color: UIColor(color), width: Self.lineWidth)
+                #else
                 InkShape(strokes: strokes + [current])
                     .stroke(color, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round, lineJoin: .round))
+                #endif
             }
             .frame(height: request.role == .signature ? 220 : 160)
             .clipShape(shape)
             .overlay { shape.strokeBorder(Palette.rim, lineWidth: 1) }
             .contentShape(shape)
+            #if !os(iOS)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in current.append(value.location) }
@@ -111,11 +135,12 @@ struct InkPadSheet: View {
                         current = []
                     }
             )
+            #endif
             .accessibilityLabel("Drawing area")
             HStack {
-                Button("Clear") { strokes = [] }
+                Button("Clear") { clear() }
                     .buttonStyle(.glass)
-                    .disabled(strokes.isEmpty)
+                    .disabled(!hasInk)
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .buttonStyle(.glass)
@@ -127,7 +152,7 @@ struct InkPadSheet: View {
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Palette.cyan)
-                .disabled(strokes.isEmpty)
+                .disabled(!hasInk)
             }
             // Building with the iOS 27 SDK resets control size inside sheets; set it here.
             .controlSize(.large)
@@ -135,14 +160,35 @@ struct InkPadSheet: View {
         .padding(20)
         .foregroundStyle(Palette.text)
         .presentationDetents([.medium, .large])
-        .interactiveDismissDisabled(!strokes.isEmpty)
+        .interactiveDismissDisabled(hasInk)
+        #if os(iOS)
+        .onChange(of: blue) {
+            drawing = drawing.recolored(UIColor(color))
+            revision += 1
+        }
+        #endif
         #if os(macOS)
         .frame(width: 560)
         #endif
     }
 
+    private func clear() {
+        #if os(iOS)
+        drawing = PKDrawing()
+        revision += 1
+        #else
+        strokes = []
+        #endif
+    }
+
     private func save() {
-        guard let ink = renderInk(strokes: strokes, color: color, lineWidth: Self.lineWidth) else { return }
+        #if os(iOS)
+        // drawing.bounds already reaches the ink's edge; the Mac pad's margin is the same distance past it.
+        let ink = renderPencilInk(drawing, margin: Self.lineWidth * 1.5)
+        #else
+        let ink = renderInk(strokes: strokes, color: color, lineWidth: Self.lineWidth)
+        #endif
+        guard let ink else { return }
         model.finish(request, with: ink)
         dismiss()
     }

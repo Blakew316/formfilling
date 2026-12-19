@@ -246,8 +246,15 @@ export interface PenItem {
   w: number;
   h: number;
   strokes: number[][];
+  /** Base stroke width in page units; a stylus stroke swells and thins around it with pressure. */
   width: number;
   color?: string;
+  /**
+   * Stylus pressure (0–1) per point, one list per stroke in the order of `strokes`; an empty list
+   * is a stroke drawn without pressure (mouse, finger). Absent on drawings with no pressure at all,
+   * including every drawing saved before pressure was recorded. See src/engine/penInk.ts.
+   */
+  pressure?: number[][];
   /** Markup never belongs to a blank; declared so code can read `fieldId` on any item. */
   fieldId?: undefined;
 }

@@ -4,6 +4,7 @@
  * pointer trail into pen strokes. Pure functions on page units, so they are tested
  * without a browser; measuring text is passed in because it needs a canvas.
  */
+import { penReach } from '../engine/penInk';
 import type { BoxItem, Item, LineItem, PenItem, Rect, TextItem } from '../engine/types';
 
 /** Extra room around thin marks so a finger or mouse can still grab them. */
@@ -39,7 +40,7 @@ export function frameOf(item: Item, textBox: TextBox): Rect {
       return { x: Math.min(item.x, item.x + item.dx) - pad, y: Math.min(item.y, item.y + item.dy) - pad, w: Math.abs(item.dx) + pad * 2, h: Math.abs(item.dy) + pad * 2 };
     }
     case 'pen': {
-      const pad = item.width / 2 + HIT_PAD;
+      const pad = penReach(item) + HIT_PAD;
       return { x: item.x - pad, y: item.y - pad, w: item.w + pad * 2, h: item.h + pad * 2 };
     }
   }
@@ -193,19 +194,29 @@ function distance(px: number, py: number, ax: number, ay: number, bx: number, by
   return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
 }
 
-/** Drops points that sit within `tolerance` of the line through their neighbours (Ramer–Douglas–Peucker). */
-export function simplify(points: number[], tolerance: number): number[] {
+/**
+ * Which points to keep: those further than `tolerance` from the line through their kept
+ * neighbours (Ramer–Douglas–Peucker). With `pressure`, a point is also kept where the pressure
+ * strays more than `pressureTolerance` from a straight ramp between them, so a stroke keeps its swell.
+ */
+function keepPoints(points: number[], tolerance: number, pressure?: number[], pressureTolerance = 0.04): Uint8Array {
   const n = points.length / 2;
-  if (n <= 2) return points.slice();
   const keep = new Uint8Array(n);
+  if (n <= 2) return keep.fill(1);
   keep[0] = keep[n - 1] = 1;
+  // Pressure error is weighed in the same units as distance.
+  const weight = tolerance / pressureTolerance;
   const stack: [number, number][] = [[0, n - 1]];
   while (stack.length) {
     const [a, b] = stack.pop()!;
     let worst = -1;
     let at = -1;
     for (let i = a + 1; i < b; i++) {
-      const d = distance(points[i * 2], points[i * 2 + 1], points[a * 2], points[a * 2 + 1], points[b * 2], points[b * 2 + 1]);
+      let d = distance(points[i * 2], points[i * 2 + 1], points[a * 2], points[a * 2 + 1], points[b * 2], points[b * 2 + 1]);
+      if (pressure) {
+        const ramp = pressure[a] + ((pressure[b] - pressure[a]) * (i - a)) / (b - a);
+        d = Math.max(d, Math.abs(pressure[i] - ramp) * weight);
+      }
       if (d > worst) {
         worst = d;
         at = i;
@@ -216,22 +227,55 @@ export function simplify(points: number[], tolerance: number): number[] {
       stack.push([a, at], [at, b]);
     }
   }
-  const out: number[] = [];
-  for (let i = 0; i < n; i++) if (keep[i]) out.push(points[i * 2], points[i * 2 + 1]);
+  return keep;
+}
+
+/** Drops points that sit within `tolerance` of the line through their neighbours (Ramer–Douglas–Peucker). */
+export function simplify(points: number[], tolerance: number): number[] {
+  const keep = keepPoints(points, tolerance);
+  return points.filter((_, i) => keep[i >> 1]);
+}
+
+/** Three-point moving average; the ends stay where they are. */
+function smooth3(values: number[], stride: 1 | 2): number[] {
+  const n = values.length / stride;
+  if (n < 3) return values.slice();
+  const out = values.slice(0, stride);
+  for (let i = 1; i < n - 1; i++) {
+    for (let k = 0; k < stride; k++) out.push((values[(i - 1) * stride + k] + values[i * stride + k] + values[(i + 1) * stride + k]) / 3);
+  }
+  out.push(...values.slice((n - 1) * stride));
+  return out;
+}
+
+/** A finished stroke: points relative to nothing yet (page or pad units), and pressure per point for a stylus. */
+export interface Stroke {
+  points: number[];
+  pressure?: number[];
+}
+
+const roundPressure = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 100) / 100;
+
+/**
+ * Evens out pointer jitter with a three-point average, then thins the trail; pressure, when
+ * given (one per point, stylus only), is evened and thinned alongside. A single tap becomes a dot.
+ */
+export function strokeFromSamples(trail: number[], pressure?: number[], tolerance = 0.25): Stroke {
+  const n = trail.length / 2;
+  const pressed = !!pressure && pressure.length === n && n > 0;
+  if (n === 0) return { points: [] };
+  if (n === 1) return { points: [trail[0], trail[1], trail[0] + 0.01, trail[1]], ...(pressed && { pressure: [roundPressure(pressure![0]), roundPressure(pressure![0])] }) };
+  const points = smooth3(trail, 2);
+  const press = pressed ? smooth3(pressure!, 1) : undefined;
+  const keep = keepPoints(points, tolerance, press);
+  const out: Stroke = { points: points.filter((_, i) => keep[i >> 1]).map(round) };
+  if (press) out.pressure = press.filter((_, i) => keep[i]).map(roundPressure);
   return out;
 }
 
 /** Evens out pointer jitter with a three-point average, then thins the trail. A single tap becomes a dot. */
 export function strokeFromTrail(trail: number[]): number[] {
-  const n = trail.length / 2;
-  if (n === 0) return [];
-  if (n === 1) return [trail[0], trail[1], trail[0] + 0.01, trail[1]];
-  const smooth: number[] = [trail[0], trail[1]];
-  for (let i = 1; i < n - 1; i++) {
-    smooth.push((trail[i * 2 - 2] + trail[i * 2] + trail[i * 2 + 2]) / 3, (trail[i * 2 - 1] + trail[i * 2 + 1] + trail[i * 2 + 3]) / 3);
-  }
-  smooth.push(trail[n * 2 - 2], trail[n * 2 - 1]);
-  return simplify(smooth, 0.25).map(round);
+  return strokeFromSamples(trail).points;
 }
 
 function extent(strokes: number[][]): Rect {
@@ -247,9 +291,14 @@ function extent(strokes: number[][]): Rect {
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
-/** Builds a pen item from strokes in page coordinates, storing them relative to their top-left. */
-export function penFromStrokes(id: string, page: number, strokes: number[][], width = PEN_WIDTH, color?: string): PenItem {
+/**
+ * Builds a pen item from strokes in page coordinates, storing them relative to their top-left.
+ * `pressure` lines up with `strokes`; an empty entry is a stroke drawn without pressure. It is
+ * stored only when some stroke has pressure, so plain drawings keep their old shape.
+ */
+export function penFromStrokes(id: string, page: number, strokes: number[][], width = PEN_WIDTH, color?: string, pressure?: number[][]): PenItem {
   const box = extent(strokes);
+  const pressed = pressure?.some((p, i) => p.length > 0 && p.length * 2 === strokes[i]?.length);
   return {
     id,
     type: 'pen',
@@ -261,6 +310,7 @@ export function penFromStrokes(id: string, page: number, strokes: number[][], wi
     width,
     color,
     strokes: strokes.map((s) => s.map((v, i) => round(v - (i % 2 ? box.y : box.x)))),
+    ...(pressed && { pressure: strokes.map((s, i) => (pressure![i]?.length * 2 === s.length ? pressure![i].slice() : [])) }),
   };
 }
 
@@ -269,9 +319,10 @@ export function penStrokes(item: PenItem): number[][] {
   return item.strokes.map((s) => s.map((v, i) => v + (i % 2 ? item.y : item.x)));
 }
 
-/** Adds a stroke drawn in page coordinates to an existing drawing. */
-export function addStroke(item: PenItem, stroke: number[]): PenItem {
-  return { ...penFromStrokes(item.id, item.page, [...penStrokes(item), stroke], item.width, item.color) };
+/** Adds a stroke drawn in page coordinates (with its pressure, for a stylus) to an existing drawing. */
+export function addStroke(item: PenItem, stroke: number[], pressure?: number[]): PenItem {
+  const all = [...(item.pressure ?? item.strokes.map(() => [])), pressure ?? []];
+  return { ...penFromStrokes(item.id, item.page, [...penStrokes(item), stroke], item.width, item.color, all) };
 }
 
 /** True when a new stroke starts close enough to a drawing to be part of the same word or mark. */

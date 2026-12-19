@@ -290,6 +290,8 @@ button:disabled { cursor: default; }
 /* With a tool in hand, highlights and whiteouts let the click through, so a replacement can be written on a whiteout. */
 .page.is-placing .item-box { pointer-events: none; }
 .page.is-drawing { touch-action: none; }
+/* Once a pen has drawn, fingers pan; the pen's own touches are cancelled so it still draws (src/ui/palm.ts). */
+.page.is-drawing.is-pen-only { touch-action: pan-x pan-y; }
 .page.is-drawing .item, .page.is-drawing .widget { pointer-events: none; }
 .page.is-drawing .item .item-hit { pointer-events: none; }
 
