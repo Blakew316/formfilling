@@ -357,6 +357,12 @@ describe('applying entries', () => {
     expect(content.items).toEqual([mine]);
   });
 
+  it('keeps the blanks the owner chose to skip, so the signed copy does not list them again', () => {
+    const out = applyEntries({ items: [mine], formValues: {}, skipped: ['other-1', 'other-2'] }, [blankOf(name)], [entries[0]]);
+    expect(out.applied).toBe(1);
+    expect(out.content.skipped).toEqual(['other-1', 'other-2']);
+  });
+
   it('leaves a blank the owner has filled since as the owner filled it', () => {
     const owners: TextItem = { ...mine, id: 'o2', fieldId: 'name', text: 'Owner wrote this' };
     const out = applyEntries({ items: [owners], formValues: {} }, [blankOf(name)], [entries[0]]);

@@ -78,5 +78,6 @@ export function applyEntries(
     taken.add(blank.field.id);
     applied++;
   }
-  return { content: { items: [...content.items, ...items], formValues }, applied, skipped };
+  // Everything else the owner set (the blanks they skipped) carries over to the signed copy.
+  return { content: { ...content, items: [...content.items, ...items], formValues }, applied, skipped };
 }
