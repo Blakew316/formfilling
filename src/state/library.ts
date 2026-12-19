@@ -265,12 +265,21 @@ async function sweep(sha: string | undefined): Promise<void> {
   await done(tx);
 }
 
-/** Every saved document with its file and content, for a backup. */
+/**
+ * Every saved document with its file and content, for a backup. Documents on one shared PDF (Batch) are
+ * given the very same bytes, so the backup stores that PDF once and memory holds one copy.
+ */
 export async function allDocs(): Promise<SavedDoc[]> {
   const out: SavedDoc[] = [];
+  const files = new Map<string, Uint8Array>();
   for (const meta of await listDocs()) {
     const doc = await loadDoc(meta.id);
-    if (doc) out.push(doc);
+    if (!doc) continue;
+    const key = sharedOf.get(meta.id);
+    const same = key && files.get(key);
+    if (same) doc.bytes = same;
+    else if (key) files.set(key, doc.bytes);
+    out.push(doc);
   }
   return out;
 }

@@ -381,6 +381,30 @@ describe('createBatch', () => {
     expect((await lib.loadDoc(ids[0]))!.bytes).toEqual(bytes);
   });
 
+  it('backs up a batch with its PDF once, and a restore brings every document back exactly', async () => {
+    const { buildBackup, parseBackup, readZip } = await import('../src/state/backup');
+    const ids = await batch.createBatch(job([['Acme'], ['Beta'], ['Gamma']]));
+    const own = await lib.createDoc('Other.pdf', bytes.slice(), 2, 'thumb', { content: { items: [], formValues: { a: 'b' }, skipped: ['x'] } });
+    const before = await lib.allDocs();
+    expect(before).toHaveLength(4);
+    const profiles = { activeId: 'p', profiles: [{ id: 'p', profile: profile, signature: null, initials: null, updatedAt: 1 }] };
+    const zip = new Uint8Array(await buildBackup(before, profiles).arrayBuffer());
+    const pdfs = (await readZip(zip)).filter((e) => e.name.startsWith('documents/'));
+    // The three batch documents share one stored PDF; the other document has its own.
+    expect(pdfs).toHaveLength(2);
+    expect(zip.length).toBeLessThan(bytes.length * 2 + 20_000);
+    const parsed = await parseBackup(zip);
+    // Restored into an empty library on another browser.
+    fake = new FakeIndexedDB();
+    vi.stubGlobal('indexedDB', fake);
+    vi.resetModules();
+    const other = await import('../src/state/library');
+    for (const d of parsed.docs) await other.putDoc(d);
+    for (const d of before) expect(await other.loadDoc(d.id)).toEqual(d);
+    expect((await other.loadDoc(own))!.content.skipped).toEqual(['x']);
+    expect(ids.every((id) => parsed.docs.some((d) => d.id === id))).toBe(true);
+  });
+
   it('zips every document as Download makes it', async () => {
     const ids = await batch.createBatch(job([['Acme'], ['Beta']]));
     const zip = await batch.zipBatch(ids, { pages: sample.pages, fields: sample.fields, widgets: sample.widgets, sealed: false });
