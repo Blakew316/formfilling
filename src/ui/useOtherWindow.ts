@@ -11,6 +11,7 @@ import type { Content, EditorAction } from '../state/editor';
 import { loadDoc, watchLibrary } from '../state/library';
 import { baseOf, canonical, mergeDocs, type SyncDoc } from '../state/sync';
 import type { OpenDocument } from './context';
+import { openDocument } from './openDocument';
 
 /**
  * The editor's content after the stored copy is taken in. `before` is what this window had saved when it
@@ -88,7 +89,6 @@ export function useOtherWindow(o: Options): void {
         if (moved) {
           // Pages were edited there: open the new file here, as a page edit made here does (src/ui/usePages.ts).
           const { openPdf } = await import('../pdf/pdfjs');
-          const { openDocument } = await import('./openDocument');
           const pdf = await openPdf(record.bytes, { scan: {}, password: doc.password });
           if (gone) return void pdf.proxy.loadingTask.destroy();
           const old = doc;
