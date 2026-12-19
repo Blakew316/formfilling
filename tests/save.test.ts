@@ -99,6 +99,33 @@ describe('autosave', () => {
     expect(writes).toEqual([a, opened]);
     expect(states.at(-1)).toBe('saved');
   });
+
+  it('writes a failed save again when the document is closed or the page hidden', async () => {
+    const { autosave, writes, states, failNext } = setup(content());
+    const a = content('a');
+    failNext(true);
+    autosave.change(a);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(states.at(-1)).toBe('error');
+    failNext(false);
+    await autosave.flush();
+    expect(writes).toEqual([a, a]);
+    expect(states.at(-1)).toBe('saved');
+  });
+
+  it('a newer change replaces a failed save instead of queueing both', async () => {
+    const { autosave, writes, failNext } = setup(content());
+    const a = content('a');
+    const ab = content('a', 'b');
+    failNext(true);
+    autosave.change(a);
+    await vi.advanceTimersByTimeAsync(400);
+    failNext(false);
+    autosave.change(ab);
+    await vi.advanceTimersByTimeAsync(400);
+    await autosave.flush();
+    expect(writes).toEqual([a, ab]);
+  });
 });
 
 describe('library saves', () => {
@@ -145,11 +172,105 @@ describe('library saves', () => {
     expect(stored(id)).toEqual({ bytes, content: content('x') });
   });
 
+  it('keeps saving after the connection is lost, as iOS drops it for an app left in the background', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    await lib.loadDoc(id);
+    fake.loseConnection();
+    // Straight away, before the page hears 'close'.
+    await lib.saveContent(id, content('x'), bytes);
+    expect(stored(id).content).toEqual(content('x'));
+    fake.loseConnection();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((await lib.listDocs()).map((d) => d.id)).toEqual([id]);
+    await lib.renameDoc(id, 'b.pdf');
+    expect(meta(id).name).toBe('b.pdf');
+    expect(fake.opens).toBe(3);
+  });
+
+  it('opens the library again after an open that failed', async () => {
+    fake.refuseOpens = 1;
+    await expect(lib.loadDoc('x')).rejects.toThrow();
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    expect((await lib.listDocs()).map((d) => d.id)).toEqual([id]);
+  });
+
+  it('a preview, a rename or a page edit made while the editor saves keeps both changes', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1);
+    await lib.loadDoc(id);
+    // A preview added in the background (App.refresh) as the editor saves.
+    await Promise.all([lib.setThumb(id, 'preview'), lib.saveContent(id, content('x', 'y'), bytes)]);
+    expect(meta(id)).toMatchObject({ filled: 2, thumb: 'preview' });
+    const saved = meta(id).updatedAt;
+    await Promise.all([lib.renameDoc(id, 'Lease.pdf'), lib.saveContent(id, content('x', 'y', 'z'), bytes)]);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', filled: 3, thumb: 'preview' });
+    expect(meta(id).updatedAt).toBeGreaterThanOrEqual(saved);
+    const turned = new Uint8Array([...bytes, 32]);
+    await Promise.all([lib.replaceFile(id, turned, content('x'), 2, 'turned'), lib.saveContent(id, content('x', 'w'), turned)]);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', pages: 2, thumb: 'turned', filled: 2 });
+    expect(stored(id)).toEqual({ bytes: turned, content: content('x', 'w') });
+    // And in the other order.
+    await Promise.all([lib.saveContent(id, content('v'), turned), lib.setThumb(id, 'again')]);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', pages: 2, thumb: 'again', filled: 1 });
+  });
+
+  it('a rename, a preview or a deletion made in another tab is not undone by a save in this one', async () => {
+    const id = await lib.createDoc('a.pdf', bytes, 1, 'thumb');
+    await lib.loadDoc(id);
+    // A second tab of the site, on the same storage.
+    vi.resetModules();
+    const other = await import('../src/state/library');
+    const heard = () => new Promise((resolve) => setTimeout(resolve, 20));
+    await other.renameDoc(id, 'Lease.pdf');
+    await heard();
+    await lib.saveContent(id, content('x'), bytes);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', filled: 1 });
+    await other.setThumb(id, 'preview');
+    await heard();
+    await lib.saveContent(id, content('x', 'y'), bytes);
+    expect(meta(id)).toMatchObject({ name: 'Lease.pdf', thumb: 'preview', filled: 2 });
+    await other.deleteDoc(id);
+    await heard();
+    await lib.saveContent(id, content('x', 'y', 'z'), bytes);
+    expect(meta(id)).toBeUndefined();
+    expect(stored(id)).toBeUndefined();
+  });
+
   it('does not bring back a deleted document', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.deleteDoc(id);
     await lib.saveContent(id, content('x'), bytes);
     expect(meta(id)).toBeUndefined();
     expect(stored(id)).toBeUndefined();
+  });
+});
+
+describe('scan cache', () => {
+  let fake: FakeIndexedDB;
+  let cache: typeof import('../src/state/scanCache');
+  const page = (text: string) => ({ items: [{ str: text }], rules: { h: [], v: [] }, skew: 0 }) as unknown as import('../src/pdf/scan').ScanPage;
+
+  beforeEach(async () => {
+    fake = new FakeIndexedDB();
+    vi.stubGlobal('indexedDB', fake);
+    vi.resetModules();
+    cache = await import('../src/state/scanCache');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps what scanned pages read as after the connection is lost, as iOS drops it for an app left in the background', async () => {
+    await cache.storePage('file', 0, 'p0', page('Lease'));
+    fake.loseConnection();
+    // Straight away, before the page hears 'close', and again after.
+    await cache.storePage('file', 1, 'p1', page('Unit 4B'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([...(await cache.loadFile('file')).keys()]).toEqual([0, 1]);
+    expect(await cache.loadPage('p1')).toEqual(page('Unit 4B'));
+  });
+
+  it('opens the cache again after an open that failed', async () => {
+    fake.refuseOpens = 1;
+    await cache.storePage('file', 0, 'p0', page('Lease'));
+    await cache.storePage('file', 0, 'p0', page('Lease'));
+    expect(await cache.loadPage('p0')).toEqual(page('Lease'));
   });
 });

@@ -49,7 +49,37 @@ export function watchLibrary(fn: (change: LibraryChange) => void): () => void {
 }
 
 function changed(id: string, deleted = false, file = false): void {
+  tell(id);
   for (const fn of watchers) fn({ id, deleted, file });
+}
+
+/**
+ * The site's other tabs hear which document changed and forget the details they keep for it, so their next
+ * quick save reads the stored record instead of writing old details (a name, a preview) over the change,
+ * or bringing back a document deleted here.
+ */
+const tabs: BroadcastChannel | null = (() => {
+  try {
+    const channel = new BroadcastChannel('suitup-library');
+    channel.onmessage = (e: MessageEvent<unknown>) => {
+      if (typeof e.data !== 'string') return;
+      known.delete(e.data);
+      sharedOf.delete(e.data);
+    };
+    // Never keeps a test runner alive (Node only).
+    (channel as { unref?: () => void }).unref?.();
+    return channel;
+  } catch {
+    return null;
+  }
+})();
+
+function tell(id: string): void {
+  try {
+    tabs?.postMessage(id);
+  } catch {
+    // No other tab hears it; each still writes whole records.
+  }
 }
 
 const DB = 'suitup';
@@ -73,16 +103,48 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 let opened: IDBDatabase | null = null;
 
 function db(): Promise<IDBDatabase> {
-  dbPromise ??= new Promise((resolve, reject) => {
+  dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => {
       req.result.createObjectStore(META, { keyPath: 'id' });
       req.result.createObjectStore(DATA);
     };
-    req.onsuccess = () => resolve((opened = req.result));
+    req.onsuccess = () => {
+      const database = req.result;
+      // Closed from outside: iOS drops the connection of an app left in the background, clearing site data closes it.
+      database.onclose = () => lost(database);
+      resolve((opened = database));
+    };
     req.onerror = () => reject(req.error);
+  }).catch((cause: unknown) => {
+    // Opened again on the next call: a failed open is often brief, and a rejected promise kept here would fail every save.
+    dbPromise = null;
+    throw cause;
   });
   return dbPromise;
+}
+
+/** Forgets a connection that can no longer be used, so the next call opens a new one. */
+function lost(database: IDBDatabase): void {
+  if (opened !== database) return;
+  opened = null;
+  dbPromise = null;
+}
+
+/** A transaction on `database`, or null when its connection was lost (and is now forgotten). */
+function start(database: IDBDatabase, names: string | string[], mode: IDBTransactionMode): IDBTransaction | null {
+  try {
+    return database.transaction(names, mode);
+  } catch (cause) {
+    if ((cause as DOMException | null)?.name !== 'InvalidStateError') throw cause;
+    lost(database);
+    return null;
+  }
+}
+
+/** A transaction on the library, opening it again first when the connection was lost. */
+async function begin(names: string | string[], mode: IDBTransactionMode = 'readonly'): Promise<IDBTransaction> {
+  return start(opened ?? (await db()), names, mode) ?? (await db()).transaction(names, mode);
 }
 
 /**
@@ -113,7 +175,7 @@ export function requestPersistence(): void {
 /** Newest first. Returns an empty list if storage is unavailable. */
 export async function listDocs(): Promise<SavedDocMeta[]> {
   try {
-    const tx = (await db()).transaction(META);
+    const tx = await begin(META);
     const all = await request(tx.objectStore(META).getAll() as IDBRequest<SavedDocMeta[]>);
     for (const meta of all) known.set(meta.id, meta);
     return all.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -123,7 +185,7 @@ export async function listDocs(): Promise<SavedDocMeta[]> {
 }
 
 export async function loadDoc(id: string): Promise<SavedDoc | null> {
-  const tx = (await db()).transaction([META, DATA]);
+  const tx = await begin([META, DATA]);
   const datas = tx.objectStore(DATA);
   const [meta, data] = await Promise.all([
     request(tx.objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>),
@@ -167,7 +229,7 @@ export async function shareFile(bytes: Uint8Array): Promise<{ key: string; sha: 
   const sha = await fingerprint(bytes);
   if (!sha) return null;
   const key = SHARED + sha;
-  const tx = (await db()).transaction(DATA, 'readwrite');
+  const tx = await begin(DATA, 'readwrite');
   tx.objectStore(DATA).put({ bytes }, key);
   await done(tx);
   return { key, sha };
@@ -191,7 +253,7 @@ export async function createDoc(
   const shared = opts.shared ?? undefined;
   const sha = shared?.sha ?? (await fingerprint(bytes));
   const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined };
-  const tx = (await db()).transaction([META, DATA], 'readwrite');
+  const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta);
   const datas = tx.objectStore(DATA);
   datas.put((shared ? { file: shared.key, content } : { bytes, content }) satisfies DataRecord, id);
@@ -214,7 +276,7 @@ export async function createDoc(
 async function sweep(sha: string | undefined): Promise<void> {
   if (!sha) return;
   const key = SHARED + sha;
-  const tx = (await db()).transaction([META, DATA], 'readwrite');
+  const tx = await begin([META, DATA], 'readwrite');
   const datas = tx.objectStore(DATA);
   const there = datas.count(key);
   there.onsuccess = () => {
@@ -233,12 +295,21 @@ async function sweep(sha: string | undefined): Promise<void> {
   await done(tx);
 }
 
-/** Every saved document with its file and content, for a backup. */
+/**
+ * Every saved document with its file and content, for a backup. Documents on one shared PDF (Batch) are
+ * given the very same bytes, so the backup stores that PDF once and memory holds one copy.
+ */
 export async function allDocs(): Promise<SavedDoc[]> {
   const out: SavedDoc[] = [];
+  const files = new Map<string, Uint8Array>();
   for (const meta of await listDocs()) {
     const doc = await loadDoc(meta.id);
-    if (doc) out.push(doc);
+    if (!doc) continue;
+    const key = sharedOf.get(meta.id);
+    const same = key && files.get(key);
+    if (same) doc.bytes = same;
+    else if (key) files.set(key, doc.bytes);
+    out.push(doc);
   }
   return out;
 }
@@ -250,7 +321,7 @@ export async function allDocs(): Promise<SavedDoc[]> {
 export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Promise<void> {
   const { bytes, content, ...meta } = doc;
   const before = known.get(doc.id)?.sha;
-  const tx = (await db()).transaction([META, DATA], 'readwrite');
+  const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta satisfies SavedDocMeta);
   tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, doc.id);
   await done(tx);
@@ -259,6 +330,7 @@ export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Pro
   sharedOf.delete(doc.id);
   await sweep(before ?? meta.sha).catch(() => undefined);
   if (!opts.quiet) changed(doc.id, false, true);
+  else tell(doc.id);
 }
 
 /** Bytes this site keeps in the browser (documents, previews, settings), when the browser reports it. */
@@ -278,9 +350,9 @@ export async function storageUsed(): Promise<number | null> {
  * record and writes it back inside a single transaction.
  */
 export async function saveContent(id: string, content: Content, bytes?: Uint8Array): Promise<void> {
-  const database = opened ?? (await db());
   const meta = known.get(id);
-  const tx = database.transaction([META, DATA], 'readwrite');
+  // Started without waiting a turn when the library is already open, so a page being closed still issues it.
+  const tx = (opened && start(opened, [META, DATA], 'readwrite')) || (await begin([META, DATA], 'readwrite'));
   const metas = tx.objectStore(META);
   const datas = tx.objectStore(DATA);
   const write = (m: SavedDocMeta, record: Omit<DataRecord, 'content'>) => {
@@ -297,59 +369,68 @@ export async function saveContent(id: string, content: Content, bytes?: Uint8Arr
     const m = metas.get(id) as IDBRequest<SavedDocMeta | undefined>;
     const d = datas.get(id) as IDBRequest<DataRecord | undefined>;
     d.onsuccess = () => {
-      if (m.result && d.result) write(m.result, d.result);
+      if (!m.result || !d.result) return;
+      write(m.result, d.result);
+      if (d.result.file) sharedOf.set(id, d.result.file);
+      else sharedOf.delete(id);
     };
   }
   await done(tx);
   changed(id);
 }
 
+/**
+ * Changes some of a document's details. The stored record is read and written back in one transaction, so
+ * a save made meanwhile is never undone; and the change goes into what this tab knows straight away, so a
+ * quick save (saveContent) issued before this lands carries it instead of writing the old details over it.
+ * `data` replaces the file and content in the same transaction. Resolves with the record as it was stored,
+ * or undefined when there is no such document.
+ */
+async function patchMeta(id: string, patch: (meta: SavedDocMeta) => Partial<SavedDocMeta>, data?: DataRecord): Promise<SavedDocMeta | undefined> {
+  const mine = known.get(id);
+  if (mine) known.set(id, { ...mine, ...patch(mine) });
+  const tx = await begin(data ? [META, DATA] : META, 'readwrite');
+  const metas = tx.objectStore(META);
+  const req = metas.get(id) as IDBRequest<SavedDocMeta | undefined>;
+  let before: SavedDocMeta | undefined;
+  req.onsuccess = () => {
+    before = req.result;
+    if (!before) return;
+    const next = { ...before, ...patch(before) };
+    metas.put(next);
+    if (data) tx.objectStore(DATA).put(data, id);
+    known.set(id, next);
+  };
+  await done(tx);
+  return before;
+}
+
 /** Replaces a document's file after its pages were edited, together with the content moved to match. */
 export async function replaceFile(id: string, bytes: Uint8Array, content: Content, pages: number, thumb?: string): Promise<void> {
-  const database = await db();
-  const meta = await request(database.transaction(META).objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>);
-  if (!meta) return;
-  const next = { ...meta, pages, thumb: thumb ?? meta.thumb, updatedAt: Date.now(), ...summarize(content) } satisfies SavedDocMeta;
-  const tx = database.transaction([META, DATA], 'readwrite');
-  tx.objectStore(META).put(next);
-  tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, id);
-  await done(tx);
-  // Later quick saves reuse these details, so they must carry the new page count and preview.
-  known.set(id, next);
+  const now = Date.now();
+  // Its own copy from now on: a quick save must not point it back at a shared PDF.
   sharedOf.delete(id);
+  const meta = await patchMeta(id, (m) => ({ pages, thumb: thumb ?? m.thumb, updatedAt: now, ...summarize(content) }), { bytes, content });
+  if (!meta) return;
   await sweep(meta.sha).catch(() => undefined);
   changed(id, false, true);
 }
 
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
 export async function setThumb(id: string, thumb: string): Promise<void> {
-  const database = await db();
-  const meta = await request(database.transaction(META).objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>);
-  if (!meta) return;
-  const next = { ...meta, thumb };
-  const tx = database.transaction(META, 'readwrite');
-  tx.objectStore(META).put(next);
-  await done(tx);
-  known.set(id, next);
+  if (await patchMeta(id, () => ({ thumb }))) tell(id);
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */
 export async function renameDoc(id: string, name: string): Promise<void> {
-  const database = await db();
-  const meta = await request(database.transaction(META).objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>);
-  if (!meta) return;
-  const next = { ...meta, name, updatedAt: Date.now() };
-  const tx = database.transaction(META, 'readwrite');
-  tx.objectStore(META).put(next);
-  await done(tx);
-  known.set(id, next);
-  changed(id);
+  const now = Date.now();
+  if (await patchMeta(id, () => ({ name, updatedAt: now }))) changed(id);
 }
 
 /** Deletes a document. `quiet` is iCloud sync applying a deletion made on another device. */
 export async function deleteDoc(id: string, opts: { quiet?: boolean } = {}): Promise<void> {
   const sha = known.get(id)?.sha;
-  const tx = (await db()).transaction([META, DATA], 'readwrite');
+  const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).delete(id);
   tx.objectStore(DATA).delete(id);
   known.delete(id);
@@ -358,4 +439,5 @@ export async function deleteDoc(id: string, opts: { quiet?: boolean } = {}): Pro
   // The last document on a shared PDF takes it along.
   await sweep(sha).catch(() => undefined);
   if (!opts.quiet) changed(id, true);
+  else tell(id);
 }

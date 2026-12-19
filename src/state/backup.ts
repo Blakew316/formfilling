@@ -165,13 +165,16 @@ function entryName(doc: { id: string; name: string }): string {
   return `documents/${stem} ${doc.id.slice(0, 8)}.pdf`;
 }
 
+/** Documents holding the very same bytes (one PDF shared by a batch, see allDocs) point at one file in the zip. */
 export function buildBackup(docs: SavedDoc[], profiles: ProfileStore, when = new Date()): Blob {
-  const manifestDocs: BackupDoc[] = docs.map(({ bytes: _bytes, ...meta }) => ({ ...meta, file: entryName(meta) }));
+  const files = new Map<Uint8Array, string>();
+  const manifestDocs: BackupDoc[] = docs.map(({ bytes, ...meta }) => {
+    const file = files.get(bytes) ?? entryName(meta);
+    files.set(bytes, file);
+    return { ...meta, file };
+  });
   const manifest = { format: FORMAT, version: 1, exportedAt: when.getTime(), docs: manifestDocs, profiles };
-  const entries: ZipEntry[] = [
-    { name: MANIFEST, data: utf8.encode(JSON.stringify(manifest)) },
-    ...docs.map((d, i) => ({ name: manifestDocs[i].file, data: d.bytes })),
-  ];
+  const entries: ZipEntry[] = [{ name: MANIFEST, data: utf8.encode(JSON.stringify(manifest)) }, ...[...files].map(([data, name]) => ({ name, data }))];
   return writeZip(entries, when);
 }
 
@@ -201,6 +204,8 @@ export async function parseBackup(bytes: Uint8Array): Promise<Backup> {
   if (manifest.format !== FORMAT) throw new Error('Not a Suit Up backup.');
   if ((manifest.version ?? 0) > 1) throw new Error('This backup is from a newer version of Suit Up.');
   const files = new Map(entries.map((e) => [e.name, e.data]));
+  /** One copy per file in the zip, however many documents use it. */
+  const copies = new Map<string, Uint8Array>();
   const docs: SavedDoc[] = [];
   for (const d of manifest.docs ?? []) {
     const data = files.get(d.file);
@@ -216,7 +221,7 @@ export async function parseBackup(bytes: Uint8Array): Promise<Backup> {
       signed: !!meta.signed,
       content: isContent(meta.content) ? meta.content : { items: [], formValues: {} },
       // Its own copy: a view into the zip would make the browser store the whole backup with every document.
-      bytes: data.slice(),
+      bytes: copies.get(d.file) ?? copies.set(d.file, data.slice()).get(d.file)!,
     });
   }
   return { exportedAt: Number(manifest.exportedAt) || 0, docs, profiles: normalizeStore(manifest.profiles) };

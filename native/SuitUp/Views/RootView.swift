@@ -52,15 +52,10 @@ struct RootView: View {
             .overlay {
                 if model.app.busy { BusyView(text: model.progress) }
             }
-            .overlay {
-                if lock.locked {
-                    LockView()
-                } else if lock.coversContent(scenePhase) {
-                    PrivacyCover()
-                }
-            }
+            .lockCover()
             .sheet(item: $model.inkRequest) { request in
                 InkPadSheet(request: request)
+                    .lockCover()
             }
             .fileImporter(isPresented: $model.picker, allowedContentTypes: model.picking.types) { result in
                 if case .success(let url) = result { model.picked(url) }
@@ -341,6 +336,30 @@ struct BusyView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text ?? "Opening")
+    }
+}
+
+extension View {
+    /// The lock screen, or the privacy cover while the lock is on and the app is away or inactive. Goes on the window
+    /// and on every sheet and full-screen cover: the system presents those above the window's own overlays, so without
+    /// it a sheet stays usable behind the lock and shows in the app switcher.
+    func lockCover() -> some View {
+        modifier(LockCover())
+    }
+}
+
+private struct LockCover: ViewModifier {
+    @Environment(AppLock.self) private var lock
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if lock.locked {
+                LockView()
+            } else if lock.coversContent(scenePhase) {
+                PrivacyCover()
+            }
+        }
     }
 }
 

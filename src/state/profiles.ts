@@ -11,13 +11,15 @@
  * Everything above the storage helpers at the bottom is pure, so it is unit tested.
  */
 import { EMPTY_PROFILE, type DateFormat, type Profile } from '../engine/profile';
-import type { Saved, SavedInk } from './storage';
+import type { InkId, Saved, SavedInk } from './storage';
 
 export interface SignerProfile {
   id: string;
   profile: Profile;
   signature: SavedInk | null;
   initials: SavedInk | null;
+  /** Pen colour for new text, marks and signatures; absent means black. Saved ink is repainted to match. */
+  inkColor?: InkId;
   /** Last change, ms since epoch. Decides which copy wins when backups are merged. */
   updatedAt: number;
 }
@@ -53,13 +55,15 @@ function cleanProfile(raw: unknown): Profile {
 /** Brings one stored profile (or anything shaped like the old single `Saved`) into the current shape. */
 function cleanEntry(raw: unknown, makeId: () => string): SignerProfile {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return {
+  const entry: SignerProfile = {
     id: typeof r.id === 'string' && r.id ? r.id : makeId(),
     profile: cleanProfile(r.profile),
     signature: cleanInk(r.signature),
     initials: cleanInk(r.initials),
     updatedAt: Number(r.updatedAt) || 0,
   };
+  if (r.inkColor === 'blue') entry.inkColor = 'blue';
+  return entry;
 }
 
 export function emptyEntry(makeId: () => string = newProfileId, now = Date.now()): SignerProfile {
@@ -113,11 +117,13 @@ export function activeEntry(store: ProfileStore): SignerProfile {
 export function activeSaved(store: ProfileStore): Saved {
   const p = activeEntry(store);
   const signer = p.profile.fullName.trim() || undefined;
-  return {
+  const saved: Saved = {
     profile: p.profile,
     signature: p.signature && { ...p.signature, signer },
     initials: p.initials && { ...p.initials, signer },
   };
+  if (p.inkColor) saved.inkColor = p.inkColor;
+  return saved;
 }
 
 export function patchActive(store: ProfileStore, patch: Partial<Saved>, now = Date.now()): ProfileStore {
@@ -126,6 +132,10 @@ export function patchActive(store: ProfileStore, patch: Partial<Saved>, now = Da
   if (patch.profile) next.profile = cleanProfile(patch.profile);
   if ('signature' in patch) next.signature = cleanInk(patch.signature);
   if ('initials' in patch) next.initials = cleanInk(patch.initials);
+  if ('inkColor' in patch) {
+    if (patch.inkColor === 'blue') next.inkColor = 'blue';
+    else delete next.inkColor;
+  }
   return { ...store, profiles: store.profiles.map((p) => (p.id === active.id ? next : p)) };
 }
 
@@ -169,7 +179,7 @@ export interface ProfileMerge {
 
 /**
  * Merges profiles from a backup into this browser's store without duplicates:
- * - same id: the copy changed more recently wins;
+ * - same id: the copy changed more recently wins (pen colour included);
  * - different id but identical details and ink: already here, skipped;
  * - otherwise added.
  * Empty profiles are dropped once there is a real one. The active profile stays as it was,
@@ -183,7 +193,8 @@ export function mergeProfiles(local: ProfileStore, incoming: ProfileStore): Prof
     if (isBlank(theirs)) continue;
     const at = profiles.findIndex((p) => p.id === theirs.id);
     if (at >= 0) {
-      if (theirs.updatedAt > profiles[at].updatedAt && !sameContent(theirs, profiles[at])) {
+      const differs = !sameContent(theirs, profiles[at]) || (theirs.inkColor ?? null) !== (profiles[at].inkColor ?? null);
+      if (theirs.updatedAt > profiles[at].updatedAt && differs) {
         profiles[at] = theirs;
         updated++;
       }
@@ -225,8 +236,8 @@ export function loadProfiles(): ProfileStore {
 export function storeProfiles(store: ProfileStore): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
-    const { profile, signature, initials } = activeEntry(store);
-    localStorage.setItem(V1_KEY, JSON.stringify({ profile, signature, initials }));
+    const { profile, signature, initials, inkColor } = activeEntry(store);
+    localStorage.setItem(V1_KEY, JSON.stringify({ profile, signature, initials, inkColor }));
     return true;
   } catch {
     return false;
