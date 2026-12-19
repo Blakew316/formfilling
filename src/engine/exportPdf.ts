@@ -325,6 +325,29 @@ function selectChoice(field: PDFDropdown | PDFOptionList, stored: string, font: 
   return values.some((v, i) => v !== labels[i]) ? values.map((v) => PDFHexString.fromText(v)) : null;
 }
 
+/**
+ * Sets a check box the way the screen shows it. Boxes that share one name (a Yes box and a No box)
+ * each have their own on-value, named by the box's state or by its label in /Opt; a value naming
+ * one turns on that box and turns the others off. Off or empty leaves every box empty. Any other
+ * value is a plain tick.
+ */
+function setCheckBox(field: PDFCheckBox, value: string): void {
+  if (!value || value === 'Off') {
+    field.uncheck();
+    return;
+  }
+  const widgets = field.acroField.getWidgets();
+  const labels = field.acroField.getExportValues();
+  const picked = widgets.findIndex((w, i) => labels?.[i]?.decodeText() === value || w.getOnValue()?.decodeText() === value);
+  const on = picked >= 0 ? widgets[picked].getOnValue() : undefined;
+  if (!on) {
+    field.check();
+    return;
+  }
+  field.acroField.dict.set(PDFName.of('V'), on);
+  for (const w of widgets) w.setAppearanceState(w.getOnValue() === on ? on : PDFName.of('Off'));
+}
+
 /** Writes the form values. Returns a step that restores export values if the form stays live. */
 function applyFormValues(doc: PDFDocument, values: Record<string, string>): () => void {
   const form = doc.getForm();
@@ -337,7 +360,7 @@ function applyFormValues(doc: PDFDocument, values: Record<string, string>): () =
         const cells = field.isCombed() ? field.getMaxLength() : undefined;
         field.setText((cells && value ? fitCells(value, cells) : value) || undefined);
       }
-      else if (field instanceof PDFCheckBox) value ? field.check() : field.uncheck();
+      else if (field instanceof PDFCheckBox) setCheckBox(field, value);
       else if (field instanceof PDFRadioGroup) value ? field.select(value) : field.clear();
       else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
         const stored = selectChoice(field, value, form.getDefaultFont());
