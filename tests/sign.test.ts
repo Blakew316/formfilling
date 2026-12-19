@@ -247,6 +247,21 @@ describe('partner blanks', () => {
     ]);
   });
 
+  it('offers each box of a Yes/No pair, and ticks the one the partner picked', () => {
+    const box = (id: string, exportValue: string, x: number): FormWidget => ({ id, page: 0, rect: { x, y: 50, w: 12, h: 12 }, name: 'Married', type: 'checkbox', kind: 'unknown', label: '', value: 'Off', exportValue });
+    // A box repeated with the same on-value is the same answer, so it is offered once.
+    const widgets = [box('w1', 'Yes', 50), box('w2', 'No', 150), box('w3', 'No', 250)];
+    const { blanks } = sendCandidates({ fields: [], blocks: [], widgets }, { items: [], formValues: {} }, owner);
+    expect(blanks.map((b) => [b.id, blankLabel(b), b.exportValue])).toEqual([
+      ['w:w1', 'Married: Yes', 'Yes'],
+      ['w:w2', 'Married: No', 'No'],
+    ]);
+    expect(applyEntries({ items: [], formValues: {} }, blanks, [{ blank: 'w:w2', type: 'check' }]).content.formValues).toEqual({ Married: 'No' });
+    expect(applyEntries({ items: [], formValues: {} }, blanks, [{ blank: 'w:w1', type: 'check' }]).content.formValues).toEqual({ Married: 'Yes' });
+    // Answered on the owner's copy already: neither box is offered.
+    expect(sendCandidates({ fields: [], blocks: [], widgets }, { items: [], formValues: { Married: 'No' } }, owner).blanks).toEqual([]);
+  });
+
   it('names every blank it offers, also a form box with no caption of its own', () => {
     const widgets: FormWidget[] = [{ id: 'w1', page: 0, rect: { x: 50, y: 50, w: 120, h: 16 }, name: 'topmostSubform[0].Page1[0].TaxId[0]', type: 'text', kind: 'unknown', label: '', value: '' }];
     const loose = field({ id: 'f', kind: 'unknown', label: '', rect: { x: 50, y: 300, w: 160, h: 14 } });

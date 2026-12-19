@@ -61,7 +61,8 @@ export function applyEntries(
         skipped++;
         continue;
       }
-      if (e.type === 'check') formValues[blank.widget] = 'true';
+      // A box's own on-value ticks that box, not its pair (src/engine/exportPdf.ts setCheckBox).
+      if (e.type === 'check') formValues[blank.widget] = blank.exportValue ?? 'true';
       else if (e.type === 'text') formValues[blank.widget] = text;
       else continue;
       applied++;

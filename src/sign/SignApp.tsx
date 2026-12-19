@@ -285,7 +285,12 @@ export function SignApp() {
 
   const fill = (b: SendBlank) => {
     setPulse(null);
-    if (isCheck(b)) return set(b.id, values[b.id] ? null : { blank: b.id, type: 'check', ...(color && { color }) });
+    if (isCheck(b)) {
+      if (values[b.id]) return set(b.id, null);
+      // Boxes sharing one form field name answer one question (Yes or No): ticking one clears the others.
+      for (const o of doc?.blanks ?? []) if (b.widget && o.id !== b.id && o.widget === b.widget && values[o.id]) set(o.id, null);
+      return set(b.id, { blank: b.id, type: 'check', ...(color && { color }) });
+    }
     if (isInk(b)) {
       const ink = inks[b.kind];
       if (ink && !values[b.id]) return placeInk(b, b.kind, ink);
@@ -305,7 +310,9 @@ export function SignApp() {
     return applyEntries({ items: [], formValues: {} }, doc.blanks, Object.values(values), { preview: true }).content.items;
   }, [doc, values]);
 
-  const left = doc ? doc.blanks.filter((b) => !values[b.id]) : [];
+  /** A box of a Yes/No pair counts as answered once either box is ticked. */
+  const answered = (b: SendBlank) => !!values[b.id] || (!!b.widget && isCheck(b) && !!doc?.blanks.some((o) => o.widget === b.widget && values[o.id]));
+  const left = doc ? doc.blanks.filter((b) => !answered(b)) : [];
   /** Signatures and initials must be filled before submitting: the link takes one submission. */
   const unsigned = left.filter(isInk);
 
