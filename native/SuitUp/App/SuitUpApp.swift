@@ -8,6 +8,7 @@ struct SuitUpApp: App {
     #endif
     @State private var model = AppModel()
     @State private var lock = AppLock()
+    @State private var updates = UpdateCheck()
 
     init() {
         HUDFont.register()
@@ -34,12 +35,14 @@ struct SuitUpApp: App {
 
     private var root: some View {
         RootView()
+            .checksForUpdates(updates)
             .environment(model)
             .environment(lock)
+            .environment(updates)
     }
 }
 
-/// ⌘O open, ⌘E export, ⌘P print, and on the Mac ⌘Z / ⇧⌘Z for the open document.
+/// ⌘O open, ⌘E export, ⌘P print, and on the Mac ⌘Z / ⇧⌘Z for the open document and File › Import from iPhone or iPad.
 struct AppCommands: Commands {
     let model: AppModel
 
@@ -65,6 +68,7 @@ struct AppCommands: Commands {
             Button("Redo") { model.redoCommand() }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
         }
+        ImportFromDevicesCommands()
         #endif
     }
 }

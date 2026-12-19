@@ -10,7 +10,7 @@ native/
   SuitUp/Canvas          local web server, web view, bridge message types
   SuitUp/Views           Documents, Signature, Details, Settings, document controls, sheets
   SuitUp/Theme           JARVIS palette, Rajdhani, glass modifier, backdrop, arc-reactor mark
-  SuitUp/Platform        share sheet / save panel / print
+  SuitUp/Platform        share sheet / save panel / print, update check, document scan
   SuitUp/Fonts           Rajdhani SemiBold + Bold (OFL)
   Icon/                  icon sources (SVG) and the scripts that render AppIcon.appiconset
   scripts/               build-web.sh, build.sh
@@ -35,7 +35,7 @@ native/scripts/build.sh https://HOST/suitup   # BASE_URL: where native/out/insta
 4. It exports the iOS build as Ad Hoc (`release-testing`), which writes `manifest.plist` for BASE_URL.
 5. It exports the Mac build as Developer ID.
 6. It notarizes and staples the Mac app if `~/Library/Application Support/Woodruff Family/AppStoreConnect/` holds `AuthKey_<KEYID>.p8` and `issuer.txt`. Without them, the app is signed but not notarized, and the install page says how to open it.
-7. It writes `native/out/install/` with `Suit Up.ipa`, `manifest.plist`, `Suit-Up-mac.zip`, the icons and `index.html`.
+7. It writes `native/out/install/` with `Suit Up.ipa`, `manifest.plist`, `Suit-Up-mac.zip`, `version.json`, the icons and `index.html`.
 
 The scripts never touch keychains, certificates or other projects.
 
@@ -51,6 +51,8 @@ For day-to-day work in Xcode, run `native/scripts/build-web.sh` and then `cd nat
 
 Run `build.sh` again with the same BASE_URL, upload `out/install/` again, and install again from the page. Because the bundle id `com.blakew316.suitup` stays the same, the new build replaces the old one in place.
 
+Installed builds tell you. `build.sh` archives with `SUITUP_UPDATE_URL=BASE_URL/version.json` (Info.plist key `SuitUpUpdateURL`). At launch and on each return to the foreground, at most once an hour, the app reads `version.json`. When its `build` is newer than the app's `CFBundleVersion`, Documents shows **Update · <build>**. Tapping it opens the iOS install prompt (`itms-services`) or downloads the Mac zip. Nothing installs by itself. Builds run from Xcode have no address and never check.
+
 Documents, details and signatures survive updates. They live in the web view's storage (IndexedDB and localStorage) for the origin `http://127.0.0.1:41739`, inside the app's container. That port is the storage key: never change `LocalServer.port`. Deleting the app deletes the data.
 
 ## How it fits together
@@ -58,8 +60,9 @@ Documents, details and signatures survive updates. They live in the web view's s
 - `LocalServer` serves `Web/` from the app bundle on `127.0.0.1:41739`, with the right MIME types and loopback only. On iOS it stops in the background and binds again when the app returns.
 - `WebController` owns the one `WKWebView`. It receives messages from the page on the `suitup` handler and calls `window.suitupNative.*` with `callAsyncJavaScript`. Calls made before the page posts `ready` are queued.
 - The web side is `src/native/` (`bridge.ts`, `useNative.ts`, `native.css`). In a normal browser it does nothing. In the app, it adds the `is-native` class, which hides the web's own home, sidebar, dock and toasts. Native draws those instead.
-- The page reports `app`, `doc`, `library`, `saved`, `share`, `print`, `haptic` and `toast` messages. A protected PDF's password request arrives as `app.ask`, and native asks for the password itself.
+- The page reports `app`, `doc`, `library`, `saved`, `share`, `print`, `haptic`, `toast` and `progress` messages. A protected PDF's password request arrives as `app.ask`, and native asks for the password itself. `progress` carries the web's own text while a scan is read ("Reading scan… 2/3", null when done); the app shows it as is under its busy indicator.
 - Native calls `openPdf`, `openSaved`, `deleteDoc`, `shareDoc`, `printDoc`, `back`, `autofill`, `tool`, `exportPdf`, `print`, `undo`, `redo`, `next`, `zoom`, `setProfile`, `setInk`, `clearDetails`, `setTheme`, `insets` and `password`.
+- Scan: iPhone and iPad use the VisionKit document camera (`DocumentScanner.swift`, shown when the device supports it). The Mac takes Continuity Camera scans and photos through File › Import from iPhone or iPad (`DeviceImport.swift`); a scanned document arrives as a PDF and opens as is. Pages become one PDF in `ScanComposer.swift` (long edge ≤ 2600 px, JPEG 0.8, pages sized to fit Letter), written as `Scan yyyy-MM-dd HH.mm.pdf` and opened like a picked file, so the scan reader and Auto-fill run on it.
 - The web keeps the page rail (page tools), the per-item bar and its own signature pad for taps on a signature blank. The web's backup / restore, rename, fill-again and profile switching are not shown natively yet.
 
 ## Icon

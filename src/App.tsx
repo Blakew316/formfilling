@@ -294,6 +294,7 @@ export function App() {
     docs,
     saved,
     busy,
+    progress,
     error,
     open: !!doc,
     ask: ask && { name: ask.name, retry: ask.retry },

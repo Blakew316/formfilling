@@ -123,6 +123,8 @@ final class AppModel {
 
     private(set) var ready = false
     private(set) var app = AppStatus(open: false, busy: false, error: nil, ask: nil)
+    /// Shown under the busy indicator while a scan is read ("Reading scan… 2/3"), exactly as the page words it.
+    private(set) var progress: String?
     private(set) var doc: DocStatus?
     private(set) var docs: [DocSummary] = []
     private(set) var profile = Profile()
@@ -170,12 +172,14 @@ final class AppModel {
         switch message {
         case .ready:
             ready = true
+            progress = nil
             // A reloaded page starts counting profile edits from zero again.
             profileSeq = 0
             web.call("setTheme", [theme])
             if let insets { web.call("insets", [String(insets.top), String(insets.bottom)]) }
         case .app(let status):
             if let error = status.error, error != app.error { show(error) }
+            if !status.busy { progress = nil }
             app = status
         case .doc(let status):
             if let status, status.sealed, status.id != doc?.id { show("Sealed PDF. Editing voids the seal.") }
@@ -206,6 +210,8 @@ final class AppModel {
             if style == "success" { successTick += 1 } else { selectTick += 1 }
         case .toast(let text):
             show(text)
+        case .progress(let text):
+            progress = text
         }
     }
 
