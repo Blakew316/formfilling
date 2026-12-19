@@ -164,6 +164,12 @@
 .chip { border-radius: 999px; padding: 0 12px; }
 @media (max-width: 900px) { .chip { padding: 0 8px; } }
 .sort .input { border-radius: 999px; background: var(--card); }
+/* Phones: filters and sort share one row through 360px with two-digit counts; spacing gives, type size does not. */
+@media (max-width: 430px) {
+  .shelf-tools { gap: 6px; }
+  .chip { padding: 0 6px; gap: 4px; letter-spacing: 0.02em; }
+  .sort .input { padding: 0 22px 0 8px; }
+}
 .menu {
   border: 0; border-radius: 20px; padding: 8px;
   background: var(--glass-sheen), var(--glass-strong);
