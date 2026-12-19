@@ -179,7 +179,7 @@ export interface ProfileMerge {
 
 /**
  * Merges profiles from a backup into this browser's store without duplicates:
- * - same id: the copy changed more recently wins;
+ * - same id: the copy changed more recently wins (pen colour included);
  * - different id but identical details and ink: already here, skipped;
  * - otherwise added.
  * Empty profiles are dropped once there is a real one. The active profile stays as it was,
@@ -193,7 +193,8 @@ export function mergeProfiles(local: ProfileStore, incoming: ProfileStore): Prof
     if (isBlank(theirs)) continue;
     const at = profiles.findIndex((p) => p.id === theirs.id);
     if (at >= 0) {
-      if (theirs.updatedAt > profiles[at].updatedAt && !sameContent(theirs, profiles[at])) {
+      const differs = !sameContent(theirs, profiles[at]) || (theirs.inkColor ?? null) !== (profiles[at].inkColor ?? null);
+      if (theirs.updatedAt > profiles[at].updatedAt && differs) {
         profiles[at] = theirs;
         updated++;
       }

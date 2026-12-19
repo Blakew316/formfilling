@@ -129,6 +129,13 @@ describe('profile merge on restore', () => {
     expect(older.store.profiles[0].profile.fullName).toBe('Avery');
   });
 
+  it('brings back a pen colour changed after the details, as restoring the newer copy should', () => {
+    const local: ProfileStore = { activeId: 'a', profiles: [entry('a', { fullName: 'Avery' }, 10)] };
+    const merged = mergeProfiles(local, { activeId: 'a', profiles: [entry('a', { fullName: 'Avery' }, 20, { inkColor: 'blue' })] });
+    expect(merged.updated).toBe(1);
+    expect(merged.store.profiles[0].inkColor).toBe('blue');
+  });
+
   it('does not duplicate an identical profile saved under another id, and adds different ones', () => {
     const local: ProfileStore = { activeId: 'a', profiles: [entry('a', { fullName: 'Avery' }, 1, { signature: ink('s') })] };
     const merged = mergeProfiles(local, {
