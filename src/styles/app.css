@@ -538,6 +538,11 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   .is-native .scrim-sheet .dialog { padding-bottom: calc(20px + var(--native-bottom, env(safe-area-inset-bottom))); }
 }
 
+/* Redaction: solid black with a faint reactor rim on screen; the export is pure black. */
+.item-fill.is-redact { background: #000; box-shadow: inset 0 0 0 1px rgba(95, 214, 248, 0.55), 0 0 6px rgba(60, 200, 255, 0.35); }
+/* Six markup tiles: the ink picker takes its own row. */
+.tools-markup .tool-ink { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 14px; padding: 8px 0; }
+
 @media (max-width: 900px) {
   .home { padding: 0 18px 48px; }
   .hero { padding-top: 40px; }

@@ -17,8 +17,8 @@ export interface Content {
 export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;
 
 /** Tools that draw by dragging on the page rather than placing with a click. */
-export type MarkupTool = 'strike' | 'highlight' | 'whiteout' | 'pen';
-export const MARKUP_TOOLS: readonly MarkupTool[] = ['strike', 'highlight', 'whiteout', 'pen'];
+export type MarkupTool = 'strike' | 'highlight' | 'whiteout' | 'redact' | 'pen';
+export const MARKUP_TOOLS: readonly MarkupTool[] = ['strike', 'highlight', 'whiteout', 'redact', 'pen'];
 export function isMarkupTool(tool: Tool | null): tool is MarkupTool {
   return !!tool && (MARKUP_TOOLS as readonly string[]).includes(tool);
 }

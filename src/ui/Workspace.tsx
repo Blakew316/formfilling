@@ -53,6 +53,7 @@ const TOOL_HINT = {
   strike: 'Drag across text to strike',
   highlight: 'Drag to highlight',
   whiteout: 'Drag to cover',
+  redact: 'Drag to redact',
   pen: 'Draw on the page',
 };
 

@@ -18,7 +18,7 @@ import { displayName } from '../ui/Landing';
 import { overflows } from '../ui/textMetrics';
 import { fileFromBase64, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
 
-const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'pen'];
+const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'redact', 'pen'];
 
 /** Highest profile edit number from the app that has been applied; echoed back so the app can ignore stale echoes while typing. */
 let profileSeq = 0;
