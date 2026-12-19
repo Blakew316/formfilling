@@ -122,6 +122,23 @@ describe('redaction', () => {
     expect(doc.getPage(1).node.Resources()?.lookup(PDFName.of('Font'), PDFDict)).toBeDefined();
   });
 
+  it('keeps the picture of a redacted page, so the page is not blank', async () => {
+    const source = await twoPages();
+    const pages = pagesOf(await PDFDocument.load(source));
+    const out = await exportPdf({ bytes: source, pages, items: [box], formValues: {}, baselineRatio: 0.9, rasterizePages: async (_p, r) => r.map(() => ({ data: png(17, 22), format: 'png' as const })) });
+    const doc = await PDFDocument.load(out);
+    const xobjects = doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict);
+    const image = doc.context.lookup(xobjects?.get(PDFName.of('Im0')));
+    expect(image).toBeInstanceOf(PDFRawStream);
+    const dict = (image as PDFRawStream).dict;
+    expect([dict.get(PDFName.of('Subtype'))?.toString(), dict.get(PDFName.of('Width'))?.toString(), dict.get(PDFName.of('Height'))?.toString()]).toEqual(['/Image', '17', '22']);
+    // pdf.js paints it.
+    const task = pdfjs.getDocument({ data: out.slice() });
+    const ops = await (await (await task.promise).getPage(1)).getOperatorList();
+    await task.destroy();
+    expect(ops.fnArray).toContain(pdfjs.OPS.paintImageXObject);
+  });
+
   it('flattens a rotated page into an upright picture of the displayed size', async () => {
     const src = await PDFDocument.load(await twoPages());
     src.getPage(0).setRotation({ type: 'degrees', angle: 90 } as never);
