@@ -13,8 +13,11 @@ import type { Content } from '../src/state/editor';
 import type { SavedDoc, SavedDocMeta } from '../src/state/library';
 import { addProfile, patchActive, removeProfile, type ProfileStore, type SignerProfile } from '../src/state/profiles';
 import {
+  baseOf,
   createSyncClient,
   joinProfiles,
+  mergeDocs,
+  readBaseEntry,
   mergeProfilesFromCloud,
   planSync,
   profilesKey,
@@ -22,6 +25,7 @@ import {
   readSyncDoc,
   readSyncProfiles,
   removedProfiles,
+  type SyncBaseEntry,
   type SyncClient,
   type SyncDoc,
   type SyncMemory,
@@ -35,6 +39,11 @@ const content = (text: string): Content => ({
   formValues: {},
 });
 const HASH_A = 'a'.repeat(64);
+const HASH_B = 'b'.repeat(64);
+type Item = Content['items'][number];
+const txt = (iid: string, text: string, extra: Record<string, unknown> = {}): Item => ({ id: iid, type: 'text', page: 0, x: 10, y: 10, fontSize: 11, text, ...extra }) as Item;
+const withItems = (items: Item[], formValues: Record<string, string> = {}): Content => ({ items, formValues });
+const textsOf = (c: Content) => c.items.map((it) => [it.id, (it as { text?: string }).text]);
 
 function record(n: number, updatedAt: number, extra: Partial<SyncDoc> = {}): SyncDoc {
   return { id: id(n), name: `Doc ${n}.pdf`, pages: 1, createdAt: 1, updatedAt, filled: 0, signed: false, pdf: HASH_A, content: { items: [], formValues: {} }, ...extra };
@@ -47,11 +56,39 @@ function person(pid: string, profile: Partial<Profile>, updatedAt: number): Sign
 describe('document merge rules', () => {
   const local = (n: number, updatedAt: number) => ({ id: id(n), name: `Doc ${n}.pdf`, updatedAt });
 
-  it('imports newer records, uploads newer local copies, leaves equal ones', () => {
-    const plan = planSync([local(1, 10), local(2, 30), local(3, 20)], {}, {}, { docs: [record(1, 20), record(2, 25), record(3, 20), record(4, 5)], full: false, pending: [] });
+  it('against the base: imports what changed in iCloud only, uploads what changed here only, leaves equal ones', () => {
+    // Bases: doc 1 last agreed at 10 (unchanged here since), doc 2 at 25 (changed here since).
+    const bases: Record<string, SyncBaseEntry> = { [id(1)]: { base: baseOf(record(1, 10)), sent: [] }, [id(2)]: { base: baseOf(record(2, 25)), sent: [] } };
+    const known = (docId: string) => bases[docId] ?? null;
+    const plan = planSync([local(1, 10), local(2, 30), local(3, 20)], {}, {}, { docs: [record(1, 20), record(2, 25), record(3, 20), record(4, 5)], full: false, pending: [] }, known);
     expect(plan.imports.map((d) => d.id)).toEqual([id(1), id(4)]);
     expect(plan.uploads).toEqual([id(2)]);
+    expect(plan.merges).toEqual([]);
     expect(plan.deletes).toEqual([]);
+    expect(plan.agreed.map((d) => d.id)).toEqual([id(3)]);
+  });
+
+  it('changed on both sides since the base, or with no base at all: merged, whatever the clocks say', () => {
+    const known = () => ({ base: baseOf(record(1, 10)), sent: [] });
+    // iCloud's copy is older by the clock, but both changed since the base.
+    const plan = planSync([local(1, 30)], {}, {}, { docs: [record(1, 20)], full: false, pending: [] }, known);
+    expect(plan.merges.map((d) => d.id)).toEqual([id(1)]);
+    expect(plan.uploads).toEqual([]);
+    const none = planSync([local(1, 30)], {}, {}, { docs: [record(1, 20)], full: false, pending: [] });
+    expect(none.merges.map((d) => d.id)).toEqual([id(1)]);
+  });
+
+  it('merges against a copy sent from here once another device\'s record includes it', () => {
+    const sent = baseOf(record(1, 50));
+    const known = () => ({ base: baseOf(record(1, 10)), sent: [sent] });
+    // Not changed here since the upload at 50: the other device built on it, so its record is taken as is.
+    expect(planSync([local(1, 50)], {}, {}, { docs: [record(1, 60, { seen: [50] })], full: false, pending: [] }, known).imports).toHaveLength(1);
+    // Without the link, the copy here counts as changed since the base at 10.
+    expect(planSync([local(1, 50)], {}, {}, { docs: [record(1, 60)], full: false, pending: [] }, known).merges).toHaveLength(1);
+    // iCloud holding the copy sent from here is agreement, and later edits here go up.
+    const echo = planSync([local(1, 70)], {}, {}, { docs: [record(1, 50)], full: true, pending: [] }, known);
+    expect(echo.agreed.map((d) => d.updatedAt)).toEqual([50]);
+    expect(echo.uploads).toEqual([id(1)]);
   });
 
   it('a full pass uploads what iCloud lacks, except documents still downloading', () => {
@@ -93,6 +130,96 @@ describe('document merge rules', () => {
     expect(payload.profiles).toBeUndefined();
   });
 });
+
+describe('item-level merge', () => {
+  const doc = (updatedAt: number, items: Item[], extra: Partial<SyncDoc> = {}) => record(1, updatedAt, { content: withItems(items), ...extra });
+  const base = baseOf(doc(10, [], { content: withItems([txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner')], { title: 'Owner' }) }));
+
+  it('keeps a change made on one side only, on each side', () => {
+    const local = doc(30, [txt('a', 'Avery Stone'), txt('b', 'Lakeside'), txt('c', 'Owner'), txt('l', 'added here')]);
+    const remote = doc(20, [txt('a', 'Avery'), txt('b', 'Lakeside LLC'), txt('c', 'Owner'), txt('r', 'added there')]);
+    const merged = mergeDocs(base, local, remote);
+    expect(textsOf(merged.content)).toEqual([
+      ['a', 'Avery Stone'],
+      ['b', 'Lakeside LLC'],
+      ['c', 'Owner'],
+      ['r', 'added there'],
+      ['l', 'added here'],
+    ]);
+    expect(merged.filled).toBe(5);
+  });
+
+  it('a deletion wins over an unchanged item and loses to an edit, whichever copy is newer', () => {
+    // Here: deleted b (unchanged there) and c (edited there). There: deleted a (unchanged here).
+    const local = doc(90, [txt('a', 'Avery')]);
+    const remote = doc(20, [txt('b', 'Lakeside'), txt('c', 'CEO')]);
+    expect(textsOf(mergeDocs(base, local, remote).content)).toEqual([['c', 'CEO']]);
+    expect(textsOf(mergeDocs(base, remote, local).content)).toEqual([['c', 'CEO']]);
+  });
+
+  it('the same item changed on both sides: the later copy wins, the same way on both devices', () => {
+    const local = doc(30, [txt('a', 'Avery (here)'), txt('b', 'Lakeside'), txt('c', 'Owner')]);
+    const remote = doc(40, [txt('a', 'Avery (there)'), txt('b', 'Lakeside'), txt('c', 'Owner')]);
+    expect(textsOf(mergeDocs(base, local, remote).content)[0]).toEqual(['a', 'Avery (there)']);
+    expect(textsOf(mergeDocs(base, remote, local).content)[0]).toEqual(['a', 'Avery (there)']);
+    // Saved in the same millisecond: still one answer on both devices.
+    const tieL = doc(40, local.content.items);
+    expect(canonicalItems(mergeDocs(base, tieL, remote))).toEqual(canonicalItems(mergeDocs(base, remote, tieL)));
+  });
+
+  it('merges form values per field and the name as one value', () => {
+    const local = doc(30, [], { name: 'Renamed.pdf', content: withItems([txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner')], { title: 'Owner', state: 'CA' }) });
+    const remote = doc(40, [], { content: withItems([txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner')], { zip: '94110' }) });
+    const merged = mergeDocs(base, local, remote);
+    expect(merged.name).toBe('Renamed.pdf');
+    // title: removed there, unchanged here, so removed.
+    expect(merged.content.formValues).toEqual({ zip: '94110', state: 'CA' });
+  });
+
+  it('with no base nothing counts as deleted: everything either side has is kept', () => {
+    const local = doc(30, [txt('a', 'Avery'), txt('l', 'here')]);
+    const remote = doc(20, [txt('a', 'Avery B'), txt('r', 'there')]);
+    expect(textsOf(mergeDocs(null, local, remote).content)).toEqual([
+      ['a', 'Avery'],
+      ['r', 'there'],
+      ['l', 'here'],
+    ]);
+  });
+
+  it('the same blank filled on both sides keeps the later answer only', () => {
+    const local = doc(30, [txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner'), txt('x1', 'Dec 1, 2026', { fieldId: 'p0-f7' })]);
+    const remote = doc(40, [txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner'), txt('x2', 'Dec 2, 2026', { fieldId: 'p0-f7' })]);
+    const merged = mergeDocs(base, local, remote);
+    expect(merged.content.items.filter((it) => it.fieldId === 'p0-f7').map((it) => it.id)).toEqual(['x2']);
+    expect(mergeDocs(base, remote, local).content.items.filter((it) => it.fieldId === 'p0-f7').map((it) => it.id)).toEqual(['x2']);
+  });
+
+  it('pages edited on one side bring their file; edited on both, the later copy wins whole', () => {
+    const items = [txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner')];
+    const paged = doc(30, items.slice(0, 2), { pdf: HASH_B, pages: 2, thumb: 'data:image/jpeg;base64,AA' });
+    const filled = doc(40, [...items, txt('r', 'there')]);
+    const merged = mergeDocs(base, paged, filled);
+    expect([merged.pdf, merged.pages, merged.thumb]).toEqual([HASH_B, 2, 'data:image/jpeg;base64,AA']);
+    expect(textsOf(merged.content).map(([iid]) => iid)).toEqual(['a', 'b', 'r']);
+    const otherPages = doc(40, [...items, txt('r', 'there')], { pdf: 'c'.repeat(64), pages: 4 });
+    const whole = mergeDocs(base, paged, otherPages);
+    expect([whole.pdf, whole.pages, textsOf(whole.content).length]).toEqual(['c'.repeat(64), 4, 4]);
+  });
+
+  it('bases hold fingerprints only, whatever order the keys came in, and read back only when well formed', () => {
+    const a = baseOf(doc(5, [{ id: 'k', type: 'check', page: 0, x: 1, y: 2, size: 14 } as Item]));
+    const b = baseOf(doc(5, [{ size: 14, y: 2, x: 1, page: 0, type: 'check', id: 'k' } as Item]));
+    expect(a).toEqual(b);
+    expect(JSON.stringify(a)).not.toContain('check');
+    const entry = { base: a, sent: [a, { junk: true }] };
+    expect(readBaseEntry(JSON.stringify(entry))).toEqual({ base: a, sent: [a] });
+    expect(readBaseEntry('{"base":{"updatedAt":"x"}}')).toBeNull();
+    expect(readBaseEntry('nope')).toBeNull();
+    expect(readSyncDoc({ ...record(1, 5), seen: [4, 'x', 3] })?.seen).toEqual([4, 3]);
+  });
+});
+
+const canonicalItems = (d: SyncDoc) => JSON.stringify([...d.content.items].sort((x, y) => (x.id < y.id ? -1 : 1)));
 
 describe('profile merge rules', () => {
   const avery = person('a', { fullName: 'Avery Stone' }, 10);
@@ -162,6 +289,8 @@ interface Sent {
 class Device {
   docs = new Map<string, SavedDoc>();
   memory: SyncMemory = { docs: {}, profiles: {} };
+  /** Merge bases, as loadBase / storeBase keep them in localStorage. */
+  bases = new Map<string, SyncBaseEntry>();
   store: ProfileStore;
   open: string | null = null;
   online = false;
@@ -190,6 +319,10 @@ class Device {
       toBase64: b64,
       fromBase64: unb64,
       memory: { load: () => structuredClone(this.memory), store: (m) => void (this.memory = structuredClone(m)) },
+      bases: {
+        load: (docId) => structuredClone(this.bases.get(docId) ?? null),
+        store: (docId, entry) => void (entry ? this.bases.set(docId, structuredClone(entry)) : this.bases.delete(docId)),
+      },
       profiles: { get: () => this.store, set: (s) => this.setStore(s) },
       openId: () => this.open,
       changed: () => void this.refreshes++,
@@ -209,9 +342,9 @@ class Device {
   }
 
   // Library writes made here, reported as library.ts reports them.
-  create(n: number, tag: string, opts: { name?: string; text?: string } = {}): string {
+  create(n: number, tag: string, opts: { name?: string; text?: string; items?: Item[] } = {}): string {
     const docId = id(n);
-    const c = opts.text ? content(opts.text) : { items: [], formValues: {} };
+    const c = opts.items ? withItems(opts.items) : opts.text ? content(opts.text) : { items: [], formValues: {} };
     this.docs.set(docId, { id: docId, name: opts.name ?? `${tag}.pdf`, pages: 1, createdAt: this.clock.t, updatedAt: this.clock.t, filled: c.items.length, signed: false, bytes: pdfBytes(tag), content: c });
     this.client.local({ id: docId, deleted: false, file: true });
     return docId;
@@ -228,9 +361,22 @@ class Device {
     this.client.local({ id: docId, deleted: true, file: false });
   }
 
+  /** Any edit made here: items, form values or name. */
+  change(docId: string, fn: (doc: SavedDoc) => Partial<SavedDoc>): void {
+    const doc = this.docs.get(docId)!;
+    const next = { ...doc, ...fn(structuredClone(doc)), updatedAt: this.clock.t };
+    this.docs.set(docId, next);
+    this.client.local({ id: docId, deleted: false, file: false });
+  }
+
   text(docId: string): string | undefined {
     const item = this.docs.get(docId)?.content.items[0] as { text?: string } | undefined;
     return item?.text;
+  }
+
+  /** Item id → text, in order. */
+  texts(docId: string): [string, string | undefined][] {
+    return (this.docs.get(docId)?.content.items ?? []).map((it) => [it.id, (it as { text?: string }).text]);
   }
 
   connect(): void {
@@ -368,9 +514,10 @@ class FakeCloud {
 function world(stores: Record<string, ProfileStore> = {}) {
   const clock = { t: 1000 };
   const cloud = new FakeCloud();
-  const make = (name: string) => {
+  /** `own`: a device clock of its own (set wrong on purpose), else the shared one. */
+  const make = (name: string, own?: { t: number }) => {
     const store = stores[name] ?? { activeId: `${name}-p`, profiles: [person(`${name}-p`, {}, 1)] };
-    const d = new Device(name, cloud, clock, store);
+    const d = new Device(name, cloud, own ?? clock, store);
     cloud.devices.push(d);
     return d;
   };
@@ -422,7 +569,7 @@ describe('sync between devices', () => {
     expect(cloud.count('syncPdf', 'mac')).toBe(1);
   });
 
-  it('the same document edited on two devices ends with the later edit on both', async () => {
+  it('the same document edited on two devices, online and offline, ends with both edits on both', async () => {
     const { clock, cloud, make } = world();
     const mac = make('mac');
     const phone = make('phone');
@@ -432,17 +579,18 @@ describe('sync between devices', () => {
     await cloud.settle();
     expect(phone.docs.has(doc)).toBe(true);
 
-    // Both edit before either change gets through; the phone's is later.
+    // Both edit before either change gets through (each replaces the items with one of its own).
     clock.t = 3000;
     phone.edit(doc, 'phone edit');
     clock.t = 2000;
     mac.edit(doc, 'mac edit');
     await cloud.settle();
-    expect(mac.text(doc)).toBe('phone edit');
-    expect(phone.text(doc)).toBe('phone edit');
-    expect(readSyncDoc(cloud.docs.get(doc)!.json)?.updatedAt).toBe(3000);
+    const both = (d: Device) => d.texts(doc).map(([, text]) => text);
+    expect(both(mac).sort()).toEqual(['mac edit', 'phone edit']);
+    expect(phone.texts(doc)).toEqual(mac.texts(doc));
+    expect(readSyncDoc(cloud.docs.get(doc)!.json)?.content.items).toHaveLength(2);
 
-    // And the other way round, with the phone offline while the Mac edits later.
+    // And with the phone offline while both edit again: each removed what was there and added its own.
     phone.disconnect();
     clock.t = 4000;
     phone.edit(doc, 'phone offline');
@@ -451,8 +599,9 @@ describe('sync between devices', () => {
     await cloud.settle();
     phone.connect();
     await cloud.settle();
-    expect(phone.text(doc)).toBe('mac later');
-    expect(mac.text(doc)).toBe('mac later');
+    expect(both(phone)).toEqual(['mac later', 'phone offline']);
+    expect(mac.texts(doc)).toEqual(phone.texts(doc));
+    expect(mac.docs.get(doc)!.filled).toBe(2);
   });
 
   it('a deleted document never comes back from a device that still had it', async () => {
@@ -620,6 +769,237 @@ describe('sync between devices', () => {
       ['m2', 'Second Rep', ''],
     ]);
     expect(phone.store.profiles.map((p) => p.id)).toEqual(['m1', 'm2']);
+  });
+
+  it('disjoint edits made on two devices before they synced both survive', async () => {
+    const { clock, cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    const doc = mac.create(1, 'reseller', { items: [txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Dec 1, 2026')] });
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+
+    phone.disconnect();
+    clock.t = 2000;
+    phone.change(doc, (d) => ({
+      content: withItems([...d.content.items.map((it) => (it.id === 'a' ? { ...it, text: 'Avery Stone' } : it)), txt('p', 'from phone')], { title: 'Owner' }),
+    }));
+    clock.t = 3000;
+    mac.change(doc, (d) => ({
+      name: 'Reseller signed.pdf',
+      content: withItems([...d.content.items.filter((it) => it.id !== 'c').map((it) => (it.id === 'b' ? { ...it, text: 'Lakeside LLC' } : it)), txt('m', 'from mac')], { company: 'Lakeside' }),
+    }));
+    await cloud.settle();
+    phone.connect();
+    await cloud.settle();
+
+    for (const d of [mac, phone]) {
+      expect(d.texts(doc)).toEqual([
+        ['a', 'Avery Stone'],
+        ['b', 'Lakeside LLC'],
+        ['m', 'from mac'],
+        ['p', 'from phone'],
+      ]);
+      expect(d.docs.get(doc)!.content.formValues).toEqual({ company: 'Lakeside', title: 'Owner' });
+      expect(d.docs.get(doc)!.name).toBe('Reseller signed.pdf');
+    }
+    expect(readSyncDoc(cloud.docs.get(doc)!.json)?.content.items).toHaveLength(4);
+  });
+
+  it('the same item changed on both devices: the later edit wins, and nothing else is lost', async () => {
+    const { clock, cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    const doc = mac.create(1, 'rental', { items: [txt('a', 'Avery'), txt('b', 'Lakeside')] });
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+
+    // Offline phone edits later than the Mac: its value for a wins; the Mac's edit to b stays.
+    phone.disconnect();
+    clock.t = 4000;
+    phone.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'a' ? { ...it, text: 'Avery (phone)' } : it))) }));
+    clock.t = 3000;
+    mac.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => ({ ...it, text: `${(it as { text: string }).text} (mac)` }))) }));
+    await cloud.settle();
+    clock.t = 5000;
+    phone.connect();
+    await cloud.settle();
+    expect(phone.texts(doc)).toEqual([
+      ['a', 'Avery (phone)'],
+      ['b', 'Lakeside (mac)'],
+    ]);
+    expect(mac.texts(doc)).toEqual(phone.texts(doc));
+
+    // And the other way round: the Mac's later edit wins.
+    phone.disconnect();
+    clock.t = 6000;
+    phone.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'a' ? { ...it, text: 'phone again' } : it))) }));
+    clock.t = 7000;
+    mac.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'a' ? { ...it, text: 'mac again' } : it))) }));
+    await cloud.settle();
+    phone.connect();
+    await cloud.settle();
+    expect(phone.texts(doc)[0]).toEqual(['a', 'mac again']);
+    expect(mac.texts(doc)).toEqual(phone.texts(doc));
+  });
+
+  it('an item deleted on one device and edited on the other keeps the edit; deleted and untouched is deleted', async () => {
+    const { clock, cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    const doc = mac.create(1, 'g1', { items: [txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner')] });
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+
+    phone.disconnect();
+    // The phone deletes a and b, later than the Mac's edit to a.
+    clock.t = 3000;
+    mac.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'a' ? { ...it, text: 'Avery Stone' } : it))) }));
+    await cloud.settle();
+    clock.t = 4000;
+    phone.change(doc, (d) => ({ content: withItems(d.content.items.filter((it) => it.id === 'c')) }));
+    phone.connect();
+    await cloud.settle();
+    for (const d of [mac, phone]) {
+      expect(d.texts(doc)).toEqual([
+        ['a', 'Avery Stone'],
+        ['c', 'Owner'],
+      ]);
+    }
+  });
+
+  it('first sync with no base keeps what either device has, then merges against a base', async () => {
+    const { clock, cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    // The same document on both (restored from one backup), edited differently, never synced: no base anywhere.
+    const doc = id(1);
+    const start = { id: doc, name: 'Addendum.pdf', pages: 1, createdAt: 1, updatedAt: 500, filled: 2, signed: false, bytes: pdfBytes('addendum') };
+    mac.docs.set(doc, { ...start, updatedAt: 900, content: withItems([txt('a', 'Avery (mac)'), txt('m', 'mac')]) });
+    phone.docs.set(doc, { ...start, updatedAt: 800, content: withItems([txt('a', 'Avery (phone)'), txt('p', 'phone')]) });
+    mac.connect();
+    await cloud.settle();
+    phone.connect();
+    await cloud.settle();
+    for (const d of [mac, phone]) {
+      expect(d.texts(doc)).toEqual([
+        ['a', 'Avery (mac)'],
+        ['m', 'mac'],
+        ['p', 'phone'],
+      ]);
+    }
+    expect(phone.bases.get(doc)?.base).toBeDefined();
+
+    // Now with a base: a deletion on one side goes through.
+    phone.disconnect();
+    clock.t = 2000;
+    phone.change(doc, (d) => ({ content: withItems(d.content.items.filter((it) => it.id !== 'm')) }));
+    clock.t = 2100;
+    mac.change(doc, (d) => ({ content: withItems([...d.content.items, txt('n', 'new on mac')]) }));
+    await cloud.settle();
+    phone.connect();
+    await cloud.settle();
+    expect(mac.texts(doc).map(([iid]) => iid)).toEqual(['a', 'p', 'n']);
+    expect(phone.texts(doc)).toEqual(mac.texts(doc));
+  });
+
+  it('a document never seen before is taken as it is, and nothing goes back up', async () => {
+    const { cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+    const doc = mac.create(1, 'w9', { items: [txt('a', 'Avery'), txt('b', 'Lakeside')] });
+    await cloud.settle();
+    expect(phone.docs.get(doc)?.content).toEqual(mac.docs.get(doc)?.content);
+    expect(phone.docs.get(doc)?.updatedAt).toBe(mac.docs.get(doc)?.updatedAt);
+    expect(cloud.count('syncDocs', 'phone')).toBe(0);
+    expect(phone.bases.get(doc)?.base?.updatedAt).toBe(mac.docs.get(doc)?.updatedAt);
+  });
+
+  it('a device whose clock is behind still gets its edits through; the clock only settles true conflicts', async () => {
+    const { cloud, make } = world();
+    const macClock = { t: 50_000 };
+    const phoneClock = { t: 1_000 };
+    const mac = make('mac', macClock);
+    const phone = make('phone', phoneClock);
+    const doc = mac.create(1, 'skew', { items: [txt('a', 'Avery'), txt('b', 'Lakeside')] });
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+
+    // Stamped long before iCloud's copy, but made after it: it must still reach the Mac.
+    phoneClock.t = 2_000;
+    phone.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'a' ? { ...it, text: 'Avery Stone' } : it))) }));
+    await cloud.settle();
+    expect(mac.texts(doc)[0]).toEqual(['a', 'Avery Stone']);
+
+    // Disjoint edits made offline: both kept, though the phone's stamp is far older.
+    phone.disconnect();
+    phoneClock.t = 3_000;
+    phone.change(doc, (d) => ({ content: withItems([...d.content.items, txt('p', 'phone')]) }));
+    macClock.t = 60_000;
+    mac.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'b' ? { ...it, text: 'Lakeside LLC' } : it))) }));
+    await cloud.settle();
+    phone.connect();
+    await cloud.settle();
+    expect(mac.texts(doc)).toEqual([
+      ['a', 'Avery Stone'],
+      ['b', 'Lakeside LLC'],
+      ['p', 'phone'],
+    ]);
+    expect(phone.texts(doc)).toEqual(mac.texts(doc));
+  });
+
+  it('the same blank filled on two devices ends with one answer', async () => {
+    const { clock, cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    const doc = mac.create(1, 'blank');
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+    phone.disconnect();
+    clock.t = 2000;
+    phone.change(doc, () => ({ content: withItems([txt('x1', 'Dec 1, 2026', { fieldId: 'p0-f3' })]) }));
+    clock.t = 3000;
+    mac.change(doc, () => ({ content: withItems([txt('x2', 'Dec 2, 2026', { fieldId: 'p0-f3' })]) }));
+    await cloud.settle();
+    phone.connect();
+    await cloud.settle();
+    expect(phone.texts(doc)).toEqual([['x2', 'Dec 2, 2026']]);
+    expect(mac.texts(doc)).toEqual(phone.texts(doc));
+  });
+
+  it('an edit to the open document merges with the other device\'s once it is closed', async () => {
+    const { clock, cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    const doc = mac.create(1, 'open', { items: [txt('a', 'Avery'), txt('b', 'Lakeside')] });
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+
+    phone.open = doc;
+    clock.t = 2000;
+    mac.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'b' ? { ...it, text: 'Lakeside LLC' } : it))) }));
+    await cloud.settle();
+    clock.t = 2500;
+    phone.change(doc, (d) => ({ content: withItems(d.content.items.map((it) => (it.id === 'a' ? { ...it, text: 'Avery Stone' } : it))) }));
+    await cloud.settle();
+    phone.open = null;
+    await phone.client.closed(doc);
+    await cloud.settle();
+    for (const d of [mac, phone]) {
+      expect(d.texts(doc)).toEqual([
+        ['a', 'Avery Stone'],
+        ['b', 'Lakeside LLC'],
+      ]);
+    }
   });
 
   it('sends nothing before the first full pass and nothing after sync is turned off', async () => {

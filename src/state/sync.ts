@@ -6,10 +6,17 @@
  * container (native/SuitUp/Platform/CloudSync.swift): one JSON record per document, each PDF once
  * under its SHA-256, a tombstone per deleted document, and one profiles file. It hands back what
  * other devices changed. Every merge decision is made here:
- * - per document, the copy changed most recently wins (planDocMerge, as in backup restore);
+ * - per document, a three-way merge against the base: the last copy this device and iCloud agreed on
+ *   (mergeDocs). Items merge by id, form values by field name, the name and the file as single values.
+ *   A change made on one side only is kept; a deletion wins over an unchanged item and loses to an edit;
+ *   when both sides changed the same thing, the copy saved later wins. The base is kept per document on
+ *   this device only, as fingerprints (loadBase), and never synced;
+ * - each uploaded record lists the copies it includes (`seen`), so the receiver can merge against a copy
+ *   it knows both sides have, including one it uploaded itself;
  * - a tombstone at least as new as a copy deletes it, so a deleted document never comes back from a
  *   device that still had an older copy; an edit made after the deletion wins over it;
- * - profiles merge per profile the same way, with removed profiles kept as tombstones too.
+ * - profiles merge per profile, the copy changed most recently winning, with removed profiles kept as
+ *   tombstones too.
  *
  * Page → app messages: syncHello, syncDocs {docs: JSON text[]}, syncPdf {sha, base64},
  * syncTombstones {tombstones}, syncProfiles {json, base}, syncWant {pdfs}.
@@ -18,9 +25,9 @@
  * Everything above the client is pure and unit tested; the client takes its storage and bridge as
  * arguments so the whole exchange can be tested without a browser.
  */
-import { planDocMerge } from './backup';
+import type { Item } from '../engine/types';
 import type { Content } from './editor';
-import type { LibraryChange, SavedDoc, SavedDocMeta } from './library';
+import { summarize, type LibraryChange, type SavedDoc, type SavedDocMeta } from './library';
 import { emptyEntry, isBlank, normalizeStore, type ProfileStore, type SignerProfile } from './profiles';
 
 /** A document as iCloud stores it (Sync/docs/<id>.json): everything but the PDF itself. */
@@ -28,6 +35,8 @@ export interface SyncDoc extends SavedDocMeta {
   /** SHA-256 (hex) of the PDF bytes as stored now, after any page edits. iCloud keeps them once, as pdf/<pdf>.pdf. */
   pdf: string;
   content: Content;
+  /** updatedAt of earlier copies of this document that this one includes: the writer's base and its own recent uploads. */
+  seen?: number[];
 }
 
 export interface Tombstone {
@@ -64,9 +73,33 @@ export interface SyncPayload {
   profiles?: { base: string; versions: SyncProfiles[] };
 }
 
+/**
+ * A copy of a document as fingerprints: enough to tell what changed since, nothing to rebuild it from.
+ * A merge only compares against its base, so a few bytes per item do.
+ */
+export interface SyncBase {
+  updatedAt: number;
+  name: string;
+  pdf: string;
+  /** Item id → fingerprint. */
+  items: Record<string, string>;
+  /** Form field name → fingerprint of its value. */
+  form: Record<string, string>;
+}
+
+/** What this device keeps per document (localStorage, never synced). */
+export interface SyncBaseEntry {
+  /** The last copy from iCloud this device took in. */
+  base?: SyncBase;
+  /** Copies uploaded from here, oldest first; one becomes the base when another device's record includes it. */
+  sent: SyncBase[];
+}
+
 const HASH = /^[0-9a-f]{64}$/;
 /** Ids become file names in iCloud, so only these characters (UUIDs) are synced. */
 const ID = /^[A-Za-z0-9-]{1,64}$/;
+/** Uploads remembered per document. */
+const SENT = 4;
 
 export const isSyncId = (id: unknown): id is string => typeof id === 'string' && ID.test(id);
 export const isPdfHash = (sha: unknown): sha is string => typeof sha === 'string' && HASH.test(sha);
@@ -84,6 +117,8 @@ function isContent(c: unknown): c is Content {
   const v = c as Content | null;
   return !!v && typeof v === 'object' && Array.isArray(v.items) && !!v.formValues && typeof v.formValues === 'object';
 }
+
+const isTime = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t);
 
 /** A document record from iCloud (JSON text or object), or null when it is not one. */
 export function readSyncDoc(raw: unknown): SyncDoc | null {
@@ -103,19 +138,23 @@ export function readSyncDoc(raw: unknown): SyncDoc | null {
   if (typeof v.thumb === 'string' && v.thumb.startsWith('data:image/')) doc.thumb = v.thumb;
   if (typeof v.sha === 'string') doc.sha = v.sha;
   if (v.locked === true) doc.locked = true;
+  if (Array.isArray(v.seen)) {
+    const seen = v.seen.filter(isTime).slice(0, SENT + 1);
+    if (seen.length) doc.seen = seen;
+  }
   return doc;
 }
 
 function readTimes(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!raw || typeof raw !== 'object') return out;
-  for (const [id, at] of Object.entries(raw as Record<string, unknown>)) if (typeof at === 'number' && Number.isFinite(at)) out[id] = at;
+  for (const [id, at] of Object.entries(raw as Record<string, unknown>)) if (isTime(at)) out[id] = at;
   return out;
 }
 
 export function readTombstone(raw: unknown): Tombstone | null {
   const v = parse(raw);
-  return v && isSyncId(v.id) && typeof v.deletedAt === 'number' && Number.isFinite(v.deletedAt) ? { id: v.id, deletedAt: v.deletedAt } : null;
+  return v && isSyncId(v.id) && isTime(v.deletedAt) ? { id: v.id, deletedAt: v.deletedAt } : null;
 }
 
 /** The profiles file (JSON text or object), cleaned like a stored profile store, or null. */
@@ -130,15 +169,161 @@ export function readSyncProfiles(raw: unknown): SyncProfiles | null {
   return out;
 }
 
-/** The record iCloud stores for a saved document, given the fingerprint of its bytes. */
-export function toSyncDoc(doc: SavedDoc, pdf: string): SyncDoc {
+/** The record iCloud stores for a saved document, given the fingerprint of its bytes and the copies it includes. */
+export function toSyncDoc(doc: SavedDoc, pdf: string, seen: number[] = []): SyncDoc {
   const { bytes: _bytes, ...meta } = doc;
-  return { ...meta, pdf };
+  const record: SyncDoc = { ...meta, pdf };
+  if (seen.length) record.seen = seen;
+  return record;
 }
 
 export function fromSyncDoc(doc: SyncDoc, bytes: Uint8Array): SavedDoc {
-  const { pdf: _pdf, ...rest } = doc;
+  const { pdf: _pdf, seen: _seen, ...rest } = doc;
   return { ...rest, bytes };
+}
+
+// Merge
+
+/** JSON with object keys sorted, so equal values read the same whatever order their keys were written in. */
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? 'null' : canonical(v))).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).filter((k) => (value as Record<string, unknown>)[k] !== undefined).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** A 53-bit fingerprint of `text` (cyrb53) with its length. Tells copies apart; not a security measure. */
+export function fingerprint(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${text.length.toString(36)}.${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+}
+
+const itemPrint = (item: Item) => fingerprint(canonical(item));
+const own = (record: Record<string, string>, key: string) => (Object.hasOwn(record, key) ? record[key] : undefined);
+
+/** The base to keep for a copy of a document. */
+export function baseOf(doc: Pick<SyncDoc, 'updatedAt' | 'name' | 'pdf' | 'content'>): SyncBase {
+  return {
+    updatedAt: doc.updatedAt,
+    name: doc.name,
+    pdf: doc.pdf,
+    items: Object.fromEntries(doc.content.items.map((it) => [it.id, itemPrint(it)])),
+    form: Object.fromEntries(Object.entries(doc.content.formValues).map(([k, v]) => [k, fingerprint(String(v))])),
+  };
+}
+
+type Side = 'same' | 'local' | 'remote';
+
+/**
+ * Which side's value a three-way merge keeps, given fingerprints (undefined: absent, so deleted or never there).
+ * Changed on one side only: that side. Deleted on one side, edited on the other: the edit. Changed on both: the later.
+ */
+function pick(base: string | undefined, local: string | undefined, remote: string | undefined, localLater: boolean): Side {
+  if (local === remote) return 'same';
+  if (local === base) return 'remote';
+  if (remote === base) return 'local';
+  if (local === undefined) return 'remote';
+  if (remote === undefined) return 'local';
+  return localLater ? 'local' : 'remote';
+}
+
+/** Same name, file and content. */
+export function sameDoc(a: Pick<SyncDoc, 'name' | 'pdf' | 'content'>, b: Pick<SyncDoc, 'name' | 'pdf' | 'content'>): boolean {
+  return a.name === b.name && a.pdf === b.pdf && canonical(a.content) === canonical(b.content);
+}
+
+/**
+ * Merges the copy here with iCloud's, against `base` (null: no copy both are known to share, so nothing counts as
+ * deleted and everything either side has is kept). Per item id, per form field and for the name:
+ * - a change made on one side only is kept, including a deletion of something the other side left alone;
+ * - deleted on one side and edited on the other keeps the edit;
+ * - changed on both sides, the copy saved later wins (ties go the same way on every device);
+ * - the same blank filled on both sides (new items with the same fieldId) keeps the later side's answer only.
+ * The file (pages) is one value: changed on one side, it comes with its page count and preview. Changed on both
+ * sides, or different with no base, items would land on the wrong pages, so the later copy wins whole.
+ * Items keep iCloud's order, with ones only here after them. The caller sets updatedAt.
+ */
+export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc): SyncDoc {
+  const localLater = local.updatedAt > remote.updatedAt || (local.updatedAt === remote.updatedAt && canonical(local) > canonical(remote));
+  const file = pick(base?.pdf, local.pdf, remote.pdf, localLater);
+  if (file !== 'same' && local.pdf !== base?.pdf && remote.pdf !== base?.pdf) {
+    const { seen: _seen, ...winner } = localLater ? local : remote;
+    return { ...winner, id: remote.id };
+  }
+
+  const mine = new Map(local.content.items.map((it) => [it.id, it]));
+  const theirs = new Map(remote.content.items.map((it) => [it.id, it]));
+  const picked: { item: Item; side: Side }[] = [];
+  for (const id of [...theirs.keys(), ...[...mine.keys()].filter((k) => !theirs.has(k))]) {
+    const l = mine.get(id);
+    const r = theirs.get(id);
+    const side = pick(base ? own(base.items, id) : undefined, l && itemPrint(l), r && itemPrint(r), localLater);
+    const item = side === 'local' ? l : side === 'remote' ? r : (r ?? l);
+    if (item) picked.push({ item, side });
+  }
+  const filledBy = new Map<string, Set<Side>>();
+  for (const { item, side } of picked) {
+    if (!item.fieldId || side === 'same') continue;
+    filledBy.set(item.fieldId, (filledBy.get(item.fieldId) ?? new Set<Side>()).add(side));
+  }
+  const loser: Side = localLater ? 'remote' : 'local';
+  const items = picked
+    .filter(({ item, side }) => !(side === loser && item.fieldId && filledBy.get(item.fieldId)?.size === 2))
+    .map(({ item }) => item);
+
+  const formValues: Record<string, string> = {};
+  const lv = local.content.formValues;
+  const rv = remote.content.formValues;
+  for (const key of new Set([...Object.keys(rv), ...Object.keys(lv)])) {
+    const l = Object.hasOwn(lv, key) ? lv[key] : undefined;
+    const r = Object.hasOwn(rv, key) ? rv[key] : undefined;
+    const side = pick(base ? own(base.form, key) : undefined, l === undefined ? undefined : fingerprint(String(l)), r === undefined ? undefined : fingerprint(String(r)), localLater);
+    const value = side === 'local' ? l : side === 'remote' ? r : (r ?? l);
+    if (value !== undefined) Object.defineProperty(formValues, key, { value, enumerable: true, writable: true, configurable: true });
+  }
+
+  const name = pick(base?.name, local.name, remote.name, localLater) === 'local' ? local.name : remote.name;
+  const source = file === 'local' ? local : remote;
+  const content: Content = { items, formValues };
+  const out: SyncDoc = {
+    id: remote.id,
+    name,
+    pages: source.pages,
+    createdAt: Math.min(local.createdAt, remote.createdAt),
+    updatedAt: Math.max(local.updatedAt, remote.updatedAt),
+    ...summarize(content),
+    pdf: source.pdf,
+    content,
+  };
+  const thumb = source.thumb ?? (file === 'same' ? local.thumb : undefined);
+  if (thumb) out.thumb = thumb;
+  if (source.sha) out.sha = source.sha;
+  if (source.locked) out.locked = true;
+  return out;
+}
+
+/**
+ * The copy to merge `record` against: the newest one known here that the record includes (its own updatedAt or
+ * one it lists as seen), else the last copy taken in from iCloud, else none.
+ */
+export function baseFor(entry: SyncBaseEntry | null, record: Pick<SyncDoc, 'updatedAt' | 'seen'>): SyncBase | null {
+  if (!entry) return null;
+  const includes = new Set([record.updatedAt, ...(record.seen ?? [])]);
+  let best: SyncBase | null = null;
+  for (const copy of [entry.base, ...entry.sent]) {
+    if (copy && includes.has(copy.updatedAt) && (!best || copy.updatedAt > best.updatedAt)) best = copy;
+  }
+  return best ?? entry.base ?? null;
 }
 
 // Documents
@@ -150,23 +335,31 @@ export interface LocalDoc {
 }
 
 export interface SyncPlan {
-  /** Records to store here (each needs its PDF). */
+  /** Records to store here as they are (each needs its PDF): new here, or unchanged here since the base. */
   imports: SyncDoc[];
+  /** Records changed since the base, of documents also changed here: to merge with the copy here. */
+  merges: SyncDoc[];
+  /** Records iCloud holds that match a copy this device has or sent: the new base. */
+  agreed: SyncDoc[];
   /** Documents here that a tombstone at least as new deletes. */
   deletes: string[];
-  /** Documents here that iCloud lacks or holds an older copy of. */
+  /** Documents here changed since the base while iCloud's copy was not, or that iCloud lacks. */
   uploads: string[];
   /** Deletions made here that iCloud does not know yet. */
   tombstones: Tombstone[];
 }
 
+export type BaseLookup = (id: string) => SyncBaseEntry | null;
+
 /**
  * Decides what one syncApply changes, per document:
  * - a tombstone (from iCloud or from a deletion here) at least as new as a copy wins over it: an
  *   incoming record is ignored, a copy here is deleted;
- * - otherwise the copy changed most recently wins (planDocMerge): incoming newer is imported, the copy
- *   here newer is uploaded, equal is left alone;
+ * - otherwise each side is compared with the base (baseFor): changed in iCloud only, the record is imported;
+ *   here only, the copy here is uploaded; on both sides, the two are merged (mergeDocs); a record with the
+ *   same updatedAt as the copy here is that copy. With no base at all, the two are merged;
  * - in a full pass, documents iCloud lacks entirely are uploaded, unless iCloud lists them as still downloading.
+ * Device clocks only order changes made to the same thing on both sides.
  * Documents opened separately on two devices are two documents here (different ids), unlike backup restore:
  * skipping "twins" would leave each device with a different library.
  */
@@ -175,35 +368,55 @@ export function planSync(
   deletedHere: Record<string, number>,
   deletedInCloud: Record<string, number>,
   payload: Pick<SyncPayload, 'docs' | 'full' | 'pending'>,
+  known: BaseLookup = () => null,
 ): SyncPlan {
   const deletedAt = (id: string) => Math.max(deletedHere[id] ?? -Infinity, deletedInCloud[id] ?? -Infinity);
   const records = new Map<string, SyncDoc>();
   for (const d of [...payload.docs].sort((a, b) => b.updatedAt - a.updatedAt)) if (!records.has(d.id)) records.set(d.id, d);
-  const live = [...records.values()].filter((d) => d.updatedAt > deletedAt(d.id));
-  const decisions = planDocMerge(
-    local.map((d) => ({ id: d.id, name: d.name, updatedAt: d.updatedAt })),
-    live.map((d) => ({ id: d.id, name: d.name, updatedAt: d.updatedAt })),
-  );
   const pending = new Set(payload.pending);
-  const deletes: string[] = [];
-  const uploads: string[] = [];
+  const plan: SyncPlan = { imports: [], merges: [], agreed: [], deletes: [], uploads: [], tombstones: [] };
+  const alive = new Set<string>();
   for (const d of local) {
     if (deletedAt(d.id) >= d.updatedAt) {
-      deletes.push(d.id);
+      plan.deletes.push(d.id);
       continue;
     }
+    alive.add(d.id);
     const remote = records.get(d.id);
-    if (remote ? d.updatedAt > remote.updatedAt : payload.full && !pending.has(d.id)) uploads.push(d.id);
+    if (!remote) {
+      if (payload.full && !pending.has(d.id)) plan.uploads.push(d.id);
+      continue;
+    }
+    // iCloud's copy is deleted, and this one was changed after the deletion: it comes back.
+    if (remote.updatedAt <= deletedAt(d.id)) {
+      plan.uploads.push(d.id);
+      continue;
+    }
+    const entry = known(d.id);
+    if (remote.updatedAt === d.updatedAt || entry?.sent.some((s) => s.updatedAt === remote.updatedAt)) plan.agreed.push(remote);
+    if (remote.updatedAt === d.updatedAt) continue;
+    const stored = entry?.base;
+    if (stored && stored.updatedAt >= remote.updatedAt) {
+      // Nothing new in iCloud (the base itself, or an older copy arriving late).
+      if (d.updatedAt !== stored.updatedAt) plan.uploads.push(d.id);
+      continue;
+    }
+    const base = baseFor(entry, remote);
+    if (!base) {
+      plan.merges.push(remote);
+      continue;
+    }
+    const changedHere = d.updatedAt !== base.updatedAt;
+    if (remote.updatedAt <= base.updatedAt) {
+      if (changedHere) plan.uploads.push(d.id);
+    } else if (changedHere) plan.merges.push(remote);
+    else plan.imports.push(remote);
   }
-  const tombstones = Object.entries(deletedHere)
+  for (const r of records.values()) if (r.updatedAt > deletedAt(r.id) && !alive.has(r.id)) plan.imports.push(r);
+  plan.tombstones = Object.entries(deletedHere)
     .filter(([id, at]) => isSyncId(id) && at > (deletedInCloud[id] ?? -Infinity))
     .map(([id, deletedAt]) => ({ id, deletedAt }));
-  return {
-    imports: live.filter((d) => decisions.get(d.id) === 'add' || decisions.get(d.id) === 'replace'),
-    deletes,
-    uploads,
-    tombstones,
-  };
+  return plan;
 }
 
 // Profiles
@@ -348,6 +561,52 @@ export function storeMemory(memory: SyncMemory): void {
   }
 }
 
+// Bases, one localStorage key per document. Without one, a merge keeps everything either side has.
+
+const BASE_KEY = 'suitup.sync.base.';
+
+function readPrints(raw: unknown): Record<string, string> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const entries = Object.entries(raw as Record<string, unknown>);
+  return entries.every(([, v]) => typeof v === 'string') ? Object.fromEntries(entries as [string, string][]) : null;
+}
+
+function readBase(raw: unknown): SyncBase | null {
+  const v = parse(raw);
+  if (!v || !isTime(v.updatedAt) || typeof v.name !== 'string' || typeof v.pdf !== 'string') return null;
+  const items = readPrints(v.items);
+  const form = readPrints(v.form);
+  return items && form ? { updatedAt: v.updatedAt, name: v.name, pdf: v.pdf, items, form } : null;
+}
+
+/** A stored base entry (JSON text or object), cleaned, or null. */
+export function readBaseEntry(raw: unknown): SyncBaseEntry | null {
+  const v = parse(raw);
+  if (!v) return null;
+  const entry: SyncBaseEntry = { sent: (Array.isArray(v.sent) ? v.sent : []).flatMap((s) => readBase(s) ?? []).slice(-SENT) };
+  const base = readBase(v.base);
+  if (base) entry.base = base;
+  return entry.base || entry.sent.length ? entry : null;
+}
+
+export function loadBase(id: string): SyncBaseEntry | null {
+  try {
+    return readBaseEntry(localStorage.getItem(BASE_KEY + id));
+  } catch {
+    return null;
+  }
+}
+
+/** Stores the entry for a document, or forgets it (null). */
+export function storeBase(id: string, entry: SyncBaseEntry | null): void {
+  try {
+    if (entry) localStorage.setItem(BASE_KEY + id, JSON.stringify(entry));
+    else localStorage.removeItem(BASE_KEY + id);
+  } catch {
+    // Storage full or blocked: the next merge has an older base or none, and keeps more rather than less.
+  }
+}
+
 // Client
 
 export interface SyncLibrary {
@@ -366,6 +625,8 @@ export interface SyncDeps {
   toBase64(bytes: Uint8Array): string;
   fromBase64(base64: string): Uint8Array;
   memory: { load(): SyncMemory; store(memory: SyncMemory): void };
+  /** Merge bases per document (loadBase / storeBase). */
+  bases: { load(id: string): SyncBaseEntry | null; store(id: string, entry: SyncBaseEntry | null): void };
   profiles: { get(): ProfileStore; set(store: ProfileStore): void };
   /** The document open in the editor. Changes to it from other devices wait until it is closed. */
   openId(): string | null;
@@ -400,15 +661,26 @@ export interface SyncClient {
 /** Records per syncDocs message, so a first sync of a large library is not one huge message. */
 const BATCH = 20;
 
+interface Outcome {
+  /** The library here changed. */
+  changed: boolean;
+  /** The copy here now holds changes iCloud lacks. */
+  upload: boolean;
+  /** Waiting for this PDF. */
+  want?: string;
+}
+
 export function createSyncClient(deps: SyncDeps): SyncClient {
   const now = deps.now ?? Date.now;
   const delay = deps.delay ?? 1500;
-  const { library, post } = deps;
+  const { library, post, bases } = deps;
 
   /** True once a full payload arrived, until syncStop. Nothing is sent before that. */
   let active = false;
   /** Tombstones iCloud holds, as far as this device has heard. */
   const deletedInCloud: Record<string, number> = {};
+  /** updatedAt of the newest record iCloud has sent for each document since the last full payload. */
+  const cloudStamps = new Map<string, number>();
   /** The profiles file as last read or written, and the fingerprint the app checks before writing over it. */
   let cloudProfiles: SyncProfiles | null = null;
   let profilesBase = '';
@@ -457,18 +729,78 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
     return null;
   }
 
-  /** Stores a record if its bytes are here; otherwise queues it and returns the fingerprint to ask for. */
-  async function importDoc(doc: SyncDoc, metas: SavedDocMeta[]): Promise<'done' | string> {
-    const bytes = await findBytes(doc.pdf, metas, doc.id);
-    if (!bytes) {
-      const queue = waiting.get(doc.pdf) ?? new Map<string, SyncDoc>();
-      queue.set(doc.id, doc);
-      waiting.set(doc.pdf, queue);
-      return doc.pdf;
+  /** iCloud's copy `record` is now part of the copy here: it becomes the base. */
+  function remember(record: SyncDoc): void {
+    const entry = bases.load(record.id) ?? { sent: [] };
+    if (entry.base?.updatedAt === record.updatedAt) return;
+    bases.store(record.id, { ...entry, base: baseOf(record) });
+  }
+
+  function wait(record: SyncDoc): Outcome {
+    const queue = waiting.get(record.pdf) ?? new Map<string, SyncDoc>();
+    queue.set(record.id, record);
+    waiting.set(record.pdf, queue);
+    return { changed: false, upload: false, want: record.pdf };
+  }
+
+  /**
+   * Brings one record into the library: stored as it is, or merged with the copy here and then uploaded.
+   * Queues it when a PDF it needs is not here yet. `arrived` is a PDF that just came from iCloud.
+   */
+  async function integrate(record: SyncDoc, merge: boolean, metas: SavedDocMeta[], arrived?: { sha: string; bytes: Uint8Array }): Promise<Outcome> {
+    const bytesFor = async (sha: string) => (arrived?.sha === sha ? arrived.bytes : await findBytes(sha, metas, record.id));
+    const here = merge ? await library.load(record.id) : null;
+    const mine = here && toSyncDoc(here, await hashOf(here.id, here.bytes));
+    const merged = here && mine ? mergeDocs(baseFor(bases.load(record.id), record), mine, record) : null;
+    if (!here || !mine || !merged || sameDoc(merged, record)) {
+      const bytes = here && mine?.pdf === record.pdf ? here.bytes : await bytesFor(record.pdf);
+      if (!bytes) return wait(record);
+      await library.put(fromSyncDoc(record, bytes));
+      hashes.set(record.id, record.pdf);
+      remember(record);
+      return { changed: true, upload: false };
     }
-    await library.put(fromSyncDoc(doc, bytes));
-    hashes.set(doc.id, doc.pdf);
-    return 'done';
+    const bytes = merged.pdf === mine.pdf ? here.bytes : await bytesFor(merged.pdf);
+    if (!bytes) return wait(record);
+    const unchanged = sameDoc(merged, mine);
+    // The merged copy must read as newer than iCloud's, or the app would keep iCloud's.
+    if (!unchanged || mine.updatedAt <= record.updatedAt) {
+      await library.put(fromSyncDoc({ ...merged, updatedAt: Math.max(now(), record.updatedAt + 1, mine.updatedAt + 1) }, bytes));
+      hashes.set(record.id, merged.pdf);
+    }
+    remember(record);
+    return { changed: !unchanged, upload: true };
+  }
+
+  /** Carries out a plan's deletions and records; returns what to upload and which PDFs to ask for. */
+  async function carryOut(plan: SyncPlan, metas: SavedDocMeta[], arrived?: { sha: string; bytes: Uint8Array }) {
+    const open = deps.openId();
+    let changed = false;
+    const uploads = [...plan.uploads];
+    const want = new Set<string>();
+    for (const id of plan.deletes) {
+      if (id === open) {
+        heldDocs.delete(id);
+        heldDeletes.add(id);
+        continue;
+      }
+      await library.remove(id);
+      forget(id);
+      changed = true;
+    }
+    for (const record of plan.agreed) remember(record);
+    const records: [SyncDoc, boolean][] = [...plan.imports.map((r) => [r, false] as [SyncDoc, boolean]), ...plan.merges.map((r) => [r, true] as [SyncDoc, boolean])];
+    for (const [record, merge] of records) {
+      if (record.id === open) {
+        heldDocs.set(record.id, record);
+        continue;
+      }
+      const result = await integrate(record, merge, metas, arrived);
+      if (result.changed) changed = true;
+      if (result.upload) uploads.push(record.id);
+      if (result.want) want.add(result.want);
+    }
+    return { changed, uploads, want };
   }
 
   function ask(pdfs: Iterable<string>): void {
@@ -482,17 +814,27 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
     if (!active) return;
     const memory = deps.memory.load();
     let batch: string[] = [];
-    for (const id of ids) {
+    for (const id of new Set(ids)) {
       if (!isSyncId(id)) continue;
       let doc = await library.load(id);
       if (!doc) continue;
-      const deletedAt = Math.max(deletedInCloud[id] ?? -Infinity, memory.docs[id] ?? -Infinity);
-      if (doc.updatedAt <= deletedAt) {
-        // Put back here after it was deleted (a backup restore): that is the newest change, so it wins.
-        doc = { ...doc, updatedAt: Math.max(now(), deletedAt + 1) };
+      const stamp = cloudStamps.get(id);
+      // iCloud has this very copy.
+      if (doc.updatedAt === stamp) continue;
+      const entry = bases.load(id) ?? { sent: [] };
+      const agreed = entry.base?.updatedAt ?? -Infinity;
+      const floor = Math.max(deletedInCloud[id] ?? -Infinity, memory.docs[id] ?? -Infinity, stamp ?? -Infinity);
+      if (doc.updatedAt <= floor || doc.updatedAt < agreed) {
+        // Changed here but stamped older than what iCloud holds: put back after a deletion (a backup restore), or this
+        // device's clock is behind the one that saved iCloud's copy. It is still the newest change, so it must win.
+        doc = { ...doc, updatedAt: Math.max(now(), floor + 1, agreed + 1) };
         await library.put(doc);
       }
-      batch.push(JSON.stringify(toSyncDoc(doc, await hashOf(id, doc.bytes))));
+      const updatedAt = doc.updatedAt;
+      const seen = [...new Set([entry.base?.updatedAt, ...entry.sent.map((s) => s.updatedAt)])].filter((t): t is number => t !== undefined && t !== updatedAt);
+      const record = toSyncDoc(doc, await hashOf(id, doc.bytes), seen);
+      bases.store(id, { ...entry, sent: [...entry.sent.filter((s) => s.updatedAt !== updatedAt), baseOf(record)].slice(-SENT) });
+      batch.push(JSON.stringify(record));
       if (batch.length >= BATCH) {
         post('syncDocs', { docs: batch });
         batch = [];
@@ -530,46 +872,31 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
     heldDocs.delete(id);
     heldDeletes.delete(id);
     dirty.delete(id);
+    cloudStamps.delete(id);
+    bases.store(id, null);
   }
 
   const apply = (json: string) =>
     serial(async () => {
       const payload = readPayload(json);
-      if (payload.full) active = true;
+      if (payload.full) {
+        active = true;
+        cloudStamps.clear();
+      }
       for (const t of payload.tombstones) deletedInCloud[t.id] = Math.max(deletedInCloud[t.id] ?? -Infinity, t.deletedAt);
+      for (const d of payload.docs) cloudStamps.set(d.id, Math.max(cloudStamps.get(d.id) ?? -Infinity, d.updatedAt));
       const memory = deps.memory.load();
       const metas = await library.list();
-      const plan = planSync(metas, memory.docs, deletedInCloud, payload);
-      const open = deps.openId();
-      let changed = false;
-      for (const id of plan.deletes) {
-        if (id === open) {
-          heldDocs.delete(id);
-          heldDeletes.add(id);
-          continue;
-        }
-        await library.remove(id);
-        forget(id);
-        changed = true;
-      }
-      const want = new Set<string>();
-      for (const doc of plan.imports) {
-        if (doc.id === open) {
-          heldDocs.set(doc.id, doc);
-          continue;
-        }
-        const result = await importDoc(doc, metas);
-        if (result === 'done') changed = true;
-        else want.add(result);
-      }
+      const plan = planSync(metas, memory.docs, deletedInCloud, payload, bases.load);
+      const result = await carryOut(plan, metas);
       if (active && plan.tombstones.length) {
         post('syncTombstones', { tombstones: plan.tombstones });
         for (const t of plan.tombstones) deletedInCloud[t.id] = Math.max(deletedInCloud[t.id] ?? -Infinity, t.deletedAt);
       }
-      await upload(plan.uploads);
-      ask(want);
+      await upload(result.uploads);
+      ask(result.want);
       if (payload.profiles) applyProfiles(payload.profiles);
-      if (changed) deps.changed();
+      if (result.changed) deps.changed();
     });
 
   const pdf = (sha: string, base64: string) =>
@@ -582,19 +909,11 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
       asked.delete(sha);
       const metas = await library.list();
       // Things may have moved on while the PDF was on its way: decide again.
-      const plan = planSync(metas, deps.memory.load().docs, deletedInCloud, { docs: [...queue.values()], full: false, pending: [] });
-      const open = deps.openId();
-      let changed = false;
-      for (const doc of plan.imports) {
-        if (doc.id === open) {
-          heldDocs.set(doc.id, doc);
-          continue;
-        }
-        await library.put(fromSyncDoc(doc, bytes));
-        hashes.set(doc.id, doc.pdf);
-        changed = true;
-      }
-      if (changed) deps.changed();
+      const plan = planSync(metas, deps.memory.load().docs, deletedInCloud, { docs: [...queue.values()], full: false, pending: [] }, bases.load);
+      const result = await carryOut({ ...plan, deletes: [] }, metas, { sha, bytes });
+      await upload(result.uploads);
+      ask(result.want);
+      if (result.changed) deps.changed();
     });
 
   const need = (json: string) =>
@@ -618,6 +937,7 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
     dirty.clear();
     waiting.clear();
     asked.clear();
+    cloudStamps.clear();
   }
 
   function local(change: LibraryChange): void {
@@ -671,21 +991,11 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
       heldDeletes.delete(id);
       if (!doc && !deleting) return;
       const metas = await library.list();
-      const plan = planSync(metas, deps.memory.load().docs, deletedInCloud, { docs: doc ? [doc] : [], full: false, pending: [] });
-      let changed = false;
-      if (plan.deletes.includes(id)) {
-        await library.remove(id);
-        forget(id);
-        changed = true;
-      }
-      const want = new Set<string>();
-      for (const d of plan.imports) {
-        const result = await importDoc(d, metas);
-        if (result === 'done') changed = true;
-        else want.add(result);
-      }
-      ask(want);
-      if (changed) deps.changed();
+      const plan = planSync(metas, deps.memory.load().docs, deletedInCloud, { docs: doc ? [doc] : [], full: false, pending: [] }, bases.load);
+      const result = await carryOut({ ...plan, deletes: plan.deletes.filter((d) => d === id) }, metas);
+      await upload(result.uploads);
+      ask(result.want);
+      if (result.changed) deps.changed();
     });
 
   return { apply, pdf, need, stop, local, profiles, closed, flush, idle: () => chain.then(() => undefined) };
