@@ -141,3 +141,28 @@ describe('an underscore line that ends its row', () => {
     expect(by.rect.x + by.rect.w).toBeLessThan(470);
   });
 });
+
+describe('a template with a narrow printed space', () => {
+  it('writes every piece of the answer at one size', () => {
+    // A phone cell with small printed brackets, as on the rental application: "512" only fits them a little smaller.
+    const field: Field = {
+      id: 'p0-g10',
+      page: 0,
+      rect: { x: 140, y: 166.3, w: 94.6, h: 10.7 },
+      baseline: 175.7,
+      fontSize: 8.75,
+      kind: 'phone',
+      label: 'Phone',
+      confidence: 'auto',
+      source: 'cell',
+      marks: '()',
+      slots: [
+        { x: 142.3, w: 15.5 },
+        { x: 164.3, w: 70.3, open: true },
+      ],
+    };
+    const item = textsForField(field, '(512) 555-0147')[0];
+    expect(item.spans!.map((s) => s.text)).toEqual(['512', '555-0147']);
+    expect(new Set(item.spans!.map((s) => s.fontSize ?? item.fontSize)).size).toBe(1);
+  });
+});
