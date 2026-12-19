@@ -2,11 +2,12 @@
  * Lays the partner's entries onto a copy of the owner's content. Each value goes into the owner's
  * own record of its blank through the same code that fills blanks in the editor (src/ui/fill.ts),
  * so the result matches what the partner saw and the owner's items are never touched. A blank the
- * owner has filled since is left as the owner filled it.
+ * owner has filled, redacted or whited out since is left as the owner left it.
  *
  * The partner's page uses this too, with `preview`, to draw their entries: form-field values then
  * come back as items so they can be shown on the flattened pages.
  */
+import { coverBoxes, covered, filledIds } from '../engine/blanks';
 import type { CheckItem, Item } from '../engine/types';
 import { fitCells } from '../engine/template';
 import type { Content } from '../state/editor';
@@ -38,7 +39,8 @@ export function applyEntries(
   opts: { signer?: string; preview?: boolean } = {},
 ): Applied {
   const byId = new Map(blanks.map((b) => [b.id, b]));
-  const taken = new Set(content.items.map((it) => it.fieldId).filter(Boolean));
+  const taken = filledIds(content.items);
+  const boxes = coverBoxes(content.items);
   const items: Item[] = [];
   const formValues = { ...content.formValues };
   let applied = 0;
@@ -47,6 +49,10 @@ export function applyEntries(
     const blank = byId.get(e.blank);
     if (!blank) continue;
     const color = e.type !== 'image' && e.color === 'blue' ? { color: BLUE } : {};
+    if (!opts.preview && covered(blank, boxes)) {
+      skipped++;
+      continue;
+    }
     if (blank.widget && !opts.preview) {
       const current = formValues[blank.widget] ?? '';
       if (current.trim() && current !== 'Off') {

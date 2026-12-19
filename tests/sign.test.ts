@@ -180,6 +180,28 @@ describe('partner blanks', () => {
     expect(picked.every((b) => b.field.blockId === undefined)).toBe(true);
   });
 
+  it('leaves out blanks under a redaction, offers ones with an empty text box and never picks a skipped one', () => {
+    const blocks: SignatureBlock[] = [{ id: 'b1', page: 0, facts: { name: 'Dana Whitfield' } }];
+    const fields = [field({ id: 'a', kind: 'signature', blockId: 'b1' }), field({ id: 'b', blockId: 'b1', rect: { x: 50, y: 260, w: 160, h: 14 } }), field({ id: 'c', blockId: 'b1', rect: { x: 50, y: 320, w: 160, h: 14 } })];
+    const items: Item[] = [
+      { id: 'r', type: 'box', page: 0, x: 40, y: 250, w: 200, h: 30, style: 'redact' } as Item,
+      { id: 't', type: 'text', page: 0, x: 50, y: 320, text: ' ', fontSize: 11, fieldId: 'c' } as Item,
+    ];
+    const { blanks, preset } = sendCandidates({ fields, blocks, widgets: [] }, { items, formValues: {}, skipped: ['a'] }, owner);
+    expect(blanks.map((b) => b.id)).toEqual(['a', 'c']);
+    expect(preset).toEqual(['c']);
+    // The partner's value still lands on the blank that held only an empty box, and not under the redaction.
+    const sent = sendCandidates({ fields, blocks, widgets: [] }, { items: [items[1]], formValues: {} }, owner).blanks;
+    const applied = applyEntries({ items, formValues: {} }, sent, [
+      { blank: 'b', type: 'text', text: 'Hidden' },
+      { blank: 'c', type: 'text', text: 'Shown' },
+    ]);
+    expect(applied.applied).toBe(1);
+    expect(applied.skipped).toBe(1);
+    expect(applied.content.items.some((it) => it.type === 'text' && it.text === 'Shown')).toBe(true);
+    expect(applied.content.items.some((it) => it.type === 'text' && it.text === 'Hidden')).toBe(false);
+  });
+
   it('falls back to blocks nobody could place, then to nothing', () => {
     const blocks: SignatureBlock[] = [
       { id: 'b1', page: 0, facts: {} },

@@ -64,7 +64,7 @@ export function filledIds(items: readonly Item[]): Set<string> {
 }
 
 /** Redaction and whiteout boxes by page: a blank whose middle is under one was removed on purpose. */
-function coverBoxes(items: readonly Item[]): Map<number, Rect[]> {
+export function coverBoxes(items: readonly Item[]): Map<number, Rect[]> {
   const out = new Map<number, Rect[]>();
   for (const it of items) {
     if (it.type !== 'box' || it.style === 'highlight') continue;
@@ -75,7 +75,7 @@ function coverBoxes(items: readonly Item[]): Map<number, Rect[]> {
   return out;
 }
 
-function covered(f: Field, boxes: Map<number, Rect[]>): boolean {
+export function covered(f: Pick<Field, 'page' | 'rect'>, boxes: Map<number, Rect[]>): boolean {
   const cx = f.rect.x + f.rect.w / 2;
   const cy = f.rect.y + f.rect.h / 2;
   return !!boxes.get(f.page)?.some((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h);
