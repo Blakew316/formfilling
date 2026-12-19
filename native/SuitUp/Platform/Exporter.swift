@@ -63,6 +63,23 @@ enum Exporter {
         }
     }
 
+    /// Takes down a share sheet or print dialog when the app locks. UIKit presents them above the window, so the lock
+    /// screen and the privacy cover sit under them: the document could still be sent, and shows in the app switcher.
+    static func dismissForLock() {
+        UIPrintInteractionController.shared.dismiss(animated: false)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        for window in scenes.flatMap(\.windows) {
+            var host = window.rootViewController
+            while let next = host?.presentedViewController {
+                if next is UIActivityViewController {
+                    host?.dismiss(animated: false)
+                    break
+                }
+                host = next
+            }
+        }
+    }
+
     /// Top-right corner, where the share and print controls sit.
     private static func anchor(in view: UIView) -> CGRect {
         CGRect(x: view.bounds.maxX - 60, y: view.safeAreaInsets.top + 22, width: 1, height: 1)
