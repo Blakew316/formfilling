@@ -46,6 +46,8 @@ interface Props {
   onClose: () => void;
   /** A blank to go to once the document is open (picked in the library's check before export). */
   focus?: string;
+  /** A message from outside the editor, shown as its toast. */
+  notice?: string | null;
 }
 
 const TOOL_HINT = {
@@ -74,13 +76,17 @@ function pagesOpenPref(): boolean {
 /** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
-export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus }: Props) {
+export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus, notice }: Props) {
   // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
   const [doc, setDoc] = useState(opened);
   const [state, dispatch] = useEditor(initial);
   const [factor, setFactor] = useState(1);
   const [fit, setFit] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
+  // Said by the app around the editor (a signed return, a refused save): shown as the editor's own toast, never a second one on top.
+  useEffect(() => {
+    if (notice) setToast(notice);
+  }, [notice]);
   const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void } | null>(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);

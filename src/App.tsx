@@ -21,7 +21,7 @@ import type { Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
 import { Batch } from './ui/Batch';
 import { Landing, type FillAgainMode } from './ui/Landing';
-import { isNative } from './native/bridge';
+import { isNative, post } from './native/bridge';
 import { useNativeApp } from './native/useNative';
 import { useCloudSync } from './native/useSync';
 import { loadIssued } from './state/issued';
@@ -60,12 +60,28 @@ export function App() {
   const [check, setCheck] = useState<{ id: string; mode: 'download' | 'print'; blanks: OpenBlank[]; delivery: Delivery } | null>(null);
   const [verified, setVerified] = useState<{ file: string; verdict: Verdict; matches: LibraryMatch[] } | null>(null);
 
+  const editing = useRef(false);
+  editing.current = !!doc;
+  /** Said briefly when the browser refused to store a profile, signature or ink change. */
+  const [unsaved, setUnsaved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!unsaved) return;
+    const timer = setTimeout(() => setUnsaved(null), 6000);
+    return () => clearTimeout(timer);
+  }, [unsaved]);
+
   // Profiles: the editor sees the active one as `saved`; every change is written straight to storage.
   const storeRef = useRef(store);
   const changeStore = useCallback((change: (current: ProfileStore) => ProfileStore) => {
     const next = change(storeRef.current);
     storeRef.current = next;
-    storeProfiles(next);
+    // Kept for this visit either way; said out loud when it will not be there after a reload.
+    if (!storeProfiles(next)) {
+      const text = 'Not saved: storage full';
+      setUnsaved(text);
+      // The editor passes its toasts to the native app itself.
+      if (isNative() && !editing.current) post('toast', { text });
+    }
     setStore(next);
   }, []);
   const saved = useMemo(() => activeSaved(store), [store]);
@@ -394,12 +410,16 @@ export function App() {
   if (doc)
     return (
       <ProfilesCtx.Provider value={profilesApi}>
-        <Workspace key={doc.open.id} doc={doc.open} initial={doc.content} focus={doc.focus} saved={saved} updateSaved={updateSaved} onClose={close} />
-        {sends.notice && (
-          <div className="toast" role="status">
-            {sends.notice}
-          </div>
-        )}
+        <Workspace
+          key={doc.open.id}
+          doc={doc.open}
+          initial={doc.content}
+          focus={doc.focus}
+          saved={saved}
+          updateSaved={updateSaved}
+          notice={unsaved ?? sends.notice}
+          onClose={close}
+        />
       </ProfilesCtx.Provider>
     );
   return (
@@ -408,7 +428,7 @@ export function App() {
         busy={busy}
         progress={progress}
         error={error}
-        notice={notice ?? sends.notice}
+        notice={unsaved ?? notice ?? sends.notice}
         docs={docs}
         onFile={openFile}
         onOpen={openSaved}
