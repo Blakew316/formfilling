@@ -90,6 +90,8 @@ enum BridgeMessage: Sendable {
     case print(Data)
     case haptic(String)
     case toast(String)
+    /// iCloud sync (CloudSync.swift).
+    case sync(SyncMessage)
 
     private struct Head: Decodable { let type: String }
     private struct Library: Decodable { let docs: [DocSummary] }
@@ -129,6 +131,9 @@ enum BridgeMessage: Sendable {
                 self = .haptic(try decoder.decode(Style.self, from: data).style)
             case "toast":
                 self = .toast(try decoder.decode(Text.self, from: data).text)
+            case let type where type.hasPrefix("sync"):
+                guard let message = SyncMessage(type: type, data: data) else { return nil }
+                self = .sync(message)
             default:
                 return nil
             }
