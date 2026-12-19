@@ -148,6 +148,67 @@ extension ScreenTitle where Trailing == EmptyView {
     }
 }
 
+/// Icon over a one-line label: one item in the glass bars (the iPhone tab bar and the document tool capsule), drawn
+/// here once so the two bars match. The caller puts BarPill behind the selected item and caps Dynamic Type on the bar.
+struct BarItemLabel: View {
+    let title: String
+    let symbol: String
+    let selected: Bool
+    @Environment(\.colorScheme) private var scheme
+    /// One label line, scaled with the label's text style.
+    @ScaledMetric(relativeTo: .caption2) private var labelLine: CGFloat = 13
+
+    private static let icon: CGFloat = 20
+    private static let pad: CGFloat = 5
+
+    init(title: String, symbol: String, selected: Bool) {
+        self.title = title
+        self.symbol = symbol
+        self.selected = selected
+    }
+
+    /// The item's height when one label line is `labelLine` points.
+    static func height(labelLine: CGFloat) -> CGFloat {
+        icon + 2 + labelLine + 2 * pad
+    }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .frame(height: Self.icon)
+            Text(title)
+                .font(.hud(10, relativeTo: .caption2))
+                .textCase(.uppercase)
+                .tracking(0.3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(height: labelLine)
+        }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 4)
+        .padding(.vertical, Self.pad)
+        .frame(minWidth: 52)
+    }
+
+    /// Cyan when selected in dark mode. In light mode cyan on the pale pill is too faint for 10-point text (about
+    /// 2.4:1), so the selected item takes the dark text colour and the others the secondary one.
+    private var foreground: Color {
+        if scheme == .dark { return selected ? Palette.accent : Palette.text }
+        return selected ? Palette.text : Palette.secondary
+    }
+}
+
+/// The small pill behind the selected BarItemLabel, the same size as the label. The caller adds
+/// matchedGeometryEffect so the pill slides between the items of one bar.
+struct BarPill: View {
+    var body: some View {
+        Capsule()
+            .fill(Palette.accent.opacity(0.22))
+            .overlay { Capsule().strokeBorder(Palette.accent.opacity(0.6), lineWidth: 1) }
+    }
+}
+
 /// Small uppercase section label.
 struct SectionLabel: View {
     let text: String
