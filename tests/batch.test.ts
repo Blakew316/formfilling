@@ -255,6 +255,17 @@ describe('row values', () => {
     expect(replaced.items.filter((it) => it.fieldId === mine.id)).toHaveLength(1);
   });
 
+  it('keeps the template’s blanks left empty on purpose, except ones a column now fills', () => {
+    const targets = batchTargets(sample.fields, sample.widgets);
+    const company = sample.fields.find((f) => f.kind === 'company')!;
+    const other = sample.fields.find((f) => f.kind === 'date')!;
+    const base: Content = { items: [], formValues: {}, skipped: [company.id, other.id] };
+    const content = rowContent(plan(targets, ['all:company'], base), ['Acme Corp']);
+    expect(texts(content, company)).toBe('Acme Corp');
+    expect(content.skipped).toEqual([other.id]);
+    expect(rowContent(plan(targets, ['all:company'], base), ['']).skipped).toEqual([company.id, other.id]);
+  });
+
   it('changes nothing for an empty cell, and joins lines of a quoted cell', () => {
     const targets = batchTargets(sample.fields, sample.widgets);
     expect(rowContent(plan(targets, ['all:company']), ['  '])).toEqual(blank);
