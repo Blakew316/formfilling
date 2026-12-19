@@ -74,7 +74,9 @@ export function planAutofill(input: AutofillInput): FillAction[] {
     } else if (field.kind === 'initials') {
       if (input.hasInitials) actions.push({ type: 'image', field, role: 'initials' });
     } else {
-      const text = field.kind === 'date' ? dateFor(field, input.profile, input.today) : valueFor(field.kind, input.profile, input.today);
+      let text = field.kind === 'date' ? dateFor(field, input.profile, input.today) : valueFor(field.kind, input.profile, input.today);
+      // An "ST" box asks for the two-letter code, whatever the saved state says.
+      if (field.kind === 'state' && field.shortState) text = stateCode(text) ?? text;
       if (text) actions.push({ type: 'text', field, text });
     }
   }

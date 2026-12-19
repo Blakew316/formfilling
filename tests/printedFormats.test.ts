@@ -143,6 +143,13 @@ describe('address captions', () => {
     expect([...written.values()]).toEqual(['Austin', 'TX', '78701']);
   });
 
+  it('writes the code in an "ST" box even for a state whose name would not fit', async () => {
+    const fields = await detectLines(['ST: ________']);
+    const plan = planAutofill({ fields, blocks: [], profile: { ...profile, state: 'Massachusetts' }, today, filled: new Set(), hasSignature: false, hasInitials: false });
+    const fits = plan.filter((a) => a.type === 'text' && !overflows(a.text, a.field.rect.w));
+    expect(fits.map((a) => (a.type === 'text' ? textsForField(a.field, a.text)[0].text : ''))).toEqual(['MA']);
+  });
+
   it('reads "City, State, ZIP" and "City, State ZIP" as the whole line', async () => {
     expect(classifyBlank('City, State, ZIP:', '').kind).toBe('cityStateZip');
     expect(classifyBlank('City, State ZIP:', '').kind).toBe('cityStateZip');
