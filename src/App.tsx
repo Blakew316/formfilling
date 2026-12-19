@@ -2,12 +2,14 @@
  * Top of the app: saved signer profiles, the saved-documents list, and switching between
  * the start screen and the editor. Every opened PDF is stored (src/state/library.ts)
  * so it can be reopened, downloaded or printed later. Download and Print from the library
- * list blanks still empty first, as the editor does.
+ * list blanks still empty first (as the editor does); Verify a copy checks a signed PDF.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isOthersFor } from './engine/autofill';
 import { openBlanks, type OpenBlank } from './engine/blanks';
 import { detectFields } from './engine/detect';
+import { sha256Hex } from './engine/hash';
+import type { LibraryMatch, Verdict } from './engine/verify';
 import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
@@ -21,12 +23,14 @@ import { Landing, type FillAgainMode } from './ui/Landing';
 import { isNative } from './native/bridge';
 import { useNativeApp } from './native/useNative';
 import { useCloudSync } from './native/useSync';
+import { loadIssued } from './state/issued';
 import { BlankCheck } from './ui/BlankCheck';
 import { deliver, downloadBlob, type Delivery } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
 import { ProfilesCtx, type ProfilesApi } from './ui/ProfileSwitch';
 import type { OpenedPdf } from './pdf/pdfjs';
 import { openDocument } from './ui/openDocument';
+import { VerifyDialog } from './ui/VerifyDialog';
 import { Workspace } from './ui/Workspace';
 
 const MAX_BYTES = 80 * 1024 * 1024;
@@ -48,6 +52,7 @@ export function App() {
   const passwords = useRef(new Map<string, string>());
   /** A library download or print waiting on the check for blanks still empty. */
   const [check, setCheck] = useState<{ id: string; mode: 'download' | 'print'; blanks: OpenBlank[]; delivery: Delivery } | null>(null);
+  const [verified, setVerified] = useState<{ file: string; verdict: Verdict; matches: LibraryMatch[] } | null>(null);
 
   // Profiles: the editor sees the active one as `saved`; every change is written straight to storage.
   const storeRef = useRef(store);
@@ -172,13 +177,28 @@ export function App() {
         pdf.proxy.loadingTask.destroy();
         const { fields, blocks } = detectFields(pdf.texts);
         const content = relayout(record.content, fields);
-        const delivery: Delivery = { bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets };
+        const delivery: Delivery = { id, bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets };
         // The app's own library has no place for this sheet, so there the copy goes straight out.
         const blanks = isNative() ? [] : openBlanks({ fields, items: content.items, skipped: content.skipped, isOthers: isOthersFor(blocks, activeEntry(storeRef.current).profile) });
         if (blanks.length) setCheck({ id, mode, blanks, delivery });
         else await deliver(mode, delivery);
       }),
     [guarded, open],
+  );
+
+  /** Checks a PDF against its signing record, then against this library's documents and the copies made here. */
+  const verify = useCallback(
+    (file: File) =>
+      guarded(async () => {
+        if (file.size > MAX_BYTES) throw new Error('File is over 80 MB.');
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const { verifyCopy, matchLibrary } = await import('./engine/verify');
+        const verdict = await verifyCopy(bytes);
+        const whole = verdict.status === 'none' ? verdict.sha : await sha256Hex(bytes);
+        const known = verdict.status === 'unreadable' || verdict.status === 'locked' ? [] : matchLibrary(verdict, whole, await listDocs(), loadIssued());
+        setVerified({ file: file.name, verdict, matches: known });
+      }),
+    [guarded],
   );
 
   /** A new library copy of a saved document, blank or keeping only the active profile's own details, opened for filling. */
@@ -362,6 +382,7 @@ export function App() {
         onFillAgain={fillAgain}
         onBackup={backup}
         onRestore={restore}
+        onVerify={verify}
       />
       {prompt}
       {check && (
@@ -383,6 +404,7 @@ export function App() {
           onClose={() => setCheck(null)}
         />
       )}
+      {verified && <VerifyDialog file={verified.file} verdict={verified.verdict} matches={verified.matches} onClose={() => setVerified(null)} />}
     </>
   );
 }

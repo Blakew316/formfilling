@@ -543,6 +543,19 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 /* Six markup tiles: the ink picker takes its own row. */
 .tools-markup .tool-ink { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 14px; padding: 8px 0; }
 
+/* Verify a copy: the link under Open PDF and the result sheet. */
+.hero-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 18px; margin-top: 14px; font-size: 14px; color: var(--steel); }
+.hero-links .hero-restore { margin: 0; }
+.verify-result { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.45; }
+.verify-result svg { flex: none; margin-top: 2px; }
+.verify-result strong { display: block; font-family: var(--hud); font-size: 18px; font-weight: 700; letter-spacing: 0.06em; }
+.verify-result.is-ok svg, .verify-result.is-ok strong { color: var(--ok); }
+.verify-result.is-bad svg, .verify-result.is-bad strong { color: var(--danger); }
+.verify-result.is-none svg { color: var(--steel); }
+.verify-lines { margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--ink-2); }
+.verify-lines li { padding: 8px 0; border-top: 1px solid var(--hair); overflow-wrap: anywhere; }
+.verify-note { margin-top: 12px; font-size: 12.5px; line-height: 1.45; color: var(--steel); }
+
 @media (max-width: 900px) {
   .home { padding: 0 18px 48px; }
   .hero { padding-top: 40px; }

@@ -5,6 +5,7 @@
 import { sha256Hex } from '../engine/hash';
 import type { FormWidget, PageInfo } from '../engine/types';
 import type { Content } from '../state/editor';
+import { noteIssued } from '../state/issued';
 import { loadProfiles } from '../state/profiles';
 import { recordEnabled } from './recordSetting';
 import { baselineRatio, DOC_LINE_HEIGHT, rasterizeText } from './textMetrics';
@@ -32,6 +33,8 @@ export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content:
 }
 
 export interface Delivery {
+  /** Library id, so Verify can say which saved document a copy came from. */
+  id?: string;
   /** The original file as saved in the library. */
   bytes: Uint8Array;
   pages: PageInfo[];
@@ -87,6 +90,7 @@ export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Pro
       encrypted: encrypt,
       preparedAt: Date.now(),
     });
+    noteIssued({ filled: filledSha, original: originalSha, id: d.id, name: d.name, at: Date.now() });
   }
   return encrypt ? protect(bytes, d.password!) : bytes;
 }

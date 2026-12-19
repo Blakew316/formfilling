@@ -376,14 +376,14 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const { state: s } = live.current;
       setSaving(true);
       try {
-        await deliver(mode, { bytes: doc.bytes, pages: doc.pages, content: s.present, name: doc.name, sealed: doc.sealed, password: doc.password, widgets: doc.widgets });
+        await deliver(mode, { id: doc.id, bytes: doc.bytes, pages: doc.pages, content: s.present, name: doc.name, sealed: doc.sealed, password: doc.password, widgets: doc.widgets });
       } catch (error) {
         setToast(error instanceof Error ? error.message : 'Couldn’t prepare the PDF.');
       } finally {
         setSaving(false);
       }
     },
-    [doc.bytes, doc.name, doc.pages, doc.sealed, doc.password, doc.widgets],
+    [doc.id, doc.bytes, doc.name, doc.pages, doc.sealed, doc.password, doc.widgets],
   );
 
   /** Download, Print and Share: straight through when every blank is done, otherwise the check first. */
