@@ -346,10 +346,11 @@ class Device {
       hash: sha256Hex,
       memory: { load: () => structuredClone(this.memory), store: (m) => void (this.memory = structuredClone(m)) },
       bases: real
-        ? { load: real.sync.loadBase, store: real.sync.storeBase }
+        ? { load: real.sync.loadBase, store: real.sync.storeBase, ready: real.sync.basesReady }
         : {
             load: (docId) => structuredClone(this.bases.get(docId) ?? null),
             store: (docId, entry) => void (entry ? this.bases.set(docId, structuredClone(entry)) : this.bases.delete(docId)),
+            ready: async () => undefined,
           },
       profiles: { get: () => this.store, set: (s) => this.setStore(s) },
       openId: () => this.open,

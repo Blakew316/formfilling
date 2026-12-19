@@ -587,10 +587,10 @@ export function storeMemory(memory: SyncMemory): void {
 // Bases. Without one, a merge keeps everything either side has.
 //
 // Kept in IndexedDB (database 'suitup-sync') and read into memory once, so the client reads and writes them
-// without waiting; the client waits for that first read (basesReady) before its first pass. They used to be
-// in localStorage, one key per document: there a large library filled the 5 MB a site gets, which the saved
-// signatures share, and saving a signature failed. Those keys are moved over on first use. Where IndexedDB
-// cannot be opened they stay in localStorage, as before.
+// without waiting; the client waits for that first read (basesReady, passed as bases.ready) before its first
+// pass. They used to be in localStorage, one key per document: there a large library filled the 5 MB a site
+// gets, which the saved signatures share, and saving a signature failed. Those keys are moved over on first
+// use. Where IndexedDB cannot be opened they stay in localStorage, as before.
 
 const BASE_KEY = 'suitup.sync.base.';
 const BASE_DB = 'suitup-sync';
@@ -799,8 +799,14 @@ export interface SyncDeps {
   postBytes(type: string, payload: object, bytes: Uint8Array): Promise<void>;
   hash(bytes: Uint8Array): Promise<string>;
   memory: { load(): SyncMemory; store(memory: SyncMemory): void };
-  /** Merge bases per document (loadBase / storeBase). */
-  bases: { load(id: string): SyncBaseEntry | null; store(id: string, entry: SyncBaseEntry | null): void };
+  /** Merge bases per document (loadBase / storeBase / basesReady). */
+  bases: {
+    load(id: string): SyncBaseEntry | null;
+    store(id: string, entry: SyncBaseEntry | null): void;
+    /** Resolves once load() answers for every document. The first pass waits for it: before then, a base
+     * kept from an earlier session reads as missing and the merge keeps what iCloud has deleted. */
+    ready(): Promise<unknown>;
+  };
   profiles: { get(): ProfileStore; set(store: ProfileStore): void };
   /** The document open in the editor. Changes to it from other devices wait until it is closed. */
   openId(): string | null;
@@ -872,8 +878,9 @@ export function createSyncClient(deps: SyncDeps): SyncClient {
   const dirty = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  // Bases kept by this module (loadBase / storeBase) are read from IndexedDB before the first pass.
-  let chain: Promise<unknown> = bases.load === loadBase ? basesReady() : Promise.resolve();
+  let chain: Promise<unknown> = Promise.resolve()
+    .then(() => bases.ready())
+    .catch(() => undefined);
   function serial<T>(task: () => Promise<T>): Promise<T> {
     const next = chain.then(task, task);
     chain = next.catch(() => undefined);
