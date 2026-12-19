@@ -30,6 +30,8 @@ const MAX_PIXELS = 9_000_000;
 const RENDER_MARGIN = '100% 0px';
 /** Pages beyond this distance free their canvas. Wider than RENDER_MARGIN so small scrolls do not redraw. */
 const KEEP_MARGIN = '200% 0px';
+/** Blanks that take typed text; ticks, signatures and initials are placed by pressing the blank. */
+const TYPED = /^(?!check$|signature$|initials$)/;
 
 /** The canvas on screen and what it was drawn for. */
 interface Drawn {
@@ -94,7 +96,7 @@ function Widget({ widget }: { widget: FormWidget }) {
     height: widget.rect.h * zoom,
     fontSize: Math.min(widget.fontSize || 11, widget.rect.h * 0.72) * zoom,
   };
-  const common = { className: `widget widget-${widget.type}`, style, 'aria-label': widget.label || widget.name, disabled: widget.readOnly };
+  const common = { id: `widget-${widget.id}`, className: `widget widget-${widget.type}`, style, 'aria-label': widget.label || widget.name, disabled: widget.readOnly };
 
   if (widget.type === 'checkbox') {
     const on = value !== '' && value !== 'Off';
@@ -145,7 +147,7 @@ function Widget({ widget }: { widget: FormWidget }) {
 }
 
 export function PageView({ page }: { page: PageInfo }) {
-  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt } = useWorkspace();
+  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt, typeInto } = useWorkspace();
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(page.index < 2);
@@ -275,6 +277,12 @@ export function PageView({ page }: { page: PageInfo }) {
               }}
               title={owner === 'other' ? 'Other party' : field.label || 'Fill'}
               onClick={() => fillField(field)}
+              onKeyDown={(e) => {
+                // A blank reached with Tab takes typing straight away, as a form field does; Space and Enter still press it.
+                if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !TYPED.test(field.kind)) return;
+                e.preventDefault();
+                typeInto(field, e.key);
+              }}
             >
               {field.kind !== 'check' && <span>{label}</span>}
             </button>

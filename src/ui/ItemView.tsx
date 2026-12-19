@@ -86,7 +86,7 @@ function handleStyle(handle: Handle, item: Item, frame: Rect, zoom: number) {
 }
 
 export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
-  const { state, dispatch, zoom } = useWorkspace();
+  const { state, dispatch, zoom, tabFrom } = useWorkspace();
   const selected = state.selectedId === item.id;
   const editing = state.editingId === item.id && item.type === 'text';
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -196,6 +196,10 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
               if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') {
                 e.preventDefault();
                 dispatch({ type: 'finish', id: item.id });
+              } else if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                // Tab goes on to the next blank, Shift+Tab back to the one before, as in a form.
+                e.preventDefault();
+                tabFrom(item.id, e.shiftKey);
               }
             }}
             // Focus moving elsewhere in the app finishes too; switching to another window does not.

@@ -31,6 +31,7 @@ import { overflows } from './textMetrics';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
+import { spotsFrom } from './tabOrder';
 import { useNativeWorkspace } from '../native/useNative';
 import { useNativeActions } from '../native/bridge';
 
@@ -362,6 +363,43 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [addItems, doc.pages],
   );
 
+  const typeInto = useCallback(
+    (field: Field, text: string) => {
+      const { state: s, saved: sv } = live.current;
+      if (s.present.items.some((it) => it.fieldId === field.id)) return;
+      if (ownerOf(field, doc.blocks, sv.profile) === 'other') setToast('Other party’s line');
+      const item = textForField(field, text);
+      addItems([item], item.id, item.id);
+    },
+    [addItems, doc.blocks],
+  );
+
+  const tabFrom = useCallback(
+    (id: string, back: boolean) => {
+      const item = live.current.state.present.items.find((it) => it.id === id);
+      if (!item) return;
+      const field = item.fieldId ? doc.fields.find((f) => f.id === item.fieldId) : undefined;
+      const from = { id: field ? `slot-${field.id}` : '', page: item.page, rect: field?.rect ?? itemFrame(item) };
+      // Settled here rather than by the effect after the next render, so the blanks it is copied into are
+      // already filled when focus moves on and a blank that is about to disappear never takes it.
+      const was = editStart.current;
+      editStart.current = null;
+      dispatch({ type: 'finish', id });
+      if (was?.id === id) commitText(id, was.text);
+      requestAnimationFrame(() => {
+        const spots = [
+          ...doc.fields.map((f) => ({ id: `slot-${f.id}`, page: f.page, rect: f.rect })),
+          ...doc.widgets.map((w) => ({ id: `widget-${w.id}`, page: w.page, rect: w.rect })),
+        ];
+        for (const spot of spotsFrom(spots, from, back)) {
+          const el = document.getElementById(spot.id) as HTMLButtonElement | HTMLInputElement | null;
+          if (el && !el.disabled) return el.focus();
+        }
+      });
+    },
+    [commitText, dispatch, doc.fields, doc.widgets],
+  );
+
   const autofill = useCallback(() => {
     const { state: s, saved: sv } = live.current;
     const today = new Date();
@@ -499,7 +537,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     return () => window.removeEventListener('keydown', onKey);
   }, [dialog, check, sending, dispatch, undo, redo, doc.pages]);
 
-  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
+  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk };
 
   return (
     <Ctx.Provider value={context}>
