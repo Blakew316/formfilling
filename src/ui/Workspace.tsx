@@ -526,6 +526,10 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         (e.shiftKey ? redo : undo)();
+      } else if (e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'y') {
+        // Redo as Windows and Linux spell it; Cmd+Y is left to the browser on a Mac.
+        e.preventDefault();
+        redo();
       } else if (e.key === 'Escape') {
         dispatch(s.tool ? { type: 'tool', tool: null } : { type: 'select', id: null });
       } else if (s.selectedId && (e.key === 'Delete' || e.key === 'Backspace')) {
