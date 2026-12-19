@@ -142,6 +142,24 @@ describe('an underscore line that ends its row', () => {
   });
 });
 
+describe('a signature block', () => {
+  it('takes its answers at one size even where one caption is printed smaller', async () => {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([612, 792]);
+    page.drawText('IN WITNESS WHEREOF, the parties have signed this Agreement.', { x: 72, y: 700, size: 12, font });
+    page.drawText('By: ______________________', { x: 324, y: 640, size: 12, font });
+    page.drawText('Name: ____________________', { x: 324, y: 610, size: 12, font });
+    page.drawText('Title: _____________________', { x: 324, y: 580, size: 12, font });
+    page.drawText('Date:', { x: 324, y: 550, size: 11, font });
+    const { fields, blocks } = await detect(await doc.save());
+    const { placed } = autofill(fields, blocks);
+    expect(placed.map((p) => p.field.kind)).toEqual(['fullName', 'title', 'date']);
+    expect(new Set(placed.map((p) => p.item.fontSize)).size).toBe(1);
+  });
+});
+
 describe('a template with a narrow printed space', () => {
   it('writes every piece of the answer at one size', () => {
     // A phone cell with small printed brackets, as on the rental application: "512" only fits them a little smaller.

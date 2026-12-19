@@ -411,6 +411,12 @@ function buildBlocks(fields: Candidate[], facts: Fact[], pageIndex: number): Sig
       const column = row.source === 'underscore' && !row.before ? row.rect.x : row.column;
       if (sameColumn(column) && inBlock(row.baseline) && !row.blockId) row.blockId = id;
     }
+    // Answers in one block are written at one size: the size most of its lines are printed at.
+    const members = rows.filter((r) => r.blockId === id && r.kind !== 'signature');
+    const counts = new Map<number, number>();
+    for (const r of members) counts.set(r.fontSize, (counts.get(r.fontSize) ?? 0) + 1);
+    const common = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0];
+    if (common) for (const r of members) if (Math.abs(r.fontSize - common) <= 2) r.fontSize = common;
     for (const fact of facts) {
       if (!sameColumn(fact.column) || !inBlock(fact.baseline)) continue;
       if (fact.kind === 'fullName') block.facts.name = fact.value;
