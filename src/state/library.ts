@@ -373,23 +373,47 @@ export async function allDocs(): Promise<SavedDoc[]> {
 
 /**
  * Writes a whole document (metadata, file and content) under its own id, adding or replacing it.
- * Used by restore, and `quiet` by iCloud sync for documents changed on another device.
+ * Used by restore, and `quiet` by iCloud sync for documents changed on another device. `shared` (from
+ * shareFile, for the same bytes) stores a key to that copy instead of the bytes, as createDoc does.
  */
-export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Promise<void> {
+export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean; shared?: { key: string; sha: string } | null } = {}): Promise<void> {
   const { bytes, content, ...meta } = doc;
+  const shared = opts.shared ?? undefined;
+  if (shared) meta.sha ??= shared.sha;
   const before = known.get(doc.id)?.sha;
   const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta satisfies SavedDocMeta);
-  tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, doc.id);
+  const datas = tx.objectStore(DATA);
+  datas.put((shared ? { file: shared.key, content } : { bytes, content }) satisfies DataRecord, doc.id);
+  if (shared) {
+    // Written again if a sweep took it after shareFile, so the key never points at nothing.
+    const there = datas.count(shared.key);
+    there.onsuccess = () => void (there.result || datas.put({ bytes }, shared.key));
+  }
   await done(tx);
   known.set(doc.id, meta);
   const followed = lineage.get(doc.id);
   if (followed) followed.stored = content;
-  // Now its own copy: a shared PDF it used may have no other user left.
-  sharedOf.delete(doc.id);
+  // Otherwise its own copy now: a shared PDF it used may have no other user left.
+  if (shared) sharedOf.set(doc.id, shared.key);
+  else sharedOf.delete(doc.id);
   await sweep(before ?? meta.sha).catch(() => undefined);
   if (!opts.quiet) changed(doc.id, false, true);
   else tell(doc.id);
+}
+
+/**
+ * Writes the documents a backup restores. Documents on one PDF (a batch, which the backup holds once and
+ * parseBackup gives as the very same bytes) share one stored copy again instead of keeping a copy each.
+ */
+export async function restoreDocs(docs: SavedDoc[]): Promise<void> {
+  const uses = new Map<Uint8Array, number>();
+  for (const d of docs) uses.set(d.bytes, (uses.get(d.bytes) ?? 0) + 1);
+  const files = new Map<Uint8Array, { key: string; sha: string } | null>();
+  for (const d of docs) {
+    if (uses.get(d.bytes)! > 1 && !files.has(d.bytes)) files.set(d.bytes, await shareFile(d.bytes).catch(() => null));
+    await putDoc(d, { shared: files.get(d.bytes) });
+  }
 }
 
 /** Bytes this site keeps in the browser (documents, previews, settings), when the browser reports it. */

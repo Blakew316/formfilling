@@ -14,7 +14,7 @@ import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
 import { relayout } from './ui/relayout';
-import { allDocs, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, putDoc, renameDoc, requestPersistence, setThumb, type SavedDoc, type SavedDocMeta } from './state/library';
+import { allDocs, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, type SavedDoc, type SavedDocMeta } from './state/library';
 import { forgetScan } from './state/scanCache';
 import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patchActive, removeProfile, setActive, storeProfiles, type ProfileStore } from './state/profiles';
 import type { Saved } from './state/storage';
@@ -333,14 +333,10 @@ export function App() {
           incomingKeys.push({ id: d.id, name: d.name, updatedAt: d.updatedAt, sha: d.sha, contentKey: JSON.stringify(d.content) });
         }
         const plan = planDocMerge(localKeys, incomingKeys);
-        let restored = 0;
-        for (const d of incoming.values()) {
-          const decision = plan.get(d.id);
-          if (decision === 'add' || decision === 'replace') {
-            await putDoc(d);
-            restored++;
-          }
-        }
+        const writes = [...incoming.values()].filter((d) => plan.get(d.id) === 'add' || plan.get(d.id) === 'replace');
+        // A batch's documents keep sharing one stored PDF, as the backup holds it once.
+        await restoreDocs(writes);
+        const restored = writes.length;
         let profiles = 0;
         if (parsed.profiles) {
           const merged = mergeProfiles(storeRef.current, parsed.profiles);
