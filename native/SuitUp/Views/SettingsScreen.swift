@@ -1,10 +1,12 @@
-// Settings: appearance (System / Light / Dark), the Face ID / Touch ID lock, iCloud sync, and clearing saved details.
+// Settings: appearance (System / Light / Dark), the Face ID / Touch ID lock and when it locks, iCloud sync, and
+// clearing saved details.
 import SwiftUI
 
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
     @AppStorage("appearance") private var appearance = Appearance.dark
     @AppStorage(AppLock.enabledKey) private var lockEnabled = false
+    @AppStorage(AppLock.graceKey) private var lockGrace = LockGrace.immediately
     @State private var confirmClear = false
 
     var body: some View {
@@ -31,10 +33,17 @@ struct SettingsScreen: View {
             Section {
                 Toggle("\(AppLock.methodName) lock", isOn: $lockEnabled)
                     .tint(Palette.accent)
+                if lockEnabled {
+                    Picker("Lock after", selection: $lockGrace) {
+                        ForEach(LockGrace.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                }
             } header: {
                 SectionLabel("Security")
             } footer: {
-                Text("Locks when the app goes to the background.")
+                Text(lockFooter)
                     .foregroundStyle(Palette.secondary)
             }
             .listRowBackground(Palette.card)
@@ -88,6 +97,17 @@ struct SettingsScreen: View {
             get: { model.cloud.enabled && model.cloud.status != .unavailable },
             set: { model.cloud.setEnabled($0) }
         )
+    }
+
+    private var lockFooter: String {
+        #if os(iOS)
+        let when = lockGrace == .immediately ? "Locks when you leave the app." : "Locks after \(lockGrace.title) away."
+        return "\(when) The app switcher never shows a document."
+        #else
+        return lockGrace == .immediately
+            ? "Locks when the app is hidden or the screen locks."
+            : "Locks after \(lockGrace.title) hidden or with the screen locked."
+        #endif
     }
 
     /// Documents and details also live in iCloud.
