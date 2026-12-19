@@ -14,6 +14,7 @@ import { forgetScan } from './state/scanCache';
 import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patchActive, removeProfile, setActive, storeProfiles, type ProfileStore } from './state/profiles';
 import type { Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
+import { Batch } from './ui/Batch';
 import { Landing, type FillAgainMode } from './ui/Landing';
 import { useNativeApp } from './native/useNative';
 import { useCloudSync } from './native/useSync';
@@ -189,6 +190,19 @@ export function App() {
     [guarded, open, openBytes],
   );
 
+  /** Batch: open with a template's id (its More menu) or with none (the template list); null is closed. */
+  const [batch, setBatch] = useState<{ templateId?: string } | null>(null);
+  const openForBatch = useCallback((bytes: Uint8Array, name: string, id: string) => open(bytes, name, id).finally(() => setProgress(null)), [open]);
+  const batchCreated = useCallback(
+    (ids: string[], templateId: string) => {
+      // Copies of a protected template open with the password already typed, as Fill again's copy does.
+      const password = passwords.current.get(templateId);
+      if (password !== undefined) for (const id of ids) passwords.current.set(id, password);
+      refresh();
+    },
+    [refresh],
+  );
+
   const rename = useCallback((id: string, name: string) => guarded(() => renameDoc(id, name).then(refresh)), [guarded, refresh]);
   const remove = useCallback(
     (id: string) => {
@@ -347,9 +361,20 @@ export function App() {
         onDelete={remove}
         onRename={rename}
         onFillAgain={fillAgain}
+        onBatch={(templateId) => setBatch({ templateId })}
         onBackup={backup}
         onRestore={restore}
       />
+      {batch && (
+        <Batch
+          docs={docs}
+          templateId={batch.templateId}
+          profile={saved.profile}
+          open={openForBatch}
+          onCreated={batchCreated}
+          onClose={() => setBatch(null)}
+        />
+      )}
       {prompt}
     </>
   );
