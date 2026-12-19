@@ -5,7 +5,6 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(UpdateCheck.self) private var updates
-    @State private var scanning = false
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 14, alignment: .top)]
 
@@ -16,7 +15,7 @@ struct LibraryView: View {
                     ScreenTitle("Documents")
                     Spacer(minLength: 0)
                     if DocumentScanner.isAvailable && !model.docs.isEmpty {
-                        GlassIconButton(symbol: "doc.viewfinder", label: "Scan") { scanning = true }
+                        GlassIconButton(symbol: "doc.viewfinder", label: "Scan") { model.scanning = true }
                             .hudGlass(Circle())
                     }
                 }
@@ -24,7 +23,7 @@ struct LibraryView: View {
                     UpdateButton(latest: latest) { updates.install() }
                 }
                 if model.docs.isEmpty {
-                    EmptyLibrary { scanning = true }
+                    EmptyLibrary { model.scanning = true }
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                         ForEach(model.docs) { doc in
@@ -37,7 +36,6 @@ struct LibraryView: View {
             .padding(.bottom, 32)
         }
         .background { HUDBackground() }
-        .documentScanner(isPresented: $scanning)
     }
 }
 

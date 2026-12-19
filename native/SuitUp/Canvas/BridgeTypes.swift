@@ -96,22 +96,32 @@ enum BridgeMessage: Sendable {
     case progress(String?)
     /// iCloud sync (CloudSync.swift).
     case sync(SyncMessage)
+    /// Documents and templates for Handoff, Siri and Shortcuts (Shortcuts.swift), once the library has loaded.
+    case shortcuts(ShortcutLists)
 
     private struct Head: Decodable { let type: String }
     private struct Library: Decodable { let docs: [DocSummary] }
     private struct Doc: Decodable { let doc: DocStatus? }
-    private struct File: Decodable { let name: String?; let base64: String }
+    private struct File: Decodable { let name: String? }
     private struct Text: Decodable { let text: String }
     private struct Style: Decodable { let style: String }
     private struct Progress: Decodable { let text: String? }
     private struct Link: Decodable { let url: String; let title: String? }
 
+    /// Types whose PDF bytes come through LocalServer after the message (postBytes in src/native/bridge.ts).
+    static let uploadTypes: Set<String> = ["share", "print", "syncPdf"]
+
     /// Parses a WKScriptMessage body. Returns nil for anything malformed or unknown.
     init?(body: Any) {
         guard JSONSerialization.isValidJSONObject(body),
-              let data = try? JSONSerialization.data(withJSONObject: body),
-              let head = try? JSONDecoder().decode(Head.self, from: data)
+              let data = try? JSONSerialization.data(withJSONObject: body)
         else { return nil }
+        self.init(data: data, blob: nil)
+    }
+
+    /// Parses a message from its JSON and, for the upload types, the bytes that came with it; nil without them.
+    init?(data: Data, blob: Data?) {
+        guard let head = try? JSONDecoder().decode(Head.self, from: data) else { return nil }
         let decoder = JSONDecoder()
         do {
             switch head.type {
@@ -126,25 +136,26 @@ enum BridgeMessage: Sendable {
             case "saved":
                 self = .saved(try decoder.decode(SavedState.self, from: data))
             case "share":
+                guard let blob else { return nil }
                 let file = try decoder.decode(File.self, from: data)
-                guard let bytes = Data(base64Encoded: file.base64) else { return nil }
-                self = .share(name: file.name ?? "Document.pdf", data: bytes)
+                self = .share(name: file.name ?? "Document.pdf", data: blob)
             case "shareLink":
                 let link = try decoder.decode(Link.self, from: data)
                 guard let url = URL(string: link.url), url.scheme == "https" else { return nil }
                 self = .shareLink(url: url, title: link.title ?? "")
             case "print":
-                let file = try decoder.decode(File.self, from: data)
-                guard let bytes = Data(base64Encoded: file.base64) else { return nil }
-                self = .print(bytes)
+                guard let blob else { return nil }
+                self = .print(blob)
             case "haptic":
                 self = .haptic(try decoder.decode(Style.self, from: data).style)
             case "toast":
                 self = .toast(try decoder.decode(Text.self, from: data).text)
             case "progress":
                 self = .progress(try decoder.decode(Progress.self, from: data).text)
+            case "shortcuts":
+                self = .shortcuts(try decoder.decode(ShortcutLists.self, from: data))
             case let type where type.hasPrefix("sync"):
-                guard let message = SyncMessage(type: type, data: data) else { return nil }
+                guard let message = SyncMessage(type: type, data: data, blob: blob) else { return nil }
                 self = .sync(message)
             default:
                 return nil

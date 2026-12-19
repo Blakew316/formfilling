@@ -33,6 +33,8 @@ interface Props {
   onDelete: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onFillAgain: (id: string, mode: FillAgainMode) => void;
+  /** Batch from a CSV: with a document's id when picked from its menu, the template list otherwise. */
+  onBatch?: (id?: string) => void;
   onBackup: () => void;
   onRestore: (file: File) => void;
   /** Links sent for signature (src/sign/SentList.tsx), shown above the documents. */
@@ -111,7 +113,7 @@ const STATUS = {
   new: 'Not started',
 } as const;
 
-export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBackup, onRestore, sent }: Props) {
+export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBatch, onBackup, onRestore, sent }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const restoreInput = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -392,6 +394,12 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
                 <Icon name="restore" size={16} />
                 {pending === 'restore' ? 'Restoring…' : 'Restore'}
               </button>
+              {onBatch && (
+                <button className="button button-quiet button-small" disabled={busy} onClick={() => onBatch()}>
+                  <Icon name="copy" size={16} />
+                  Batch
+                </button>
+              )}
             </div>
             <RecordToggle />
             <span className="vault-usage" title="Saved documents stay in this browser. Back up to move them to another one.">
@@ -412,6 +420,7 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
               entries: [
                 { label: 'Blank', onSelect: () => onFillAgain(menuDoc.id, 'blank') },
                 { label: 'Keep my details', onSelect: () => onFillAgain(menuDoc.id, 'mine') },
+                ...(onBatch ? [{ label: 'From CSV', onSelect: () => onBatch(menuDoc.id) }] : []),
               ],
             },
             {

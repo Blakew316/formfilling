@@ -15,7 +15,7 @@ final class WebController: NSObject, WKNavigationDelegate {
     var onMessage: ((BridgeMessage) -> Void)?
     /// True between the page's "ready" message and the next reload.
     private(set) var isReady = false
-    private var queued: [(name: String, args: [String])] = []
+    private var queued: [(name: String, args: [String], blob: Data?)] = []
     private var loadAttempts = 0
 
     override init() {
@@ -63,10 +63,22 @@ final class WebController: NSObject, WKNavigationDelegate {
     }
 
     /// Runs window.suitupNative[name](...args). Calls made before the page is ready wait in order.
-    func call(_ name: String, _ args: [String] = []) {
+    ///
+    /// With `blob`, PDF bytes go along without crossing the bridge: LocalServer keeps them under a single-use
+    /// token, valid for 60 s from when the call runs, and the token is passed as the last argument. The page
+    /// fetches /blob/<token> (fetchBlob in src/native/bridge.ts).
+    func call(_ name: String, _ args: [String] = [], blob: Data? = nil) {
         guard isReady else {
-            queued.append((name, args))
+            queued.append((name, args, blob))
             return
+        }
+        var args = args
+        if let blob {
+            guard let token = BlobStore.shared.offer(blob) else {
+                log.error("\(name, privacy: .public): no blob token")
+                return
+            }
+            args.append(token)
         }
         webView.callAsyncJavaScript(
             "return await window.suitupNative?.[name]?.(...args) ?? null",
@@ -84,17 +96,46 @@ final class WebController: NSObject, WKNavigationDelegate {
         let origin = message.frameInfo.securityOrigin
         guard message.frameInfo.isMainFrame,
               origin.host == "127.0.0.1",
-              origin.port == Int(LocalServer.port),
-              let parsed = BridgeMessage(body: message.body)
+              origin.port == Int(LocalServer.port)
         else { return }
+        if let body = message.body as? [String: Any], let upload = body["upload"] as? String {
+            return expectUpload(body, id: upload)
+        }
+        guard let parsed = BridgeMessage(body: message.body) else { return }
         if case .ready = parsed {
             isReady = true
             loadAttempts = 0
             let pending = queued
             queued.removeAll()
-            for item in pending { call(item.name, item.args) }
+            for item in pending { call(item.name, item.args, blob: item.blob) }
         }
         onMessage?(parsed)
+    }
+
+    /// A message whose PDF bytes follow through LocalServer (postBytes in src/native/bridge.ts). Answers
+    /// blobToken(id, token) with a single-use upload token, and handles the message once the bytes are in. An
+    /// empty token refuses.
+    private func expectUpload(_ body: [String: Any], id: String) {
+        guard Self.isUploadID(id),
+              let type = body["type"] as? String,
+              BridgeMessage.uploadTypes.contains(type),
+              JSONSerialization.isValidJSONObject(body),
+              let meta = try? JSONSerialization.data(withJSONObject: body)
+        else { return call("blobToken", [id, ""]) }
+        let token = BlobStore.shared.expect { bytes in
+            Task { @MainActor in self.uploaded(meta, bytes) }
+        }
+        call("blobToken", [id, token ?? ""])
+    }
+
+    private func uploaded(_ meta: Data, _ bytes: Data) {
+        guard let parsed = BridgeMessage(data: meta, blob: bytes) else { return }
+        onMessage?(parsed)
+    }
+
+    /// 16 lowercase hex digits (requestId in src/native/bridge.ts).
+    private static func isUploadID(_ id: String) -> Bool {
+        id.utf8.count == 16 && id.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
     // MARK: WKNavigationDelegate

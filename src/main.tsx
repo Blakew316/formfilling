@@ -27,6 +27,10 @@ if (signing) {
   void import('./sign/SignApp').then(({ mountSign }) => mountSign(root));
 } else {
   initNative();
+  // The app sets this only when launched with -SuitUpSelfTest YES (see src/native/selfTest.ts).
+  if ((window as { __suitupSelfTest?: boolean }).__suitupSelfTest) {
+    void import('./native/selfTest').then((m) => m.runSelfTest());
+  }
   void import('./App').then(({ App }) =>
     createRoot(root).render(
       <StrictMode>

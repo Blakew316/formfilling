@@ -6,6 +6,10 @@
  * App → web: methods on window.suitupNative. Each runs the action a mounted
  * component registered with useNativeActions, and resolves once it is done.
  *
+ * PDF bytes never travel inside these messages. They go through the app's local server
+ * (native/SuitUp/Canvas/LocalServer.swift) under a single-use token: postBytes uploads,
+ * fetchBlob downloads.
+ *
  * In a normal browser the handler does not exist, isNative() is false and every
  * function here returns without doing anything.
  */
@@ -46,6 +50,10 @@ export const NATIVE_METHODS = [
   'setTheme',
   'insets',
   'password',
+  // Siri and Shortcuts (src/native/shortcuts.ts)
+  'fillTemplate',
+  // PDF bytes: the token for an upload asked for with postBytes
+  'blobToken',
   // Send for signature (src/sign/SendDialog.tsx)
   'send',
   // iCloud sync (src/state/sync.ts)
@@ -125,22 +133,84 @@ export function useNativePost(type: string, payload: object): void {
   }, [type, json]);
 }
 
-export function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
+// PDF bytes. The app keeps them under a random single-use token for 60 s and serves them at /blob/<token>
+// on its own origin, so a 40 MB scan crosses once as binary instead of as a base64 string copied several times.
+
+const TOKEN = /^[0-9a-f]{32}$/;
+/** The app's upload cap (LocalServer). */
+export const MAX_BLOB = 200 * 1024 * 1024;
+/** How long to wait for the app to hand out an upload token. */
+const TOKEN_WAIT = 30_000;
+
+interface Upload {
+  bytes: Uint8Array;
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
 }
 
-export function fileFromBase64(name: string, base64: string): File {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new File([bytes], name, { type: 'application/pdf' });
+const uploads = new Map<string, Upload>();
+
+function requestId(): string {
+  const raw = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(raw);
+  return [...raw].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Sends `payload` under `type` with PDF bytes. The message goes over the bridge without them, marked with
+ * an upload id; the app answers with a token (blobToken), and the bytes follow as the body of a POST to
+ * /blob/<token>. The app then handles the message with the bytes attached. Resolves once the app has
+ * them; rejects when it refuses, never answers, or the upload fails. Does nothing in a normal browser.
+ */
+export function postBytes(type: string, payload: object, bytes: Uint8Array): Promise<void> {
+  if (!isNative()) return Promise.resolve();
+  if (bytes.byteLength > MAX_BLOB) return Promise.reject(new Error('File is over 200 MB.'));
+  const id = requestId();
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      uploads.delete(id);
+      reject(new Error('The app did not answer.'));
+    }, TOKEN_WAIT);
+    uploads.set(id, { bytes, resolve, reject, timer });
+    post(type, { ...payload, upload: id });
+  });
+}
+
+/** blobToken(id, token): the app's answer to postBytes. An empty token means it refused. */
+async function sendUpload(id: string, token: string): Promise<void> {
+  const upload = uploads.get(id);
+  if (!upload) return;
+  uploads.delete(id);
+  clearTimeout(upload.timer);
+  if (!TOKEN.test(token)) return upload.reject(new Error('The app refused the file.'));
+  try {
+    const response = await fetch(`/blob/${token}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: upload.bytes as BodyInit,
+    });
+    if (!response.ok) throw new Error(`Upload failed (${response.status}).`);
+    upload.resolve();
+  } catch (error) {
+    upload.reject(error instanceof Error ? error : new Error('Upload failed.'));
+  }
+}
+
+// Not awaited, so the app's call returns at once instead of waiting for its own server.
+actions.set('blobToken', (id, token) => void sendUpload(id, token));
+
+/** Bytes the app put under `token` (passed as the last argument of openPdf and syncPdf). Single use. */
+export async function fetchBlob(token: string): Promise<Uint8Array> {
+  if (!TOKEN.test(token)) throw new Error('Bad file token.');
+  const response = await fetch(`/blob/${token}`);
+  if (!response.ok) throw new Error(`File not available (${response.status}).`);
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 /** Hands a finished PDF to the app, which shows the share sheet (iPhone) or a save panel (Mac). */
 export function nativeShare(bytes: Uint8Array, name: string): void {
-  post('share', { name, base64: toBase64(bytes) });
+  postBytes('share', { name }, bytes).catch(() => post('toast', { text: 'Share failed.' }));
 }
 
 /** Hands a link to the app's share sheet (iPhone) or sharing menu (Mac). */
@@ -149,7 +219,7 @@ export function nativeShareLink(url: string, title: string): void {
 }
 
 export function nativePrint(bytes: Uint8Array): void {
-  post('print', { base64: toBase64(bytes) });
+  postBytes('print', {}, bytes).catch(() => post('toast', { text: 'Print failed.' }));
 }
 
 /**

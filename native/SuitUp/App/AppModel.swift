@@ -133,10 +133,19 @@ final class AppModel {
     private(set) var initials: Ink?
     var toast: Toast?
     var importing = false
+    /// The document camera is up (iPhone, iPad): Scan in Documents, or Scan Form from Siri and Shortcuts.
+    var scanning = false
     var inkRequest: InkRequest?
     private(set) var successTick = 0
     private(set) var selectTick = 0
 
+    /// The page has read its library and posted it under "shortcuts" (Shortcuts.swift); until then, a document
+    /// missing from `known` may simply not be listed yet.
+    @ObservationIgnored private var libraryLoaded = false
+    @ObservationIgnored private var known: Set<String> = []
+    /// A document to open once the library has it (Handoff, Open Document), and the timer that gives up on it.
+    @ObservationIgnored private var pendingOpen: String?
+    @ObservationIgnored private var pendingExpiry: Task<Void, Never>?
     @ObservationIgnored private var profileSeq = 0
     @ObservationIgnored private var exportIntent = ExportIntent.share
     @ObservationIgnored private var theme = "dark"
@@ -146,6 +155,7 @@ final class AppModel {
         let root = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Web", isDirectory: true)
         server = LocalServer(root: root)
         web.onMessage = { [weak self] message in self?.handle(message) }
+        IntentInbox.shared.connect { [weak self] request in self?.route(request) }
         cloud.connect(web)
         server.start()
         web.load()
@@ -219,6 +229,11 @@ final class AppModel {
             progress = text
         case .sync(let message):
             cloud.receive(message)
+        case .shortcuts(let lists):
+            libraryLoaded = true
+            known = Set(lists.docs.map(\.id))
+            if ShortcutStore.save(lists) { SuitUpShortcuts.updateAppShortcutParameters() }
+            resolvePendingOpen()
         }
     }
 
@@ -242,7 +257,8 @@ final class AppModel {
 
     func open(name: String, data: Data) {
         guard data.count <= 80 * 1024 * 1024 else { return show("File is over 80 MB.") }
-        web.call("openPdf", [name, data.base64EncodedString()])
+        // The bytes go through LocalServer; the page gets openPdf(name, token).
+        web.call("openPdf", [name], blob: data)
     }
 
     func openSaved(_ id: String) { web.call("openSaved", [id]) }
@@ -252,6 +268,52 @@ final class AppModel {
     func share(_ id: String) {
         exportIntent = .share
         web.call("shareDoc", [id])
+    }
+
+    // MARK: Handoff, Siri and Shortcuts
+
+    /// Runs a Siri or Shortcuts request (Intents.swift). Calls to the page wait in the bridge until it is ready.
+    private func route(_ request: ShortcutRequest) {
+        switch request {
+        case .fillTemplate(let id, let keepDetails):
+            // The page resolves the template to its newest copy and runs Fill again, closing any open document first.
+            web.call("fillTemplate", [id, keepDetails ? "mine" : "blank"])
+        case .openDocument(let id):
+            openWhenAvailable(id)
+        case .scan:
+            scanning = true
+        }
+    }
+
+    /// How long a handed-off document may take to arrive through iCloud before it is no longer opened.
+    private static let arrivalWindow = Duration.seconds(60)
+
+    /// Opens a library document handed off from another device or asked for by Open Document. Waits for the page to
+    /// list its library; if the document is not in it yet (iCloud still bringing it), says so and opens it when it
+    /// arrives, for up to a minute.
+    func openWhenAvailable(_ id: String) {
+        pendingExpiry?.cancel()
+        pendingExpiry = nil
+        pendingOpen = id
+        resolvePendingOpen()
+    }
+
+    private func resolvePendingOpen() {
+        guard libraryLoaded, let id = pendingOpen else { return }
+        if known.contains(id) {
+            pendingOpen = nil
+            pendingExpiry?.cancel()
+            pendingExpiry = nil
+            if doc?.id != id { openSaved(id) }
+        } else if pendingExpiry == nil {
+            show("Not on this device yet")
+            pendingExpiry = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: Self.arrivalWindow)
+                guard !Task.isCancelled, let self, self.pendingOpen == id else { return }
+                self.pendingOpen = nil
+                self.pendingExpiry = nil
+            }
+        }
     }
 
     // MARK: Open document

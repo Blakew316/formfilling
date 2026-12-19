@@ -9,13 +9,14 @@ import { ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { EMPTY_PROFILE } from '../engine/profile';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState, Tool } from '../state/editor';
-import type { SavedDocMeta } from '../state/library';
+import { listDocs, type SavedDocMeta } from '../state/library';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { setTheme } from '../state/theme';
 import type { OpenDocument } from '../ui/context';
-import { displayName } from '../ui/Landing';
+import { displayName, type FillAgainMode } from '../ui/Landing';
 import { overflows } from '../ui/textMetrics';
-import { fileFromBase64, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
+import { fetchBlob, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
+import { shortcutLists, templateActions } from './shortcuts';
 
 const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'pen'];
 
@@ -24,6 +25,8 @@ let profileSeq = 0;
 
 interface AppHooks {
   docs: SavedDocMeta[];
+  /** The library has been read once; until then `docs` is empty because nothing is known yet. */
+  loaded: boolean;
   saved: Saved;
   busy: boolean;
   /** Scanned pages being read while busy ("Reading scan… 2/3"), or null. */
@@ -37,15 +40,29 @@ interface AppHooks {
   openFile: (file: File) => Promise<void>;
   openSaved: (id: string) => Promise<void>;
   output: (id: string, mode: 'download' | 'print') => Promise<void>;
+  fillAgain: (id: string, mode: FillAgainMode) => Promise<void>;
   remove: (id: string) => Promise<void>;
   updateSaved: (patch: Partial<Saved>) => void;
 }
 
 export function useNativeApp(p: AppHooks): void {
+  const { fillTemplate } = templateActions({
+    list: listDocs,
+    close: () => run('back'),
+    fillAgain: (id, mode) => p.fillAgain(id, mode),
+    missing: () => post('toast', { text: 'Template not found.' }),
+  });
   useNativeActions({
-    openPdf: async (name, base64) => {
+    openPdf: async (name, token) => {
+      let bytes: Uint8Array;
+      try {
+        bytes = await fetchBlob(token);
+      } catch {
+        post('toast', { text: 'Open failed.' });
+        return;
+      }
       await run('back');
-      await p.openFile(fileFromBase64(name, base64));
+      await p.openFile(new File([bytes as BlobPart], name, { type: 'application/pdf' }));
     },
     openSaved: async (id) => {
       await run('back');
@@ -54,6 +71,7 @@ export function useNativeApp(p: AppHooks): void {
     deleteDoc: (id) => p.remove(id),
     shareDoc: (id) => p.output(id, 'download'),
     printDoc: (id) => p.output(id, 'print'),
+    fillTemplate,
     setProfile: (json, seq) => {
       profileSeq = Math.max(profileSeq, Number(seq) || 0);
       p.updateSaved({ profile: { ...EMPTY_PROFILE, ...(JSON.parse(json) as object) } });
@@ -87,6 +105,11 @@ export function useNativeApp(p: AppHooks): void {
       thumb: d.thumb ?? null,
     })),
   });
+  // Lists for Siri and Shortcuts, only once the library has been read: an empty list before then would wipe the app's copy.
+  const shortcuts = JSON.stringify(shortcutLists(p.docs));
+  useEffect(() => {
+    if (p.loaded && isNative()) post('shortcuts', JSON.parse(shortcuts) as object);
+  }, [p.loaded, shortcuts]);
   const saved = JSON.stringify(p.saved);
   useEffect(() => {
     if (isNative()) post('saved', { ...(JSON.parse(saved) as object), seq: profileSeq });

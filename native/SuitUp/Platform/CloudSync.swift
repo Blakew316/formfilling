@@ -55,12 +55,13 @@ enum SyncMessage: Sendable {
     case want([String])
 
     private struct Docs: Decodable { let docs: [String] }
-    private struct Pdf: Decodable { let sha: String; let base64: String }
+    private struct Pdf: Decodable { let sha: String }
     private struct Tombstones: Decodable { let tombstones: [CloudTombstone] }
     private struct Profiles: Decodable { let json: String; let base: String }
     private struct Want: Decodable { let pdfs: [String] }
 
-    init?(type: String, data: Data) {
+    /// `blob`: the bytes of a syncPdf, which come through LocalServer (BlobStore.swift).
+    init?(type: String, data: Data, blob: Data? = nil) {
         let decoder = JSONDecoder()
         do {
             switch type {
@@ -69,9 +70,8 @@ enum SyncMessage: Sendable {
             case "syncDocs":
                 self = .docs(try decoder.decode(Docs.self, from: data).docs)
             case "syncPdf":
-                let file = try decoder.decode(Pdf.self, from: data)
-                guard let bytes = Data(base64Encoded: file.base64) else { return nil }
-                self = .pdf(sha: file.sha, data: bytes)
+                guard let blob else { return nil }
+                self = .pdf(sha: try decoder.decode(Pdf.self, from: data).sha, data: blob)
             case "syncTombstones":
                 self = .tombstones(try decoder.decode(Tombstones.self, from: data).tombstones)
             case "syncProfiles":
@@ -680,14 +680,15 @@ final class CloudSync {
         let generation = self.generation
         let readable = wanted.filter { written.contains($0) || items[CloudFiles.pdfKey($0)]?.local == true }
         for sha in readable {
-            let base64 = await io { () -> String? in
-                guard let data = try? files.read(CloudFiles.pdfKey(sha)), CloudFiles.fingerprint(data) == sha else { return nil }
-                return data.base64EncodedString()
+            let data = await io { () -> Data? in
+                guard let bytes = try? files.read(CloudFiles.pdfKey(sha)), CloudFiles.fingerprint(bytes) == sha else { return nil }
+                return bytes
             }
             guard generation == self.generation else { return }
-            guard let base64 else { continue }
+            guard let data else { continue }
             wanted.remove(sha)
-            web?.call("syncPdf", [sha, base64])
+            // The bytes go through LocalServer; the page gets syncPdf(sha, token).
+            web?.call("syncPdf", [sha], blob: data)
         }
     }
 
