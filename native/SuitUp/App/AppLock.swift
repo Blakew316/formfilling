@@ -57,7 +57,7 @@ final class AppLock {
     @ObservationIgnored private var awaySince: ContinuousClock.Instant?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
-    private var enabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
+    private var enabled: Bool { !SelfTest.isOn && UserDefaults.standard.bool(forKey: Self.enabledKey) }
 
     private var grace: LockGrace {
         LockGrace(rawValue: UserDefaults.standard.integer(forKey: Self.graceKey)) ?? .immediately

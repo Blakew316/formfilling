@@ -14,11 +14,12 @@ private let log = Logger(subsystem: "com.blakew316.suitup", category: "server")
 
 final class LocalServer: @unchecked Sendable {
     /// Never change: see the note at the top of the file.
-    static let port: UInt16 = 41739
-    static let origin = URL(string: "http://127.0.0.1:41739/")!
+    /// The self-test (SelfTest.swift) serves on the next port so a run never shares storage with the real app.
+    static let port: UInt16 = SelfTest.isOn ? 41740 : 41739
+    static let origin = URL(string: "http://127.0.0.1:\(port)/")!
     /// The only Host header served, and the only Origin header accepted.
-    private static let host = "127.0.0.1:41739"
-    private static let originHeader = "http://127.0.0.1:41739"
+    private static let host = "127.0.0.1:\(port)"
+    private static let originHeader = "http://127.0.0.1:\(port)"
 
     private let root: URL
     // Everything below is touched only on `queue`.

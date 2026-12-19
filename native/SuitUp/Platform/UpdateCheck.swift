@@ -65,7 +65,7 @@ final class UpdateCheck {
 
     /// Reads version.json, unless this build has no address, a check is running, or the last one began under an hour ago.
     func checkIfDue() {
-        guard let source, !checking else { return }
+        guard let source, !checking, !SelfTest.isOn else { return }
         if let lastCheck, Date().timeIntervalSince(lastCheck) < Self.interval { return }
         lastCheck = Date()
         checking = true

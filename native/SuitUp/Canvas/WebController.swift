@@ -22,9 +22,10 @@ final class WebController: NSObject, WKNavigationDelegate {
         let proxy = MessageProxy()
         let content = WKUserContentController()
         content.add(proxy, name: "suitup")
+        SelfTest.install(in: content)
         let config = WKWebViewConfiguration()
         config.userContentController = content
-        config.websiteDataStore = .default()
+        config.websiteDataStore = SelfTest.isOn ? .nonPersistent() : .default()
         #if os(iOS)
         config.dataDetectorTypes = []
         #endif

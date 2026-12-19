@@ -211,7 +211,8 @@ final class CloudSync {
     @ObservationIgnored private var busy = 0
 
     init() {
-        let on = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+        // Off in the self-test, which must not read or write iCloud.
+        let on = !SelfTest.isOn && (UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true)
         enabled = on
         status = on ? .syncing : .off
     }
