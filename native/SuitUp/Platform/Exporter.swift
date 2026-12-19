@@ -37,6 +37,16 @@ enum Exporter {
         host.present(sheet, animated: true)
     }
 
+    static func shareLink(_ url: URL, title _: String) {
+        guard let host = topController() else { return }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = host.view
+            popover.sourceRect = anchor(in: host.view)
+        }
+        host.present(sheet, animated: true)
+    }
+
     static func printPDF(_ data: Data, title: String) {
         let controller = UIPrintInteractionController.shared
         let info = UIPrintInfo(dictionary: nil)
@@ -80,6 +90,16 @@ enum Exporter {
     static func share(_ data: Data, name: String) {
         guard let url = try? temporaryFile(data, name: name), let view = NSApp.keyWindow?.contentView else {
             return save(data, name: name)
+        }
+        let picker = NSSharingServicePicker(items: [url])
+        picker.show(relativeTo: CGRect(x: view.bounds.maxX - 80, y: view.bounds.maxY - 4, width: 1, height: 1), of: view, preferredEdge: .minY)
+    }
+
+    static func shareLink(_ url: URL, title _: String) {
+        guard let view = NSApp.keyWindow?.contentView else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            return
         }
         let picker = NSSharingServicePicker(items: [url])
         picker.show(relativeTo: CGRect(x: view.bounds.maxX - 80, y: view.bounds.maxY - 4, width: 1, height: 1), of: view, preferredEdge: .minY)

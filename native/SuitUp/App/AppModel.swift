@@ -207,6 +207,8 @@ final class AppModel {
             _ = intent
             Exporter.share(data, name: name)
             #endif
+        case .shareLink(let url, let title):
+            Exporter.shareLink(url, title: title)
         case .print(let data):
             Exporter.printPDF(data, title: doc?.title ?? "Suit Up")
         case .haptic(let style):
@@ -298,6 +300,12 @@ final class AppModel {
     func printCurrent() {
         guard doc != nil else { return }
         web.call("print")
+    }
+
+    /// Opens the page's "Send for signature" dialog for the open document.
+    func sendForSignature() {
+        guard doc != nil else { return }
+        web.call("send")
     }
 
     #if os(macOS)

@@ -241,6 +241,7 @@ private struct PlatformRoot: View {
                     .disabled(!(model.doc?.canUndo ?? false))
                 Button("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
                     .disabled(!(model.doc?.canRedo ?? false))
+                Button("Send for signature", systemImage: "signature") { model.sendForSignature() }
                 Button("Print", systemImage: "printer") { model.printCurrent() }
                 Button("Share", systemImage: "square.and.arrow.up") { model.export(.share) }
             }

@@ -83,6 +83,7 @@ struct DocumentScreen: View {
                     .hudGlass(Circle())
                 Spacer(minLength: 0)
                 HStack(spacing: 0) {
+                    GlassIconButton(symbol: "signature", label: "Send for signature") { model.sendForSignature() }
                     GlassIconButton(symbol: "printer", label: "Print") { model.printCurrent() }
                     GlassIconButton(symbol: "square.and.arrow.up", label: "Share", busy: doc?.saving == true) { model.export(.share) }
                 }
@@ -97,7 +98,7 @@ struct DocumentScreen: View {
                     .padding(.horizontal, 16)
                     .frame(height: 44)
                     .hudGlass(Capsule(), interactive: false)
-                    .padding(.horizontal, 108)
+                    .padding(.horizontal, 152)
                     .accessibilityAddTraits(.isHeader)
             }
         }
