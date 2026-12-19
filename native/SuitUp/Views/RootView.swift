@@ -140,6 +140,10 @@ private struct ThemeReporter: ViewModifier {
 private struct PlatformRoot: View {
     @Environment(AppModel.self) private var model
     @State private var tab = AppTab.documents
+    /// The glass tab bar's height, and how far it sits below the bottom safe area; the screens keep their last card or
+    /// row clear of it.
+    @State private var barHeight: CGFloat = 54
+    @State private var barDrop: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -150,44 +154,182 @@ private struct PlatformRoot: View {
                 DocumentScreen()
             } else if !model.app.showsPageDialog {
                 tabs
+                tabBar
             }
         }
+        .task { await Showcase.run(model) }
     }
 
+    /// The four screens. TabView keeps each one's state while another is shown; its own bar is hidden for GlassTabBar.
     private var tabs: some View {
-        TabView(selection: selection) {
+        TabView(selection: $tab) {
             Tab("Documents", systemImage: "doc.on.doc", value: AppTab.documents) {
-                LibraryView()
+                LibraryView().tabScreen(clearance: clearance)
             }
             Tab("Signature", systemImage: "signature", value: AppTab.signature) {
-                SignatureScreen()
+                SignatureScreen().tabScreen(clearance: clearance)
             }
             Tab("Details", systemImage: "person.text.rectangle", value: AppTab.details) {
-                DetailsScreen()
+                DetailsScreen().tabScreen(clearance: clearance)
             }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
-                SettingsScreen()
-            }
-            // The search role puts this tab in its own glass circle beside the bar. It is never selected.
-            Tab("Import", systemImage: "plus", value: AppTab.add, role: .search) {
-                Color.clear
+                SettingsScreen().tabScreen(clearance: clearance)
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
     }
 
-    /// Selecting "+" opens the importer and leaves the current tab selected.
-    private var selection: Binding<AppTab> {
-        Binding(
-            get: { tab },
-            set: { next in
-                if next == .add {
-                    model.importing = true
-                } else {
-                    tab = next
+    /// Room under a screen's content, above its bottom safe area: the bar and an 8-point gap.
+    private var clearance: CGFloat {
+        barHeight - barDrop + 8
+    }
+
+    /// GlassTabBar on the bottom edge. With a home indicator it dips into the bottom safe area as the system bar does;
+    /// with a Home button it keeps 8 points off the edge. It ignores the keyboard, so it stays under it while typing.
+    private var tabBar: some View {
+        GeometryReader { proxy in
+            let drop = Self.drop(bottomInset: proxy.safeAreaInsets.bottom)
+            GlassTabBar(selection: $tab) { model.importing = true }
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .background {
+                    GeometryReader { bar in
+                        Color.clear.onChange(of: bar.size.height, initial: true) { _, height in
+                            barHeight = height
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .offset(y: drop)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .onChange(of: drop, initial: true) { _, value in
+                    barDrop = value
+                }
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
+
+    /// Points the bar sits below the bottom safe area's edge: 12 on a phone with a home indicator (20 above the screen
+    /// edge, where the system bar sits), none where the inset is small (landscape, iPad), and -8 with no inset.
+    private static func drop(bottomInset: CGFloat) -> CGFloat {
+        bottomInset > 0 ? min(12, max(0, bottomInset - 20)) : -8
+    }
+}
+
+private extension View {
+    /// One screen in the tab view: the system tab bar hidden (GlassTabBar replaces it) and `clearance` points of room at
+    /// the bottom, so content scrolls under the glass bar and the last card or row still comes clear of it.
+    func tabScreen(clearance: CGFloat) -> some View {
+        toolbarVisibility(.hidden, for: .tabBar)
+            .safeAreaPadding(.bottom, clearance)
+    }
+}
+
+/// The tab bar: one glass capsule with the four screens, icon over label, and Import in its own glass circle beside it.
+/// Drawn here instead of by TabView so the selection is a small pill around the selected icon and label that never
+/// reaches a neighbour. The caller caps Dynamic Type (labels hold at xLarge on a 375-point phone); a long press shows
+/// an item large, as in the system bars.
+private struct GlassTabBar: View {
+    @Binding var selection: AppTab
+    let onImport: () -> Void
+    @Namespace private var pill
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// One label line, scaled with the labels' text style, so the Import circle is exactly as tall as the capsule.
+    @ScaledMetric(relativeTo: .caption2) private var labelLine: CGFloat = 13
+
+    private static let inset: CGFloat = 4
+
+    private var height: CGFloat {
+        TabBarItem.height(labelLine: labelLine) + 2 * Self.inset
+    }
+
+    var body: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 0) {
+                    ForEach(AppTab.sections) { tab in
+                        TabBarItem(tab: tab, selected: selection == tab, labelLine: labelLine, pill: pill) {
+                            selection = tab
+                        }
+                    }
+                }
+                .padding(Self.inset)
+                .hudGlass(Capsule())
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isTabBar)
+                Button(action: onImport) {
+                    Image(systemName: AppTab.add.symbol)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(width: height, height: height)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .hudGlass(Circle())
+                .accessibilityLabel(AppTab.add.title)
+                .accessibilityShowsLargeContentViewer()
+            }
+            .frame(maxWidth: 440)
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: selection)
+    }
+}
+
+/// One screen in GlassTabBar. The whole cell takes the tap; the pill hugs the icon and label with a few points to spare.
+private struct TabBarItem: View {
+    let tab: AppTab
+    let selected: Bool
+    let labelLine: CGFloat
+    let pill: Namespace.ID
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    private static let icon: CGFloat = 20
+    private static let pad: CGFloat = 5
+
+    static func height(labelLine: CGFloat) -> CGFloat {
+        icon + 2 + labelLine + 2 * pad
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: tab.symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(height: Self.icon)
+                Text(tab.title)
+                    .font(.hud(10, relativeTo: .caption2))
+                    .textCase(.uppercase)
+                    .tracking(0.3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(height: labelLine)
+            }
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 4)
+            .padding(.vertical, Self.pad)
+            .frame(minWidth: 52)
+            .background {
+                if selected {
+                    Capsule()
+                        .fill(Palette.accent.opacity(0.22))
+                        .overlay { Capsule().strokeBorder(Palette.accent.opacity(0.6), lineWidth: 1) }
+                        .matchedGeometryEffect(id: "pill", in: pill)
                 }
             }
-        )
+            .padding(.horizontal, 1)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer()
+    }
+
+    /// Cyan on the pill in dark mode. In light mode cyan on the pale pill is too faint for 10-point text (about 2.4:1),
+    /// so the selected item takes the dark text colour and the others the secondary one.
+    private var foreground: Color {
+        if scheme == .dark { return selected ? Palette.accent : Palette.text }
+        return selected ? Palette.text : Palette.secondary
     }
 }
 #else

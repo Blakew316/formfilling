@@ -279,6 +279,75 @@ for key in sorted((k for k in runtimes if plain.search(k)), key=version, reverse
   run_capped 300 "$build/selftest-mac.log" "$mac_app/Contents/MacOS/$app" -SuitUpSelfTest YES \
     -SuitUpSelfTestPort "$(free_port)"
   selftest_check "Mac" "$build/selftest-mac.log"
+
+  # Screenshots for review: Documents with a sample in the library, dark and light, in out/build/shots/ (never in
+  # out/install/, which is published). The app runs with -SuitUpShowcase YES (App/SelfTest.swift), which adds the
+  # sample to an empty library and prints SUITUP-SHOWCASE READY; -appearance system lets simctl switch the theme.
+  # Non-fatal: a failure prints a warning. SUITUP_SKIP_SHOTS=1 skips it.
+  # shoot UDID NAME: writes shots/NAME-dark.png and shots/NAME-light.png, or returns non-zero.
+  shoot() {
+    local udid="$1" name="$2" log="$build/showcase-$2.log" pid waited=0
+    xcrun simctl boot "$udid" 2>/dev/null || true
+    xcrun simctl bootstatus "$udid" -b > /dev/null || return 1
+    # A fresh install, so the library holds only the sample.
+    xcrun simctl uninstall "$udid" com.blakew316.suitup 2>/dev/null || true
+    xcrun simctl install "$udid" "$sim_app" || return 1
+    xcrun simctl ui "$udid" appearance dark || return 1
+    xcrun simctl launch --console-pty --terminate-running-process "$udid" com.blakew316.suitup \
+      -SuitUpShowcase YES -appearance system > "$log" 2>&1 &
+    pid=$!
+    until grep -q '^SUITUP-SHOWCASE READY' "$log" 2>/dev/null; do
+      if grep -q '^SUITUP-SHOWCASE FAIL' "$log" 2>/dev/null || [ "$waited" -ge 120 ] || ! kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null || true
+        xcrun simctl shutdown "$udid" 2>/dev/null || true
+        return 1
+      fi
+      sleep 1
+      waited=$((waited + 1))
+    done
+    local ok=0
+    xcrun simctl io "$udid" screenshot "$shots/$name-dark.png" > /dev/null 2>&1 || ok=1
+    xcrun simctl ui "$udid" appearance light || ok=1
+    sleep 3
+    xcrun simctl io "$udid" screenshot "$shots/$name-light.png" > /dev/null 2>&1 || ok=1
+    xcrun simctl terminate "$udid" com.blakew316.suitup 2>/dev/null || true
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    xcrun simctl shutdown "$udid" 2>/dev/null || true
+    return "$ok"
+  }
+  if [ "${SUITUP_SKIP_SHOTS:-}" != "1" ]; then
+    echo "== Screenshots"
+    shots="$build/shots"
+    mkdir -p "$shots"
+    shoot "$udid" iphone || echo "warning: iPhone screenshots failed (see $build/showcase-iphone.log)." >&2
+    # A 375-point iPhone SE of its own ("Suit Up Self-Test SE"), if the runtime has one. Prints its UDID, or
+    # "new DEVICE_TYPE" when it is not made yet, or nothing.
+    se="$(python3 -c '
+import json, subprocess, sys
+def simctl(kind):
+    return json.loads(subprocess.check_output(["xcrun", "simctl", "list", kind, "-j"]))
+runtime = sys.argv[1]
+mine = [d for d in simctl("devices")["devices"].get(runtime, []) if d["name"] == "Suit Up Self-Test SE" and d.get("isAvailable")]
+if mine:
+    print(mine[0]["udid"])
+else:
+    for r in simctl("runtimes")["runtimes"]:
+        if r.get("identifier") == runtime:
+            types = sorted(t["identifier"] for t in r.get("supportedDeviceTypes", []) if "iPhone-SE" in t["identifier"])
+            if types:
+                print("new", types[-1])
+' "$sim_runtime" 2>/dev/null || true)"
+    case "$se" in
+      new\ *) se="$(xcrun simctl create "Suit Up Self-Test SE" "${se#new }" "$sim_runtime" 2>/dev/null || true)" ;;
+    esac
+    if [ -n "$se" ]; then
+      shoot "$se" iphone-se || echo "warning: iPhone SE screenshots failed (see $build/showcase-iphone-se.log)." >&2
+    else
+      echo "warning: no iPhone SE simulator for $sim_runtime; screenshots are from the default iPhone only." >&2
+    fi
+    ls "$shots"/*.png 2>/dev/null || true
+  fi
 fi
 
 echo "== Install page"

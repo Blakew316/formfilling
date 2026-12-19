@@ -7,26 +7,21 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(UpdateCheck.self) private var updates
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 14, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 12, alignment: .top)]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 12) {
-                    ScreenTitle("Documents")
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 16) {
+                ScreenTitle("Documents") {
                     // Neighbouring glass shares one container so each samples the background, not the other.
-                    GlassEffectContainer(spacing: 10) {
-                        HStack(spacing: 10) {
+                    GlassEffectContainer(spacing: 8) {
+                        HStack(spacing: 4) {
                             if (model.app.sent ?? 0) > 0 {
-                                GlassIconButton(symbol: "paperplane", label: "Sent") { model.showSent() }
-                                    .hudGlass(Circle())
+                                TitleButton(symbol: "paperplane", label: "Sent") { model.showSent() }
                             }
-                            GlassIconButton(symbol: "checkmark.seal", label: "Verify a copy") { model.pick(.verify) }
-                                .hudGlass(Circle())
+                            TitleButton(symbol: "checkmark.seal", label: "Verify a copy") { model.pick(.verify) }
                             if DocumentScanner.isAvailable && !model.docs.isEmpty {
-                                GlassIconButton(symbol: "doc.viewfinder", label: "Scan") { model.scanning = true }
-                                    .hudGlass(Circle())
+                                TitleButton(symbol: "doc.viewfinder", label: "Scan") { model.scanning = true }
                             }
                         }
                     }
@@ -37,7 +32,7 @@ struct LibraryView: View {
                 if model.docs.isEmpty {
                     EmptyLibrary { model.scanning = true }
                 } else {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                         ForEach(model.docs) { doc in
                             DocumentCard(doc: doc)
                         }
@@ -45,9 +40,21 @@ struct LibraryView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.bottom, 16)
         }
         .background { HUDBackground() }
+    }
+}
+
+/// A round glass button in the title row: 40 points of glass inside a 44-point hit area.
+private struct TitleButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        GlassIconButton(symbol: symbol, label: label, action: action)
+            .hudGlass(Circle().inset(by: 2))
     }
 }
 
@@ -56,30 +63,33 @@ private struct DocumentCard: View {
     let doc: DocSummary
     @State private var confirmDelete = false
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+    /// Concentric with the thumbnail: card radius = thumbnail radius + padding.
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
 
     var body: some View {
         Button {
             model.openSaved(doc.id)
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Thumbnail(dataURL: doc.thumb)
-                Text(doc.title)
-                    .font(.hud(15, relativeTo: .headline))
-                    .tracking(0.75)
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                HStack(spacing: 6) {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(Palette.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if doc.signed { SignedPill() }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(doc.title)
+                        .font(.hud(14, relativeTo: .subheadline))
+                        .tracking(0.4)
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    HStack(spacing: 6) {
+                        Text(subtitle)
+                            .font(.caption2)
+                            .foregroundStyle(Palette.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if doc.signed { SignedPill() }
+                    }
                 }
             }
-            .padding(10)
+            .padding(8)
             .background(Palette.card, in: shape)
             .overlay { shape.strokeBorder(Palette.rim, lineWidth: 1) }
             .contentShape(shape)
@@ -121,7 +131,7 @@ private struct Thumbnail: View {
                 }
             }
             .background(Palette.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .task(id: dataURL) {
                 image = dataURL.flatMap(imageFromDataURL)
             }

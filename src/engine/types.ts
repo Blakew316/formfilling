@@ -132,6 +132,12 @@ export interface Field {
    * not among the signer's own blanks in the check before export.
    */
   shared?: boolean;
+  /**
+   * Writing or ink already sits on the printed blank: a copy filled earlier, or the other side's
+   * answers or signature. Still a blank (it can be clicked and typed into, to correct an earlier
+   * answer), but nothing writes into it on its own and it is not listed as empty.
+   */
+  filled?: boolean;
 }
 
 export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select';

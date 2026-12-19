@@ -4,7 +4,9 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { planAutofill } from '../src/engine/autofill';
+import { isOthersFor, planAutofill } from '../src/engine/autofill';
+import { openBlanks } from '../src/engine/blanks';
+import { initialsTargets } from '../src/engine/clearSpot';
 import { detectFields } from '../src/engine/detect';
 import { exportPdf } from '../src/engine/exportPdf';
 import { EMPTY_PROFILE, type Profile } from '../src/engine/profile';
@@ -64,18 +66,25 @@ async function fillAndExport(source: Uint8Array) {
 }
 
 describe('a filled copy opened again', () => {
-  it('does not offer the blanks it already filled, so Auto-fill cannot write over them', async () => {
+  it('keeps the blanks it already filled, marked filled, so Auto-fill cannot write over them', async () => {
     const { fields, filled, out } = await fillAndExport(await buildSampleContract());
     expect(filled.some((f) => f.kind === 'signature')).toBe(true);
     const again = detectFields((await read(out)).texts);
-    const back = filled.filter((f) => again.fields.some((g) => samePlace(f, g)));
-    expect(back.map((f) => `${f.kind} p${f.page + 1}`)).toEqual([]);
-    // The blanks nobody filled are still offered.
+    // Every printed line written on is still found, so the count does not drop, and says it is filled.
+    // (A caption with typed text after it, like the running "Company:" header, reads as printed text, as it always has.)
+    const twin = (f: Field) => again.fields.find((g) => samePlace(f, g));
+    const lines = filled.filter((f) => f.source !== 'label');
+    expect(lines.length).toBeGreaterThan(5);
+    for (const f of lines) expect(twin(f)?.filled, `${f.kind} p${f.page + 1}`).toBe(true);
+    expect(again.fields).toHaveLength(fields.length - (filled.length - lines.length));
+    // The blanks nobody filled are still offered as empty.
     const open = fields.filter((f) => !filled.includes(f));
-    for (const f of open) expect(again.fields.some((g) => samePlace(f, g))).toBe(true);
-    // And Auto-fill on the copy has nothing left to do for this profile.
+    for (const f of open) expect(twin(f)?.filled, `${f.kind} p${f.page + 1}`).toBeUndefined();
+    // Auto-fill on the copy has nothing left to do for this profile, and the check lists only the open ones.
     const plan = planAutofill({ fields: again.fields, blocks: again.blocks, profile, today, filled: new Set(), hasSignature: true, hasInitials: false });
     expect(plan.map((a) => `${a.field.kind} p${a.field.page + 1}`)).toEqual([]);
+    const left = openBlanks({ fields: again.fields, items: [], isOthers: isOthersFor(again.blocks, profile) });
+    expect(left.every((b) => !again.fields.find((g) => g.id === b.id)!.filled)).toBe(true);
   });
 });
 
@@ -103,8 +112,8 @@ describe('a document the other side signed first', () => {
   it('reads their signed block as theirs and fills only the signer’s own block', async () => {
     const ex = await read(await buildCountersigned());
     const { fields, blocks } = detectFields(ex.texts);
-    // Their signature line is no longer a blank; their name, title and date lines still are.
-    expect(fields.filter((f) => f.rect.x < 300).map((f) => f.kind)).toEqual(['fullName', 'title', 'date']);
+    // Their signature line is still found but marked as written on; their name, title and date lines are empty.
+    expect(fields.filter((f) => f.rect.x < 300).map((f) => `${f.kind}${f.filled ? ' filled' : ''}`)).toEqual(['signature filled', 'fullName', 'title', 'date']);
     const plan = planAutofill({ fields, blocks, profile, today, filled: new Set(), hasSignature: true, hasInitials: false });
     expect(plan.every((a) => a.field.rect.x > 300)).toBe(true);
     expect(plan.map((a) => a.field.kind).sort()).toEqual(['date', 'fullName', 'signature', 'title']);
@@ -173,5 +182,38 @@ describe('initials asked for on a page someone else already signed', () => {
     const { fields, blocks } = detectFields((await read(await consentPage(false))).texts);
     const plan = planAutofill({ fields, blocks, profile, today, filled: new Set(), hasSignature: true, hasInitials: true });
     expect(plan.map((a) => a.field.kind).sort()).toEqual(['date', 'initials', 'signature']);
+  });
+});
+
+describe('blanks someone already wrote on', () => {
+  /** A consent page signed, printed and dated by hand before it reached the signer, initials included. */
+  async function writtenPage(): Promise<Uint8Array> {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([612, 792]);
+    const line = (text: string, x: number, top: number) => page.drawText(text, { x, y: 792 - top, size: 11, font });
+    line('I authorize the landlord to obtain a consumer report about me.', 72, 110);
+    line('Signature: _____________________', 72, 190);
+    line('Name Printed: __________________', 72, 220);
+    line('Date: ___________________', 72, 250);
+    line('Initials: ________', 72, 280);
+    page.drawImage(await doc.embedPng(INK.src), { x: 140, y: 792 - 190 - 6, width: 110, height: 30 });
+    page.drawText('Morgan Riley', { x: 160, y: 792 - 220 + 1, size: 10, font });
+    page.drawText('12/18/2026', { x: 110, y: 792 - 250 + 1, size: 10, font });
+    page.drawImage(await doc.embedPng(INK.src), { x: 120, y: 792 - 280 - 4, width: 30, height: 14 });
+    return doc.save();
+  }
+
+  it('are still counted, but nothing writes into them and the check does not list them', async () => {
+    const { fields, blocks } = detectFields((await read(await writtenPage())).texts);
+    expect(fields.map((f) => `${f.kind}${f.filled ? ' filled' : ''}`)).toEqual(['signature filled', 'fullName filled', 'date filled', 'initials filled']);
+    const plan = planAutofill({ fields, blocks, profile, today, filled: new Set(), hasSignature: true, hasInitials: true });
+    expect(plan).toEqual([]);
+    expect(openBlanks({ fields, items: [], isOthers: () => false })).toEqual([]);
+    expect(initialsTargets(1, fields, [], () => false)[0].fields).toEqual([]);
+    // A person can still type into one, to correct an earlier answer.
+    const name = fields.find((f) => f.kind === 'fullName')!;
+    expect(textsForField(name, 'Morgan A. Riley')[0]).toMatchObject({ text: 'Morgan A. Riley', fieldId: name.id });
   });
 });

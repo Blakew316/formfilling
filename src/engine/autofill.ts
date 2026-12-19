@@ -67,7 +67,8 @@ export interface AutofillInput {
 export function planAutofill(input: AutofillInput): FillAction[] {
   const actions: FillAction[] = [];
   for (const field of input.fields) {
-    if (field.confidence !== 'auto' || input.filled.has(field.id)) continue;
+    // Blanks already written on in the PDF itself are never written over.
+    if (field.confidence !== 'auto' || field.filled || input.filled.has(field.id)) continue;
     if (ownerOf(field, input.blocks, input.profile) !== 'me') continue;
     if (field.kind === 'signature') {
       if (input.hasSignature) actions.push({ type: 'image', field, role: 'signature' });
@@ -117,18 +118,20 @@ export function planFormFill(
 /** The value Auto-fill writes in one of the PDF's own text fields: the saved detail, in a form the field accepts. */
 export function formValueFor(w: FormWidget, profile: Profile, today: Date): string {
   const text = valueFor(w.kind, profile, today);
-  return text && (w.maxLength ? withinLimit(w, text, today) : text);
+  return text && (w.maxLength ? shortForm(w, text, today) : text);
 }
 
 /**
  * A value for a field that takes at most `maxLength` characters, or '' when it cannot be written
  * without changing what it says. A longer value is refused when the file is written, so the field
  * would come out empty. Dates, phones, ZIPs and states have a shorter form that says the same thing.
+ * `date` is the date the text gives, when it is one; it is then written as numbers.
  */
-function withinLimit(w: FormWidget, text: string, today: Date): string {
-  const cells = w.maxLength!;
+export function shortForm(w: Pick<FormWidget, 'kind' | 'maxLength' | 'comb'>, text: string, date?: Date): string {
+  const cells = w.maxLength;
+  if (cells === undefined) return text;
   let value = text;
-  if (w.kind === 'date' && (w.comb || value.length > cells)) value = formatDate(today, 'us');
+  if (w.kind === 'date' && date && (w.comb || value.length > cells)) value = formatDate(date, 'us');
   if (w.kind === 'state' && value.length > cells) value = stateCode(value) ?? value;
   // ZIP+4 in a five-digit field is the ZIP.
   if (w.kind === 'zip' && value.length > cells) value = value.replace(/\D/g, '').slice(0, cells >= 9 ? 9 : 5);

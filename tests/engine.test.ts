@@ -282,7 +282,7 @@ describe('printed templates', async () => {
     expect(cell('Phone').slots!.map((s) => !!s.open)).toEqual([false, true]);
     expect(cell('Birth Date')).toMatchObject({ marks: '//' });
     expect(cell('Birth Date').slots).toHaveLength(3);
-    expect(cell('Ssn')).toMatchObject({ marks: '--' });
+    expect(cell('SSN')).toMatchObject({ marks: '--' });
     expect(cell('Monthly Rent')).toMatchObject({ marks: '.', prefix: '$' });
   });
 
@@ -336,7 +336,7 @@ describe('printed templates', async () => {
     expect(dd.mid).toBeCloseTo(between(s1, s2), 1);
     expect(yyyy.text).toBe('2026');
     expect(date.x + date.spans![2].dx).toBeGreaterThan(s2.x1);
-    const ssn = centres(place(cell('Ssn'), '123456789'));
+    const ssn = centres(place(cell('SSN'), '123456789'));
     expect(ssn.map((s) => s.text)).toEqual(['123', '45', '6789']);
     expect(ssn[1].mid).toBeCloseTo(between(form.marks.ssn[0], form.marks.ssn[1]), 1);
     expect(place(cell('Monthly Rent'), '$2,200').spans!.map((s) => s.text)).toEqual(['2,200', '00']);
