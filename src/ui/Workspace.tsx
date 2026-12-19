@@ -308,11 +308,11 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     });
   }, []);
 
-  /** Unfilled blanks that repeat `field` on other pages (a running header, for example). */
+  /** Unfilled blanks that repeat `field` on other pages (a running header, for example); none already written on. */
   const repeatsOf = useCallback(
     (field: Field) => {
       const taken = new Set(live.current.state.present.items.map((it) => it.fieldId));
-      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.kind === field.kind && f.id !== field.id && !taken.has(f.id)) : [];
+      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.kind === field.kind && f.id !== field.id && !taken.has(f.id) && !f.filled) : [];
     },
     [doc.fields],
   );
@@ -413,6 +413,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         (f) =>
           f.id !== field.id &&
           !taken.has(f.id) &&
+          // Someone already wrote on it (a copy filled earlier): the typed value is not spread over that.
+          !f.filled &&
           ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind && ownerOf(f, doc.blocks, sv.profile) === owner) ||
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );

@@ -271,7 +271,7 @@ export function PageView({ page }: { page: PageInfo }) {
             <button
               key={field.id}
               id={`slot-${field.id}`}
-              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}`}
+              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}${field.filled ? ' is-filled' : ''}`}
               style={{
                 left: field.rect.x * zoom,
                 top: field.rect.y * zoom,
@@ -280,7 +280,8 @@ export function PageView({ page }: { page: PageInfo }) {
                 fontSize: Math.min(10, field.rect.h * zoom * 0.6),
                 ...(pads && { '--hit-t': `${pads[i].t}px`, '--hit-r': `${pads[i].r}px`, '--hit-b': `${pads[i].b}px`, '--hit-l': `${pads[i].l}px` }),
               }}
-              title={owner === 'other' ? 'Other party' : field.label || 'Fill'}
+              title={field.filled ? 'Already filled' : owner === 'other' ? 'Other party' : field.label || 'Fill'}
+              aria-label={field.filled ? `${label}, already filled` : undefined}
               onClick={() => fillField(field)}
               onKeyDown={(e) => {
                 // A blank reached with Tab takes typing straight away, as a form field does; Space and Enter still press it.
@@ -289,7 +290,7 @@ export function PageView({ page }: { page: PageInfo }) {
                 typeInto(field, e.key);
               }}
             >
-              {field.kind !== 'check' && <span>{label}</span>}
+              {field.kind !== 'check' && !field.filled && <span>{label}</span>}
             </button>
           );
         })}
