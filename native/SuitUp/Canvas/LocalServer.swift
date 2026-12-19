@@ -1,7 +1,11 @@
-// Serves the bundled web app (Web/ in the app bundle) to the web view over HTTP on 127.0.0.1.
+// Serves the bundled web app (Web/ in the app bundle) to the web view over HTTP on 127.0.0.1, and moves PDF
+// bytes between the app and the page at /blob/<token> (BlobStore.swift).
 //
 // The port is fixed because it is part of the page's origin: localStorage and IndexedDB, where the
 // documents, details and signatures live, are keyed by origin. Changing the port loses that data.
+//
+// Any local process on the Mac can connect. Requests must name Host 127.0.0.1:41739 (which also stops DNS
+// rebinding), an Origin header must be the page's own, and /blob/ needs a live single-use token. Nothing lists.
 import Foundation
 import Network
 import os
@@ -12,6 +16,9 @@ final class LocalServer: @unchecked Sendable {
     /// Never change: see the note at the top of the file.
     static let port: UInt16 = 41739
     static let origin = URL(string: "http://127.0.0.1:41739/")!
+    /// The only Host header served, and the only Origin header accepted.
+    private static let host = "127.0.0.1:41739"
+    private static let originHeader = "http://127.0.0.1:41739"
 
     private let root: URL
     // Everything below is touched only on `queue`.
@@ -92,7 +99,7 @@ final class LocalServer: @unchecked Sendable {
         receive(connection, buffer: Data())
     }
 
-    /// Reads until the end of the request head. Bodies are never needed: only GET and HEAD are served.
+    /// Reads until the end of the request head. Only POST /blob/<token> goes on to read a body.
     private func receive(_ connection: NWConnection, buffer: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
             guard let self else {
@@ -102,7 +109,8 @@ final class LocalServer: @unchecked Sendable {
             var buffer = buffer
             if let data { buffer.append(data) }
             if let end = buffer.range(of: Data("\r\n\r\n".utf8)) {
-                self.respond(connection, head: buffer.subdata(in: buffer.startIndex..<end.lowerBound))
+                let head = buffer.subdata(in: buffer.startIndex..<end.lowerBound)
+                self.respond(connection, head: head, rest: buffer.subdata(in: end.upperBound..<buffer.endIndex))
             } else if error != nil || isComplete || buffer.count > 32_768 {
                 connection.cancel()
             } else {
@@ -111,20 +119,73 @@ final class LocalServer: @unchecked Sendable {
         }
     }
 
-    private func respond(_ connection: NWConnection, head: Data) {
-        let requestLine = String(decoding: head, as: UTF8.self).components(separatedBy: "\r\n").first ?? ""
-        let parts = requestLine.components(separatedBy: " ")
-        guard parts.count >= 2 else {
-            return send(connection, status: "400 Bad Request", body: Data(), type: "text/plain", headOnly: false)
-        }
-        let method = parts[0]
-        guard method == "GET" || method == "HEAD" else {
-            return send(connection, status: "405 Method Not Allowed", body: Data(), type: "text/plain", headOnly: false)
-        }
-        guard let url = file(for: parts[1]), let body = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+    /// `rest` is whatever followed the head in the reads so far: the start of a POST body.
+    private func respond(_ connection: NWConnection, head: Data, rest: Data) {
+        guard let request = HTTPRequest(head: head) else { return reply(connection, "400 Bad Request") }
+        guard request.headers["host"] == Self.host else { return reply(connection, "403 Forbidden") }
+        if let origin = request.headers["origin"], origin != Self.originHeader { return reply(connection, "403 Forbidden") }
+        if request.target.hasPrefix("/blob/") { return blob(connection, request, rest: rest) }
+        let method = request.method
+        guard method == "GET" || method == "HEAD" else { return reply(connection, "405 Method Not Allowed") }
+        guard let url = file(for: request.target), let body = try? Data(contentsOf: url, options: .mappedIfSafe) else {
             return send(connection, status: "404 Not Found", body: Data("Not found".utf8), type: "text/plain", headOnly: method == "HEAD")
         }
         send(connection, status: "200 OK", body: body, type: Self.mimeType(url.pathExtension), headOnly: method == "HEAD")
+    }
+
+    /// GET /blob/<token> answers with the bytes the app offered; POST /blob/<token> brings bytes the app expects.
+    /// A valid token is spent by the first request that names it, whatever happens next.
+    private func blob(_ connection: NWConnection, _ request: HTTPRequest, rest: Data) {
+        let token = String(request.target.dropFirst("/blob/".count))
+        switch request.method {
+        case "GET":
+            guard let data = BlobStore.shared.takeDownload(token) else { return reply(connection, "404 Not Found") }
+            send(connection, status: "200 OK", body: data, type: "application/octet-stream", headOnly: false, cache: "no-store")
+        case "POST":
+            guard let deliver = BlobStore.shared.takeUpload(token) else { return reply(connection, "404 Not Found") }
+            guard request.headers["transfer-encoding"] == nil else { return reply(connection, "501 Not Implemented") }
+            guard let length = request.headers["content-length"].flatMap(Self.contentLength) else {
+                return reply(connection, "411 Length Required")
+            }
+            guard length <= BlobStore.maxUpload else { return reply(connection, "413 Content Too Large") }
+            // More than the body means a second request on this connection; this server answers one.
+            guard rest.count <= length else { return reply(connection, "400 Bad Request") }
+            let body = UploadBody()
+            body.data.reserveCapacity(length)
+            body.data.append(rest)
+            readBody(connection, body: body, length: length, deliver: deliver)
+        default:
+            reply(connection, "405 Method Not Allowed")
+        }
+    }
+
+    /// Reads exactly `length` body bytes, however the reads split them, then answers and hands the bytes over.
+    /// The connection closing or failing first drops the upload.
+    private func readBody(_ connection: NWConnection, body: UploadBody, length: Int, deliver: @escaping BlobStore.Delivery) {
+        let remaining = length - body.data.count
+        guard remaining > 0 else {
+            reply(connection, "200 OK")
+            deliver(body.data)
+            return
+        }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: min(remaining, 1 << 20)) { [weak self] data, _, isComplete, error in
+            guard let self, error == nil else {
+                connection.cancel()
+                return
+            }
+            if let data { body.data.append(data) }
+            if body.data.count < length, isComplete {
+                connection.cancel()
+                return
+            }
+            self.readBody(connection, body: body, length: length, deliver: deliver)
+        }
+    }
+
+    /// A Content-Length value: decimal digits only, at most 10 of them.
+    private static func contentLength(_ text: String) -> Int? {
+        guard !text.isEmpty, text.utf8.count <= 10, text.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return Int(text)
     }
 
     /// Maps a request target to a file inside the web root, or nil if it is missing or escapes the root.
@@ -141,16 +202,21 @@ final class LocalServer: @unchecked Sendable {
         return url
     }
 
-    private func send(_ connection: NWConnection, status: String, body: Data, type: String, headOnly: Bool) {
+    /// An empty answer with just a status.
+    private func reply(_ connection: NWConnection, _ status: String) {
+        send(connection, status: status, body: Data(), type: "text/plain", headOnly: false)
+    }
+
+    /// Sends the head and then the body as is (no copy of a large file or PDF into one buffer), and closes.
+    private func send(_ connection: NWConnection, status: String, body: Data, type: String, headOnly: Bool, cache: String = "no-cache") {
         let head = "HTTP/1.1 \(status)\r\n"
             + "Content-Type: \(type)\r\n"
             + "Content-Length: \(body.count)\r\n"
-            + "Cache-Control: no-cache\r\n"
+            + "Cache-Control: \(cache)\r\n"
             + "X-Content-Type-Options: nosniff\r\n"
             + "Connection: close\r\n\r\n"
-        var out = Data(head.utf8)
-        if !headOnly { out.append(body) }
-        connection.send(content: out, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
+        connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+        connection.send(content: headOnly || body.isEmpty ? nil : body, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
             connection.cancel()
         })
     }
@@ -177,4 +243,44 @@ final class LocalServer: @unchecked Sendable {
         default: "application/octet-stream"
         }
     }
+}
+
+/// A request line and headers. Header names are lowercased; a header that decides how the request is read or
+/// whether it is allowed (Host, Origin, Content-Length, Transfer-Encoding) may appear once. Folded lines and stray
+/// CR or LF are refused.
+private struct HTTPRequest {
+    let method: String
+    let target: String
+    let headers: [String: String]
+
+    private static let single: Set<String> = ["host", "origin", "content-length", "transfer-encoding"]
+
+    init?(head: Data) {
+        guard let text = String(data: head, encoding: .utf8) else { return nil }
+        let lines = text.components(separatedBy: "\r\n")
+        guard !lines.contains(where: { $0.contains("\r") || $0.contains("\n") }) else { return nil }
+        let parts = lines[0].split(separator: " ", omittingEmptySubsequences: false)
+        guard parts.count == 3, !parts[0].isEmpty, !parts[1].isEmpty, parts[2] == "HTTP/1.1" || parts[2] == "HTTP/1.0" else { return nil }
+        method = String(parts[0])
+        target = String(parts[1])
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            guard let first = line.first, first != " ", first != "\t", let colon = line.firstIndex(of: ":") else { return nil }
+            let name = line[..<colon].lowercased()
+            guard !name.isEmpty, !name.contains(where: { $0 == " " || $0 == "\t" }) else { return nil }
+            let value = line[line.index(after: colon)...].trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
+            if let earlier = headers[name] {
+                guard !Self.single.contains(name) else { return nil }
+                headers[name] = earlier + ", " + value
+            } else {
+                headers[name] = value
+            }
+        }
+        self.headers = headers
+    }
+}
+
+/// A POST body as it arrives. A class, so appending never copies what came before. Touched only on the server queue.
+private final class UploadBody: @unchecked Sendable {
+    var data = Data()
 }
