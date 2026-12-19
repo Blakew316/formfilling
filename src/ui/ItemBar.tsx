@@ -12,8 +12,10 @@ import { inkIdOf, useInk } from './inkColor';
 const MIN_FONT = 6;
 const MAX_FONT = 48;
 
-function stepFont(size: number, dir: 1 | -1): number {
-  const next = dir > 0 ? Math.floor(size) + 1 : Math.ceil(size) - 1;
+/** The next whole size up or down from the size the bar shows (one decimal), so each press changes what it shows. */
+export function stepFont(size: number, dir: 1 | -1): number {
+  const shown = Math.round(size * 10) / 10;
+  const next = dir > 0 ? Math.floor(shown) + 1 : Math.ceil(shown) - 1;
   return Math.min(MAX_FONT, Math.max(MIN_FONT, next));
 }
 
@@ -41,8 +43,8 @@ export function ItemBar({ item, below }: { item: Item; below: boolean }) {
     else update((it) => (it.type === 'line' || it.type === 'pen' ? { ...it, width: stepWidth(it.width, dir) } : it), 'weight');
   };
   const sized = item.type === 'text' || item.type === 'line' || item.type === 'pen';
-  const atMin = item.type === 'text' ? item.fontSize <= MIN_FONT : 'width' in item && item.width <= 0.5;
-  const atMax = item.type === 'text' ? item.fontSize >= MAX_FONT : 'width' in item && item.width >= 8;
+  const atMin = item.type === 'text' ? stepFont(item.fontSize, -1) === Math.round(item.fontSize * 10) / 10 : 'width' in item && item.width <= 0.5;
+  const atMax = item.type === 'text' ? stepFont(item.fontSize, 1) === Math.round(item.fontSize * 10) / 10 : 'width' in item && item.width >= 8;
 
   return (
     <div

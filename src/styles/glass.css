@@ -15,6 +15,8 @@
   --glass-blur: blur(24px) saturate(180%);
   --glass-drop: 0 10px 34px rgba(6, 34, 47, 0.14), 0 1px 3px rgba(6, 34, 47, 0.08);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 42%);
+  --glass-solid: #f6fbfd;
+  --glass-float: 0 2px 8px rgba(6, 34, 47, 0.14);
   --tint: rgba(10, 159, 214, 0.1);
   --tint-on: rgba(10, 159, 214, 0.18);
   --card: rgba(255, 255, 255, 0.55);
@@ -28,6 +30,8 @@
   --glass-lo: rgba(0, 0, 0, 0.35);
   --glass-drop: 0 14px 44px rgba(0, 0, 0, 0.5), 0 0 28px rgba(0, 200, 255, 0.07);
   --glass-sheen: linear-gradient(180deg, rgba(170, 240, 255, 0.1), rgba(170, 240, 255, 0) 45%);
+  --glass-solid: #071a23;
+  --glass-float: 0 2px 10px rgba(0, 0, 0, 0.45);
   --tint: rgba(95, 214, 248, 0.08);
   --tint-on: rgba(95, 214, 248, 0.18);
   --card: rgba(8, 30, 41, 0.55);
@@ -114,28 +118,30 @@
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
     box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
-    scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent;
   }
+  .side-scroll { scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent; }
   .side-top { background: var(--glass-strong); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 }
 
-/* Phones: glass circles for the floating buttons and a glass sheet for the panel. */
+/*
+ * Phones: the round buttons and the panel sheet sit right on the white page, where see-through glass
+ * showed the page's text through them. They keep the sheen and lit rim on a solid base, and a tight
+ * shadow that does not smudge the page. A disabled round button fades its icon, not the whole button.
+ */
 @media (max-width: 900px) {
   .fab .button {
     width: 50px; height: 50px; color: var(--reactor-ink);
-    background: var(--glass-sheen), var(--glass-strong);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    background: var(--glass-sheen), var(--glass-solid);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-float);
   }
+  .fab .button:disabled { opacity: 1; }
+  .fab .button:disabled svg { opacity: 0.45; }
   .sidebar {
     border-radius: 30px 30px 0 0;
-    background: var(--glass-sheen), var(--glass-strong);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
+    background: var(--glass-sheen), var(--glass-solid);
     box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--lift-3);
   }
-  .side-top { background: var(--glass-strong); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .side-top { background: var(--glass-solid); }
   .grid { border: 0; border-radius: 22px; background: var(--card); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--hair); }
 }
 
@@ -162,7 +168,14 @@
 
 /* Library controls: chips and the sort select are capsules; the More menu floats as glass. */
 .chip { border-radius: 999px; padding: 0 12px; }
+@media (max-width: 900px) { .chip { padding: 0 8px; } }
 .sort .input { border-radius: 999px; background: var(--card); }
+/* Phones: filters and sort share one row through 360px with two-digit counts; spacing gives, type size does not. */
+@media (max-width: 430px) {
+  .shelf-tools { gap: 6px; }
+  .chip { padding: 0 6px; gap: 4px; letter-spacing: 0.02em; }
+  .sort .input { padding: 0 22px 0 8px; }
+}
 .menu {
   border: 0; border-radius: 20px; padding: 8px;
   background: var(--glass-sheen), var(--glass-strong);
@@ -186,18 +199,23 @@
   .pages { padding-left: 96px; }
   .stage:has(.pagebar.is-open) .pages { padding-left: 230px; }
 }
+/* Phones: the page bar is solid like the round buttons, with the same tight shadow. */
 @media (max-width: 900px) {
   .pagebar {
     border: 0; border-radius: 999px;
-    background: var(--glass-sheen), var(--glass-strong);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    background: var(--glass-sheen), var(--glass-solid);
+    box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--glass-float);
   }
   .pagebar.is-open { border-radius: 0 30px 30px 0; }
 }
-/* Messages over a white page stay readable. */
+/* Messages over a white page stay readable. On phones they sit over the page's top, solid like the other phone controls. */
 .toast, .hint { background: var(--glass-sheen), var(--glass-strong); }
+@media (max-width: 900px) {
+  .toast, .hint {
+    background: var(--glass-sheen), var(--glass-solid);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-float);
+  }
+}
 
 /* Item bar: a control floating over the white sheet, so smoked glass in both themes, as a capsule. */
 .item-bar {

@@ -163,6 +163,12 @@ export interface FormWidget {
   comb?: boolean;
   readOnly?: boolean;
   fontSize?: number;
+  /** Text colour from the field's /DA, as CSS. */
+  color?: string;
+  /** The field's own frame and fill from its /MK, as CSS; the frame's width is in points. */
+  borderColor?: string;
+  borderWidth?: number;
+  background?: string;
 }
 
 export interface TextItem {

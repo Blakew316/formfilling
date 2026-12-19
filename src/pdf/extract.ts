@@ -234,7 +234,15 @@ interface WidgetAnnotation {
   comb?: boolean;
   readOnly?: boolean;
   hidden?: boolean;
-  defaultAppearanceData?: { fontSize?: number };
+  defaultAppearanceData?: { fontSize?: number; fontColor?: ArrayLike<number> | null };
+  borderColor?: ArrayLike<number> | null;
+  backgroundColor?: ArrayLike<number> | null;
+  borderStyle?: { width?: number };
+}
+
+/** A pdf.js colour (0-255 per channel; empty for transparent) as CSS. */
+function cssColor(c: ArrayLike<number> | null | undefined): string | undefined {
+  return c && c.length === 3 ? `rgb(${c[0]} ${c[1]} ${c[2]})` : undefined;
 }
 
 function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: number[]): FormWidget | null {
@@ -265,6 +273,10 @@ function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: numbe
     comb: (type === 'text' && a.comb && !!a.maxLen) || undefined,
     readOnly: a.readOnly,
     fontSize: a.defaultAppearanceData?.fontSize || undefined,
+    color: cssColor(a.defaultAppearanceData?.fontColor),
+    borderColor: cssColor(a.borderColor),
+    borderWidth: cssColor(a.borderColor) ? (a.borderStyle?.width ?? 1) : undefined,
+    background: cssColor(a.backgroundColor),
   };
 }
 

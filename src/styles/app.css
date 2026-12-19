@@ -236,8 +236,9 @@ button:disabled { cursor: default; }
 /* Editor */
 .workspace { height: 100%; display: flex; flex-direction: column; }
 .stage { flex: 1; min-height: 0; display: flex; }
-.pages { flex: 1; min-width: 0; overflow: auto; padding: 32px 24px 96px; display: flex; flex-direction: column; align-items: center; gap: 24px; background: var(--desk) radial-gradient(ellipse 80% 50% at 50% 0%, var(--reactor-soft), transparent 70%) no-repeat; }
-.page { position: relative; flex: none; background: #fff; border-radius: 2px; box-shadow: var(--sheet); touch-action: pan-x pan-y; }
+.pages { flex: 1; min-width: 0; overflow: auto; padding: 32px 24px 96px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; background: var(--desk) radial-gradient(ellipse 80% 50% at 50% 0%, var(--reactor-soft), transparent 70%) no-repeat; }
+/* Centred by auto margins, not align-items: a page zoomed wider than the view then starts at the left edge instead of past it, out of scroll reach. */
+.page { position: relative; flex: none; margin: 0 auto; background: #fff; border-radius: 2px; box-shadow: var(--sheet); touch-action: pan-x pan-y; }
 .page.is-placing { cursor: crosshair; }
 .page-sheet { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; }
 .page-sheet canvas { display: block; width: 100%; height: 100%; }
@@ -260,6 +261,9 @@ button:disabled { cursor: default; }
 .slot-other:hover { background: rgba(107, 118, 134, 0.1); }
 .slot-other:hover span { opacity: 1; }
 .slot.is-pulsing { animation: pulse 1s var(--ease) 2; }
+/* Writing or ink already on the blank: not shown as empty, but still there to click and correct. */
+.slot.is-filled, .slot-check.is-filled { background: none; box-shadow: none; }
+.slot.is-filled:hover, .slot.is-filled:focus-visible { background: none; box-shadow: inset 0 0 0 1px rgba(22, 180, 232, 0.6); }
 @keyframes pulse { 50% { box-shadow: inset 0 -2px 0 #16b4e8, 0 0 0 6px rgba(22, 180, 232, 0.25); } }
 
 .item { position: absolute; color: #0d0d12; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -267,6 +271,8 @@ button:disabled { cursor: default; }
 .item:hover::after { border-color: rgba(22, 180, 232, 0.45); }
 .item.is-selected::after { border-color: #16b4e8; box-shadow: 0 0 0 3px rgba(22, 180, 232, 0.15); }
 .item.is-editing { cursor: text; user-select: text; -webkit-user-select: text; }
+/* An answer too long for its blank: it would cover the printed words after it, or leave the page. */
+.item.is-long::after, .item.is-long:hover::after { border: 1.5px dashed var(--danger); }
 .item-text { white-space: pre; outline: none; min-width: 6px; letter-spacing: 0; }
 .item-text.is-empty { color: rgba(10, 120, 163, 0.6); }
 .item img, .item svg { display: block; width: 100%; height: 100%; pointer-events: none; }
@@ -315,10 +321,13 @@ button:disabled { cursor: default; }
 .item-bar-inks button { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(214, 245, 255, 0.22), 0 0 0 2px rgba(4, 18, 26, 0.94), 0 0 0 3px rgba(214, 245, 255, 0.4); }
 .item-bar-inks .is-on { box-shadow: inset 0 0 0 1px rgba(214, 245, 255, 0.22), 0 0 0 2px rgba(4, 18, 26, 0.94), 0 0 0 4px #5fd6f8; }
 
-.widget { position: absolute; margin: 0; padding: 0 3px; border: 0; border-radius: 2px; background: rgba(22, 180, 232, 0.12); color: #0d0d12; font-family: Helvetica, Arial, sans-serif; outline: none; }
-.widget:focus { background: rgba(22, 180, 232, 0.05); box-shadow: 0 0 0 2px #16b4e8; }
+/* The tint is a layer over the field's own fill (set inline from the PDF), so both show. */
+.widget { position: absolute; margin: 0; padding: 0 3px; border: 0; border-radius: 2px; background: linear-gradient(rgba(22, 180, 232, 0.12), rgba(22, 180, 232, 0.12)); color: #0d0d12; font-family: Helvetica, Arial, sans-serif; outline: none; }
+.widget:focus { background-image: linear-gradient(rgba(22, 180, 232, 0.05), rgba(22, 180, 232, 0.05)); box-shadow: 0 0 0 2px #16b4e8; }
+.widget.is-locked { background-image: none; }
 .widget-checkbox, .widget-radio { accent-color: #16b4e8; padding: 0; }
-textarea.widget { resize: none; padding: 2px 3px; }
+/* Lines as far apart as the download sets them (pdf-lib's Helvetica line height). */
+textarea.widget { resize: none; padding: 2px 3px; line-height: 1.11; }
 select.widget[multiple] { padding: 0; overflow-y: auto; }
 /* Picks in a list read like the PDF's own highlight rather than the browser's grey. */
 select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 180, 232, 0.4), rgba(22, 180, 232, 0.4)); color: #0d0d12; }
@@ -371,9 +380,10 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .initial-all { margin-top: 10px; }
 
 /* Side panel */
-.sidebar { width: 336px; flex: none; overflow-y: auto; display: flex; flex-direction: column; border-left: 1px solid var(--hair); background: var(--panel); }
+.sidebar { width: 336px; flex: none; overflow: hidden; display: flex; flex-direction: column; border-left: 1px solid var(--hair); background: var(--panel); }
+.side-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sidebar-grip { display: none; }
-.side-top { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 14px 14px 16px; border-bottom: 1px solid var(--hair); display: flex; flex-direction: column; gap: 10px; }
+.side-top { flex: none; position: relative; z-index: 2; background: var(--panel); padding: 14px 14px 16px; border-bottom: 1px solid var(--hair); display: flex; flex-direction: column; gap: 10px; }
 .side-row { display: flex; align-items: center; gap: 2px; }
 .side-home { display: flex; align-items: center; gap: 2px; padding: 0 6px 0 4px; height: 40px; border-radius: var(--r-s); color: var(--steel); }
 .side-home:hover { background: var(--well); color: var(--ink); }
@@ -383,7 +393,9 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .zoom { display: flex; align-items: center; margin-left: auto; }
 .zoom-value { min-width: 50px; height: 30px; border-radius: var(--r-xs); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .zoom-value:hover { background: var(--well); }
-.side-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+/* Download, Print and Send share one row at every width down to 320px. */
+.side-actions { display: flex; gap: 8px; }
+.side-actions .button { flex: 1 1 auto; min-width: 0; padding: 0 12px; gap: 6px; font-size: 14px; }
 .fab { display: none; }
 
 .panel { padding: 18px 16px; border-bottom: 1px solid var(--hair); }
@@ -416,15 +428,20 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 
 /* Overlays */
 .toast, .hint {
-  position: fixed; left: 50%; bottom: 24px; z-index: 40; transform: translateX(-50%); max-width: calc(100vw - 32px);
+  position: fixed; left: 50%; bottom: 24px; z-index: 40; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
   padding: 10px 16px; border-radius: var(--r-s); background: rgba(4, 18, 26, 0.94); color: #d6f5ff; font-size: 14px; font-weight: 500;
   border: 1px solid rgba(95, 214, 248, 0.45); box-shadow: 0 0 18px rgba(60, 200, 255, 0.25), var(--lift-2); animation: rise 0.22s var(--ease);
 }
 .hint .link { color: #6fd8fb; margin-left: 14px; }
+/* A message has nothing to press, so a tap on whatever it floats over still lands there. */
+.toast { pointer-events: none; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes drop { from { opacity: 0; transform: translate(-50%, -8px); } }
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(8, 11, 15, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade 0.16s; }
 @keyframes fade { from { opacity: 0; } }
 .dialog { width: 100%; max-width: 560px; padding: 22px 24px 24px; border-radius: var(--r-l); background: var(--panel); box-shadow: var(--lift-3); animation: pop 0.18s var(--ease); }
+/* Holds focus itself only until Tab reaches a control inside; no ring round the whole sheet. */
+.dialog:focus { outline: none; }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .dialog-head h2 { font-family: var(--hud); font-size: 22px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -459,7 +476,7 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .shelf-tools { display: flex; align-items: center; gap: 8px; margin-left: 10px; }
 .chips { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-s); border: 1px solid var(--hair); background: var(--panel); }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-xs);
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-xs); white-space: nowrap;
   font-family: var(--hud); font-size: 13px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel);
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
@@ -590,13 +607,21 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   }
   .sidebar.is-open { transform: none; }
   .sidebar-grip { display: block; flex: none; width: 40px; height: 5px; margin: 2px auto 4px; border-radius: 3px; background: var(--hair-strong); }
+  /* Messages show under the page bar, clear of the round buttons and the open sheet's tools. */
+  .toast, .hint { top: calc(62px + env(safe-area-inset-top)); bottom: auto; animation-name: drop; }
 }
 @media (max-width: 900px) {
-  .shelf-tools { order: 3; flex: 1 1 100%; margin: 8px 0 0; justify-content: space-between; }
+  /* The sort goes under the filters when both do not fit, rather than off the edge. */
+  .shelf-tools { order: 3; flex: 1 1 100%; flex-wrap: wrap; margin: 8px 0 0; justify-content: space-between; }
   .search { order: 4; }
   .chip { padding: 0 8px; }
   .vault { margin-top: 28px; gap: 12px; }
   .vault-usage { margin-left: 0; flex: 1 1 100%; }
+}
+/* Touch screens: iOS zooms the page into any text field under 16px when it gets focus, and leaves it zoomed.
+   The library sort stays compact to share its row; on iOS the viewport (index.html) stops that zoom. */
+@media (pointer: coarse) {
+  .input, .search input, .tile-actions.is-rename .input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }

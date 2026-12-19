@@ -10,6 +10,7 @@ import type { Item, PageInfo, PenItem, Rect, TextItem } from '../engine/types';
 import { useWorkspace } from './context';
 import { Icon } from './Icons';
 import { ItemBar } from './ItemBar';
+import { spills } from './fit';
 import { frameOf, handlesOf, HIGHLIGHT_RGB, HIT_PAD, moveItem, penStrokes, placedByHand, resizeItem, strokePath, type Handle } from './markup';
 import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
 
@@ -86,7 +87,7 @@ function handleStyle(handle: Handle, item: Item, frame: Rect, zoom: number) {
 }
 
 export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
-  const { state, dispatch, zoom } = useWorkspace();
+  const { doc, state, dispatch, zoom, tabFrom } = useWorkspace();
   const selected = state.selectedId === item.id;
   const editing = state.editingId === item.id && item.type === 'text';
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -162,10 +163,14 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
   const font = item.type === 'text' ? `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` : undefined;
   // The typed run, which can outgrow the template it will be laid into.
   const typed = item.type === 'text' ? textBox({ text: item.text, fontSize: item.fontSize }) : frame;
+  // An answer on its blank that runs past it (over the printed words) or off the page, even once shrunk.
+  const field = item.type === 'text' && item.fieldId && item.placed !== 'user' ? doc.fields.find((f) => f.id === item.fieldId) : undefined;
+  const long = !!field && item.type === 'text' && spills(field, item, doc.pages[item.page]?.width ?? Infinity, editing);
 
   return (
     <div
-      className={`item item-${item.type}${item.type === 'box' ? ` is-${item.style}` : ''}${thin ? ' is-thin' : ''}${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}`}
+      className={`item item-${item.type}${item.type === 'box' ? ` is-${item.style}` : ''}${thin ? ' is-thin' : ''}${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}${long ? ' is-long' : ''}`}
+      title={long ? 'Too long to fit' : undefined}
       style={style}
       data-item={item.id}
       onPointerDown={(e) => startDrag(e, 'move')}
@@ -196,6 +201,10 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
               if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') {
                 e.preventDefault();
                 dispatch({ type: 'finish', id: item.id });
+              } else if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                // Tab goes on to the next blank, Shift+Tab back to the one before, as in a form.
+                e.preventDefault();
+                tabFrom(item.id, e.shiftKey);
               }
             }}
             // Focus moving elsewhere in the app finishes too; switching to another window does not.

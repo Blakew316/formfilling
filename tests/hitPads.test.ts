@@ -50,4 +50,32 @@ describe('hitPads', () => {
     );
     expect(a.b).toBe(15);
   });
+
+  it('gives no margin toward a neighbour that touches or overlaps it, so a tap on one never opens the other', () => {
+    // Two lines of a contract on a phone: the upper blank's bottom sits a hair below the lower one's top.
+    const [company, name] = hitPads(
+      [
+        { x: 94, y: 140, w: 112, h: 9.2 },
+        { x: 89, y: 149.1, w: 68, h: 9 },
+      ],
+      36,
+    );
+    expect(company.b).toBe(0);
+    expect(name.t).toBe(0);
+    // Free sides still grow.
+    expect(company.t).toBeGreaterThan(10);
+    expect(name.b).toBeGreaterThan(10);
+  });
+
+  it('gives no margin toward an overlapping neighbour on the same line', () => {
+    const [a, b] = hitPads(
+      [
+        { x: 0, y: 0, w: 6, h: 6 },
+        { x: 5, y: 0, w: 6, h: 6 },
+      ],
+      36,
+    );
+    expect(a.r).toBe(0);
+    expect(b.l).toBe(0);
+  });
 });

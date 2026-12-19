@@ -3,15 +3,15 @@
  * and provides them to the page and panel components through context.
  * Download, Print and Share first list the person's blanks still empty (BlankCheck).
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
-import type { Field, ImageItem, Item } from '../engine/types';
-import { newId, useEditor, type Content } from '../state/editor';
+import type { Field, ImageItem, Item, TextItem } from '../engine/types';
+import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
 import { saveContent } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
-import { datePatternOf } from './format';
+import { datePatternOf, type FormatContext } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
 import { clampToPage, inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
@@ -27,10 +27,12 @@ import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
-import { overflows } from './textMetrics';
+import { spills } from './fit';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
+import { spotsFrom } from './tabOrder';
+import { useOtherWindow } from './useOtherWindow';
 import { useNativeWorkspace } from '../native/useNative';
 import { useNativeActions } from '../native/bridge';
 
@@ -45,6 +47,8 @@ interface Props {
   onClose: () => void;
   /** A blank to go to once the document is open (picked in the library's check before export). */
   focus?: string;
+  /** A message from outside the editor, shown as its toast. */
+  notice?: string | null;
 }
 
 const TOOL_HINT = {
@@ -60,6 +64,12 @@ const TOOL_HINT = {
   pen: 'Draw on the page',
 };
 
+/** The hint for a tool, worded for a finger on touch screens. */
+function toolHint(tool: keyof typeof TOOL_HINT): string {
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  return touch ? TOOL_HINT[tool].replace(/^Click/, 'Tap') : TOOL_HINT[tool];
+}
+
 /** Whether the page rail starts open; remembered per browser. */
 const PAGES_KEY = 'suitup.pages';
 function pagesOpenPref(): boolean {
@@ -73,14 +83,18 @@ function pagesOpenPref(): boolean {
 /** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
-export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus }: Props) {
+export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus, notice }: Props) {
   // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
   const [doc, setDoc] = useState(opened);
   const [state, dispatch] = useEditor(initial);
   const [factor, setFactor] = useState(1);
   const [fit, setFit] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void } | null>(null);
+  // Said by the app around the editor (a signed return, a refused save): shown as the editor's own toast, never a second one on top.
+  useEffect(() => {
+    if (notice) setToast(notice);
+  }, [notice]);
+  const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void; note?: string } | null>(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -112,6 +126,110 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
+  // A zoom keeps the spot under its anchor (the middle of the view) where it was, rather than leaving the
+  // scroll offset as it was, which showed another page once the pages above grew or shrank.
+  const lastScroll = useRef({ top: 0, left: 0 });
+  const shown = useRef({ zoom, pages: doc.pages });
+  /** Set by a pinch: the point between the fingers, inside the scroller's box, to zoom about instead of the middle. */
+  const pinchAt = useRef<{ x: number; y: number } | null>(null);
+  const factorNow = useRef(factor);
+  factorNow.current = factor;
+  useEffect(() => {
+    const el = scroller.current!;
+    const note = () => (lastScroll.current = { top: el.scrollTop, left: el.scrollLeft });
+    el.addEventListener('scroll', note, { passive: true });
+    return () => el.removeEventListener('scroll', note);
+  }, []);
+
+  // Two fingers on the document zoom it, as in any viewer on a phone or tablet. The pages turn the
+  // browser's own pinch off (touch-action in app.css), which would scale the whole app instead.
+  useEffect(() => {
+    const el = scroller.current!;
+    let start: { spread: number; factor: number } | null = null;
+    let frame = 0;
+    const spread = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+    const onStart = (e: TouchEvent) => {
+      // A markup tool draws with the finger; two fingers there are not a zoom.
+      if (e.touches.length === 2 && !isMarkupTool(live.current.state.tool)) start = { spread: spread(e.touches), factor: factorNow.current };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start || e.touches.length !== 2) return;
+      e.preventDefault();
+      const t = e.touches;
+      const next = Math.min(3, Math.max(0.5, (start.factor * spread(t)) / start.spread));
+      const box = el.getBoundingClientRect();
+      const at = { x: (t[0].clientX + t[1].clientX) / 2 - box.left, y: (t[0].clientY + t[1].clientY) / 2 - box.top };
+      cancelAnimationFrame(frame);
+      // One zoom per frame: every move would lay out every page again.
+      frame = requestAnimationFrame(() => {
+        if (Math.abs(next - factorNow.current) < 0.005) return;
+        pinchAt.current = at;
+        lastScroll.current = { top: el.scrollTop, left: el.scrollLeft };
+        setFactor(next);
+      });
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) start = null;
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = { zoom, pages: doc.pages };
+    const el = scroller.current;
+    const from = lastScroll.current;
+    const pinched = pinchAt.current;
+    pinchAt.current = null;
+    // A page edit lays out other pages (it scrolls to the edited one itself); at the very top there is nothing to keep, unless a pinch says where.
+    if (!el || was.zoom === zoom || was.pages !== doc.pages || (!pinched && from.top === 0 && from.left === 0)) return;
+    const style = getComputedStyle(el);
+    const padLeft = parseFloat(style.paddingLeft);
+    const padRight = parseFloat(style.paddingRight);
+    const gap = parseFloat(style.rowGap) || 0;
+    const ax = pinched ? pinched.x : (padLeft + el.clientWidth - padRight) / 2;
+    const ay = pinched ? pinched.y : el.clientHeight / 2;
+    const x = from.left + ax;
+    const y = from.top + ay;
+    const box = el.getBoundingClientRect();
+    const sheets = el.querySelectorAll<HTMLElement>('[data-page]');
+    const scale = zoom / was.zoom;
+    // Padding and gaps keep their size; only the pages scale. So a page's old top is its new top less what the pages above it grew.
+    let grown = 0;
+    for (let i = 0; i < sheets.length; i++) {
+      const page = doc.pages[i];
+      if (!page) break;
+      const oldH = page.height * was.zoom;
+      const newH = page.height * zoom;
+      const r = sheets[i].getBoundingClientRect();
+      const top = el.scrollTop + r.top - box.top;
+      const oldTop = top - grown;
+      if (y >= oldTop + oldH + gap && i < sheets.length - 1) {
+        grown += newH - oldH;
+        continue;
+      }
+      const dy = y - oldTop;
+      const ny = top + (dy <= oldH ? Math.max(0, dy) * scale : newH + dy - oldH);
+      const left = el.scrollLeft + r.left - box.left;
+      const room = el.clientWidth - padLeft - padRight;
+      const oldLeft = padLeft + Math.max(0, (room - page.width * was.zoom) / 2);
+      const dx = x - oldLeft;
+      const nx = left + (dx < 0 ? dx : dx <= page.width * was.zoom ? dx * scale : page.width * zoom + dx - page.width * was.zoom);
+      el.scrollTo({ left: nx - ax, top: ny - ay });
+      lastScroll.current = { top: el.scrollTop, left: el.scrollLeft };
+      break;
+    }
+  }, [zoom, doc.pages]);
+
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 5000);
@@ -121,11 +239,13 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   // Every change is saved to the document library shortly after it happens, and at once on close or when
   // the page is hidden. Undoing back to what is stored cancels a waiting save instead of writing it.
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  // Read straight after a flush, before the state above has rendered.
+  const saveNow = useRef<SaveState>('saved');
   // Page edits replace the file, so a save always writes the file currently open, not the one opened first.
   const bytes = useRef(doc.bytes);
   bytes.current = doc.bytes;
   const [autosave] = useState(() =>
-    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: setSaveState }),
+    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: (s) => setSaveState((saveNow.current = s)) }),
   );
   const flush = useCallback(() => autosave.flush(), [autosave]);
   // An empty text box only exists while it is being typed into; it is never stored.
@@ -145,8 +265,24 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       now();
     };
   }, [autosave]);
+  // The document saved in another window comes in here too (src/ui/useOtherWindow.ts).
+  useOtherWindow({
+    doc,
+    setDoc,
+    present: state.present,
+    editingId: state.editingId,
+    dispatch,
+    flush: async () => {
+      await autosave.flush();
+      return saveNow.current !== 'error';
+    },
+    notify: setToast,
+  });
   const close = useCallback(async () => {
     await autosave.flush();
+    // The write failed and is still queued (src/state/autosave.ts): stay open rather than leave the last
+    // changes behind. Closing again tries the write again.
+    if (saveNow.current === 'error') return setToast('Not saved. Try again, or Download.');
     onClose();
   }, [autosave, onClose]);
 
@@ -178,13 +314,23 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     });
   }, []);
 
-  /** Unfilled blanks that repeat `field` on other pages (a running header, for example). */
+  /** Unfilled blanks that repeat `field` on other pages (a running header, for example); none already written on. */
   const repeatsOf = useCallback(
     (field: Field) => {
       const taken = new Set(live.current.state.present.items.map((it) => it.fieldId));
-      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.kind === field.kind && f.id !== field.id && !taken.has(f.id)) : [];
+      return field.repeatKey ? doc.fields.filter((f) => f.repeatKey === field.repeatKey && f.kind === field.kind && f.id !== field.id && !taken.has(f.id) && !f.filled) : [];
     },
     [doc.fields],
+  );
+
+  /** The answer laid out for each blank it fits; a blank it would spill out of is left for the person. */
+  const fitting = useCallback(
+    (fields: Field[], text: string, ctx: FormatContext) =>
+      fields.flatMap((f) => {
+        const items = textsForField(f, text, ctx);
+        return items.some((it) => spills(f, it, doc.pages[f.page]?.width ?? Infinity)) ? [] : items;
+      }),
+    [doc.pages],
   );
 
   const fillField = useCallback(
@@ -197,24 +343,35 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         return addItems([{ id: newId(), type: 'check', page: field.page, x: field.rect.x - size * 0.05, y: field.rect.y - size * 0.1, size, fieldId: field.id }]);
       }
       if (existing) return dispatch({ type: 'select', id: existing.id });
-      if (ownerOf(field, doc.blocks, sv.profile) === 'other') setToast('Other party’s line');
+      const others = ownerOf(field, doc.blocks, sv.profile) === 'other';
       if (field.kind === 'signature' || field.kind === 'initials') {
         const role = field.kind;
         const place = (ink: SavedInk) => {
           const item = inkForField(field, ink, role);
           addItems([item, ...repeatsOf(field).map((f) => inkForField(f, ink, role))], item.id);
         };
-        return sv[role] ? place(sv[role]!) : requestInk(role, place);
+        if (sv[role]) {
+          if (others) setToast('Other party’s line');
+          return place(sv[role]!);
+        }
+        // A toast would sit under the dialog's scrim, unread: the dialog says it instead.
+        return setDialog({ role, then: place, note: others ? 'Other party’s line' : undefined });
       }
+      if (others) setToast('Other party’s line');
       const text = valueFor(field.kind, sv.profile, new Date());
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
       const item = parts[parts.length - 1];
-      const copies = text ? repeatsOf(field).flatMap((f) => textsForField(f, text, ctx)) : [];
+      // Too long even at the smallest size: opened for typing, marked, rather than written over the words after it.
+      if (parts.some((p) => spills(field, p, doc.pages[field.page]?.width ?? Infinity))) {
+        addItems(parts, item.id, item.id);
+        return setToast('Too long to fit. Shorten it.');
+      }
+      const copies = text ? fitting(repeatsOf(field), text, ctx) : [];
       addItems([...parts, ...copies], item.id, text ? null : item.id);
       if (copies.length) setToast(`Filled ${copies.length + 1}`);
     },
-    [addItems, dispatch, doc.blocks, repeatsOf, requestInk],
+    [addItems, dispatch, doc.blocks, doc.pages, fitting, repeatsOf],
   );
 
   /**
@@ -249,6 +406,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const next = relaidText(field, item, ctx);
       if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
+      const laid = (next ?? [item]).filter((it): it is TextItem => it.type === 'text');
+      const long = item.placed !== 'user' && laid.some((it) => spills(field, it, doc.pages[field.page]?.width ?? Infinity));
+      if (long) setToast('Too long to fit. Shorten it.');
       // Only the signer's own answers describe the signer: the other party's are never learned or spread.
       const owner = ownerOf(field, doc.blocks, sv.profile);
       const key = profileKeyFor(field.kind);
@@ -259,14 +419,17 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         (f) =>
           f.id !== field.id &&
           !taken.has(f.id) &&
+          // Someone already wrote on it (a copy filled earlier): the typed value is not spread over that.
+          !f.filled &&
           ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind && ownerOf(f, doc.blocks, sv.profile) === owner) ||
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );
-      if (!matches.length) return;
-      addItems(matches.flatMap((f) => textsForField(f, text, ctx)));
-      setToast(`Filled ${matches.length} more`);
+      const copies = fitting(matches, text, ctx);
+      if (!copies.length) return;
+      addItems(copies);
+      if (!long) setToast(`Filled ${new Set(copies.map((it) => it.fieldId)).size} more`);
     },
-    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, updateSaved],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, fitting, updateSaved],
   );
 
   // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
@@ -307,6 +470,43 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [addItems, doc.pages],
   );
 
+  const typeInto = useCallback(
+    (field: Field, text: string) => {
+      const { state: s, saved: sv } = live.current;
+      if (s.present.items.some((it) => it.fieldId === field.id)) return;
+      if (ownerOf(field, doc.blocks, sv.profile) === 'other') setToast('Other party’s line');
+      const item = textForField(field, text);
+      addItems([item], item.id, item.id);
+    },
+    [addItems, doc.blocks],
+  );
+
+  const tabFrom = useCallback(
+    (id: string, back: boolean) => {
+      const item = live.current.state.present.items.find((it) => it.id === id);
+      if (!item) return;
+      const field = item.fieldId ? doc.fields.find((f) => f.id === item.fieldId) : undefined;
+      const from = { id: field ? `slot-${field.id}` : '', page: item.page, rect: field?.rect ?? itemFrame(item) };
+      // Settled here rather than by the effect after the next render, so the blanks it is copied into are
+      // already filled when focus moves on and a blank that is about to disappear never takes it.
+      const was = editStart.current;
+      editStart.current = null;
+      dispatch({ type: 'finish', id });
+      if (was?.id === id) commitText(id, was.text);
+      requestAnimationFrame(() => {
+        const spots = [
+          ...doc.fields.map((f) => ({ id: `slot-${f.id}`, page: f.page, rect: f.rect })),
+          ...doc.widgets.map((w) => ({ id: `widget-${w.id}`, page: w.page, rect: w.rect })),
+        ];
+        for (const spot of spotsFrom(spots, from, back)) {
+          const el = document.getElementById(spot.id) as HTMLButtonElement | HTMLInputElement | null;
+          if (el && !el.disabled) return el.focus();
+        }
+      });
+    },
+    [commitText, dispatch, doc.fields, doc.widgets],
+  );
+
   const autofill = useCallback(() => {
     const { state: s, saved: sv } = live.current;
     const today = new Date();
@@ -321,11 +521,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       hasSignature: !!sv.signature,
       hasInitials: !!sv.initials,
     });
-    // A value that would spill over the neighbouring words is left for the person to place by hand.
-    const plan = planned.filter((a) => a.type !== 'text' || !overflows(a.text, a.field.rect.w));
-    const tight = planned.length - plan.length;
+    // A value that would spill over the neighbouring words is left for the person to place by hand. It is
+    // measured as it will be written (state code, formatted date, template pieces), not as stored.
     const ctx = { datePattern: datePatternOf(s.present.items) };
-    const items = plan.flatMap((a): Item[] => (a.type === 'text' ? textsForField(a.field, a.text, ctx) : [inkForField(a.field, sv[a.role]!, a.role)]));
+    const laid = planned.map((a): Item[] => (a.type === 'text' ? fitting([a.field], a.text, ctx) : [inkForField(a.field, sv[a.role]!, a.role)]));
+    const items = laid.flat();
+    const tight = laid.filter((l) => !l.length).length;
     const formFill = planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
     const count = items.length + Object.keys(formFill).length;
     if (count === 0) {
@@ -337,7 +538,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     }
     dispatch({ type: 'edit', select: null, update: (c) => ({ items: [...c.items, ...withInk(items, sv.inkColor)], formValues: { ...c.formValues, ...formFill } }) });
     setToast(`Filled ${count}${tight ? ` · ${tight} too long, fill by hand` : ''}`);
-  }, [dispatch, doc.blocks, doc.fields, doc.widgets, requestInk]);
+  }, [dispatch, doc.blocks, doc.fields, doc.widgets, fitting, requestInk]);
 
   /** The person's blanks still empty, as the check before export lists them. */
   const blanksLeft = useCallback((): OpenBlank[] => {
@@ -416,6 +617,10 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         (e.shiftKey ? redo : undo)();
+      } else if (e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'y') {
+        // Redo as Windows and Linux spell it; Cmd+Y is left to the browser on a Mac.
+        e.preventDefault();
+        redo();
       } else if (e.key === 'Escape') {
         dispatch(s.tool ? { type: 'tool', tool: null } : { type: 'select', id: null });
       } else if (s.selectedId && (e.key === 'Delete' || e.key === 'Backspace')) {
@@ -444,7 +649,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     return () => window.removeEventListener('keydown', onKey);
   }, [dialog, check, sending, dispatch, undo, redo, doc.pages]);
 
-  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
+  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk };
 
   return (
     <Ctx.Provider value={context}>
@@ -499,9 +704,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
                     <Icon name="print" size={18} />
                     Print
                   </button>
-                  <button className="button button-quiet side-send" disabled={saving} onClick={() => setSending(true)}>
+                  <button className="button button-quiet side-send" aria-label="Send for signature" title="Send for signature" disabled={saving} onClick={() => setSending(true)}>
                     <Icon name="send" size={18} />
-                    Send for signature
+                    Send
                   </button>
                 </div>
                 <RecordToggle sealed={doc.sealed} />
@@ -530,7 +735,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         </div>
         {state.tool && (
           <div className="hint" role="status">
-            {TOOL_HINT[state.tool]}
+            {toolHint(state.tool)}
             <button className="link" onClick={() => dispatch({ type: 'tool', tool: null })}>
               {state.tool === 'pen' ? 'Done' : 'Cancel'}
             </button>
@@ -566,6 +771,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
           <SignatureDialog
             role={dialog.role}
             fullName={saved.profile.fullName}
+            note={dialog.note}
             onClose={() => setDialog(null)}
             onSave={(ink) => {
               updateSaved({ [dialog.role]: ink });

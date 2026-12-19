@@ -8,6 +8,11 @@
     <link rel="icon" type="image/svg+xml" href="./brand/jarvis.svg" />
     <script>
       var t = "dark"; try { t = localStorage.getItem("suitup.theme") === "light" ? "light" : "dark"; } catch {} document.documentElement.dataset.theme = t;
+      // iPhone and iPad zoom the page into a focused text field under 16px and leave it zoomed. Answers typed on a page keep the
+      // PDF's size, so stop that zoom here; Safari still lets people pinch to zoom.
+      if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) {
+        var v = document.querySelector('meta[name="viewport"]'); v.content += ", maximum-scale=1";
+      }
     </script>
     <title>Suit Up</title>
   </head>

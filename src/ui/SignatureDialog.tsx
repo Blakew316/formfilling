@@ -14,10 +14,13 @@ import { Icon } from './Icons';
 import { INK_COLORS, INK_STYLES, loadInkFonts, trimToInk, typedInk } from './ink';
 import { useInk } from './inkColor';
 import { useInkPad } from './inkPad';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   role: ImageItem['role'];
   fullName: string;
+  /** Said under the title, e.g. that the line being signed is the other party's. */
+  note?: string;
   onSave: (ink: SavedInk) => void;
   onClose: () => void;
 }
@@ -141,7 +144,7 @@ function UploadPane({ color, noun, onInk }: { color: string; noun: string; onInk
   );
 }
 
-export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
+export function SignatureDialog({ role, fullName, note, onSave, onClose }: Props) {
   const { ink, setInk } = useInk();
   const [mode, setMode] = useState<Mode>('draw');
   const [color, setColor] = useState(INK_COLORS.find((c) => c.id === ink)!.value);
@@ -152,6 +155,8 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { hasInk, clear } = useInkPad(canvas, mode === 'draw', color);
   const noun = role === 'signature' ? 'signature' : 'initials';
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -180,13 +185,14 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label={noun === 'signature' ? 'Signature' : 'Initials'}>
+      <div ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={noun === 'signature' ? 'Signature' : 'Initials'}>
         <header className="dialog-head">
           <h2>{noun === 'signature' ? 'Signature' : 'Initials'}</h2>
           <button className="icon-button" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </button>
         </header>
+        {note && <p className="dialog-sub">{note}</p>}
 
         <div className="segmented" role="tablist">
           {MODES.map((m) => (

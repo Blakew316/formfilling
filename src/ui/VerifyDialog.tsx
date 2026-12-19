@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import type { LibraryMatch, Verdict } from '../engine/verify';
 import { Icon, type IconName } from './Icons';
 import { displayName } from './Landing';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   /** The picked file's name. */
@@ -63,6 +64,8 @@ function summary(v: Verdict): { tone: 'ok' | 'bad' | 'none'; icon: IconName; tit
 
 export function VerifyDialog({ file, verdict, matches, onClose }: Props) {
   const done = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
   useEffect(() => {
     done.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -75,7 +78,7 @@ export function VerifyDialog({ file, verdict, matches, onClose }: Props) {
   const hasRecord = verdict.status === 'unchanged' || verdict.status === 'changed';
   return (
     <div className="scrim scrim-sheet scrim-page" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog dialog-narrow" role="dialog" aria-modal="true" aria-labelledby="verify-title">
+      <div ref={box} tabIndex={-1} className="dialog dialog-narrow" role="dialog" aria-modal="true" aria-labelledby="verify-title">
         <header className="dialog-head">
           <h2 id="verify-title">
             <Icon name="seal" size={18} /> Verify
