@@ -106,11 +106,16 @@ export function planFormFill(
   for (const w of widgets) {
     if (w.type !== 'text' || w.readOnly || w.kind === 'unknown') continue;
     if ((current[w.name] ?? w.value).trim()) continue;
-    const text = valueFor(w.kind, profile, today);
-    const fitted = text && (w.maxLength ? withinLimit(w, text, today) : text);
-    if (fitted) out[w.name] = fitted;
+    const value = formValueFor(w, profile, today);
+    if (value) out[w.name] = value;
   }
   return out;
+}
+
+/** The value Auto-fill writes in one of the PDF's own text fields: the saved detail, in a form the field accepts. */
+export function formValueFor(w: FormWidget, profile: Profile, today: Date): string {
+  const text = valueFor(w.kind, profile, today);
+  return text && (w.maxLength ? withinLimit(w, text, today) : text);
 }
 
 /**

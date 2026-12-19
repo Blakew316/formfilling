@@ -90,3 +90,13 @@ describe('comb fields and phones with a country code', () => {
     expect(values).toEqual({ Date: '121926', Zip: '787011234', Phone: '5125550147' });
   });
 });
+
+describe('Fill again on a form with capped fields', () => {
+  it('keeps the signer’s details written in their short form', async () => {
+    const { carryOver } = await import('../src/engine/reuse');
+    const ex = await open(await cappedForm());
+    const formValues = planFormFill(ex.widgets, {}, profile, today);
+    const again = carryOver({ items: [], formValues }, [], [], ex.widgets, profile);
+    expect(again.formValues).toEqual({ State: 'TX', Zip: '78701', Phone: '5125550147', City: 'Austin' });
+  });
+});
