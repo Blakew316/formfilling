@@ -39,7 +39,7 @@ vi.mock('../src/ui/textMetrics', async () => {
   };
 });
 
-const { cellText, createBatch, previewValue, rowContent, zipName } = await import('../src/ui/batchRun');
+const { cellText, createBatch, createPreviewer, previewValue, rowContent, zipName } = await import('../src/ui/batchRun');
 
 const profile: Profile = { ...EMPTY_PROFILE, fullName: 'Avery Stone', company: 'Lakeside Trading LLC', dateFormat: 'long' };
 const blank: Content = { items: [], formValues: {} };
@@ -272,6 +272,58 @@ describe('row values', () => {
     expect(cellText('1 Main St\r\nSuite 2')).toBe('1 Main St, Suite 2');
     const address = targets.find((t) => t.key === 'all:address')!;
     expect(previewValue(plan(targets, ['all:address']), address, '1 Main St\nSuite 2').text).toBe('1 Main St, Suite 2');
+  });
+});
+
+describe('preview', () => {
+  const plan = {} as BatchPlan;
+  function setup() {
+    const shots: { src: string; row: number; page: number }[] = [];
+    const failures: boolean[] = [];
+    const preview = createPreviewer({ shot: (s) => shots.push(s), failed: (f) => failures.push(f) });
+    let opens = 0;
+    let closes = 0;
+    let broken = new Set<number>();
+    /** A row's document; rows in `broken` fail to draw, as a document whose export throws would. */
+    const open = (row: number) => () => {
+      opens++;
+      if (broken.has(row)) return Promise.reject(new Error('Could not draw'));
+      return Promise.resolve({ render: async (page: number) => `row ${row} page ${page}`, close: () => void closes++ });
+    };
+    return { preview, shots, failures, open, opens: () => opens, closes: () => closes, breakRows: (...rows: number[]) => (broken = new Set(rows)) };
+  }
+
+  it('clears the failure once a later row draws, and draws a row that failed again when asked again', async () => {
+    const t = setup();
+    t.breakRows(0);
+    await t.preview.show(0, plan, 0, t.open(0));
+    expect(t.failures.at(-1)).toBe(true);
+    await t.preview.show(1, plan, 0, t.open(1));
+    expect(t.shots.at(-1)).toEqual({ src: 'row 1 page 0', row: 1, page: 0 });
+    expect(t.failures.at(-1)).toBe(false);
+    // A row that failed on its own (a brief error), drawn again on the next page or a return to it.
+    t.breakRows(2);
+    await t.preview.show(2, plan, 0, t.open(2));
+    expect(t.failures.at(-1)).toBe(true);
+    t.breakRows();
+    await t.preview.show(2, plan, 1, t.open(2));
+    expect(t.shots.at(-1)).toEqual({ src: 'row 2 page 1', row: 2, page: 1 });
+    expect(t.failures.at(-1)).toBe(false);
+  });
+
+  it('keeps one row open across its pages, closes the one it leaves, and reports only the latest request', async () => {
+    const t = setup();
+    await t.preview.show(0, plan, 0, t.open(0));
+    await t.preview.show(0, plan, 1, t.open(0));
+    expect(t.opens()).toBe(1);
+    const first = t.preview.show(1, plan, 0, t.open(1));
+    const second = t.preview.show(2, plan, 0, t.open(2));
+    await Promise.all([first, second]);
+    expect(t.shots.map((s) => s.row)).toEqual([0, 0, 2]);
+    expect(t.closes()).toBe(2);
+    t.preview.close();
+    await Promise.resolve();
+    expect(t.closes()).toBe(3);
   });
 });
 

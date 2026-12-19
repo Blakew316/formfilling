@@ -18,7 +18,7 @@ import type { SignatureBlock } from '../engine/types';
 import type { OpenedPdf } from '../pdf/pdfjs';
 import type { Content } from '../state/editor';
 import { loadDoc, type SavedDoc, type SavedDocMeta } from '../state/library';
-import { cellText, createBatch, openPreview, previewValue, rowContent, zipBatch, zipName, type BatchPdf, type BatchPlan, type PreviewDoc } from './batchRun';
+import { cellText, createBatch, createPreviewer, openPreview, previewValue, rowContent, zipBatch, zipName, type BatchPdf, type BatchPlan } from './batchRun';
 import { isNative, nativeShare } from '../native/bridge';
 import { Icon } from './Icons';
 import { displayName } from './Landing';
@@ -175,23 +175,14 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
   }, [tpl, mapping]);
 
   // Preview: the row's real export, opened once per row and plan, drawn page by page.
-  const preview = useRef<{ row: number; plan: BatchPlan; doc: Promise<PreviewDoc> } | null>(null);
-  const seq = useRef(0);
+  const [drawFailed, setDrawFailed] = useState(false);
+  const [preview] = useState(() => createPreviewer({ shot: setShot, failed: setDrawFailed }));
   useEffect(() => {
     if (step !== 'preview' || !tpl || !sheet || !plan) return;
-    const n = ++seq.current;
-    let cached = preview.current;
-    if (!cached || cached.row !== row || cached.plan !== plan) {
-      cached?.doc.then((d) => d.close()).catch(() => undefined);
-      cached = { row, plan, doc: openPreview(tpl.record, tpl.pdf, rowContent(plan, sheet.rows[row])) };
-      preview.current = cached;
-    }
-    cached.doc
-      .then((d) => d.render(page))
-      .then((src) => n === seq.current && setShot({ src, row, page }))
-      .catch(() => n === seq.current && setError('Couldn’t draw the preview.'));
-  }, [step, tpl, sheet, plan, row, page]);
-  useEffect(() => () => void preview.current?.doc.then((d) => d.close()).catch(() => undefined), []);
+    void preview.show(row, plan, page, () => openPreview(tpl.record, tpl.pdf, rowContent(plan, sheet.rows[row])));
+  }, [preview, step, tpl, sheet, plan, row, page]);
+  useEffect(() => () => preview.close(), [preview]);
+  const shownError = error ?? (step === 'preview' && drawFailed ? 'Couldn’t draw the preview.' : null);
 
   const run = async () => {
     if (!tpl || !sheet || !plan) return;
@@ -465,9 +456,9 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
             </div>
           )}
 
-          {error && (
+          {shownError && (
             <p className="dialog-error" role="alert">
-              {error}
+              {shownError}
             </p>
           )}
         </div>

@@ -221,6 +221,47 @@ export interface PreviewDoc {
   close: () => void;
 }
 
+export interface PreviewShot {
+  src: string;
+  row: number;
+  page: number;
+}
+
+/**
+ * The preview's drawing, outside React so it can be tested: keeps one row's document open while its
+ * pages are drawn, opens another when the row or the plan changes, and reports the drawn page, or that
+ * drawing failed. Only the latest request reports. A page that draws clears an earlier failure, and a
+ * row whose document failed to open is opened again when asked for again.
+ */
+export function createPreviewer(report: { shot: (shot: PreviewShot) => void; failed: (failed: boolean) => void }) {
+  let cached: { row: number; plan: BatchPlan; doc: Promise<PreviewDoc> } | null = null;
+  let seq = 0;
+  return {
+    show(row: number, plan: BatchPlan, page: number, open: () => Promise<PreviewDoc>): Promise<void> {
+      const n = ++seq;
+      if (!cached || cached.row !== row || cached.plan !== plan) {
+        cached?.doc.then((d) => d.close()).catch(() => undefined);
+        const entry = { row, plan, doc: open() };
+        // A document that failed to open is opened again next time, not kept as a failure.
+        entry.doc.catch(() => void (cached === entry && (cached = null)));
+        cached = entry;
+      }
+      return cached.doc
+        .then((d) => d.render(page))
+        .then((src) => {
+          if (n !== seq) return;
+          report.shot({ src, row, page });
+          report.failed(false);
+        })
+        .catch(() => void (n === seq && report.failed(true)));
+    },
+    close(): void {
+      cached?.doc.then((d) => d.close()).catch(() => undefined);
+      cached = null;
+    },
+  };
+}
+
 /** Exports a row's document the way Download does (without the signing record) and opens it for drawing. */
 export async function openPreview(template: { bytes: Uint8Array }, pdf: BatchPdf, content: Content, width = 900): Promise<PreviewDoc> {
   // Loaded here: the renderer needs a browser page, and the rest of this file runs in tests.
