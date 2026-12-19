@@ -10,13 +10,15 @@ import type { Item } from '../engine/types';
 export interface Content {
   items: Item[];
   formValues: Record<string, string>;
+  /** Detected blanks the person chose to leave empty; the check before export does not list them. */
+  skipped?: string[];
 }
 
 export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;
 
 /** Tools that draw by dragging on the page rather than placing with a click. */
-export type MarkupTool = 'strike' | 'highlight' | 'whiteout' | 'pen';
-export const MARKUP_TOOLS: readonly MarkupTool[] = ['strike', 'highlight', 'whiteout', 'pen'];
+export type MarkupTool = 'strike' | 'highlight' | 'whiteout' | 'redact' | 'pen';
+export const MARKUP_TOOLS: readonly MarkupTool[] = ['strike', 'highlight', 'whiteout', 'redact', 'pen'];
 export function isMarkupTool(tool: Tool | null): tool is MarkupTool {
   return !!tool && (MARKUP_TOOLS as readonly string[]).includes(tool);
 }

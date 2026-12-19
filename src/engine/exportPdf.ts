@@ -6,6 +6,9 @@
  * The whole file is rewritten, which means a cryptographic seal on the source
  * (DocuSign and similar) cannot survive; the dead signature field is removed so
  * the output does not present a broken seal. The UI warns about this up front.
+ *
+ * Pages with a redaction box are then replaced by pictures of themselves with the boxes
+ * burned in (src/engine/redact.ts), after everything else is drawn on them.
  */
 import {
   BlendMode,
@@ -46,6 +49,8 @@ import {
 import { choiceLabels } from './choice';
 import { toUserSpace } from './geometry';
 import { discCurves, penOutline, plainStrokes } from './penInk';
+import { RECORD_KEY } from './record';
+import { burnIn, redactedPages, type RasterizePages } from './redact';
 import { fitCells } from './template';
 import type { BoxItem, FormWidget, Item, LineItem, PageInfo, PenItem, TextItem } from './types';
 
@@ -75,6 +80,11 @@ export interface ExportInput {
   widgets?: FormWidget[];
   /** Distance between the lines of multi-line text, as a multiple of the font size. Matches the editor's 1.2. */
   lineHeight?: number;
+  /**
+   * Renders pages for redaction (src/engine/redact.ts). Without it a document carrying a redaction is
+   * refused rather than written with the content still under the box.
+   */
+  rasterizePages?: RasterizePages;
 }
 
 const INK = rgb(0.05, 0.05, 0.07);
@@ -88,7 +98,10 @@ function inkOf(hex: string | undefined): Color {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
-/** Highlight, whiteout, strike line and pen strokes, drawn as vector paths exactly where they sit on screen. */
+/**
+ * Highlight, whiteout, redaction, strike line and pen strokes, drawn as vector paths exactly where they
+ * sit on screen. A redaction is drawn solid black here and burned into its page's picture afterwards.
+ */
 function drawMarkup(item: BoxItem | LineItem | PenItem, page: PDFPage, info: PageInfo): void {
   if (item.type === 'box') {
     const at = toUserSpace(info.viewTransform, item.x, item.y + item.h);
@@ -98,7 +111,7 @@ function drawMarkup(item: BoxItem | LineItem | PenItem, page: PDFPage, info: Pag
       width: item.w * at.scale,
       height: item.h * at.scale,
       rotate: radians(at.angle),
-      color: item.style === 'highlight' ? HIGHLIGHT : rgb(1, 1, 1),
+      color: item.style === 'highlight' ? HIGHLIGHT : item.style === 'redact' ? rgb(0, 0, 0) : rgb(1, 1, 1),
       blendMode: item.style === 'highlight' ? BlendMode.Multiply : undefined,
     });
     return;
@@ -470,7 +483,11 @@ function dropEncryptionLeftovers(doc: PDFDocument): void {
  * opened for writing (password-protected or damaged); callers show that message as is.
  */
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
+  const redactions = redactedPages(input.items, input.pages.length);
+  if (redactions.length && !input.rasterizePages) throw new Error('Redaction isn’t available here.');
   const doc = await openForWriting(input.bytes, input.password);
+  // A copy of a copy: the old signing record's numbers describe a file that no longer exists.
+  doc.catalog.delete(PDFName.of(RECORD_KEY));
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const charset: ReadonlySet<number> = new Set(font.getCharacterSet());
   const { values, overlays } = uncoveredFormText(input, charset);
@@ -494,5 +511,8 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
     const p = painter(item.page);
     if (p) await drawItem(item, p);
   }
-  return doc.save();
+  const filled = await doc.save();
+  if (!redactions.length) return filled;
+  const rasters = await input.rasterizePages!(filled, redactions);
+  return burnIn(filled, redactions, rasters, input.pages);
 }

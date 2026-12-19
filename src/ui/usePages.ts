@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type RefObject } from 'react';
 import { focusAfter, isIdentity, itemBox, planFor, remapItems, type PageOp } from '../engine/pages';
+import { remapSkipped } from '../engine/blanks';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState } from '../state/editor';
 import { replaceFile } from '../state/library';
@@ -198,7 +199,7 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
         const { applyPagePlan } = await import('../engine/pageEdit');
         const bytes = await applyPagePlan(d.bytes, plan, insert);
         const move = (c: Content): Content => {
-          const after = { ...c, items: remapItems(c.items, plan, d.pages, (it) => itemBox(it, textWidth)) };
+          const after = { ...c, items: remapItems(c.items, plan, d.pages, (it) => itemBox(it, textWidth)), ...(c.skipped && { skipped: remapSkipped(c.skipped, plan) }) };
           revisions.current.set(c, d.bytes);
           revisions.current.set(after, bytes);
           return after;

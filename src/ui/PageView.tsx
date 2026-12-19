@@ -225,6 +225,7 @@ export function PageView({ page }: { page: PageInfo }) {
   const items = state.present.items.filter((it) => it.page === page.index);
   const taken = new Set(state.present.items.map((it) => it.fieldId));
   const fields = doc.fields.filter((f) => f.page === page.index && !taken.has(f.id));
+  const skipped = new Set(state.present.skipped);
   // On touch screens a small blank gets an invisible margin that makes it easy to hit (src/ui/hitPads.ts).
   const pads = TOUCH ? hitPads(fields.map((f) => ({ x: f.rect.x * zoom, y: f.rect.y * zoom, w: f.rect.w * zoom, h: f.rect.h * zoom })), 36) : null;
 
@@ -263,7 +264,7 @@ export function PageView({ page }: { page: PageInfo }) {
             <button
               key={field.id}
               id={`slot-${field.id}`}
-              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}`}
+              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}`}
               style={{
                 left: field.rect.x * zoom,
                 top: field.rect.y * zoom,

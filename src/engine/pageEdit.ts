@@ -131,8 +131,9 @@ function adoptFields(doc: PDFDocument, donor: PDFDocument, pages: PDFPage[]): vo
 /**
  * Drops form fields whose widgets are no longer on any page.
  * A field is kept while at least one of its widgets is still annotated on a page.
+ * Also used when redacted pages lose their widgets (src/engine/redact.ts).
  */
-function pruneFields(context: PDFContext, form: PDFDict, onPage: Set<string>): void {
+export function pruneFields(context: PDFContext, form: PDFDict, onPage: Set<string>): void {
   const keep = (ref: PDFObject, depth: number): boolean => {
     if (!(ref instanceof PDFRef) || depth > 32) return true;
     const dict = context.lookupMaybe(ref, PDFDict);
