@@ -19,6 +19,8 @@ export interface Classification {
   others?: boolean;
   /** How the sentence around the blank writes its part of the date: "Do" for "the ___ day of", "MMMM" for the month after it. */
   dateHint?: string;
+  /** The agreement's effective date: a term the parties settle, not one of the signer's details. */
+  shared?: boolean;
 }
 
 const DISPLAY: Record<FieldKind, string> = {
@@ -144,7 +146,7 @@ export function classifyBlank(before: string, after: string): Classification {
 
   const term = DEFINED_TERM.exec(after)?.[1];
   if (term) {
-    if (/date/i.test(term)) return make('date', 'suggest', true);
+    if (/date/i.test(term)) return { ...make('date', 'suggest', true), ...(/effective/i.test(term) ? { shared: true } : {}) };
     if (!/^[“"'‘_]/.test(after.trim().slice(1))) return make('company', 'auto', true, term.toUpperCase());
   }
   // The full legal name, directly followed by a quoted short-name blank.
@@ -159,8 +161,11 @@ export function classifyBlank(before: string, after: string): Classification {
   }
   if (/\b(executed|represented|signed) by$/.test(lower)) return make('fullName', 'auto', true);
   if (/[,\s]its$/.test(lower) && pre.length > 5) return make('title', 'auto', true);
-  if (/\b(effective as of|effective on|made on|made as of|dated as of|dated|entered into on|entered into as of|as of)$/.test(lower)) {
-    return make('date', 'suggest', true);
+  const dated = /\b(effective as of|effective on|made on|made as of|dated as of|dated|entered into on|entered into as of|as of)$/.exec(lower);
+  if (dated) {
+    // "Dated" or "as of" alone may name the date of another document; this agreement's own start date is shared.
+    const shared = /effective|made|entered/.test(dated[1]) || /effective date/i.test(after);
+    return { ...make('date', 'suggest', true), ...(shared ? { shared: true } : {}) };
   }
   if (/\bbetween$/.test(lower)) return make('company', 'auto', true);
 

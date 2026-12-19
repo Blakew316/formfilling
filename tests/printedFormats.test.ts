@@ -11,6 +11,7 @@ import { detectFields } from '../src/engine/detect';
 import { EMPTY_PROFILE, type Profile } from '../src/engine/profile';
 import type { Field, Item } from '../src/engine/types';
 import { extractDocument } from '../src/pdf/extract';
+import { openBlanks } from '../src/engine/blanks';
 import { inkForField, textsForField } from '../src/ui/fill';
 import { relayout } from '../src/ui/relayout';
 import { formatDateLike } from '../src/ui/format';
@@ -217,5 +218,22 @@ describe('a document filled before its blanks were numbered as they are now', ()
     const filled = new Set(items.flatMap((it) => (it.fieldId ? [it.fieldId] : [])));
     const plan = planAutofill({ fields, blocks: [], profile, today, filled, hasSignature: true, hasInitials: true });
     expect(plan.map((a) => a.field.id)).toEqual([date.id]);
+  });
+});
+
+describe('the effective date', () => {
+  it('is a date both parties settle: Auto-fill leaves it, and the check before export does not ask the signer for it', async () => {
+    const lines = [
+      'This Agreement is made on ____________ ("Effective Date") by and between the parties.',
+      'This Agreement is effective as of ____________. (the "Effective Date").',
+      'Name: ____________________',
+      'Date: ____________________',
+    ];
+    const { fields, written } = await autofilled(lines, 40);
+    const effective = fields.filter((f) => f.kind === 'date' && f.confidence !== 'auto');
+    expect(effective).toHaveLength(2);
+    for (const f of effective) expect(written.has(f)).toBe(false);
+    const left = openBlanks({ fields, items: [], isOthers: () => false });
+    expect(left.map((b) => b.label)).toEqual(['Name', 'Date']);
   });
 });

@@ -272,6 +272,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
         ...(writtenOver(seg, start, end, segments) ? { filled: true } : {}),
         ...(dateHint ? { dateHint } : {}),
         ...(c.kind === 'state' && /^st\.?:?$/i.test(own) ? { shortState: true } : {}),
+        ...(c.shared ? { shared: true } : {}),
         ...(run.slots ? { slots: run.slots, marks: run.marks } : {}),
       };
       fields.push(field);
