@@ -7,7 +7,7 @@ import { sha256Hex } from '../engine/hash';
 import { deleteDoc, listDocs, loadDoc, putDoc, watchLibrary } from '../state/library';
 import type { ProfileStore } from '../state/profiles';
 import { forgetScan } from '../state/scanCache';
-import { createSyncClient, loadBase, loadMemory, storeBase, storeMemory, type SyncClient } from '../state/sync';
+import { basesReady, createSyncClient, loadBase, loadMemory, storeBase, storeMemory, type SyncClient } from '../state/sync';
 import { fetchBlob, isNative, post, postBytes, useNativeActions } from './bridge';
 
 interface SyncHooks {
@@ -40,7 +40,7 @@ export function useCloudSync(p: SyncHooks): void {
           postBytes,
           hash: sha256Hex,
           memory: { load: loadMemory, store: storeMemory },
-          bases: { load: loadBase, store: storeBase },
+          bases: { load: loadBase, store: storeBase, ready: basesReady },
           profiles: {
             get: () => latest.current.storeRef.current,
             set: (store) => latest.current.changeStore(() => store),

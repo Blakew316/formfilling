@@ -346,10 +346,11 @@ class Device {
       hash: sha256Hex,
       memory: { load: () => structuredClone(this.memory), store: (m) => void (this.memory = structuredClone(m)) },
       bases: real
-        ? { load: real.sync.loadBase, store: real.sync.storeBase }
+        ? { load: real.sync.loadBase, store: real.sync.storeBase, ready: real.sync.basesReady }
         : {
             load: (docId) => structuredClone(this.bases.get(docId) ?? null),
             store: (docId, entry) => void (entry ? this.bases.set(docId, structuredClone(entry)) : this.bases.delete(docId)),
+            ready: async () => undefined,
           },
       profiles: { get: () => this.store, set: (s) => this.setStore(s) },
       openId: () => this.open,
@@ -1159,6 +1160,18 @@ describe('merge bases on this device', () => {
     reopened.connect();
     await cloud.settle();
     for (const d of [reopened, phone]) expect(d.texts(doc).map(([iid]) => iid)).toEqual(['a', 'c']);
+  });
+
+  it('drops the old localStorage keys it cannot read once the readable ones are moved', async () => {
+    const good = entry(100, 3);
+    storage.setItem('suitup.sync.base.good', JSON.stringify(good));
+    storage.setItem('suitup.sync.base.torn', '{"base":{"updatedAt":1');
+    storage.setItem('suitup.sync.base.empty', '{"sent":[]}');
+    storage.setItem('suitup.profiles', '{"profiles":[]}');
+    const sync = await import('../src/state/sync');
+    await sync.basesReady();
+    expect(sync.loadBase('good')).toEqual(good);
+    expect(storage.keys()).toEqual(['suitup.profiles']);
   });
 
   it('stay in localStorage where IndexedDB cannot be opened', async () => {
