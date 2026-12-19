@@ -6,7 +6,7 @@
  * the profiles file only over the version the page last merged.
  */
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256Hex } from '../src/engine/hash';
 import { EMPTY_PROFILE, type Profile } from '../src/engine/profile';
 import type { Content } from '../src/state/editor';
@@ -31,6 +31,7 @@ import {
   type SyncMemory,
   type SyncProfiles,
 } from '../src/state/sync';
+import { FakeIndexedDB } from './fakeIdb';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const pdfBytes = (tag: string) => new TextEncoder().encode(`%PDF-1.4\n% ${tag}\n%%EOF`);
@@ -304,7 +305,7 @@ interface Sent {
 class Device {
   docs = new Map<string, SavedDoc>();
   memory: SyncMemory = { docs: {}, profiles: {} };
-  /** Merge bases, as loadBase / storeBase keep them in localStorage. */
+  /** Merge bases, as loadBase / storeBase keep them. */
   bases = new Map<string, SyncBaseEntry>();
   store: ProfileStore;
   open: string | null = null;
@@ -319,9 +320,11 @@ class Device {
     private cloud: FakeCloud,
     private clock: { t: number },
     store: ProfileStore,
+    /** The real loadBase / storeBase (and the createSyncClient of the same module), instead of `bases`. */
+    real?: { sync: typeof import('../src/state/sync') },
   ) {
     this.store = store;
-    this.client = createSyncClient({
+    this.client = (real?.sync.createSyncClient ?? createSyncClient)({
       library: {
         list: async () => [...this.docs.values()].map(({ bytes: _b, content: _c, ...meta }) => meta as SavedDocMeta).sort((a, b) => b.updatedAt - a.updatedAt),
         load: async (docId) => {
@@ -342,10 +345,12 @@ class Device {
       postBytes: async (type, payload, bytes) => void (this.online && cloud.queue.push({ device: name, type, payload: { ...payload, bytes } })),
       hash: sha256Hex,
       memory: { load: () => structuredClone(this.memory), store: (m) => void (this.memory = structuredClone(m)) },
-      bases: {
-        load: (docId) => structuredClone(this.bases.get(docId) ?? null),
-        store: (docId, entry) => void (entry ? this.bases.set(docId, structuredClone(entry)) : this.bases.delete(docId)),
-      },
+      bases: real
+        ? { load: real.sync.loadBase, store: real.sync.storeBase }
+        : {
+            load: (docId) => structuredClone(this.bases.get(docId) ?? null),
+            store: (docId, entry) => void (entry ? this.bases.set(docId, structuredClone(entry)) : this.bases.delete(docId)),
+          },
       profiles: { get: () => this.store, set: (s) => this.setStore(s) },
       openId: () => this.open,
       changed: () => void this.refreshes++,
@@ -1068,5 +1073,102 @@ describe('sync between devices', () => {
     mac.create(2, 'after-stop');
     await mac.client.flush();
     expect(cloud.queue).toEqual([]);
+  });
+});
+
+// Where merge bases are kept
+
+/** localStorage as a page has it, in memory. */
+function memoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    key: (i: number) => [...map.keys()][i] ?? null,
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, String(v)),
+    removeItem: (k: string) => void map.delete(k),
+    keys: () => [...map.keys()],
+  };
+}
+
+describe('merge bases on this device', () => {
+  let storage: ReturnType<typeof memoryStorage>;
+  let fake: FakeIndexedDB;
+  const entry = (t: number, items = 80): SyncBaseEntry => {
+    const base = baseOf({ updatedAt: t, name: 'Rental Application.pdf', pdf: 'a'.repeat(64), content: withItems(Array.from({ length: items }, (_, i) => txt(`i${i}`, `Answer ${i}`))) });
+    return { base, sent: [1, 2, 3, 4].map((n) => ({ ...base, updatedAt: t + n })) };
+  };
+
+  beforeEach(() => {
+    storage = memoryStorage();
+    fake = new FakeIndexedDB();
+    vi.stubGlobal('localStorage', storage);
+    vi.stubGlobal('indexedDB', fake);
+    vi.resetModules();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps them out of the 5 MB of localStorage the signatures need, moving ones saved there before', async () => {
+    const old = entry(100, 3);
+    storage.setItem('suitup.sync.base.old-doc', JSON.stringify(old));
+    const sync = await import('../src/state/sync');
+    expect(sync.loadBase('old-doc')).toEqual(old);
+    await sync.basesReady();
+    // A library of 200 documents, each edited a few times here.
+    for (let n = 0; n < 200; n++) sync.storeBase(id(n), entry(1000 + n));
+    sync.storeBase(id(7), null);
+    await sync.basesSaved();
+    expect(storage.keys().filter((k) => k.startsWith('suitup.sync.base.'))).toEqual([]);
+    expect(sync.loadBase('old-doc')).toEqual(old);
+
+    // Opened again.
+    vi.resetModules();
+    const again = await import('../src/state/sync');
+    await again.basesReady();
+    expect(again.loadBase('old-doc')).toEqual(old);
+    expect(again.loadBase(id(199))).toEqual(entry(1199));
+    expect(again.loadBase(id(7))).toBeNull();
+  });
+
+  it('a device opened again merges against the base it kept, even when iCloud answers before IndexedDB does', async () => {
+    const { clock, cloud, make } = world();
+    const first = await import('../src/state/sync');
+    const mac = new Device('mac', cloud, clock, { activeId: 'mac-p', profiles: [person('mac-p', {}, 1)] }, { sync: first });
+    cloud.devices.push(mac);
+    const phone = make('phone');
+    const doc = mac.create(1, 'g1', { items: [txt('a', 'Avery'), txt('b', 'Lakeside'), txt('c', 'Owner')] });
+    mac.connect();
+    phone.connect();
+    await cloud.settle();
+    await first.basesSaved();
+    mac.disconnect();
+    // Deleted on the phone while the Mac app is closed.
+    clock.t = 3000;
+    phone.change(doc, (d) => ({ content: withItems(d.content.items.filter((it) => it.id !== 'b')) }));
+    await cloud.settle();
+
+    // The Mac app opens again: a fresh page, its library and memory as they were.
+    vi.resetModules();
+    const second = await import('../src/state/sync');
+    const reopened = new Device('mac', cloud, clock, mac.store, { sync: second });
+    reopened.docs = mac.docs;
+    reopened.memory = mac.memory;
+    cloud.devices.splice(cloud.devices.indexOf(mac), 1, reopened);
+    reopened.connect();
+    await cloud.settle();
+    for (const d of [reopened, phone]) expect(d.texts(doc).map(([iid]) => iid)).toEqual(['a', 'c']);
+  });
+
+  it('stay in localStorage where IndexedDB cannot be opened', async () => {
+    fake.refuseOpens = 5;
+    const sync = await import('../src/state/sync');
+    sync.storeBase(id(1), entry(10, 2));
+    await sync.basesReady();
+    sync.storeBase(id(2), entry(20, 2));
+    await sync.basesSaved();
+    expect(sync.loadBase(id(1))).toEqual(entry(10, 2));
+    expect(JSON.parse(storage.getItem(`suitup.sync.base.${id(2)}`)!)).toEqual(entry(20, 2));
   });
 });
