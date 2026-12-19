@@ -206,7 +206,11 @@ export interface CheckItem {
   color?: string;
 }
 
-/** Contract markup: a translucent highlighter band or an opaque white patch over printed text. */
+/**
+ * Contract markup: a translucent highlighter band, an opaque white patch over printed text, or a
+ * redaction. A redaction exports as solid black and its page is replaced by an image of itself, so
+ * nothing under the box survives in the file (src/engine/redact.ts).
+ */
 export interface BoxItem {
   id: string;
   type: 'box';
@@ -215,7 +219,7 @@ export interface BoxItem {
   y: number;
   w: number;
   h: number;
-  style: 'highlight' | 'whiteout';
+  style: 'highlight' | 'whiteout' | 'redact';
   /** Markup never belongs to a blank; declared so code can read `fieldId` on any item. */
   fieldId?: undefined;
 }

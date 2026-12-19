@@ -12,7 +12,8 @@ import { isNative, nativePrint, nativeShare } from '../native/bridge';
 
 /**
  * `password` opens an encrypted source; the result is always unencrypted. `widgets` lets form values in
- * scripts the PDF font lacks (Chinese, Cyrillic…) print as drawn text instead of '?'.
+ * scripts the PDF font lacks (Chinese, Cyrillic…) print as drawn text instead of '?'. Redacted pages are
+ * rendered here with pdf.js (src/pdf/rasterize.ts), loaded only when a document has a redaction.
  */
 export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content: Content, opts: { password?: string; widgets?: FormWidget[] } = {}): Promise<Uint8Array> {
   const { exportPdf } = await import('../engine/exportPdf');
@@ -26,6 +27,7 @@ export async function finishedPdf(bytes: Uint8Array, pages: PageInfo[], content:
     lineHeight: DOC_LINE_HEIGHT,
     password: opts.password,
     widgets: opts.widgets,
+    rasterizePages: async (pdf, pages) => (await import('../pdf/rasterize')).rasterizePages(pdf, pages),
   });
 }
 

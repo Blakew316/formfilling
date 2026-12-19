@@ -11,6 +11,16 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const assets = new URL('./pdfjs/', document.baseURI).href;
 
+/** Where pdf.js finds its on-demand data (character maps, fallback fonts, image decoders), served by this site. */
+export function assetOptions() {
+  return {
+    cMapUrl: `${assets}cmaps/`,
+    standardFontDataUrl: `${assets}standard_fonts/`,
+    wasmUrl: `${assets}wasm/`,
+    iccUrl: `${assets}iccs/`,
+  };
+}
+
 export interface OpenedPdf extends ExtractedDocument {
   proxy: PDFDocumentProxy;
   /**
@@ -52,10 +62,7 @@ export async function openPdf(bytes: Uint8Array, opts: OpenOptions = {}): Promis
     // pdf.js takes ownership of the buffer it is given, so it gets its own copy.
     data: bytes.slice(),
     password: opts.password,
-    cMapUrl: `${assets}cmaps/`,
-    standardFontDataUrl: `${assets}standard_fonts/`,
-    wasmUrl: `${assets}wasm/`,
-    iccUrl: `${assets}iccs/`,
+    ...assetOptions(),
   });
   // pdf.js only asks when the file is protected and the password it has (if any) does not open it.
   let asked = false;
