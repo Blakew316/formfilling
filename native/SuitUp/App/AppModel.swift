@@ -255,7 +255,8 @@ final class AppModel {
 
     func open(name: String, data: Data) {
         guard data.count <= 80 * 1024 * 1024 else { return show("File is over 80 MB.") }
-        web.call("openPdf", [name, data.base64EncodedString()])
+        // The bytes go through LocalServer; the page gets openPdf(name, token).
+        web.call("openPdf", [name], blob: data)
     }
 
     func openSaved(_ id: String) { web.call("openSaved", [id]) }
