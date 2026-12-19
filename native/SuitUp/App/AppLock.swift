@@ -64,7 +64,8 @@ final class AppLock {
     }
 
     init() {
-        let enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
+        // Off in the self-test (as `enabled` is): no lock screen or Face ID prompt over a build's test run.
+        let enabled = !SelfTest.isOn && UserDefaults.standard.bool(forKey: Self.enabledKey)
         locked = enabled
         promptOnActive = enabled
         #if os(macOS)
