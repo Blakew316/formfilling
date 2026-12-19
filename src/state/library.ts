@@ -284,6 +284,30 @@ export async function fingerprint(bytes: Uint8Array): Promise<string | undefined
   return sha256Hex(bytes).catch(() => undefined);
 }
 
+/** Nothing done to the document yet: nothing placed, no form value, no blank marked to stay empty. */
+function untouched(content: Content): boolean {
+  return !content.items.length && !Object.values(content.formValues).some(Boolean) && !content.skipped?.length;
+}
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * The saved copy of exactly these bytes (`pages` long) that nothing was done to yet, the most recently changed one,
+ * or null. Opening the same PDF again opens that copy rather than making a second, identical one; a copy already
+ * filled in is left for its own partner, and the file then opens as a new copy.
+ */
+export async function untouchedCopy(bytes: Uint8Array, pages: number): Promise<SavedDoc | null> {
+  const sha = await fingerprint(bytes);
+  for (const meta of await listDocs()) {
+    if (meta.filled || meta.pages !== pages) continue;
+    const bySha = !!sha && !!meta.sha;
+    if (bySha && meta.sha !== sha) continue;
+    const doc = await loadDoc(meta.id).catch(() => null);
+    if (doc && untouched(doc.content) && (bySha || sameBytes(doc.bytes, bytes))) return doc;
+  }
+  return null;
+}
+
 /**
  * Stores a PDF once for many documents (Batch). Pass the result to createDoc as `shared`; null where the
  * browser cannot fingerprint it (insecure http), and documents then keep their own copies.

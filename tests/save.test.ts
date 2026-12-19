@@ -173,6 +173,41 @@ describe('library saves', () => {
     expect(await lib.checkSeals(['old'])).toEqual({});
   });
 
+  it('finds the copy of the same PDF that nothing was done to, so opening the file again opens it', async () => {
+    const other = new Uint8Array([...bytes, 32]);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+    const first = await lib.createDoc('Reseller.pdf', bytes, 1, 'thumb');
+    await lib.createDoc('Other.pdf', other, 1);
+    expect((await lib.untouchedCopy(bytes, 1))?.id).toBe(first);
+    expect((await lib.untouchedCopy(other, 1))?.name).toBe('Other.pdf');
+    // A form field typed in and cleared again leaves it untouched.
+    await lib.saveContent(first, { items: [], formValues: { company: '' } }, bytes);
+    expect((await lib.untouchedCopy(bytes, 1))?.id).toBe(first);
+    // Filled for one partner: the same template opened again is a new copy for the next.
+    await lib.saveContent(first, content('Acme'), bytes);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+    await lib.saveContent(first, { items: [], formValues: { company: 'Acme' } }, bytes);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+    // A blank marked to stay empty is work too.
+    await lib.saveContent(first, { items: [], formValues: {}, skipped: ['f1'] }, bytes);
+    expect(await lib.untouchedCopy(bytes, 1)).toBeNull();
+  });
+
+  it('finds the untouched copy by its bytes where the browser cannot fingerprint (insecure http)', async () => {
+    const id = await lib.createDoc('Reseller.pdf', bytes, 1);
+    const record = meta(id);
+    delete record.sha;
+    vi.stubGlobal('crypto', { randomUUID: () => crypto.randomUUID() });
+    try {
+      expect((await lib.untouchedCopy(bytes, 1))?.id).toBe(id);
+      expect(await lib.untouchedCopy(new Uint8Array([...bytes, 32]), 1)).toBeNull();
+      expect(await lib.untouchedCopy(bytes, 2)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal('indexedDB', fake);
+    }
+  });
+
   it('keeps a rename and a new preview made in this tab when saving afterwards', async () => {
     const id = await lib.createDoc('a.pdf', bytes, 1);
     await lib.renameDoc(id, 'Lease 2027.pdf');

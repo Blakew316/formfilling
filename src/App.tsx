@@ -14,7 +14,7 @@ import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
 import { relayout } from './ui/relayout';
-import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, type SavedDoc, type SavedDocMeta } from './state/library';
+import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, untouchedCopy, type SavedDoc, type SavedDocMeta } from './state/library';
 import { forgetScan } from './state/scanCache';
 import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patchActive, removeProfile, setActive, storeProfiles, type ProfileStore } from './state/profiles';
 import type { Saved } from './state/storage';
@@ -195,6 +195,13 @@ export function App() {
         // Parsed once: the same result makes the preview, the saved entry and the editor.
         const pdf = await open(bytes, file.name);
         try {
+          // The same PDF opened again while its copy here is still untouched: that copy opens, not a second identical one.
+          const twin = await untouchedCopy(bytes, pdf.pages.length);
+          if (twin) {
+            if (pdf.password) passwords.current.set(twin.id, pdf.password);
+            await openBytes(twin.id, twin.name, twin.bytes, twin.content, pdf);
+            return;
+          }
           const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
           requestPersistence();
           const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password });
