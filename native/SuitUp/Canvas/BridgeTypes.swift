@@ -90,6 +90,8 @@ enum BridgeMessage: Sendable {
     case print(Data)
     case haptic(String)
     case toast(String)
+    /// What an opening document is doing ("Reading scan… 2/3"); nil once the open ends.
+    case progress(String?)
 
     private struct Head: Decodable { let type: String }
     private struct Library: Decodable { let docs: [DocSummary] }
@@ -97,6 +99,7 @@ enum BridgeMessage: Sendable {
     private struct File: Decodable { let name: String?; let base64: String }
     private struct Text: Decodable { let text: String }
     private struct Style: Decodable { let style: String }
+    private struct Progress: Decodable { let text: String? }
 
     /// Parses a WKScriptMessage body. Returns nil for anything malformed or unknown.
     init?(body: Any) {
@@ -129,6 +132,8 @@ enum BridgeMessage: Sendable {
                 self = .haptic(try decoder.decode(Style.self, from: data).style)
             case "toast":
                 self = .toast(try decoder.decode(Text.self, from: data).text)
+            case "progress":
+                self = .progress(try decoder.decode(Progress.self, from: data).text)
             default:
                 return nil
             }

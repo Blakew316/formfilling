@@ -139,3 +139,11 @@ export function nativeShare(bytes: Uint8Array, name: string): void {
 export function nativePrint(bytes: Uint8Array): void {
   post('print', { base64: toBase64(bytes) });
 }
+
+/**
+ * What an opening document is doing, e.g. "Reading scan… 2/3" while scanned pages are read. The app covers
+ * the page with its own screens, so it shows this text in its busy view. null clears it (open done or failed).
+ */
+export function nativeProgress(text: string | null): void {
+  post('progress', { text });
+}

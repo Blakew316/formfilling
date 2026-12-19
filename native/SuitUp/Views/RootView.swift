@@ -50,7 +50,7 @@ struct RootView: View {
             .modifier(PasswordPrompt())
             .overlay(alignment: .top) { ToastView() }
             .overlay {
-                if model.app.busy { BusyView() }
+                if model.app.busy { BusyView(text: model.progress) }
             }
             .overlay {
                 if lock.locked {
@@ -301,14 +301,34 @@ private struct ToastView: View {
     }
 }
 
-private struct BusyView: View {
+/// Shown while a document opens. Under the spinner, the page's own progress text while a scan is read
+/// ("Reading scan… 2/3"), as written: not uppercased.
+struct BusyView: View {
+    var text: String?
+
     var body: some View {
-        ProgressView()
-            .controlSize(.large)
-            .tint(Palette.accent)
-            .frame(width: 72, height: 72)
-            .hudGlass(Circle(), interactive: false)
-            .accessibilityLabel("Opening")
+        GlassEffectContainer(spacing: 12) {
+            VStack(spacing: 12) {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(Palette.accent)
+                    .frame(width: 72, height: 72)
+                    .hudGlass(Circle(), interactive: false)
+                if let text {
+                    Text(text)
+                        .font(.hud(16, relativeTo: .subheadline))
+                        .tracking(0.8)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 38)
+                        .hudGlass(Capsule(), interactive: false)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text ?? "Opening")
     }
 }
 

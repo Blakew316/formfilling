@@ -15,7 +15,7 @@ import { setTheme } from '../state/theme';
 import type { OpenDocument } from '../ui/context';
 import { displayName } from '../ui/Landing';
 import { overflows } from '../ui/textMetrics';
-import { fileFromBase64, isNative, post, run, useNativeActions, useNativePost } from './bridge';
+import { fileFromBase64, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
 
 const TOOLS: Tool[] = ['text', 'date', 'check', 'signature', 'initials', 'strike', 'highlight', 'whiteout', 'pen'];
 
@@ -26,6 +26,8 @@ interface AppHooks {
   docs: SavedDocMeta[];
   saved: Saved;
   busy: boolean;
+  /** Scanned pages being read while busy ("Reading scan… 2/3"), or null. */
+  progress: string | null;
   error: string | null;
   open: boolean;
   /** A protected PDF is waiting for its password (the app asks natively; the web prompt is hidden under native screens). */
@@ -70,6 +72,9 @@ export function useNativeApp(p: AppHooks): void {
   });
 
   useNativePost('app', { open: p.open, busy: p.busy, error: p.error, ask: p.ask });
+  useEffect(() => {
+    if (isNative()) nativeProgress(p.progress);
+  }, [p.progress]);
   useNativePost('library', {
     docs: p.docs.map((d) => ({
       id: d.id,
