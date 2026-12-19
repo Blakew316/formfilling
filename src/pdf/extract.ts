@@ -10,7 +10,7 @@ import { classifyBlank } from '../engine/classify';
 import type { PageText } from '../engine/detect';
 import { joinChoice, toExportValue } from '../engine/choice';
 import { applyMatrix, multiply } from '../engine/geometry';
-import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rules } from '../engine/types';
+import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rect, Rules } from '../engine/types';
 
 type PdfJs = typeof import('pdfjs-dist');
 
@@ -27,19 +27,23 @@ export interface ExtractedDocument {
 /** A page with fewer readable characters than this, mostly covered by a picture, is treated as a scan. */
 const SCAN_MAX_CHARS = 200;
 
-/** Share of the page covered by pictures, from the page's drawing commands. */
-async function imageCover(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix, area: number): Promise<number> {
+/**
+ * Where pictures are drawn on the page, in page units: scanned pages, logos, and ink such as a
+ * signature already placed on a line. Pictures inside annotations (a stamped signature) count too.
+ */
+async function imageRects(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Promise<Rect[]> {
   const paints = new Set([
     pdfjs.OPS.paintImageXObject,
     pdfjs.OPS.paintInlineImageXObject,
     pdfjs.OPS.paintImageMaskXObject,
     pdfjs.OPS.paintImageXObjectRepeat,
   ]);
-  let cover = 0;
+  const out: Rect[] = [];
   try {
     const ops = await page.getOperatorList();
     const stack: Matrix[] = [];
     let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+    const asMatrix = (m: unknown): Matrix | null => (Array.isArray(m) || ArrayBuffer.isView(m) ? (Array.from(m as ArrayLike<number>) as Matrix) : null);
     for (let i = 0; i < ops.fnArray.length; i++) {
       const fn = ops.fnArray[i];
       const args = ops.argsArray[i];
@@ -48,21 +52,36 @@ async function imageCover(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix, area: 
       else if (fn === pdfjs.OPS.transform) ctm = multiply(ctm, args as Matrix);
       else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
         stack.push(ctm);
-        if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) ctm = multiply(ctm, Array.from(args[0] as ArrayLike<number>) as Matrix);
+        const m = asMatrix(args[0]);
+        if (m) ctm = multiply(ctm, m);
       } else if (fn === pdfjs.OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
+      else if (fn === pdfjs.OPS.beginAnnotation) {
+        // An annotation's appearance is drawn from the page's own space, placed by its two matrices.
+        stack.push(ctm);
+        const t = asMatrix(args[2]);
+        const m = asMatrix(args[3]);
+        ctm = t && m ? multiply(t, m) : [1, 0, 0, 1, 0, 0];
+      } else if (fn === pdfjs.OPS.endAnnotation) ctm = stack.pop() ?? ctm;
       else if (paints.has(fn)) {
         // Images are drawn into the unit square of the current transform.
         const m = multiply(view, ctm);
         const pts = [applyMatrix(m, 0, 0), applyMatrix(m, 1, 0), applyMatrix(m, 0, 1), applyMatrix(m, 1, 1)];
         const xs = pts.map((p) => p[0]);
         const ys = pts.map((p) => p[1]);
-        cover += ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / area;
+        const x = Math.min(...xs);
+        const y = Math.min(...ys);
+        out.push({ x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y });
       }
     }
   } catch {
     // Unreadable drawing commands: treat as no picture, so the page is handled as a normal page.
   }
-  return Math.min(1, cover);
+  return out;
+}
+
+/** Share of the page covered by pictures. */
+function imageCover(images: Rect[], area: number): number {
+  return Math.min(1, images.reduce((n, r) => n + (r.w * r.h) / area, 0));
 }
 
 /** Reads real glyph widths out of the page's drawing commands, so blanks inside a longer run can be located exactly. */
@@ -295,6 +314,7 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
 
     const items = await extractText(pdfjs, page, transform);
     const needsWidths = items.some((it) => /_{3,}/.test(it.str) && /[^_\s]/.test(it.str));
+    const images = await imageRects(pdfjs, page, transform);
     out.texts.push({
       width: viewport.width,
       height: viewport.height,
@@ -302,10 +322,10 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
       charWidth: needsWidths ? await glyphWidths(pdfjs, page) : undefined,
       rules: await extractRules(pdfjs, page, transform),
       ...(widgets.length ? { widgets: widgets.map((w) => w.rect) } : {}),
+      ...(images.length ? { images } : {}),
     });
-    // Only pages with almost no text pay for the picture check, so ordinary PDFs read exactly as before.
     const chars = items.reduce((n, it) => n + (it.fontSize >= 3 ? it.str.replace(/\s+/g, '').length : 0), 0);
-    if (chars < SCAN_MAX_CHARS && (await imageCover(pdfjs, page, transform, viewport.width * viewport.height)) >= 0.5) out.scanPages.push(i);
+    if (chars < SCAN_MAX_CHARS && imageCover(images, viewport.width * viewport.height) >= 0.5) out.scanPages.push(i);
     page.cleanup();
   }
   return out;

@@ -8,7 +8,8 @@
  *   GET    /api/sign/:id                 partner: { size, parts, expires } while the link is open
  *   GET    /api/sign/:id/package/:n      partner downloads part n
  *   PUT    /api/sign/:id/entries/:n      partner uploads part n of the sealed entries
- *   POST   /api/sign/:id/entries         partner submits: { size, parts, sha256 }; once per link
+ *   POST   /api/sign/:id/entries         partner submits: { size, parts, sha256 }; once per link (the same
+ *                                         submission sent again, after a lost answer, is answered as done)
  *   GET    /api/sign/:id/status          owner: { state: waiting | signed, expires, entries? }
  *   GET    /api/sign/:id/entries/:n      owner downloads part n of the entries
  *   DELETE /api/sign/:id                 owner revokes the link or clears it after applying
@@ -67,7 +68,8 @@ interface Meta {
   parts: number;
   sealed: boolean;
   submitted?: number;
-  entries?: { size: number; parts: number };
+  /** `sha256` names the submitted bytes, so the same submission sent again is answered as done. */
+  entries?: { size: number; parts: number; sha256?: string };
   fetched?: number;
 }
 
@@ -277,7 +279,7 @@ async function route(req: Request, env: Env, path: string[]): Promise<Response> 
     if (method !== 'GET') throw new HttpError(405, 'method');
     const meta = must(await load(env, id));
     await owner(req, meta);
-    return json(req, 200, { state: meta.submitted ? 'signed' : 'waiting', expires: meta.expires, ...(meta.entries && { entries: meta.entries }) });
+    return json(req, 200, { state: meta.submitted ? 'signed' : 'waiting', expires: meta.expires, ...(meta.entries && { entries: { size: meta.entries.size, parts: meta.entries.parts } }) });
   }
 
   if (what === 'package') {
@@ -324,15 +326,24 @@ async function route(req: Request, env: Env, path: string[]): Promise<Response> 
     }
     if (n < 0 && method === 'POST') {
       if (!meta.sealed) throw new HttpError(404, 'not_found');
-      if (meta.submitted) throw new HttpError(409, 'signed');
       const body = await readJSON(req);
+      // The same submission again (a retry after its answer was lost) is done; anything else is a second one.
+      const same = (e?: { size?: number; sha256?: string } | null) => !!e?.sha256 && e.sha256 === body.sha256 && e.size === body.size;
+      if (meta.submitted) {
+        if (same(meta.entries)) return empty(req);
+        throw new HttpError(409, 'signed');
+      }
       if (!isSize(body.size, MAX_ENTRIES)) throw new HttpError(body.size && Number(body.size) > MAX_ENTRIES ? 413 : 400, 'bad_size');
       const parts = Math.ceil(body.size / PART);
       if (body.parts !== parts || !isHash(body.sha256)) throw new HttpError(400, 'bad_parts');
       await verifyParts(env.store, (k) => keys.entries(id, k), body.size, parts, body.sha256);
       // One submission per link, even when two arrive together: only the first creates the lock.
-      if (!(await env.store.setJSON(keys.lock(id), { at: env.now }, { onlyIfNew: true }))) throw new HttpError(409, 'signed');
-      await env.store.setJSON(keys.meta(id), { ...meta, submitted: env.now, entries: { size: body.size, parts } } satisfies Meta);
+      const entries = { size: body.size, parts, sha256: body.sha256 };
+      if (!(await env.store.setJSON(keys.lock(id), { at: env.now, ...entries }, { onlyIfNew: true }))) {
+        if (same(await env.store.getJSON<typeof entries>(keys.lock(id)))) return empty(req);
+        throw new HttpError(409, 'signed');
+      }
+      await env.store.setJSON(keys.meta(id), { ...meta, submitted: env.now, entries } satisfies Meta);
       await Promise.all(Array.from({ length: meta.parts }, (_, k) => env.store.delete(keys.pkg(id, k))));
       for (let k = parts; k < MAX_ENTRY_PARTS; k++) await env.store.delete(keys.entries(id, k));
       return empty(req);
@@ -393,7 +404,13 @@ export async function purgeExpired(store: SignStore, now: number): Promise<{ lin
   }
   for (const prefix of ['p/', 'e/', 'l/']) {
     for (const key of await store.list(prefix)) {
-      if (live.has(key.split('/')[1])) continue;
+      const id = key.split('/')[1];
+      if (live.has(id)) continue;
+      // A link created after the list above was read is not a stray: its upload must survive.
+      if (await store.getJSON<Meta>(keys.meta(id))) {
+        live.add(id);
+        continue;
+      }
       await store.delete(key);
       strays++;
     }

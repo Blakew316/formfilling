@@ -38,11 +38,47 @@ function inkOnLine(item: ImageItem, field: Field): boolean {
   return item.page === field.page && Math.abs(item.x - (field.rect.x + 2)) < 12 && bottom > field.baseline - 6 && bottom < field.baseline + 14;
 }
 
-export function relayout(content: Content, fields: Field[]): Content {
+/** True when a saved item sits on this blank, judged by where it is rather than by the id it carries. */
+function sitsIn(it: Item, field: Field): boolean {
+  if (it.page !== field.page) return false;
+  if (it.type === 'text') return textInCell(it, field);
+  if (it.type === 'image') return inkOnLine(it, field);
+  if (it.type === 'check') {
+    const cx = it.x + it.size / 2;
+    const cy = it.y + it.size / 2;
+    const r = field.rect;
+    return cx >= r.x - 2 && cx <= r.x + r.w + 2 && cy >= r.y - 2 && cy <= r.y + r.h + 2;
+  }
+  return false;
+}
+
+/**
+ * Blank ids number blanks in reading order, so a change in how blanks are read (a template now read
+ * as one blank, say) renumbers the blanks after it. An answer saved under an id that now names
+ * another blank, or none, is tied to the blank it sits in; one off every blank keeps its id.
+ */
+function retag(items: Item[], fields: Field[], byId: Map<string, Field>): Item[] {
+  let changed = false;
+  const out = items.map((it) => {
+    if (!it.fieldId) return it;
+    const own = byId.get(it.fieldId);
+    // Moved or sized by hand, it may sit anywhere: its id is trusted while it still names a blank.
+    if (own && (('placed' in it && it.placed === 'user') || sitsIn(it, own))) return it;
+    const there = fields.find((f) => f !== own && sitsIn(it, f));
+    if (!there) return it;
+    changed = true;
+    return { ...it, fieldId: there.id };
+  });
+  return changed ? out : items;
+}
+
+export function relayout(saved: Content, fields: Field[]): Content {
   const byId = new Map(fields.map((f) => [f.id, f]));
+  const retagged = retag(saved.items, fields, byId);
+  const content = retagged === saved.items ? saved : { ...saved, items: retagged };
   const used = new Set<string>();
   const out: Item[] = [];
-  let changed = false;
+  let changed = content !== saved;
 
   // Documents saved before an answer became one item kept a phone's area code as a separate loose
   // piece inside the printed brackets. It joins its number when together they make one phone number;

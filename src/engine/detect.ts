@@ -9,7 +9,7 @@
 import { dateHintIn } from './dateHint';
 import { classifyBlank, classifyLabel, inSection, kindLabel, type Classification } from './classify';
 import { buildSegments, type Segment } from './textModel';
-import { detectGridFields } from './grid';
+import { detectGridFields, mergeH } from './grid';
 import { underscoreCombs } from './template';
 import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock, Slot } from './types';
 
@@ -21,6 +21,8 @@ export interface PageText {
   rules?: Rules;
   /** The page's own form fields. A printed blank under one is that field's, not a second place to write. */
   widgets?: Rect[];
+  /** Pictures drawn on the page. One sitting on a blank's line is ink already there, such as a signature. */
+  images?: Rect[];
   /**
    * Set for scanned pages: the text and rules were read from a straightened copy of a scan that
    * is turned by this angle (radians), so found blanks are turned back onto the page as shown.
@@ -65,6 +67,11 @@ export interface Candidate extends Field {
   fromRow: boolean;
   /** True when the blank asks about someone else (a landlord, an emergency contact); layout rules leave it alone. */
   others?: boolean;
+  /**
+   * Writing or ink already sits on it: a copy filled earlier, or the other side's answers. It still
+   * shapes the layout (whose block is whose) but is not offered as a blank.
+   */
+  filled?: boolean;
 }
 
 const MIN_FREE_SPACE = 60;
@@ -84,7 +91,8 @@ interface Blank {
  */
 function underscoreBlanks(seg: Segment): Blank[] {
   const blanks: Blank[] = [];
-  for (const run of seg.text.matchAll(/_{3,}/g)) {
+  // Pairs count too, as parts of a template: "__/__/____", "___-__-____", "$______.__".
+  for (const run of seg.text.matchAll(/_{2,}/g)) {
     const start = run.index;
     const end = start + run[0].length;
     const slot: Slot = { x: seg.x0[start], w: seg.x1[end - 1] - seg.x0[start] };
@@ -105,8 +113,10 @@ function underscoreBlanks(seg: Segment): Blank[] {
       delete b.marks;
     }
   }
-  blanks.push(...underscoreCombs(seg));
-  return blanks.sort((a, b) => a.start - b.start);
+  // A pair of underscores on its own is too short to be a blank.
+  const kept = blanks.filter((b) => b.slots || b.end - b.start >= 3);
+  kept.push(...underscoreCombs(seg));
+  return kept.sort((a, b) => a.start - b.start);
 }
 
 /** The heading a form row sits under: the nearest line above it that reads as a title (capitals or larger type), not as a row. */
@@ -130,6 +140,73 @@ function overlapsWidget(r: Rect, widgets: Rect[]): boolean {
   });
 }
 
+/** True when other text sits on the underscores from `start` to `end` of `seg`: the blank was filled in before. */
+function writtenOver(seg: Segment, start: number, end: number, segments: Segment[]): boolean {
+  const x0 = seg.x0[start];
+  const x1 = seg.x1[end - 1];
+  return segments.some((s) => {
+    // Typed answers sit on the line or a little above it, never a whole line away.
+    if (s.right < x0 || s.left > x1 || s.baseline < seg.baseline - seg.fontSize * 0.9 || s.baseline > seg.baseline + seg.fontSize * 0.3) return false;
+    for (let i = 0; i < s.text.length; i++) {
+      if ((s === seg && i >= start && i < end) || s.text[i] === ' ' || s.text[i] === '_') continue;
+      const mid = (s.x0[i] + s.x1[i]) / 2;
+      if (mid > x0 + 1 && mid < x1 - 1) return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * True when a picture already sits across the blank's writing line: a signature or initials put there
+ * before. Page-sized pictures (a scan, a background) say nothing about one blank, and checkboxes are
+ * left alone because forms often draw the empty square itself as a picture.
+ */
+function inked(f: Candidate, images: Rect[], page: PageText): boolean {
+  if (f.source === 'box') return false;
+  return images.some((im) => {
+    if (im.w < 6 || im.w > page.width * 0.6 || im.h > Math.min(80, page.height * 0.4)) return false;
+    const dx = Math.min(f.rect.x + f.rect.w, im.x + im.w) - Math.max(f.rect.x, im.x);
+    // Ink crosses the line: it starts above it and reaches down at least to the middle of the letters.
+    return dx > 0.3 * Math.min(f.rect.w, im.w) && im.y < f.baseline - 1 && im.y + im.h > f.baseline - f.fontSize * 0.5;
+  });
+}
+
+/**
+ * The drawn line a caption is written on: just under its baseline, passing under the caption's end
+ * or starting soon after it, and long enough to write on before the next text on the row.
+ */
+function drawnLine(seg: Segment, lines: Rules['h'], limit: number): Rules['h'][number] | undefined {
+  return lines
+    .filter(
+      (l) =>
+        l.y >= seg.baseline - 1 &&
+        l.y <= seg.baseline + seg.fontSize * 0.6 &&
+        l.x1 >= seg.left - 4 &&
+        l.x1 <= seg.right + 80 &&
+        Math.min(l.x2, limit) - Math.max(seg.right + 4, l.x1) >= 30,
+    )
+    .sort((a, b) => a.y - b.y)[0];
+}
+
+/**
+ * Widens a short printed line into the empty space after it, so a name or title written at the size
+ * of the text around it is not refused or shrunk. It stops before the next text, blank, border or
+ * picture on the row, and the blank never grows past 180pt.
+ */
+function runOn(f: Candidate, textRight: number, segments: Segment[], fields: Candidate[], rules: Rules | undefined, rects: Rect[]): void {
+  const right = f.rect.x + f.rect.w;
+  const top = f.rect.y;
+  const bottom = f.rect.y + f.rect.h;
+  const across = (y1: number, y2: number) => y1 < bottom - 1.5 && y2 > top + 1.5;
+  let end = textRight - 10;
+  for (const s of segments) if (s.left > right - 1 && across(s.baseline - s.fontSize * 0.8, s.baseline + s.fontSize * 0.2)) end = Math.min(end, s.left - 10);
+  for (const o of fields) if (o !== f && o.rect.x > right - 1 && across(o.rect.y, o.rect.y + o.rect.h)) end = Math.min(end, o.rect.x - 6);
+  for (const v of rules?.v ?? []) if (v.x > right && across(v.y1, v.y2)) end = Math.min(end, v.x - 4);
+  for (const r of rects) if (r.x > right - 1 && across(r.y, r.y + r.h)) end = Math.min(end, r.x - 4);
+  const w = Math.min(Math.max(f.rect.w, 180), end - f.rect.x);
+  if (w > f.rect.w) f.rect = { ...f.rect, w };
+}
+
 function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; facts: Fact[] } {
   const segments = buildSegments(page.items, page.charWidth);
   // Form-style rows under a heading about someone else (previous residence, emergency contact) are not the signer's.
@@ -140,6 +217,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   );
   const fields: Candidate[] = [];
   const facts: Fact[] = [];
+  const lines = mergeH(page.rules?.h ?? []);
+  const open = new Set<Candidate>();
   let n = 0;
 
   segments.forEach((seg, i) => {
@@ -164,9 +243,17 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       else if (labelStart === 0) before = `${lineAbove} ${before}`;
       let after = seg.text.slice(end, afterEnd);
       if (afterEnd === seg.text.length && !after.trim()) after = lineBelow;
-      const c = judged(classifyBlank(before, after), seg);
+      let c = judged(classifyBlank(before, after), seg);
+      // "day of ________, ________": the blank after the month, with only a comma between, is the year.
+      const prior = fields[fields.length - 1];
+      if (c.kind === 'unknown' && r > 0 && /^,?$/.test(own) && prior?.dateHint === 'MMMM' && prior.baseline === seg.baseline) {
+        c = { ...c, kind: 'date', confidence: 'suggest', label: 'Year', prose: true, dateHint: 'YYYY' };
+      }
+      // A date pattern printed right after the line, or on the line under it: "____ (MM/DD/YYYY)".
+      const printedAfter = /^\s*\(?\s*([MDY]{1,4}([/.-])[MDY]{1,4}\2[MDY]{2,4})\b/i.exec(after)?.[1];
+      const dateHint = c.dateHint ?? dateHintIn(own) ?? (printedAfter && dateHintIn(printedAfter));
       const x = seg.x0[start];
-      fields.push({
+      const field: Candidate = {
         id: `p${pageIndex}-f${n++}`,
         page: pageIndex,
         rect: { x, y: seg.baseline - seg.fontSize * 0.95, w: seg.x1[end - 1] - x, h: seg.fontSize * 1.25 },
@@ -182,8 +269,15 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
         before: fromRow ? before.trim() : own,
         fromRow,
         others: c.others,
+        ...(writtenOver(seg, start, end, segments) ? { filled: true } : {}),
+        ...(dateHint ? { dateHint } : {}),
+        ...(c.kind === 'state' && /^st\.?:?$/i.test(own) ? { shortState: true } : {}),
+        ...(c.shared ? { shared: true } : {}),
         ...(run.slots ? { slots: run.slots, marks: run.marks } : {}),
-      });
+      };
+      fields.push(field);
+      // Nothing written after the line on its row: the answer may run on past its end.
+      if (r === runs.length - 1 && !c.prose && !run.slots && !seg.text.slice(end).trim()) open.add(field);
     });
 
     // A label with a value already printed after it tells us whose signature block this is.
@@ -209,13 +303,16 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       }
       return;
     }
+    // A line drawn after the caption is the writing line: the blank runs its full length.
+    const line = drawnLine(seg, lines, limit);
+    const x = line ? Math.max(seg.right + 4, line.x1) : seg.right + 4;
     fields.push({
       id: `p${pageIndex}-f${n++}`,
       page: pageIndex,
       rect: {
-        x: seg.right + 4,
+        x,
         y: seg.baseline - seg.fontSize * 0.95,
-        w: Math.min(free - 10, 180),
+        w: line ? Math.min(line.x2, limit) - x : Math.min(free - 10, 180),
         h: seg.fontSize * 1.25,
       },
       baseline: seg.baseline,
@@ -233,8 +330,11 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   });
 
   fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
+  const images = page.images ?? [];
+  for (const f of fields) if (images.length && inked(f, images, page)) f.filled = true;
   // Where the PDF has its own form field over a printed blank, the form field is the place to write.
   const widgets = page.widgets ?? [];
+  for (const f of open) if (!f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);
   return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts };
 }
 
@@ -278,6 +378,19 @@ function inferFromLayout(fields: Candidate[]): void {
       stack.length === 3 ? ['company', 'street', 'cityStateZip'] : stack.length === 2 ? ['company', 'address'] : undefined;
     plan?.forEach((kind, i) => setKind(stack[i], kind, 'auto'));
   }
+  // An address line with its own city, state or ZIP blank beside it or on the next row asks for the street only.
+  const PARTS: FieldKind[] = ['city', 'state', 'zip', 'cityStateZip'];
+  for (const f of fields) {
+    if (f.kind !== 'address' || f.others) continue;
+    const under = (p: Candidate) => p.baseline > f.baseline + 2 && p.rect.x < f.rect.x + f.rect.w && p.rect.x + p.rect.w > f.rect.x - 80;
+    const next = Math.min(...fields.filter(under).map((p) => p.baseline));
+    const parted = fields.some(
+      (p) =>
+        PARTS.includes(p.kind) &&
+        (Math.abs(p.baseline - f.baseline) < 2 ? p.rect.x > f.rect.x : under(p) && p.baseline - next < 2 && next - f.baseline < f.fontSize * 4.5),
+    );
+    if (parted) setKind(f, 'street', f.confidence);
+  }
 }
 
 /** Groups form-style rows under each signature line and records what is already printed there. */
@@ -292,11 +405,18 @@ function buildBlocks(fields: Candidate[], facts: Fact[], pageIndex: number): Sig
     const bottom = Math.min(nextSig ? nextSig.baseline - 30 : Infinity, sig.baseline + 200);
     const inBlock = (baseline: number) => baseline > sig.baseline - 48 && baseline < bottom;
     const id = `p${pageIndex}-b${i}`;
-    const block: SignatureBlock = { id, page: pageIndex, facts: {} };
+    // A line already signed belongs to whoever signed it; the rest of that block is not the signer's to fill.
+    const block: SignatureBlock = { id, page: pageIndex, facts: sig.filled ? { signed: true } : {} };
     for (const row of rows) {
       const column = row.source === 'underscore' && !row.before ? row.rect.x : row.column;
       if (sameColumn(column) && inBlock(row.baseline) && !row.blockId) row.blockId = id;
     }
+    // Answers in one block are written at one size: the size most of its lines are printed at.
+    const members = rows.filter((r) => r.blockId === id && r.kind !== 'signature');
+    const counts = new Map<number, number>();
+    for (const r of members) counts.set(r.fontSize, (counts.get(r.fontSize) ?? 0) + 1);
+    const common = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0];
+    if (common) for (const r of members) if (Math.abs(r.fontSize - common) <= 2) r.fontSize = common;
     for (const fact of facts) {
       if (!sameColumn(fact.column) || !inBlock(fact.baseline)) continue;
       if (fact.kind === 'fullName') block.facts.name = fact.value;
@@ -321,7 +441,7 @@ export function detectFields(pages: PageText[]): Detection {
     inferFromLayout(fields);
     blocks.push(...buildBlocks(fields, facts, pageIndex));
     unskew(fields, page);
-    all.push(...fields);
+    all.push(...fields.filter((f) => !f.filled));
   });
 
   const parties = new Set(all.map((f) => f.partyTerm).filter(Boolean));
@@ -343,7 +463,14 @@ export function detectFields(pages: PageText[]): Detection {
     }
   }
 
-  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, ...field }) => {
+  // Initials asked for on a page whose every signature line someone else has signed are that person's,
+  // unless they recur on other pages as a running "Initials" footer.
+  const signedPages = new Set(blocks.filter((b) => b.facts.signed && blocks.every((o) => o.page !== b.page || o.facts.signed)).map((b) => b.page));
+  for (const f of all) {
+    if (f.kind === 'initials' && f.confidence === 'auto' && !f.repeatKey && signedPages.has(f.page)) f.confidence = 'suggest';
+  }
+
+  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, filled: _f, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);
     return dateHint ? { ...field, dateHint } : field;
   });

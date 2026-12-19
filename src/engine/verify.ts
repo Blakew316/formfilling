@@ -268,6 +268,7 @@ interface Known {
   id: string;
   name: string;
   sha?: string;
+  createdAt?: number;
 }
 
 interface Issued {
@@ -286,13 +287,17 @@ export function matchLibrary(verdict: Verdict, whole: string, docs: readonly Kno
   const out: LibraryMatch[] = [];
   const covered = verdict.status === 'unchanged' || verdict.status === 'changed' ? verdict.sha : undefined;
   const record = verdict.status === 'unchanged' || verdict.status === 'changed' ? verdict.record : undefined;
-  const made = covered && issued.find((c) => c.filled === covered);
+  // Without a record the whole file is the filled document (src/ui/output.ts notes such copies by it).
+  const made = issued.find((c) => c.filled === (covered ?? (verdict.status === 'none' ? whole : undefined)));
   if (made) out.push({ kind: 'issued', name: made.name, at: made.at, id: made.id });
-  const original = record && docs.find((d) => d.sha === record.originalSha);
+  // Copies of one file share its fingerprint ("Fill again", a partner's signed return): name the one saved first.
+  const first = (sha: string | undefined) =>
+    sha ? docs.filter((d) => d.sha === sha).reduce<Known | undefined>((a, d) => (!a || (d.createdAt ?? Infinity) < (a.createdAt ?? Infinity) ? d : a), undefined) : undefined;
+  const original = first(record?.originalSha);
   if (original) out.push({ kind: 'original', name: original.name, id: original.id });
-  const filled = covered && docs.find((d) => d.sha === covered);
+  const filled = first(covered);
   if (filled) out.push({ kind: 'filled', name: filled.name, id: filled.id });
-  const same = docs.find((d) => d.sha === whole);
+  const same = first(whole);
   if (same) out.push({ kind: 'file', name: same.name, id: same.id });
   return out;
 }

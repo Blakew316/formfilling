@@ -105,6 +105,10 @@ export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Pro
       preparedAt: Date.now(),
     });
     noteIssued({ filled: filledSha, original: originalSha, id: d.id, name: d.name, at: Date.now() });
+  } else {
+    // Without a record, Verify recognises the copy by the whole file.
+    const [originalSha, filledSha] = await Promise.all([sha256Hex(d.bytes), sha256Hex(bytes)]);
+    noteIssued({ filled: filledSha, original: originalSha, id: d.id, name: d.name, at: Date.now() });
   }
   return encrypt ? protect(bytes, d.password!) : bytes;
 }
@@ -112,11 +116,18 @@ export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Pro
 export async function deliver(mode: 'download' | 'print', d: Delivery): Promise<void> {
   const bytes = await deliveredPdf(mode, d);
   if (mode === 'print') printPdf(bytes);
-  else downloadPdf(bytes, outputName(d.name, d.content));
+  else downloadPdf(bytes, downloadName(d));
+}
+
+/** The downloaded file's name: the original's when nothing was added (a sealed file then goes out unchanged), else outputName. */
+export function downloadName(d: Delivery): string {
+  return addsNothing(d) ? `${d.name.replace(/\.pdf$/i, '')}.pdf` : outputName(d.name, d.content);
 }
 
 /** File name for the finished copy: "<original>-signed.pdf" once a signature is on it, otherwise "-filled". */
 export function outputName(name: string, content: Content): string {
+  // A copy a partner signed is already named "<original> · signed" (signedName, src/sign/flow.ts).
+  if (/ · signed(\.pdf)?$/i.test(name)) return `${name.replace(/\.pdf$/i, '')}.pdf`;
   const signed = content.items.some((it) => it.type === 'image');
   return `${name.replace(/\.pdf$/i, '')}-${signed ? 'signed' : 'filled'}.pdf`;
 }

@@ -111,10 +111,18 @@ export async function openLink(api: Api, id: string, key: string): Promise<Opene
 /** Largest sealed entries the relay takes. */
 export const MAX_ENTRIES = 5 * 1024 * 1024;
 
-export async function sendEntries(api: Api, id: string, key: string, payload: EntriesPayload): Promise<void> {
+/**
+ * The partner's entries, sealed for the link. The page keeps the result and sends the same bytes again on
+ * a retry, so the relay can recognise a submission whose answer was lost (netlify/lib/signServer.ts).
+ */
+export async function sealEntries(id: string, key: string, payload: EntriesPayload): Promise<Uint8Array> {
   const sealed = await seal(fromBase64Url(key), encodeEntries(payload), aadFor('entries', id));
   if (sealed.length > MAX_ENTRIES) throw new Error('Signatures are too large to send.');
-  await submitEntries(api, id, sealed);
+  return sealed;
+}
+
+export async function sendEntries(api: Api, id: string, key: string, payload: EntriesPayload): Promise<void> {
+  await submitEntries(api, id, await sealEntries(id, key, payload));
 }
 
 export interface CheckDeps {

@@ -63,6 +63,13 @@ function templated(field: Field, text: string, ctx: FormatContext): TextItem | n
   );
   boxSize = Math.max(MIN_BOX_SIZE, Math.floor(boxSize * 10) / 10);
 
+  // Written pieces share one size: the largest at which each fits its printed space, so an area
+  // code in small brackets does not come out smaller than the number after it.
+  let written = ref;
+  slots.forEach((slot, i) => {
+    if (!slot.boxes && !slot.open && t.parts[i]) written = Math.min(written, fitFontSize(t.parts[i], slot.w - 2, ref));
+  });
+
   const pieces: { x: number; text: string; size: number }[] = [];
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
@@ -73,12 +80,11 @@ function templated(field: Field, text: string, ctx: FormatContext): TextItem | n
         const box = slot.boxes![j];
         if (ch !== ' ') pieces.push({ x: box.x + (box.w - textWidth(ch, boxSize)) / 2, text: ch, size: boxSize });
       });
-    } else if (slot.open) pieces.push({ x: slot.x, text: part, size: ref });
+    } else if (slot.open) pieces.push({ x: slot.x, text: part, size: written });
     else {
-      const size = Math.min(ref, fitFontSize(part, slot.w - 2, ref));
-      const w = textWidth(part, size);
+      const w = textWidth(part, written);
       if (w > slot.w + 2) return null;
-      pieces.push({ x: slot.x + (slot.w - w) / 2, text: part, size });
+      pieces.push({ x: slot.x + (slot.w - w) / 2, text: part, size: written });
     }
   }
   if (!pieces.length) return null;

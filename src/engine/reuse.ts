@@ -7,7 +7,7 @@
  * signer's saved details. Signatures, initials, dates, check marks and anything typed
  * for the other party are dropped, because they belong to the earlier agreement.
  */
-import { ownerOf } from './autofill';
+import { formValueFor, ownerOf } from './autofill';
 import { valueFor, type Profile } from './profile';
 import type { Field, FieldKind, FormWidget, Item, SignatureBlock, TextItem } from './types';
 
@@ -87,7 +87,8 @@ export function carryOver(
   for (const w of widgets) {
     const value = content.formValues[w.name];
     if (w.type !== 'text' || !value?.trim() || !DETAIL_KINDS.has(w.kind)) continue;
-    if (mine.has(norm(value))) formValues[w.name] = value;
+    // A capped field holds the detail in its short form ("TX", "5125550147").
+    if (mine.has(norm(value)) || norm(value) === norm(formValueFor(w, profile, new Date(0)))) formValues[w.name] = value;
   }
   return { items: kept, formValues };
 }

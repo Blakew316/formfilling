@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { extractDocument } from '../src/pdf/extract';
-import { deliveredPdf, finishedPdf, type Delivery } from '../src/ui/output';
+import { deliveredPdf, downloadName, finishedPdf, type Delivery } from '../src/ui/output';
 
 // The real module measures text with a canvas, which tests do not have.
 vi.mock('../src/ui/textMetrics', () => ({ baselineRatio: () => 0.9, DOC_LINE_HEIGHT: 1.2, rasterizeText: async () => null }));
@@ -53,6 +53,17 @@ describe('downloading a sealed PDF', () => {
     expect(same(await deliveredPdf('download', d), bytes)).toBe(false);
     const filled = await delivery(bytes, { items: [], formValues: { Note: 'Typed' } });
     expect(same(await deliveredPdf('download', filled), bytes)).toBe(false);
+  });
+});
+
+describe('the downloaded file’s name', () => {
+  it('is the original’s when nothing was added, and says filled or signed otherwise', async () => {
+    const bytes = await buildSealed();
+    expect(downloadName(await delivery(bytes, { items: [], formValues: { Note: '' } }))).toBe('Sealed.pdf');
+    expect(downloadName(await delivery(bytes, { items: [], formValues: { Note: 'Typed' } }))).toBe('Sealed-filled.pdf');
+    const ink = { id: 'i', type: 'image', page: 0, x: 50, y: 50, w: 100, h: 30, src: 'data:image/png;base64,' } as Delivery['content']['items'][number];
+    expect(downloadName(await delivery(bytes, { items: [ink], formValues: {} }))).toBe('Sealed-signed.pdf');
+    expect(downloadName({ ...(await delivery(bytes, { items: [ink], formValues: {} })), name: 'Sealed · signed' })).toBe('Sealed · signed.pdf');
   });
 });
 

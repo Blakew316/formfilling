@@ -34,7 +34,8 @@ function titleCase(text: string): string {
 }
 
 /** Joins collinear pieces (cells usually draw their borders separately) into whole lines. */
-function mergeH(lines: HLine[]): HLine[] {
+/** Joins collinear pieces of a drawn horizontal line into one. */
+export function mergeH(lines: HLine[]): HLine[] {
   const sorted = [...lines].sort((a, b) => a.y - b.y || a.x1 - b.x1);
   const out: HLine[] = [];
   for (const l of sorted) {
@@ -122,6 +123,9 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
 
   // 1. Cells headed by a caption: the answer goes in the space under the caption.
   const captions = segments.filter((s) => s.fontSize <= CAPTION_MAX && !s.text.includes('_') && !DECORATION.test(s.text) && s.text.trim().length <= 90);
+  // Rows where a name or contact cell already holds an answer: someone's details are written there.
+  const takenRows: { top: number; bottom: number }[] = [];
+  const rowOf = new Map<Candidate, { top: number; bottom: number }>();
   for (const seg of captions) {
     const midY = seg.baseline - seg.fontSize / 2;
     const spans = (l: HLine) => l.x1 <= seg.left + 2 && l.x2 >= seg.left + 4;
@@ -142,7 +146,10 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     if (/:\s*$/.test(seg.text) && bottom.y - seg.baseline > 30) continue;
     const cell: Rect = { x: left, y: seg.baseline, w: right - left, h: bottom.y - seg.baseline };
     const inside = textIn(cell, seg);
-    if (inside.some((s) => !DECORATION.test(s.text))) continue;
+    if (inside.some((s) => !DECORATION.test(s.text))) {
+      if (OWN_KINDS.includes(judge(seg.text, sectionOf(seg)).kind)) takenRows.push({ top: top.y, bottom: bottom.y });
+      continue;
+    }
     const deco = inside.filter((s) => s.left < left + 40);
     // Answers line up under the caption; a printed "$" or "#" pushes the answer past it.
     const prefixEnds = deco.flatMap((d) => [...d.text].flatMap((ch, i) => ('$#'.includes(ch) ? [d.x1[i] + 3] : [])));
@@ -166,6 +173,11 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
       added.slots = template.slots;
       added.marks = template.marks;
     }
+    if (added?.rect === rect) rowOf.set(added, { top: top.y, bottom: bottom.y });
+  }
+  // The empty cells of such a row belong to that person: their middle initial, their email.
+  for (const [f, row] of rowOf) {
+    if (f.confidence === 'auto' && OWN_KINDS.includes(f.kind) && takenRows.some((t) => Math.abs(t.top - row.top) < 2 && Math.abs(t.bottom - row.bottom) < 2)) f.confidence = 'suggest';
   }
 
   // Tables in contracts and price lists also have captioned cells; only a page with several reads as a form.

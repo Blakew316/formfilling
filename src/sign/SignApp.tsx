@@ -17,16 +17,17 @@ import type { Item, PageInfo } from '../engine/types';
 import type { EditorState } from '../state/editor';
 import type { InkId, Saved, SavedInk } from '../state/storage';
 import { Ctx, type WorkspaceContext } from '../ui/context';
+import { hitPads } from '../ui/hitPads';
 import { Icon } from '../ui/Icons';
 import { itemFrame, ItemFace } from '../ui/ItemView';
 import { JarvisMark } from '../ui/Jarvis';
 import { SignatureDialog } from '../ui/SignatureDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, rasterizeText } from '../ui/textMetrics';
-import { defaultApi, SignApiError } from './api';
+import { defaultApi, SignApiError, submitEntries } from './api';
 import { applyEntries } from './apply';
 import { blankLabel } from './blanks';
-import { openLink, sendEntries, signedName, type OpenedLink } from './flow';
+import { openLink, sealEntries, signedName, type OpenedLink } from './flow';
 import { parseLink } from './link';
 import type { Entry, SendBlank } from './package';
 import { LIMITS } from './validate';
@@ -56,13 +57,17 @@ const isCheck = (b: SendBlank) => (b.widget ? b.widgetType === 'checkbox' : b.ki
 
 /** Same canvas budget as the editor's pages (src/ui/PageView.tsx). */
 const MAX_PIXELS = 9_000_000;
+/** Phones and tablets: blanks get the editor's touch margins (src/ui/hitPads.ts) and text fields stay at 16px, below which iOS zooms the page on focus. */
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** Longest side kept for ink: plenty for print, small enough that many initials fit the 5 MB reply. */
 const INK_SIDE: Record<Role, number> = { signature: 1200, initials: 600 };
 
 function failureOf(error: unknown): Failure {
   if (error instanceof SignApiError) {
     if (error.status === 0) return { title: 'Offline', text: 'Can’t reach the server.', retry: true };
-    if (error.status === 404) return { title: 'Link not found', text: 'It was revoked or never existed. Ask the sender for a new one.' };
+    // Also what a partner sees after signing, once the sender's app has collected the entries and cleared the link,
+    // and on any visit after the first to an expired link, which the relay deletes when it reports it.
+    if (error.status === 404) return { title: 'Link closed', text: 'It was signed, revoked or expired. Ask the sender if you need a new one.' };
     if (error.status === 410 && error.code === 'signed') return { title: 'Already signed', text: 'This link has been used.' };
     if (error.status === 410) return { title: 'Link expired', text: 'Ask the sender for a new one.' };
     return { title: 'Server error', text: 'Try again in a moment.', retry: true };
@@ -205,6 +210,8 @@ export function SignApp() {
   const [fit, setFit] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  /** The last sealed submission: a retry sends the same bytes, so a submit whose answer was lost is recognised. */
+  const sealed = useRef<{ text: string; bytes: Uint8Array } | null>(null);
 
   // Open the link.
   useEffect(() => {
@@ -265,6 +272,7 @@ export function SignApp() {
   const color = inks.inkColor === 'blue' ? ('blue' as const) : undefined;
   const set = useCallback((id: string, entry: Entry | null) => {
     setPhase((p) => (p === 'confirm' ? 'fill' : p));
+    setSendError(null);
     setValues((cur) => {
       const next = { ...cur };
       if (entry) next[id] = entry;
@@ -277,7 +285,12 @@ export function SignApp() {
 
   const fill = (b: SendBlank) => {
     setPulse(null);
-    if (isCheck(b)) return set(b.id, values[b.id] ? null : { blank: b.id, type: 'check', ...(color && { color }) });
+    if (isCheck(b)) {
+      if (values[b.id]) return set(b.id, null);
+      // Boxes sharing one form field name answer one question (Yes or No): ticking one clears the others.
+      for (const o of doc?.blanks ?? []) if (b.widget && o.id !== b.id && o.widget === b.widget && values[o.id]) set(o.id, null);
+      return set(b.id, { blank: b.id, type: 'check', ...(color && { color }) });
+    }
     if (isInk(b)) {
       const ink = inks[b.kind];
       if (ink && !values[b.id]) return placeInk(b, b.kind, ink);
@@ -297,20 +310,31 @@ export function SignApp() {
     return applyEntries({ items: [], formValues: {} }, doc.blanks, Object.values(values), { preview: true }).content.items;
   }, [doc, values]);
 
-  const left = doc ? doc.blanks.filter((b) => !values[b.id]) : [];
+  /** A box of a Yes/No pair counts as answered once either box is ticked. */
+  const answered = (b: SendBlank) => !!values[b.id] || (!!b.widget && isCheck(b) && !!doc?.blanks.some((o) => o.widget === b.widget && values[o.id]));
+  const left = doc ? doc.blanks.filter((b) => !answered(b)) : [];
+  /** Signatures and initials must be filled before submitting: the link takes one submission. */
+  const unsigned = left.filter(isInk);
 
-  const next = () => {
-    if (!doc || !left.length) return;
-    const at = left.findIndex((b) => b.id === pulse);
-    const target = left[(at + 1) % left.length];
+  const show = (target: SendBlank) => {
     setPulse(target.id);
     const el = scroller.current!;
     const page = el.querySelector<HTMLElement>(`[data-page="${target.page}"]`);
     if (page) el.scrollTo({ top: page.offsetTop + target.rect.y * fit - el.clientHeight / 3, behavior: 'smooth' });
   };
 
+  const next = () => {
+    if (!doc || !left.length) return;
+    const at = left.findIndex((b) => b.id === pulse);
+    show(left[(at + 1) % left.length]);
+  };
+
   const submit = async () => {
     if (!doc) return;
+    if (unsigned.length) {
+      setSendError(`${unsigned.length} left to sign.`);
+      return show(unsigned[0]);
+    }
     if (!signer.trim()) {
       setNameMissing(true);
       nameInput.current?.focus();
@@ -320,11 +344,16 @@ export function SignApp() {
     setPhase('sending');
     setSendError(null);
     try {
-      await sendEntries(defaultApi(), doc.id, doc.key, { v: 1, signer: signer.trim().slice(0, LIMITS.signer), submittedAt: Date.now(), entries: Object.values(values) });
+      const name = signer.trim().slice(0, LIMITS.signer);
+      const entries = Object.values(values);
+      const text = JSON.stringify([name, entries]);
+      if (sealed.current?.text !== text) sealed.current = { text, bytes: await sealEntries(doc.id, doc.key, { v: 1, signer: name, submittedAt: Date.now(), entries }) };
+      await submitEntries(defaultApi(), doc.id, sealed.current.bytes);
       setPhase('done');
     } catch (error) {
       setPhase('fill');
-      if (error instanceof SignApiError && (error.status === 409 || error.status === 410)) setFailure(failureOf(new SignApiError(410, error.status === 409 ? 'signed' : error.code)));
+      if (error instanceof SignApiError && error.status === 404) setFailure(failureOf(error));
+      else if (error instanceof SignApiError && (error.status === 409 || error.status === 410)) setFailure(failureOf(new SignApiError(410, error.status === 409 ? 'signed' : error.code)));
       else if (error instanceof SignApiError && error.status === 0) setSendError('Not sent. Check the connection and try again.');
       else if (error instanceof SignApiError && error.status === 413) setSendError('Too large to send. Sign with a simpler signature.');
       else setSendError(error instanceof Error && !(error instanceof SignApiError) ? error.message : 'Not sent. Try again.');
@@ -399,6 +428,8 @@ export function SignApp() {
 
   const zoom = fit;
   const byPage = (i: number) => doc.blanks.filter((b) => b.page === i);
+  /** Invisible margins that bring small blanks up to a fingertip, never past half the gap to the next one. */
+  const pads = TOUCH ? doc.pages.map((p) => hitPads(byPage(p.index).map((b) => ({ x: b.rect.x * zoom, y: b.rect.y * zoom, w: b.rect.w * zoom, h: b.rect.h * zoom })), 36)) : null;
 
   return (
     <div className="sign">
@@ -411,19 +442,21 @@ export function SignApp() {
               .map((it, i) => (
                 <Mark key={`${it.fieldId}-${i}`} item={it} zoom={zoom} />
               ))}
-            {byPage(p.index).map((b) => {
+            {byPage(p.index).map((b, i) => {
               const style = { left: b.rect.x * zoom, top: b.rect.y * zoom, width: b.rect.w * zoom, height: b.rect.h * zoom };
+              const pad = pads?.[p.index][i];
               const value = values[b.id];
               if (editing === b.id)
                 return (
                   <input
                     key={b.id}
                     className="sign-input"
-                    style={{ ...style, minWidth: 120, fontSize: Math.max(12, Math.min(b.field.fontSize, b.rect.h * 1.1) * zoom) }}
+                    style={{ ...style, minWidth: 120, fontSize: Math.max(TOUCH ? 16 : 12, Math.min(b.field.fontSize, b.rect.h * 1.1) * zoom) }}
                     autoFocus
                     enterKeyHint="done"
                     aria-label={blankLabel(b)}
-                    maxLength={LIMITS.text}
+                    // A PDF form field keeps only as many characters as it takes; a comb field drops separators first.
+                    maxLength={b.widget && b.maxLength && !b.comb ? Math.min(b.maxLength, LIMITS.text) : LIMITS.text}
                     defaultValue={value?.type === 'text' ? value.text : valueFor(b.kind, { ...EMPTY_PROFILE, fullName: signer }, new Date())}
                     onFocus={(e) => e.currentTarget.select()}
                     onBlur={(e) => commit(b, e.currentTarget.value)}
@@ -437,7 +470,11 @@ export function SignApp() {
                 <button
                   key={b.id}
                   className={`slot sign-slot${isCheck(b) ? ' slot-check' : ''}${value ? ' is-filled' : ''}${pulse === b.id ? ' is-pulsing' : ''}`}
-                  style={{ ...style, fontSize: Math.min(11, Math.max(8, b.rect.h * zoom * 0.6)) }}
+                  style={{
+                    ...style,
+                    fontSize: Math.min(11, Math.max(8, b.rect.h * zoom * 0.6)),
+                    ...(pad && { '--hit-t': `${pad.t}px`, '--hit-r': `${pad.r}px`, '--hit-b': `${pad.b}px`, '--hit-l': `${pad.l}px` }),
+                  }}
                   title={blankLabel(b)}
                   aria-label={`${blankLabel(b)}${value ? ', filled' : ''}`}
                   onClick={() => fill(b)}
