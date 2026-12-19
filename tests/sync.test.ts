@@ -310,6 +310,8 @@ class Device {
   open: string | null = null;
   online = false;
   refreshes = 0;
+  /** Documents whose writes fail here, as with storage full. */
+  failing = new Set<string>();
   client: SyncClient;
 
   constructor(
@@ -326,8 +328,14 @@ class Device {
           const doc = this.docs.get(docId);
           return doc ? structuredClone(doc) : null;
         },
-        put: async (doc) => void this.docs.set(doc.id, structuredClone(doc)),
-        remove: async (docId) => void this.docs.delete(docId),
+        put: async (doc) => {
+          if (this.failing.has(doc.id)) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+          this.docs.set(doc.id, structuredClone(doc));
+        },
+        remove: async (docId) => {
+          if (this.failing.has(docId)) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+          this.docs.delete(docId);
+        },
       },
       post: (type, payload = {}) => this.online && cloud.queue.push({ device: name, type, payload: payload as Record<string, unknown> }),
       // As bridge.ts postBytes: the bytes travel beside the message, never inside it as text.
@@ -1016,6 +1024,35 @@ describe('sync between devices', () => {
         ['b', 'Lakeside LLC'],
       ]);
     }
+  });
+
+  it('a document that cannot be stored here does not hold up the others, the profiles or the uploads', async () => {
+    const { clock, cloud, make } = world();
+    const mac = make('mac');
+    const phone = make('phone');
+    const docs = [1, 2, 3].map((n) => mac.create(n, 'rental', { name: `Unit ${n}.pdf`, text: `unit ${n}` }));
+    mac.editProfiles((s) => patchActive(s, { profile: { ...EMPTY_PROFILE, fullName: 'Avery Stone' } }, 1500));
+    mac.connect();
+    await cloud.settle();
+    // The phone already has the same PDF, so every record is stored as soon as it arrives.
+    const own = phone.create(9, 'rental', { name: 'Mine.pdf', text: 'mine' });
+    phone.failing.add(docs[1]);
+    phone.connect();
+    await cloud.settle();
+    expect(phone.text(docs[0])).toBe('unit 1');
+    expect(phone.docs.has(docs[1])).toBe(false);
+    expect(phone.text(docs[2])).toBe('unit 3');
+    expect(phone.store.profiles.some((p) => p.profile.fullName === 'Avery Stone')).toBe(true);
+    expect(cloud.docs.has(own)).toBe(true);
+    expect(phone.refreshes).toBeGreaterThan(0);
+
+    // Taken in once it can be stored, on the next full pass.
+    phone.failing.clear();
+    clock.t = 2000;
+    phone.disconnect();
+    phone.connect();
+    await cloud.settle();
+    expect(phone.text(docs[1])).toBe('unit 2');
   });
 
   it('sends nothing before the first full pass and nothing after sync is turned off', async () => {
