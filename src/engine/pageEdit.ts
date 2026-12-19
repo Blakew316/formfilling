@@ -261,5 +261,6 @@ export async function applyPagePlan(bytes: Uint8Array, plan: PageSource[], inser
   if (form) pruneFields(context, form, new Set(leaves.flatMap((p) => annotRefs(context, p.node).map(String))));
 
   collectGarbage(context, new Set(leaves.map((p) => p.ref.toString())), rootRef);
+  doc.setModificationDate(new Date());
   return doc.save({ updateFieldAppearances: false, addDefaultPage: false });
 }

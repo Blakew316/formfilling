@@ -90,6 +90,7 @@ struct SettingsScreen: View {
         .confirmationDialog("Clear details and signatures?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear", role: .destructive) { model.clearDetails() }
         }
+        .closesOnLock($confirmClear)
     }
 
     private var cloudOn: Binding<Bool> {

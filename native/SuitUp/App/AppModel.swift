@@ -214,8 +214,9 @@ final class AppModel {
         case .library(let list):
             docs = list
         case .saved(let saved):
-            // Ignore echoes of older edits while typing in Details.
-            if saved.seq >= profileSeq { profile = saved.profile }
+            // Ignore echoes of older edits while typing in Details. Before "ready" the page has had none of them (calls
+            // wait until then): a reloaded page counts from zero and sends its stored details first, which must stand.
+            if !web.isReady || saved.seq >= profileSeq { profile = saved.profile }
             signature = saved.signature
             initials = saved.initials
         case .share(let name, let data):

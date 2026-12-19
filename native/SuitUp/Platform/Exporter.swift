@@ -10,13 +10,29 @@ import PDFKit
 
 @MainActor
 enum Exporter {
+    private static var folder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
+    }
+
     /// Writes the PDF to a temporary file under a safe name, for the share sheet.
     static func temporaryFile(_ data: Data, name: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
+        removeStaleFiles()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(safeName(name))
         try data.write(to: url, options: .atomic)
         return url
+    }
+
+    /// Removes copies made for the share sheet more than an hour ago; nothing else ever does. Newer ones stay: a share
+    /// (AirDrop, Mail) can still be reading its file after the sheet has closed.
+    static func removeStaleFiles() {
+        let manager = FileManager.default
+        guard let files = try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let cutoff = Date().addingTimeInterval(-3600)
+        for file in files {
+            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if modified < cutoff { try? manager.removeItem(at: file) }
+        }
     }
 
     static func safeName(_ name: String) -> String {

@@ -93,6 +93,7 @@ struct RootView: View {
 /// Asks for the password of a protected PDF while the page waits for it.
 private struct PasswordPrompt: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(AppLock.self) private var lock
     @State private var shown = false
     @State private var password = ""
 
@@ -107,7 +108,13 @@ private struct PasswordPrompt: ViewModifier {
                 Text(ask?.name ?? "")
             }
             .onChange(of: ask) { _, next in
-                shown = next != nil
+                shown = next != nil && !lock.locked
+            }
+            // The system shows alerts above the lock screen. Hide it while locked and ask again once unlocked; the
+            // page keeps waiting for the answer.
+            .onChange(of: lock.locked) { _, locked in
+                if locked { password = "" }
+                shown = !locked && model.app.ask != nil
             }
     }
 
@@ -345,6 +352,25 @@ extension View {
     /// it a sheet stays usable behind the lock and shows in the app switcher.
     func lockCover() -> some View {
         modifier(LockCover())
+    }
+}
+
+extension View {
+    /// Closes a confirmation dialog when the app locks. The system shows dialogs above the lock screen, where their
+    /// buttons (Delete, Clear) would still work.
+    func closesOnLock(_ isPresented: Binding<Bool>) -> some View {
+        modifier(CloseOnLock(isPresented: isPresented))
+    }
+}
+
+private struct CloseOnLock: ViewModifier {
+    @Environment(AppLock.self) private var lock
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: lock.locked) { _, locked in
+            if locked { isPresented = false }
+        }
     }
 }
 

@@ -303,4 +303,22 @@ describe('exporting markup', () => {
     expect(strokes.some((c) => c.includes('12338f'))).toBe(true);
     expect(strokes.some((c) => c.includes('0d0d12'))).toBe(true);
   });
+
+  it('draws a check mark as one stroke with a pointed corner, as on screen', async () => {
+    const source = await blankPdf();
+    const { ex } = await read(source);
+    const out = await exportPdf({ bytes: source, pages: ex.pages, items: [{ id: 'c', type: 'check', page: 0, x: 100, y: 100, size: 20 }], formValues: {}, baselineRatio: 0.9 });
+    const { doc } = await read(out);
+    const ops = await (await doc.getPage(1)).getOperatorList();
+    const paths = ops.fnArray.flatMap((fn, i) => (fn === pdfjs.OPS.constructPath && ops.argsArray[i][0] === pdfjs.OPS.stroke ? [Array.from(ops.argsArray[i][1][0] as ArrayLike<number>)] : []));
+    // Two separate segments leave a notch where they meet; the screen's SVG path has a mitred point.
+    expect(paths).toHaveLength(1);
+    const points: string[] = [];
+    for (let k = 0; k < paths[0].length; k += 3) points.push(`${paths[0][k + 1].toFixed(1)},${paths[0][k + 2].toFixed(1)}`);
+    expect([...new Set(points)]).toEqual(['102.8,681.0', '108.0,675.6', '117.6,688.0']);
+    const joins = ops.fnArray.flatMap((fn, i) => (fn === pdfjs.OPS.setLineJoin ? [ops.argsArray[i][0]] : []));
+    expect(joins.every((j) => j === 0)).toBe(true);
+    const caps = ops.fnArray.flatMap((fn, i) => (fn === pdfjs.OPS.setLineCap ? [ops.argsArray[i][0]] : []));
+    expect(caps.every((c) => c === 0)).toBe(true);
+  });
 });

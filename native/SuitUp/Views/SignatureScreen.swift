@@ -94,6 +94,7 @@ struct InkPadSheet: View {
     private static let lineWidth: CGFloat = 2.6
     private var color: Color { blue ? Palette.inkBlue : Palette.inkBlack }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+    private var padHeight: CGFloat { request.role == .signature ? 220 : 160 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -122,7 +123,13 @@ struct InkPadSheet: View {
                     .stroke(color, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round, lineJoin: .round))
                 #endif
             }
-            .frame(height: request.role == .signature ? 220 : 160)
+            #if os(iOS)
+            // Gives up height before the buttons do: at the medium detent on a small iPhone, or in landscape, a fixed
+            // pad pushed Cancel and Save below the sheet's edge.
+            .frame(minHeight: 100, idealHeight: padHeight, maxHeight: padHeight)
+            #else
+            .frame(height: padHeight)
+            #endif
             .clipShape(shape)
             .overlay { shape.strokeBorder(Palette.rim, lineWidth: 1) }
             .contentShape(shape)

@@ -18,6 +18,7 @@ import {
   PDFDict,
   PDFDocument,
   PDFDropdown,
+  PDFForm,
   PDFInvalidObject,
   PDFHexString,
   PDFName,
@@ -26,9 +27,13 @@ import {
   PDFSignature,
   PDFTextField,
   StandardFonts,
+  TextAlignment,
   appendBezierCurve,
   closePath,
   fill,
+  layoutCombedText,
+  layoutMultilineText,
+  layoutSinglelineText,
   lineTo,
   moveTo,
   popGraphicsState,
@@ -243,7 +248,8 @@ function uncoveredFormText(input: ExportInput, charset: ReadonlySet<number>): { 
   if (!input.rasterizeText) return { values, overlays };
   for (const [name, value] of Object.entries(input.formValues)) {
     const widgets = (input.widgets ?? []).filter((w) => w.name === name && (w.type === 'text' || w.type === 'select'));
-    if (!value || !widgets.length || widgets.every((w) => fontCovers(charset, printable(widgetText(w, value))))) continue;
+    // pdf-lib lays out line breaks itself (wrapping each line of a multi-line box), so they do not count as uncovered.
+    if (!value || !widgets.length || widgets.every((w) => fontCovers(charset, printable(widgetText(w, value)).replace(/\r?\n|\r/g, '')))) continue;
     values[name] = '';
     for (const widget of widgets) overlays.push({ widget, text: widgetText(widget, value) });
   }
@@ -276,6 +282,49 @@ function daSize(da: string | undefined): number | undefined {
 function withSize(da: string, size: number): string {
   const last = [...da.matchAll(TF)].at(-1)!;
   return `${da.slice(0, last.index)}/${last[1]} ${size} Tf${da.slice(last.index! + last[0].length)}`;
+}
+
+/** The editor's text size for a field set to auto size: 11pt, or 72% of a shorter box (src/ui/PageView.tsx). */
+const AUTO_TEXT = 11;
+
+/**
+ * Text fields and dropdowns whose /DA asks for auto size (Acrobat's default). pdf-lib grows such text
+ * to fill the box, 17pt in an ordinary 21pt box and more in comb boxes, while the editor shows it at
+ * 11pt. Each widget about to be drawn gets the editor's size, or pdf-lib's fit where that is smaller
+ * (text too wide for its box). A size the form sets itself is left alone.
+ */
+function sizeAutoText(form: PDFForm, font: PDFFont): void {
+  for (const field of form.getFields()) {
+    if (!(field instanceof PDFTextField || field instanceof PDFDropdown)) continue;
+    try {
+      if (!field.needsAppearancesUpdate()) continue;
+      const text = field instanceof PDFTextField ? (field.getText() ?? '') : (field.getSelected()[0] ?? '');
+      if (!text) continue;
+      const fieldDa = field.acroField.getDefaultAppearance();
+      for (const widget of field.acroField.getWidgets()) {
+        const own = widget.getDefaultAppearance();
+        const da = daSize(own) !== undefined ? own : fieldDa;
+        if (daSize(da)) continue;
+        // The box as pdf-lib lays it out: turned with the widget, inside its border and padding.
+        const rect = widget.getRectangle();
+        const turned = (widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 !== 0;
+        const [w, h] = turned ? [rect.height, rect.width] : [rect.width, rect.height];
+        const comb = field instanceof PDFTextField && field.isCombed();
+        const inset = (widget.getBorderStyle()?.getWidth() ?? 0) + (comb ? 0 : 1);
+        const bounds = { x: inset, y: inset, width: w - 2 * inset, height: h - 2 * inset };
+        const fit =
+          field instanceof PDFTextField && field.isMultiline()
+            ? layoutMultilineText(text, { alignment: field.getAlignment(), fontSize: 0, font, bounds }).fontSize
+            : comb
+              ? layoutCombedText(text, { fontSize: 0, font, bounds, cellCount: field.getMaxLength() ?? 0 }).fontSize
+              : layoutSinglelineText(text, { alignment: TextAlignment.Left, fontSize: 0, font, bounds }).fontSize;
+        const size = Math.max(4, Math.floor(Math.min(fit, AUTO_TEXT, h * 0.72) * 10) / 10);
+        widget.setDefaultAppearance(daSize(da) === 0 ? withSize(da!, size) : `${da ?? ''} /Helv ${size} Tf`.trim());
+      }
+    } catch {
+      // pdf-lib's own fit stays for a field it cannot lay out here.
+    }
+  }
 }
 
 /**
@@ -325,6 +374,29 @@ function selectChoice(field: PDFDropdown | PDFOptionList, stored: string, font: 
   return values.some((v, i) => v !== labels[i]) ? values.map((v) => PDFHexString.fromText(v)) : null;
 }
 
+/**
+ * Sets a check box the way the screen shows it. Boxes that share one name (a Yes box and a No box)
+ * each have their own on-value, named by the box's state or by its label in /Opt; a value naming
+ * one turns on that box and turns the others off. Off or empty leaves every box empty. Any other
+ * value is a plain tick.
+ */
+function setCheckBox(field: PDFCheckBox, value: string): void {
+  if (!value || value === 'Off') {
+    field.uncheck();
+    return;
+  }
+  const widgets = field.acroField.getWidgets();
+  const labels = field.acroField.getExportValues();
+  const picked = widgets.findIndex((w, i) => labels?.[i]?.decodeText() === value || w.getOnValue()?.decodeText() === value);
+  const on = picked >= 0 ? widgets[picked].getOnValue() : undefined;
+  if (!on) {
+    field.check();
+    return;
+  }
+  field.acroField.dict.set(PDFName.of('V'), on);
+  for (const w of widgets) w.setAppearanceState(w.getOnValue() === on ? on : PDFName.of('Off'));
+}
+
 /** Writes the form values. Returns a step that restores export values if the form stays live. */
 function applyFormValues(doc: PDFDocument, values: Record<string, string>): () => void {
   const form = doc.getForm();
@@ -337,7 +409,7 @@ function applyFormValues(doc: PDFDocument, values: Record<string, string>): () =
         const cells = field.isCombed() ? field.getMaxLength() : undefined;
         field.setText((cells && value ? fitCells(value, cells) : value) || undefined);
       }
-      else if (field instanceof PDFCheckBox) value ? field.check() : field.uncheck();
+      else if (field instanceof PDFCheckBox) setCheckBox(field, value);
       else if (field instanceof PDFRadioGroup) value ? field.select(value) : field.clear();
       else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
         const stored = selectChoice(field, value, form.getDefaultFont());
@@ -347,6 +419,7 @@ function applyFormValues(doc: PDFDocument, values: Record<string, string>): () =
       // One unwritable field (rich text, bad option) must not sink the whole export.
     }
   }
+  sizeAutoText(form, form.getDefaultFont());
   return () => {
     for (const [field, stored] of exports) {
       try {
@@ -405,14 +478,19 @@ async function drawItem(item: Item, p: Painter): Promise<void> {
       [item.x + s * 0.88, item.y + s * 0.2],
     ];
     const user = points.map(([x, y]) => toUserSpace(info.viewTransform, x, y));
-    for (let i = 0; i < 2; i++) {
-      page.drawLine({
-        start: { x: user[i].x, y: user[i].y },
-        end: { x: user[i + 1].x, y: user[i + 1].y },
-        thickness: s * 0.12 * user[i].scale,
-        color: inkOf(item.color),
-      });
-    }
+    // One path with a mitred corner and flat ends, like the screen's SVG; two separate lines leave a notch.
+    page.pushOperators(
+      pushGraphicsState(),
+      setStrokingColor(inkOf(item.color)),
+      setLineWidth(s * 0.12 * user[0].scale),
+      setLineCap(LineCapStyle.Butt),
+      setLineJoin(LineJoinStyle.Miter),
+      moveTo(user[0].x, user[0].y),
+      lineTo(user[1].x, user[1].y),
+      lineTo(user[2].x, user[2].y),
+      stroke(),
+      popGraphicsState(),
+    );
     return;
   }
   if (item.spans?.length) {
@@ -488,6 +566,7 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const doc = await openForWriting(input.bytes, input.password);
   // A copy of a copy: the old signing record's numbers describe a file that no longer exists.
   doc.catalog.delete(PDFName.of(RECORD_KEY));
+  if (input.items.length || Object.keys(input.formValues).length) doc.setModificationDate(new Date());
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const charset: ReadonlySet<number> = new Set(font.getCharacterSet());
   const { values, overlays } = uncoveredFormText(input, charset);
