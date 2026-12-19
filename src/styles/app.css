@@ -268,6 +268,8 @@ button:disabled { cursor: default; }
 .item:hover::after { border-color: rgba(22, 180, 232, 0.45); }
 .item.is-selected::after { border-color: #16b4e8; box-shadow: 0 0 0 3px rgba(22, 180, 232, 0.15); }
 .item.is-editing { cursor: text; user-select: text; -webkit-user-select: text; }
+/* An answer too long for its blank: it would cover the printed words after it, or leave the page. */
+.item.is-long::after, .item.is-long:hover::after { border: 1.5px dashed var(--danger); }
 .item-text { white-space: pre; outline: none; min-width: 6px; letter-spacing: 0; }
 .item-text.is-empty { color: rgba(10, 120, 163, 0.6); }
 .item img, .item svg { display: block; width: 100%; height: 100%; pointer-events: none; }

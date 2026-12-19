@@ -7,11 +7,11 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
-import type { Field, ImageItem, Item } from '../engine/types';
+import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
 import { saveContent } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
-import { datePatternOf } from './format';
+import { datePatternOf, type FormatContext } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
 import { clampToPage, inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
@@ -27,7 +27,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
-import { overflows } from './textMetrics';
+import { spills } from './fit';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
@@ -317,6 +317,16 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [doc.fields],
   );
 
+  /** The answer laid out for each blank it fits; a blank it would spill out of is left for the person. */
+  const fitting = useCallback(
+    (fields: Field[], text: string, ctx: FormatContext) =>
+      fields.flatMap((f) => {
+        const items = textsForField(f, text, ctx);
+        return items.some((it) => spills(f, it, doc.pages[f.page]?.width ?? Infinity)) ? [] : items;
+      }),
+    [doc.pages],
+  );
+
   const fillField = useCallback(
     (field: Field) => {
       const { state: s, saved: sv } = live.current;
@@ -346,11 +356,16 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
       const item = parts[parts.length - 1];
-      const copies = text ? repeatsOf(field).flatMap((f) => textsForField(f, text, ctx)) : [];
+      // Too long even at the smallest size: opened for typing, marked, rather than written over the words after it.
+      if (parts.some((p) => spills(field, p, doc.pages[field.page]?.width ?? Infinity))) {
+        addItems(parts, item.id, item.id);
+        return setToast('Too long to fit. Shorten it.');
+      }
+      const copies = text ? fitting(repeatsOf(field), text, ctx) : [];
       addItems([...parts, ...copies], item.id, text ? null : item.id);
       if (copies.length) setToast(`Filled ${copies.length + 1}`);
     },
-    [addItems, dispatch, doc.blocks, repeatsOf],
+    [addItems, dispatch, doc.blocks, doc.pages, fitting, repeatsOf],
   );
 
   /**
@@ -385,6 +400,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const next = relaidText(field, item, ctx);
       if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.flatMap((it) => (it.id === id ? next : [it])) }) });
+      const laid = (next ?? [item]).filter((it): it is TextItem => it.type === 'text');
+      const long = item.placed !== 'user' && laid.some((it) => spills(field, it, doc.pages[field.page]?.width ?? Infinity));
+      if (long) setToast('Too long to fit. Shorten it.');
       // Only the signer's own answers describe the signer: the other party's are never learned or spread.
       const owner = ownerOf(field, doc.blocks, sv.profile);
       const key = profileKeyFor(field.kind);
@@ -398,11 +416,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
           ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind && ownerOf(f, doc.blocks, sv.profile) === owner) ||
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );
-      if (!matches.length) return;
-      addItems(matches.flatMap((f) => textsForField(f, text, ctx)));
-      setToast(`Filled ${matches.length} more`);
+      const copies = fitting(matches, text, ctx);
+      if (!copies.length) return;
+      addItems(copies);
+      if (!long) setToast(`Filled ${new Set(copies.map((it) => it.fieldId)).size} more`);
     },
-    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, updateSaved],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, fitting, updateSaved],
   );
 
   // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
@@ -494,11 +513,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       hasSignature: !!sv.signature,
       hasInitials: !!sv.initials,
     });
-    // A value that would spill over the neighbouring words is left for the person to place by hand.
-    const plan = planned.filter((a) => a.type !== 'text' || !overflows(a.text, a.field.rect.w));
-    const tight = planned.length - plan.length;
+    // A value that would spill over the neighbouring words is left for the person to place by hand. It is
+    // measured as it will be written (state code, formatted date, template pieces), not as stored.
     const ctx = { datePattern: datePatternOf(s.present.items) };
-    const items = plan.flatMap((a): Item[] => (a.type === 'text' ? textsForField(a.field, a.text, ctx) : [inkForField(a.field, sv[a.role]!, a.role)]));
+    const laid = planned.map((a): Item[] => (a.type === 'text' ? fitting([a.field], a.text, ctx) : [inkForField(a.field, sv[a.role]!, a.role)]));
+    const items = laid.flat();
+    const tight = laid.filter((l) => !l.length).length;
     const formFill = planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
     const count = items.length + Object.keys(formFill).length;
     if (count === 0) {
@@ -510,7 +530,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     }
     dispatch({ type: 'edit', select: null, update: (c) => ({ items: [...c.items, ...withInk(items, sv.inkColor)], formValues: { ...c.formValues, ...formFill } }) });
     setToast(`Filled ${count}${tight ? ` · ${tight} too long, fill by hand` : ''}`);
-  }, [dispatch, doc.blocks, doc.fields, doc.widgets, requestInk]);
+  }, [dispatch, doc.blocks, doc.fields, doc.widgets, fitting, requestInk]);
 
   /** The person's blanks still empty, as the check before export lists them. */
   const blanksLeft = useCallback((): OpenBlank[] => {
