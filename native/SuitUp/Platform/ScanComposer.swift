@@ -27,7 +27,7 @@ enum ScanComposer {
 
     /// Image files (JPEG, HEIC, PNG…), one page each, in order. EXIF orientation is applied.
     static func pdf(imageData: [Data]) throws -> Data {
-        try pdf(pageCount: imageData.count) { decode(imageData[$0]) }
+        try pdf(pageCount: imageData.count) { ScanComposer.decode(imageData[$0]) }
     }
 
     /// Builds the PDF one page at a time, so only one full-size image is in memory at once.
@@ -41,12 +41,12 @@ enum ScanComposer {
         else { throw Failure.cannotWrite }
         for index in 0..<pageCount {
             try autoreleasepool {
-                guard let image = page(index).flatMap(scaled),
-                      let jpeg = jpeg(image),
-                      let provider = CGDataProvider(data: jpeg as CFData),
+                guard let image = page(index).flatMap(ScanComposer.scaled),
+                      let encoded = ScanComposer.jpeg(image),
+                      let provider = CGDataProvider(data: encoded as CFData),
                       let embedded = CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
                 else { throw Failure.unreadableImage }
-                var box = CGRect(origin: .zero, size: pageSize(width: embedded.width, height: embedded.height))
+                var box = CGRect(origin: .zero, size: ScanComposer.pageSize(width: embedded.width, height: embedded.height))
                 let boxData = withUnsafeBytes(of: &box) { Data($0) }
                 let pageInfo: [String: Any] = [kCGPDFContextMediaBox as String: boxData]
                 context.beginPDFPage(pageInfo as CFDictionary)
