@@ -54,7 +54,7 @@ struct DetailsForm: View {
             } header: {
                 SectionLabel("Dates")
             } footer: {
-                Text("Saved on this device.")
+                Text(inCloud ? "Saved on this device and in iCloud." : "Saved on this device.")
                     .foregroundStyle(Palette.secondary)
             }
             .listRowBackground(Palette.card)
@@ -69,6 +69,11 @@ struct DetailsForm: View {
         .onChange(of: draft) { _, next in
             model.setProfile(next)
         }
+    }
+
+    /// iCloud sync is on and working, so the details also go to the owner's other devices.
+    private var inCloud: Bool {
+        model.cloud.status == .syncing || model.cloud.status == .synced
     }
 }
 

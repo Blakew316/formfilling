@@ -94,6 +94,7 @@ private struct DocumentCard: View {
         .confirmationDialog("Delete \(doc.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { model.delete(doc.id) }
         }
+        .closesOnLock($confirmDelete)
         .accessibilityLabel("\(doc.title), \(subtitle)\(doc.signed ? ", signed" : "")")
     }
 
