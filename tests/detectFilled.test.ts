@@ -110,3 +110,39 @@ describe('a document the other side signed first', () => {
     expect(plan.map((a) => a.field.kind).sort()).toEqual(['date', 'fullName', 'signature', 'title']);
   });
 });
+
+describe('a form row already filled in for someone else', () => {
+  /** A ruled applicant table: names typed into the first row, the rest of the form empty. */
+  async function applicantTable(): Promise<Uint8Array> {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const page = doc.addPage([612, 792]);
+    const rows = [
+      [['LAST NAME', 40], ['FIRST NAME', 200], ['M.I.', 360], ['EMAIL', 420]],
+      [['STREET ADDRESS', 40], ['CITY', 300], ['STATE', 420], ['ZIP', 500]],
+    ] as const;
+    rows.forEach((row, r) => {
+      const top = 700 - r * 30;
+      page.drawLine({ start: { x: 38, y: top }, end: { x: 572, y: top }, thickness: 0.6 });
+      page.drawLine({ start: { x: 38, y: top - 30 }, end: { x: 572, y: top - 30 }, thickness: 0.6 });
+      for (const [caption, x] of row) {
+        page.drawLine({ start: { x: x - 2, y: top }, end: { x: x - 2, y: top - 30 }, thickness: 0.6 });
+        page.drawText(caption, { x, y: top - 9, size: 7, font: bold });
+      }
+      page.drawLine({ start: { x: 572, y: top }, end: { x: 572, y: top - 30 }, thickness: 0.6 });
+    });
+    page.drawText('Morgan', { x: 40, y: 675, size: 10, font });
+    page.drawText('Riley', { x: 200, y: 675, size: 10, font });
+    return doc.save();
+  }
+
+  it('leaves that row’s empty cells for the person instead of filling in their own details', async () => {
+    const { fields, blocks } = detectFields((await read(await applicantTable())).texts);
+    const mi = fields.find((f) => f.kind === 'middleInitial')!;
+    expect(mi.confidence).not.toBe('auto');
+    const plan = planAutofill({ fields, blocks, profile: { ...profile, fullName: 'Avery J Stone' }, today, filled: new Set(), hasSignature: true, hasInitials: false });
+    expect(plan.map((a) => a.field.kind).sort()).toEqual(['city', 'state', 'street', 'zip']);
+  });
+});
