@@ -32,6 +32,8 @@ export function App() {
   const [store, setStore] = useState<ProfileStore>(loadProfiles);
   const [doc, setDoc] = useState<{ open: OpenDocument; content?: Content } | null>(null);
   const [docs, setDocs] = useState<SavedDocMeta[]>([]);
+  /** The library has been read at least once. */
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   /** Scanned pages being read while busy, e.g. "Reading scan… 2/3". */
   const [progress, setProgress] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export function App() {
   const refresh = useCallback(async () => {
     const list = await listDocs();
     setDocs(list);
+    setLoaded(true);
     // Documents saved before previews existed get one in the background. Protected ones would need their password.
     const missing = list.filter((d) => !d.thumb && !d.locked);
     if (!missing.length) return;
@@ -293,6 +296,7 @@ export function App() {
 
   useNativeApp({
     docs,
+    loaded,
     saved,
     busy,
     progress,
@@ -306,6 +310,7 @@ export function App() {
     openFile,
     openSaved,
     output,
+    fillAgain,
     remove,
     updateSaved,
   });
