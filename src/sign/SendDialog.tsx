@@ -3,7 +3,7 @@
  * (preset by the other-party rule, src/sign/blanks.ts), and gets a link to send them. The document
  * goes as the normal export draws it, sealed with a key that exists only in the link.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Profile } from '../engine/profile';
 import { isNative, nativeShareLink } from '../native/bridge';
 import type { Content } from '../state/editor';
@@ -12,6 +12,7 @@ import type { OpenDocument } from '../ui/context';
 import { Icon } from '../ui/Icons';
 import { displayName } from '../ui/Landing';
 import { finishedPdf } from '../ui/output';
+import { useDialogFocus } from '../ui/useDialogFocus';
 import { defaultApi, revokeLink, SignApiError } from './api';
 import { blankLabel, sendCandidates } from './blanks';
 import { createSend } from './flow';
@@ -51,6 +52,8 @@ export default function SendDialog({ doc, content, profile, onClose }: Props) {
   const [copied, setCopied] = useState(false);
   const title = `Sign: ${displayName(doc.name)}`;
   const canShare = isNative() || typeof navigator.share === 'function';
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
@@ -131,7 +134,7 @@ export default function SendDialog({ doc, content, profile, onClose }: Props) {
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="dialog send" role="dialog" aria-modal="true" aria-label="Send for signature">
+      <div ref={box} tabIndex={-1} className="dialog send" role="dialog" aria-modal="true" aria-label="Send for signature">
         <header className="dialog-head">
           <h2>
             <Icon name="send" size={20} />
