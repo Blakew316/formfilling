@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { initNative, isNative, NATIVE_METHODS, nativeProgress, post } from '../src/native/bridge';
 import { shortcutLists, templateActions, templateKey, templateList, templateSource } from '../src/native/shortcuts';
+import { typingIn } from '../src/native/useNative';
 import type { SavedDocMeta } from '../src/state/library';
 import type { FillAgainMode } from '../src/ui/Landing';
 
@@ -185,5 +186,26 @@ describe('fillTemplate', () => {
     const api = (globalThis as { window: { suitupNative?: Record<string, (...args: string[]) => Promise<null>> } }).window.suitupNative;
     // Nothing registered (no React tree here): the call resolves without doing anything.
     await expect(api?.fillTemplate('lease', 'blank')).resolves.toBeNull();
+  });
+});
+
+describe('undo from the app while typing on the page', () => {
+  // The Mac's Edit › Undo calls suitupNative.undo() whenever the web view has focus. While a box on the page takes
+  // typing, the typing is undone there (as in a browser), not the document behind it: before, ⌘Z in a new text box
+  // removed the box, and ⌘Z in Send for signature's name field undid the auto-fill behind the dialog.
+  const el = (tagName: string, extra: object = {}) => ({ tagName, ...extra }) as unknown as Element;
+
+  it('treats text boxes, text inputs and editable areas as typing', () => {
+    expect(typingIn(el('TEXTAREA'))).toBe(true);
+    for (const type of ['text', 'search', 'email', 'tel', 'url', 'password', 'number', 'TEXT']) expect(typingIn(el('INPUT', { type }))).toBe(true);
+    expect(typingIn(el('DIV', { isContentEditable: true }))).toBe(true);
+  });
+
+  it('leaves undo to the document everywhere else', () => {
+    expect(typingIn(null)).toBe(false);
+    expect(typingIn(el('BODY'))).toBe(false);
+    expect(typingIn(el('BUTTON'))).toBe(false);
+    // A checked form box is a document edit, so the document undoes it.
+    for (const type of ['checkbox', 'radio', 'range', 'file', 'button']) expect(typingIn(el('INPUT', { type }))).toBe(false);
   });
 });
