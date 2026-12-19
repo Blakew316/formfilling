@@ -3,6 +3,7 @@
  * ("MM/DD/YYYY"), the date style already used in the document, a printed "$" that should
  * not be typed twice, and two-letter states where a full name will not fit.
  */
+import { stateCode } from '../engine/profile';
 import type { Field, Item } from '../engine/types';
 
 import { formatDateLike } from '../engine/dateHint';
@@ -60,16 +61,6 @@ export function datePatternOf(items: Item[]): string | undefined {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-const STATES: Record<string, string> = {
-  alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE',
-  'district of columbia': 'DC', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA',
-  kansas: 'KS', kentucky: 'KY', louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN',
-  mississippi: 'MS', missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ',
-  'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR',
-  pennsylvania: 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT',
-  vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY',
-};
-
 export interface FormatContext {
   /** Date pattern used elsewhere in the document; applied to date blanks that print none. */
   datePattern?: string;
@@ -85,7 +76,7 @@ export function conform(field: Field, text: string, ctx: FormatContext, fits: (s
   const pattern = field.dateHint ?? (field.kind === 'date' ? ctx.datePattern : undefined);
   const date = pattern ? parseDate(out, pattern) : null;
   if (date && pattern) out = formatDateLike(date, pattern);
-  const code = STATES[out.toLowerCase()];
+  const code = stateCode(out);
   if (field.kind === 'state' && code && (field.shortState || !fits(out))) out = code;
   return out;
 }

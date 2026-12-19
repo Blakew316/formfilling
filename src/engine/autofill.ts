@@ -7,7 +7,7 @@
  * is a worse outcome than an empty blank.
  */
 import { formatDateLike } from './dateHint';
-import { formatDate, valueFor, type Profile } from './profile';
+import { formatDate, stateCode, valueFor, type Profile } from './profile';
 import { fitCells } from './template';
 import type { Field, FormWidget, SignatureBlock } from './types';
 
@@ -106,8 +106,35 @@ export function planFormFill(
   for (const w of widgets) {
     if (w.type !== 'text' || w.readOnly || w.kind === 'unknown') continue;
     if ((current[w.name] ?? w.value).trim()) continue;
-    const text = w.comb && w.kind === 'date' ? formatDate(today, 'us') : valueFor(w.kind, profile, today);
-    if (text) out[w.name] = w.comb && w.maxLength ? fitCells(text, w.maxLength) : text;
+    const text = valueFor(w.kind, profile, today);
+    const fitted = text && (w.maxLength ? withinLimit(w, text, today) : text);
+    if (fitted) out[w.name] = fitted;
   }
   return out;
+}
+
+/**
+ * A value for a field that takes at most `maxLength` characters, or '' when it cannot be written
+ * without changing what it says. A longer value is refused when the file is written, so the field
+ * would come out empty. Dates, phones, ZIPs and states have a shorter form that says the same thing.
+ */
+function withinLimit(w: FormWidget, text: string, today: Date): string {
+  const cells = w.maxLength!;
+  let value = text;
+  if (w.kind === 'date' && (w.comb || value.length > cells)) value = formatDate(today, 'us');
+  if (w.kind === 'state' && value.length > cells) value = stateCode(value) ?? value;
+  // ZIP+4 in a five-digit field is the ZIP.
+  if (w.kind === 'zip' && value.length > cells) value = value.replace(/\D/g, '').slice(0, cells >= 9 ? 9 : 5);
+  if (value.length > cells) {
+    // Without its separators (a date as MMDDYYYY or MMDDYY, a phone as digits), as long as nothing else is lost.
+    const shaped = fitCells(value, cells);
+    const plain = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '');
+    const same =
+      plain(shaped) === plain(value) ||
+      // A phone written with its country code, which fitCells drops.
+      (w.kind === 'phone' && plain(shaped) === plain(value).slice(1)) ||
+      (w.kind === 'date' && /^\d{6}(\d{2})?$/.test(shaped));
+    if (same) value = shaped;
+  }
+  return value.length <= cells ? value : '';
 }
