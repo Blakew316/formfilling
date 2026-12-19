@@ -9,7 +9,7 @@
 import { dateHintIn } from './dateHint';
 import { classifyBlank, classifyLabel, inSection, kindLabel, type Classification } from './classify';
 import { buildSegments, type Segment } from './textModel';
-import { detectGridFields } from './grid';
+import { detectGridFields, mergeH } from './grid';
 import { underscoreCombs } from './template';
 import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock, Slot } from './types';
 
@@ -171,6 +171,42 @@ function inked(f: Candidate, images: Rect[], page: PageText): boolean {
   });
 }
 
+/**
+ * The drawn line a caption is written on: just under its baseline, passing under the caption's end
+ * or starting soon after it, and long enough to write on before the next text on the row.
+ */
+function drawnLine(seg: Segment, lines: Rules['h'], limit: number): Rules['h'][number] | undefined {
+  return lines
+    .filter(
+      (l) =>
+        l.y >= seg.baseline - 1 &&
+        l.y <= seg.baseline + seg.fontSize * 0.6 &&
+        l.x1 >= seg.left - 4 &&
+        l.x1 <= seg.right + 80 &&
+        Math.min(l.x2, limit) - Math.max(seg.right + 4, l.x1) >= 30,
+    )
+    .sort((a, b) => a.y - b.y)[0];
+}
+
+/**
+ * Widens a short printed line into the empty space after it, so a name or title written at the size
+ * of the text around it is not refused or shrunk. It stops before the next text, blank, border or
+ * picture on the row, and the blank never grows past 180pt.
+ */
+function runOn(f: Candidate, textRight: number, segments: Segment[], fields: Candidate[], rules: Rules | undefined, rects: Rect[]): void {
+  const right = f.rect.x + f.rect.w;
+  const top = f.rect.y;
+  const bottom = f.rect.y + f.rect.h;
+  const across = (y1: number, y2: number) => y1 < bottom - 1.5 && y2 > top + 1.5;
+  let end = textRight - 10;
+  for (const s of segments) if (s.left > right - 1 && across(s.baseline - s.fontSize * 0.8, s.baseline + s.fontSize * 0.2)) end = Math.min(end, s.left - 10);
+  for (const o of fields) if (o !== f && o.rect.x > right - 1 && across(o.rect.y, o.rect.y + o.rect.h)) end = Math.min(end, o.rect.x - 6);
+  for (const v of rules?.v ?? []) if (v.x > right && across(v.y1, v.y2)) end = Math.min(end, v.x - 4);
+  for (const r of rects) if (r.x > right - 1 && across(r.y, r.y + r.h)) end = Math.min(end, r.x - 4);
+  const w = Math.min(Math.max(f.rect.w, 180), end - f.rect.x);
+  if (w > f.rect.w) f.rect = { ...f.rect, w };
+}
+
 function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; facts: Fact[] } {
   const segments = buildSegments(page.items, page.charWidth);
   // Form-style rows under a heading about someone else (previous residence, emergency contact) are not the signer's.
@@ -181,6 +217,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   );
   const fields: Candidate[] = [];
   const facts: Fact[] = [];
+  const lines = mergeH(page.rules?.h ?? []);
+  const open = new Set<Candidate>();
   let n = 0;
 
   segments.forEach((seg, i) => {
@@ -215,7 +253,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       const printedAfter = /^\s*\(?\s*([MDY]{1,4}([/.-])[MDY]{1,4}\2[MDY]{2,4})\b/i.exec(after)?.[1];
       const dateHint = c.dateHint ?? dateHintIn(own) ?? (printedAfter && dateHintIn(printedAfter));
       const x = seg.x0[start];
-      fields.push({
+      const field: Candidate = {
         id: `p${pageIndex}-f${n++}`,
         page: pageIndex,
         rect: { x, y: seg.baseline - seg.fontSize * 0.95, w: seg.x1[end - 1] - x, h: seg.fontSize * 1.25 },
@@ -235,7 +273,10 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
         ...(dateHint ? { dateHint } : {}),
         ...(c.kind === 'state' && /^st\.?:?$/i.test(own) ? { shortState: true } : {}),
         ...(run.slots ? { slots: run.slots, marks: run.marks } : {}),
-      });
+      };
+      fields.push(field);
+      // Nothing written after the line on its row: the answer may run on past its end.
+      if (r === runs.length - 1 && !c.prose && !run.slots && !seg.text.slice(end).trim()) open.add(field);
     });
 
     // A label with a value already printed after it tells us whose signature block this is.
@@ -261,13 +302,16 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       }
       return;
     }
+    // A line drawn after the caption is the writing line: the blank runs its full length.
+    const line = drawnLine(seg, lines, limit);
+    const x = line ? Math.max(seg.right + 4, line.x1) : seg.right + 4;
     fields.push({
       id: `p${pageIndex}-f${n++}`,
       page: pageIndex,
       rect: {
-        x: seg.right + 4,
+        x,
         y: seg.baseline - seg.fontSize * 0.95,
-        w: Math.min(free - 10, 180),
+        w: line ? Math.min(line.x2, limit) - x : Math.min(free - 10, 180),
         h: seg.fontSize * 1.25,
       },
       baseline: seg.baseline,
@@ -289,6 +333,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   for (const f of fields) if (images.length && inked(f, images, page)) f.filled = true;
   // Where the PDF has its own form field over a printed blank, the form field is the place to write.
   const widgets = page.widgets ?? [];
+  for (const f of open) if (!f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);
   return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts };
 }
 

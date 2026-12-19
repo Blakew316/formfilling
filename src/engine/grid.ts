@@ -34,7 +34,8 @@ function titleCase(text: string): string {
 }
 
 /** Joins collinear pieces (cells usually draw their borders separately) into whole lines. */
-function mergeH(lines: HLine[]): HLine[] {
+/** Joins collinear pieces of a drawn horizontal line into one. */
+export function mergeH(lines: HLine[]): HLine[] {
   const sorted = [...lines].sort((a, b) => a.y - b.y || a.x1 - b.x1);
   const out: HLine[] = [];
   for (const l of sorted) {

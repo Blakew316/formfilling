@@ -168,7 +168,9 @@ describe('address captions', () => {
   });
 
   it('shortens the state to its code when the address line is too short for the name', async () => {
-    const [short, roomy] = await detectLines(['City, State ZIP: ______________', 'City, State ZIP: ________________________________']);
+    // The short line has another blank after it on its row, so it cannot be written past.
+    const [short, , roomy] = await detectLines(['City, State ZIP: ______________ Phone: ______________', 'City, State ZIP: ________________________________']);
+    expect(short.kind).toBe('cityStateZip');
     expect(textsForField(short, 'Austin, Texas 78701')[0].text).toBe('Austin, TX 78701');
     expect(textsForField(roomy, 'Austin, Texas 78701')[0].text).toBe('Austin, Texas 78701');
   });
