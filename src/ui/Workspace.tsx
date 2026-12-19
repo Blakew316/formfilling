@@ -32,7 +32,7 @@ import { evenLines, laidTexts, longAnswers, spills } from './fit';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
-import { spotsFrom } from './tabOrder';
+import { spotsFrom, type Spot } from './tabOrder';
 import { useOtherWindow } from './useOtherWindow';
 import { useTypingZoom } from './useTypingZoom';
 import { useNativeWorkspace } from '../native/useNative';
@@ -81,6 +81,9 @@ function pagesOpenPref(): boolean {
     return false;
   }
 }
+
+/** Blanks that take typed text; ticks, signatures and initials are placed by pressing the blank. */
+const typedKind = (kind: Field['kind']) => kind !== 'check' && kind !== 'signature' && kind !== 'initials';
 
 /** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
@@ -502,8 +505,47 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [addItems, doc.blocks],
   );
 
+  /**
+   * Opens the person's next empty blank after `from` for typing (the one before with `back`), or focuses the
+   * PDF's own text field when one comes first. Next on a phone: it runs in the same tap as the press, so the
+   * keyboard stays up, where focus moved to a blank's button would put it away.
+   */
+  const openNext = useCallback(
+    (from: Spot, back: boolean) => {
+      const { state: s, saved: sv } = live.current;
+      const skipped = new Set(s.present.skipped);
+      const blanks = doc.fields.filter((f) => typedKind(f.kind) && !f.filled && !skipped.has(f.id) && ownerOf(f, doc.blocks, sv.profile) !== 'other');
+      const spots = [
+        ...blanks.map((f) => ({ id: `slot-${f.id}`, page: f.page, rect: f.rect })),
+        ...doc.widgets.filter((w) => w.type === 'text' && !w.readOnly).map((w) => ({ id: `widget-${w.id}`, page: w.page, rect: w.rect })),
+      ];
+      const order = spotsFrom(spots, from, back);
+      const stop = order.findIndex((spot) => spot.id.startsWith('widget-'));
+      const ahead = (stop < 0 ? order : order.slice(0, stop)).flatMap((spot) => blanks.filter((f) => `slot-${f.id}` === spot.id));
+      if (!ahead.length) {
+        if (stop >= 0) document.getElementById(order[stop].id)?.focus();
+        return;
+      }
+      const itemId = newId();
+      dispatch({
+        type: 'edit',
+        select: itemId,
+        editing: itemId,
+        coalesce: `text:${itemId}`,
+        // Picked once the answer just finished is settled, so a blank it was copied into is passed over.
+        update: (c) => {
+          const taken = new Set(c.items.map((it) => it.fieldId));
+          const field = ahead.find((f) => !taken.has(f.id));
+          if (!field) return c;
+          return { ...c, items: even([...c.items, ...withInk([{ ...textForField(field, ''), id: itemId }], live.current.saved.inkColor)]) };
+        },
+      });
+    },
+    [dispatch, doc.blocks, doc.fields, doc.widgets, even],
+  );
+
   const tabFrom = useCallback(
-    (id: string, back: boolean) => {
+    (id: string, back: boolean, open = false) => {
       const item = live.current.state.present.items.find((it) => it.id === id);
       if (!item) return;
       const field = item.fieldId ? doc.fields.find((f) => f.id === item.fieldId) : undefined;
@@ -514,6 +556,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       editStart.current = null;
       dispatch({ type: 'finish', id });
       if (was?.id === id) commitText(id, was.text);
+      if (open) return openNext(from, back);
       requestAnimationFrame(() => {
         const spots = [
           ...doc.fields.map((f) => ({ id: `slot-${f.id}`, page: f.page, rect: f.rect })),
@@ -525,7 +568,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         }
       });
     },
-    [commitText, dispatch, doc.fields, doc.widgets],
+    [commitText, dispatch, doc.fields, doc.widgets, openNext],
   );
 
   const autofill = useCallback(() => {

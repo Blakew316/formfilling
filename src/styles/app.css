@@ -324,6 +324,8 @@ button:disabled { cursor: default; }
 .item-bar-inks { display: flex; gap: 9px; padding: 0 5px; }
 .item-bar-inks button { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(214, 245, 255, 0.22), 0 0 0 2px rgba(4, 18, 26, 0.94), 0 0 0 3px rgba(214, 245, 255, 0.4); }
 .item-bar-inks .is-on { box-shadow: inset 0 0 0 1px rgba(214, 245, 255, 0.22), 0 0 0 2px rgba(4, 18, 26, 0.94), 0 0 0 4px #5fd6f8; }
+/* Next and Done while typing on a touch screen (src/ui/ItemBar.tsx): HUD words, as tall as the bar allows for a finger. */
+.item-bar .item-bar-word { height: 32px; padding: 0 10px; font: 700 15px/1 var(--hud); letter-spacing: 0.08em; text-transform: uppercase; color: #8ae4ff; }
 
 /* The tint is a layer over the field's own fill (set inline from the PDF), so both show. */
 .widget { position: absolute; margin: 0; padding: 0 3px; border: 0; border-radius: 2px; background: linear-gradient(rgba(22, 180, 232, 0.12), rgba(22, 180, 232, 0.12)); color: #0d0d12; font-family: Helvetica, Arial, sans-serif; outline: none; }
