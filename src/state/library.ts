@@ -505,7 +505,8 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
 
 /** Adds a preview to a document saved before previews existed. Does not touch its modified time. */
 export async function setThumb(id: string, thumb: string): Promise<void> {
-  if (await patchMeta(id, () => ({ thumb }))) tell(id);
+  // Details alone: an editor open on the document in another tab neither saves early nor reads it again.
+  if (await patchMeta(id, () => ({ thumb }))) tellDetails(id);
 }
 
 /**

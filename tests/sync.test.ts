@@ -124,6 +124,12 @@ describe('document merge rules', () => {
     expect(readSyncDoc({ ...record(1, 5), pdf: 'not-a-hash' })).toBeNull();
     expect(readSyncDoc({ ...record(1, 5), content: null })).toBeNull();
     expect(readSyncDoc('{broken')).toBeNull();
+    // The library tile's count of blanks left survives the trip; anything but a whole count is dropped.
+    expect(readSyncDoc({ ...record(1, 5), left: 12 })?.left).toBe(12);
+    expect(readSyncDoc({ ...record(1, 5), left: 0 })?.left).toBe(0);
+    expect(readSyncDoc({ ...record(1, 5), left: -1 })).not.toHaveProperty('left');
+    expect(readSyncDoc({ ...record(1, 5), left: 2.5 })).not.toHaveProperty('left');
+    expect(readSyncDoc({ ...record(1, 5), left: '3' })).not.toHaveProperty('left');
     const payload = readPayload(JSON.stringify({ full: true, docs: [JSON.stringify(record(1, 5)), 'junk'], tombstones: [{ id: id(2), deletedAt: 3 }, { id: 'a/b', deletedAt: 1 }], pending: [id(3), '..'] }));
     expect(payload.docs).toHaveLength(1);
     expect(payload.tombstones).toEqual([{ id: id(2), deletedAt: 3 }]);

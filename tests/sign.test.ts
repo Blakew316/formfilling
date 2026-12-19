@@ -458,11 +458,11 @@ describe('applying entries', () => {
 
 describe('send and sent dialogs', () => {
   // These tests have no DOM, so this checks both use the shared hook (src/ui/useDialogFocus.ts) on their dialog box.
-  it.each(['src/sign/SendDialog.tsx', 'src/sign/SentDialog.tsx'])('%s keeps Tab inside it, as the other dialogs do', (file) => {
+  it.each(['src/sign/SendDialog.tsx', 'src/sign/SentDialog.tsx', 'src/ui/Batch.tsx'])('%s keeps Tab inside it, as the other dialogs do', (file) => {
     const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     expect(source).toMatch(/useDialogFocus\((\w+)\)/);
     const ref = /useDialogFocus\((\w+)\)/.exec(source)![1];
-    const dialog = /<div[^>]*role="dialog"[^>]*>/.exec(source)![0];
+    const dialog = /<(?:div|section)[^>]*role="dialog"[^>]*>/.exec(source)![0];
     expect(dialog).toContain(`ref={${ref}}`);
     expect(dialog).toContain('tabIndex={-1}');
   });

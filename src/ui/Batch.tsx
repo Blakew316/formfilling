@@ -23,6 +23,7 @@ import { isNative, nativeShare } from '../native/bridge';
 import { Icon } from './Icons';
 import { displayName } from './Landing';
 import { downloadBlob } from './output';
+import { useDialogFocus } from './useDialogFocus';
 import { relayout } from './relayout';
 import '../styles/batch.css';
 
@@ -89,6 +90,8 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
   const [zipped, setZipped] = useState<number | null>(null);
   const stop = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLElement>(null);
+  useDialogFocus(box);
   const working = step === 'run' || zipped !== null;
 
   const choose = useCallback(
@@ -262,7 +265,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
         if (file && step === 'csv') void readCsv(file);
       }}
     >
-      <section className="dialog batch" role="dialog" aria-modal="true" aria-labelledby="batch-title">
+      <section ref={box} tabIndex={-1} className="dialog batch" role="dialog" aria-modal="true" aria-labelledby="batch-title">
         <header className="dialog-head">
           <h2 id="batch-title">
             <Icon name="copy" size={18} /> Batch

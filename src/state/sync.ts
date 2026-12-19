@@ -150,6 +150,8 @@ export function readSyncDoc(raw: unknown): SyncDoc | null {
   if (typeof v.thumb === 'string' && v.thumb.startsWith('data:image/')) doc.thumb = v.thumb;
   if (typeof v.sha === 'string') doc.sha = v.sha;
   if (v.locked === true) doc.locked = true;
+  // Blanks left empty when the writer last counted (the library tile's "12 left"): only a count is kept.
+  if (typeof v.left === 'number' && Number.isInteger(v.left) && v.left >= 0) doc.left = v.left;
   if (Array.isArray(v.seen)) {
     const seen = v.seen.filter(isTime).slice(0, SENT + 1);
     if (seen.length) doc.seen = seen;
