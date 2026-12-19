@@ -99,6 +99,33 @@ describe('autosave', () => {
     expect(writes).toEqual([a, opened]);
     expect(states.at(-1)).toBe('saved');
   });
+
+  it('writes a failed save again when the document is closed or the page hidden', async () => {
+    const { autosave, writes, states, failNext } = setup(content());
+    const a = content('a');
+    failNext(true);
+    autosave.change(a);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(states.at(-1)).toBe('error');
+    failNext(false);
+    await autosave.flush();
+    expect(writes).toEqual([a, a]);
+    expect(states.at(-1)).toBe('saved');
+  });
+
+  it('a newer change replaces a failed save instead of queueing both', async () => {
+    const { autosave, writes, failNext } = setup(content());
+    const a = content('a');
+    const ab = content('a', 'b');
+    failNext(true);
+    autosave.change(a);
+    await vi.advanceTimersByTimeAsync(400);
+    failNext(false);
+    autosave.change(ab);
+    await vi.advanceTimersByTimeAsync(400);
+    await autosave.flush();
+    expect(writes).toEqual([a, ab]);
+  });
 });
 
 describe('library saves', () => {
