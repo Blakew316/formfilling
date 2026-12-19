@@ -28,7 +28,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
 import { SignatureDialog } from './SignatureDialog';
-import { evenLines, fittingTexts, longAnswers, spills } from './fit';
+import { evenLines, laidTexts, longAnswers, spills } from './fit';
 import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
@@ -83,6 +83,11 @@ function pagesOpenPref(): boolean {
 
 /** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
+
+/** "Filled 3" for an answer copied to the blanks that repeat it, with how many are too long for theirs. */
+function filledNote(copies: { items: TextItem[]; long: number }, more: number, suffix = ''): string {
+  return `Filled ${new Set(copies.items.map((it) => it.fieldId)).size + more}${suffix}${copies.long ? ` · ${copies.long} too long` : ''}`;
+}
 
 export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus, notice }: Props) {
   // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
@@ -328,9 +333,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [doc.fields],
   );
 
-  /** The answer laid out for each blank it fits; a blank it would spill out of is left for the person. */
-  const fitting = useCallback(
-    (fields: Field[], text: string, ctx: FormatContext) => fittingTexts(fields, text, ctx, (page) => doc.pages[page]?.width ?? Infinity),
+  /** The answer laid out for each blank, and how many of them it is too long for (written, flagged). */
+  const laying = useCallback(
+    (fields: Field[], text: string, ctx: FormatContext) => laidTexts(fields, text, ctx, (page) => doc.pages[page]?.width ?? Infinity),
     [doc.pages],
   );
 
@@ -368,11 +373,11 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         addItems(parts, item.id, item.id);
         return setToast('Too long to fit. Shorten it.');
       }
-      const copies = text ? fitting(repeatsOf(field), text, ctx) : [];
-      addItems([...parts, ...copies], item.id, text ? null : item.id);
-      if (copies.length) setToast(`Filled ${copies.length + 1}`);
+      const copies = text ? laying(repeatsOf(field), text, ctx) : { items: [], long: 0 };
+      addItems([...parts, ...copies.items], item.id, text ? null : item.id);
+      if (copies.items.length) setToast(filledNote(copies, 1));
     },
-    [addItems, dispatch, doc.blocks, doc.pages, fitting, repeatsOf],
+    [addItems, dispatch, doc.blocks, doc.pages, laying, repeatsOf],
   );
 
   /**
@@ -425,12 +430,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
           ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind && ownerOf(f, doc.blocks, sv.profile) === owner) ||
             (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
       );
-      const copies = fitting(matches, text, ctx);
-      if (!copies.length) return;
-      addItems(copies);
-      if (!long) setToast(`Filled ${new Set(copies.map((it) => it.fieldId)).size} more`);
+      const copies = laying(matches, text, ctx);
+      if (!copies.items.length) return;
+      addItems(copies.items);
+      if (!long) setToast(filledNote(copies, 0, ' more'));
     },
-    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, even, fitting, updateSaved],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, even, laying, updateSaved],
   );
 
   // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
@@ -522,24 +527,30 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       hasSignature: !!sv.signature,
       hasInitials: !!sv.initials,
     });
-    // A value that would spill over the neighbouring words is left for the person to place by hand. It is
-    // measured as it will be written (state code, formatted date, template pieces), not as stored.
+    // A value too long for its blank even at the readable floor is written all the same, flagged and listed
+    // in the check before export, where the person shortens it or keeps it inside its blank. It is measured
+    // as it will be written (state code, formatted date, template pieces), not as stored.
     const ctx = { datePattern: datePatternOf(s.present.items) };
-    const laid = planned.map((a): Item[] => (a.type === 'text' ? fitting([a.field], a.text, ctx) : [inkForField(a.field, sv[a.role]!, a.role)]));
+    let tight = 0;
+    const laid = planned.map((a): Item[] => {
+      if (a.type !== 'text') return [inkForField(a.field, sv[a.role]!, a.role)];
+      const { items: texts, long } = laying([a.field], a.text, ctx);
+      tight += long;
+      return texts;
+    });
     const items = laid.flat();
-    const tight = laid.filter((l) => !l.length).length;
     const formFill = planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
     const count = items.length + Object.keys(formFill).length;
     if (count === 0) {
       const empty = Object.entries(sv.profile).every(([k, v]) => k === 'dateFormat' || !v);
-      setToast(empty ? 'Add your details first' : tight ? `${tight} too long to fit. Fill by hand.` : 'Nothing to fill');
+      setToast(empty ? 'Add your details first' : 'Nothing to fill');
 
       if (empty) setPanelOpen(true);
       return;
     }
     dispatch({ type: 'edit', select: null, update: (c) => ({ items: even([...c.items, ...withInk(items, sv.inkColor)]), formValues: { ...c.formValues, ...formFill } }) });
-    setToast(`Filled ${count}${tight ? ` · ${tight} too long, fill by hand` : ''}`);
-  }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, fitting, requestInk]);
+    setToast(`Filled ${count}${tight ? ` · ${tight} too long` : ''}`);
+  }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, laying, requestInk]);
 
   /** The person's blanks still empty, as the check before export lists them. */
   const blanksLeft = useCallback((): OpenBlank[] => {

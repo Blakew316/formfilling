@@ -28,7 +28,7 @@ vi.mock('../src/ui/textMetrics', async () => {
   };
 });
 
-const { asPrinted, evenLines, isLong, longAnswers, spills, textRight } = await import('../src/ui/fit');
+const { asPrinted, evenLines, isLong, laidTexts, longAnswers, spills, textRight } = await import('../src/ui/fit');
 const { relaidText, textForField, textsForField } = await import('../src/ui/fill');
 const { finishedPdf } = await import('../src/ui/output');
 const { relayout } = await import('../src/ui/relayout');
@@ -117,6 +117,19 @@ describe('a too-long answer placed by click or Enter', () => {
     expect(right).toBeLessThanOrEqual(address.rect.x + address.rect.w + 0.5);
     expect(right).toBeLessThan(536);
     expect(792 - written.transform[5]).toBeCloseTo(141, 0);
+  });
+});
+
+describe('Auto-fill and copies to the blanks that repeat an answer', () => {
+  it('write an answer too long for a mid-sentence blank, flagged and counted, instead of leaving the blank empty', () => {
+    // Addendum p1: "Company" header blank fits; the short mid-sentence blank does not, even at the floor.
+    const { items, long } = laidTexts([company, midSentence], 'Northwind Payments LLC', {}, width);
+    expect(items.map((it) => it.fieldId)).toEqual([company.id, midSentence.id]);
+    expect(long).toBe(1);
+    expect(items[1].fontSize).toBe(8);
+    expect(longAnswers([company, midSentence], items, width).map((b) => b.id)).toEqual([midSentence.id]);
+    // Written inside the blank, never over the printed words after it.
+    expect(textRight(asPrinted(items[1], midSentence, 612))).toBeLessThanOrEqual(midSentence.rect.x + midSentence.rect.w + 0.01);
   });
 });
 

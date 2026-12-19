@@ -100,9 +100,25 @@ export function printedItems(items: readonly Item[], fields: readonly Field[], p
 }
 
 /**
- * The answer laid out for each blank it fits, measured as it will be written (a state code, a date in the
- * document's pattern, template pieces); nothing for a blank it would spill out of, which is left for the
- * person. Auto-fill, one-click filling and the app's count of what Auto-fill would fill all use it.
+ * The answer laid out for each blank, measured as it will be written (a state code, a date in the
+ * document's pattern, template pieces), and how many of those blanks it is too long for even at the
+ * readable floor. Those answers are written all the same, flagged (isLong) and listed in the check
+ * before export, never dropped and never printed over the words after the blank (asPrinted).
+ * Auto-fill, filling the blanks that repeat one, and the app's count of what Auto-fill would fill use it.
+ */
+export function laidTexts(fields: Field[], text: string, ctx: FormatContext, pageWidth: (page: number) => number): { items: TextItem[]; long: number } {
+  let long = 0;
+  const items = fields.flatMap((f) => {
+    const laid = textsForField(f, text, ctx);
+    if (laid.some((it) => spills(f, it, pageWidth(f.page)))) long++;
+    return laid;
+  });
+  return { items, long };
+}
+
+/**
+ * The answer laid out for each blank it fits, measured as it will be written; nothing for a blank it is
+ * too long for, which laidTexts writes all the same, flagged.
  */
 export function fittingTexts(fields: Field[], text: string, ctx: FormatContext, pageWidth: (page: number) => number): TextItem[] {
   return fields.flatMap((f) => {
