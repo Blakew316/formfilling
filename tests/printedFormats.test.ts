@@ -159,6 +159,12 @@ describe('address captions', () => {
     expect([...alone.written.values()]).toEqual(['1200 Lavaca Street, Austin, Texas 78701']);
   });
 
+  it('shortens the state to its code when the address line is too short for the name', async () => {
+    const [short, roomy] = await detectLines(['City, State ZIP: ______________', 'City, State ZIP: ________________________________']);
+    expect(textsForField(short, 'Austin, Texas 78701')[0].text).toBe('Austin, TX 78701');
+    expect(textsForField(roomy, 'Austin, Texas 78701')[0].text).toBe('Austin, Texas 78701');
+  });
+
   it('keeps a street abbreviation away from the state', () => {
     expect(classifyLabel('St. Address:')).not.toBe('state');
   });

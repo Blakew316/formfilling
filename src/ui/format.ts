@@ -1,7 +1,7 @@
 /**
  * Makes a value match what its blank expects: the date pattern printed in the caption
  * ("MM/DD/YYYY"), the date style already used in the document, a printed "$" that should
- * not be typed twice, and two-letter states where a full name will not fit.
+ * not be typed twice, and two-letter states where a full name will not fit (alone or in an address).
  */
 import { stateCode } from '../engine/profile';
 import type { Field, Item } from '../engine/types';
@@ -78,5 +78,12 @@ export function conform(field: Field, text: string, ctx: FormatContext, fits: (s
   if (date && pattern) out = formatDateLike(date, pattern);
   const code = stateCode(out);
   if (field.kind === 'state' && code && (field.shortState || !fits(out))) out = code;
+  // "Austin, Texas 78701" on a line too short for it reads "Austin, TX 78701", as addresses are written for mail.
+  if ((field.kind === 'cityStateZip' || field.kind === 'address') && !fits(out)) {
+    out = out.replace(/(,\s*)([A-Za-z][A-Za-z ]*?)(\s+\d{5}(?:-\d{4})?)?$/, (whole, sep: string, name: string, zip = '') => {
+      const short = stateCode(name);
+      return short ? `${sep}${short}${zip}` : whole;
+    });
+  }
   return out;
 }
