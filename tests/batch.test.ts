@@ -77,6 +77,27 @@ describe('parseCsv', () => {
     expect(detectDelimiter('Name')).toBe(',');
   });
 
+  it('follows the delimiter every line agrees on, not a stray one in a column name', () => {
+    const csv = parseCsv('Company,Terms (net; 30; days)\nAcme,Net 30\nBeta,Net 60\n');
+    expect(csv.delimiter).toBe(',');
+    expect(csv.headers).toEqual(['Company', 'Terms (net; 30; days)']);
+    expect(csv.rows).toEqual([
+      ['Acme', 'Net 30'],
+      ['Beta', 'Net 60'],
+    ]);
+    expect(detectDelimiter('Name;Phone, fax;City\nA;1;B\n')).toBe(';');
+  });
+
+  it('reads the "sep=" line spreadsheet exports put first, and does not take it for the header', () => {
+    for (const [line, delimiter] of [['sep=;', ';'], ['sep=,', ','], ['sep=\t', '\t'], ['"sep=;"', ';']] as const) {
+      const d = delimiter;
+      const csv = parseCsv(`\uFEFF${line}\r\nName${d}Company\r\nAvery${d}Acme, Inc.\r\n`);
+      expect(csv.delimiter).toBe(delimiter);
+      expect(csv.headers).toEqual(['Name', 'Company']);
+      expect(csv.rows).toEqual([['Avery', d === ',' ? 'Acme' : 'Acme, Inc.']]);
+    }
+  });
+
   it('pads short rows with blanks, ignores extra cells and skips empty rows', () => {
     const csv = parseCsv('A,B,C\n1\n,,\n1,2,3,4\n');
     expect(csv.rows).toEqual([
@@ -104,6 +125,22 @@ describe('decodeCsv', () => {
   it('reads UTF-8 and falls back to Windows-1252', () => {
     expect(decodeCsv(new TextEncoder().encode('Name\nCafé'))).toBe('Name\nCafé');
     expect(decodeCsv(new Uint8Array([0x4e, 0x61, 0x6d, 0x65, 0x0a, 0x43, 0x61, 0x66, 0xe9]))).toBe('Name\nCafé');
+  });
+
+  it('reads UTF-16 files, as Excel “Unicode text” and some exports are saved', () => {
+    const text = 'Name\tCompany\r\nRenée\tAcmé GmbH\r\n';
+    const le = new Uint8Array(2 + text.length * 2);
+    const be = new Uint8Array(2 + text.length * 2);
+    le.set([0xff, 0xfe]);
+    be.set([0xfe, 0xff]);
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      le.set([c & 0xff, c >> 8], 2 + i * 2);
+      be.set([c >> 8, c & 0xff], 2 + i * 2);
+    }
+    expect(decodeCsv(le)).toBe(text);
+    expect(decodeCsv(be)).toBe(text);
+    expect(parseCsv(decodeCsv(le)).rows).toEqual([['Renée', 'Acmé GmbH']]);
   });
 
   it('turns down files over 5 MB', () => {
