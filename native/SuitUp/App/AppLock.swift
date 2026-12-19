@@ -146,6 +146,10 @@ final class AppLock {
         locked = true
         promptOnActive = true
         awaySince = nil
+        #if os(iOS)
+        // The system presents a share sheet or print dialog above the lock screen; nothing may be sent from behind it.
+        Exporter.dismissForLock()
+        #endif
     }
 
     /// The system prompt itself makes the app inactive and active again; only the first activation prompts.
