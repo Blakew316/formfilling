@@ -207,6 +207,9 @@ final class AppModel {
             app = status
         case .doc(let status):
             if let status, status.sealed, status.id != doc?.id { show("Sealed PDF. Editing voids the seal.") }
+            // An Export (⌘E) that ended at the page's blanks check sends no file; it must not turn a later Batch zip
+            // into a save panel.
+            if status == nil { exportIntent = .share }
             doc = status
         case .library(let list):
             docs = list
