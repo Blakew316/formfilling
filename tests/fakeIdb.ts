@@ -1,5 +1,5 @@
 /**
- * Just enough IndexedDB for library.ts, shared by the storage tests (save.test.ts, batch.test.ts).
+ * Just enough IndexedDB for library.ts and scanCache.ts, shared by the storage tests (save.test.ts, batch.test.ts).
  * Callbacks run on later tasks; `closed` stops them, as for a page being unloaded. Writes land when the
  * transaction finishes, which needs the page's callbacks, unless commit() was called, which hands the
  * transaction to the browser.
@@ -119,6 +119,7 @@ export class FakeIndexedDB {
       return {
         get: (key: string) => read(() => structuredClone(store.get(key))),
         getAll: () => read(() => [...store.values()].map((v) => structuredClone(v))),
+        getAllKeys: () => read(() => [...store.keys()]),
         count: (key: string) => read(() => (store.has(key) ? 1 : 0)),
         put: (value: { id?: string }, key?: string) => {
           log.writes++;

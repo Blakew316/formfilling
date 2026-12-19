@@ -243,3 +243,34 @@ describe('library saves', () => {
     expect(stored(id)).toBeUndefined();
   });
 });
+
+describe('scan cache', () => {
+  let fake: FakeIndexedDB;
+  let cache: typeof import('../src/state/scanCache');
+  const page = (text: string) => ({ items: [{ str: text }], rules: { h: [], v: [] }, skew: 0 }) as unknown as import('../src/pdf/scan').ScanPage;
+
+  beforeEach(async () => {
+    fake = new FakeIndexedDB();
+    vi.stubGlobal('indexedDB', fake);
+    vi.resetModules();
+    cache = await import('../src/state/scanCache');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps what scanned pages read as after the connection is lost, as iOS drops it for an app left in the background', async () => {
+    await cache.storePage('file', 0, 'p0', page('Lease'));
+    fake.loseConnection();
+    // Straight away, before the page hears 'close', and again after.
+    await cache.storePage('file', 1, 'p1', page('Unit 4B'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([...(await cache.loadFile('file')).keys()]).toEqual([0, 1]);
+    expect(await cache.loadPage('p1')).toEqual(page('Unit 4B'));
+  });
+
+  it('opens the cache again after an open that failed', async () => {
+    fake.refuseOpens = 1;
+    await cache.storePage('file', 0, 'p0', page('Lease'));
+    await cache.storePage('file', 0, 'p0', page('Lease'));
+    expect(await cache.loadPage('p0')).toEqual(page('Lease'));
+  });
+});
