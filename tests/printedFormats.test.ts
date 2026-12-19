@@ -48,13 +48,13 @@ const profile: Profile = {
 };
 const today = new Date(2026, 11, 19);
 
-/** A one-page PDF with each line set in 11pt Helvetica, 30pt apart. */
-async function detectLines(lines: string[]): Promise<Field[]> {
+/** A one-page PDF with each line set in 11pt Helvetica, `gap` points apart. */
+async function detectLines(lines: string[], gap = 30): Promise<Field[]> {
   const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const page = doc.addPage([612, 792]);
-  lines.forEach((t, i) => page.drawText(t, { x: 72, y: 692 - i * 30, size: 11, font }));
+  lines.forEach((t, i) => page.drawText(t, { x: 72, y: 692 - i * gap, size: 11, font }));
   const bytes = await doc.save();
   const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
   const ex = await extractDocument(pdfjs as never, pdf as never, bytes);
@@ -62,9 +62,9 @@ async function detectLines(lines: string[]): Promise<Field[]> {
 }
 
 /** What Auto-fill writes on each blank, as the editor runs it (values that cannot fit are left out). */
-async function autofilled(lines: string[], who: Profile = profile): Promise<{ fields: Field[]; written: Map<Field, string> }> {
-  const fields = await detectLines(lines);
-  const plan = planAutofill({ fields, blocks: [], profile: who, today, filled: new Set(), hasSignature: true, hasInitials: true });
+async function autofilled(lines: string[], gap = 30): Promise<{ fields: Field[]; written: Map<Field, string> }> {
+  const fields = await detectLines(lines, gap);
+  const plan = planAutofill({ fields, blocks: [], profile, today, filled: new Set(), hasSignature: true, hasInitials: true });
   const written = new Map<Field, string>();
   for (const a of plan) {
     if (a.type !== 'text') written.set(a.field, `<${a.role}>`);
@@ -140,6 +140,17 @@ describe('address captions', () => {
     expect(classifyBlank('City, State, ZIP:', '').kind).toBe('cityStateZip');
     expect(classifyBlank('City, State ZIP:', '').kind).toBe('cityStateZip');
     expect(classifyBlank('Address, City, State, Zip:', '').kind).toBe('address');
+  });
+
+  it('writes only the street on an "Address" line when city, state and ZIP have their own blanks', async () => {
+    for (const gap of [24, 30, 36, 44]) {
+      const below = await autofilled(['Address: ______________________________', 'City: ______________ State: ______ Zip: __________'], gap);
+      expect([...below.written.values()], `${gap}pt apart`).toEqual(['1200 Lavaca Street', 'Austin', 'Texas', '78701']);
+    }
+    const beside = await autofilled(['Address: ______________________ City, State ZIP: ______________________']);
+    expect([...beside.written.values()]).toEqual(['1200 Lavaca Street', 'Austin, Texas 78701']);
+    const alone = await autofilled(['Address: ____________________________________________']);
+    expect([...alone.written.values()]).toEqual(['1200 Lavaca Street, Austin, Texas 78701']);
   });
 
   it('keeps a street abbreviation away from the state', () => {

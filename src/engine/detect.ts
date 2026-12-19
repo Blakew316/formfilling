@@ -327,6 +327,19 @@ function inferFromLayout(fields: Candidate[]): void {
       stack.length === 3 ? ['company', 'street', 'cityStateZip'] : stack.length === 2 ? ['company', 'address'] : undefined;
     plan?.forEach((kind, i) => setKind(stack[i], kind, 'auto'));
   }
+  // An address line with its own city, state or ZIP blank beside it or on the next row asks for the street only.
+  const PARTS: FieldKind[] = ['city', 'state', 'zip', 'cityStateZip'];
+  for (const f of fields) {
+    if (f.kind !== 'address' || f.others) continue;
+    const under = (p: Candidate) => p.baseline > f.baseline + 2 && p.rect.x < f.rect.x + f.rect.w && p.rect.x + p.rect.w > f.rect.x - 80;
+    const next = Math.min(...fields.filter(under).map((p) => p.baseline));
+    const parted = fields.some(
+      (p) =>
+        PARTS.includes(p.kind) &&
+        (Math.abs(p.baseline - f.baseline) < 2 ? p.rect.x > f.rect.x : under(p) && p.baseline - next < 2 && next - f.baseline < f.fontSize * 4.5),
+    );
+    if (parted) setKind(f, 'street', f.confidence);
+  }
 }
 
 /** Groups form-style rows under each signature line and records what is already printed there. */
