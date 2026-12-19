@@ -88,6 +88,9 @@ describe('shortcuts lists', () => {
     expect(templateKey('Lease.pdf')).toBe('lease');
     expect(templateKey('Lease (12).pdf')).toBe('lease');
     expect(templateKey('LEASE (2)')).toBe('lease');
+    expect(templateKey('Lease · Acme Corp.pdf')).toBe('lease');
+    expect(templateKey('Lease · Acme Corp (2).pdf')).toBe('lease');
+    expect(templateKey('Lease (2) · signed.pdf')).toBe('lease');
     // A number that is part of the name is kept.
     expect(templateKey('Form (2024 edition).pdf')).toBe('form (2024 edition)');
   });

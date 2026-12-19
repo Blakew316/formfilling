@@ -7,7 +7,8 @@
  * - templates: forms to start again, for "Fill Template" (the app calls fillTemplate).
  *
  * A template is a saved document filled again as a new copy, the start screen's "Fill again".
- * Copies made that way ("Lease (2).pdf") fold into one template, keyed by the name they share,
+ * Copies made that way ("Lease (2).pdf"), batch copies ("Lease · Acme Corp.pdf", src/engine/batch.ts)
+ * and signed returns ("Lease · signed.pdf") fold into one template, keyed by the name they share,
  * so a saved shortcut keeps working as copies come and go. It fills from the newest copy.
  */
 import type { SavedDocMeta } from '../state/library';
@@ -25,8 +26,12 @@ export interface ShortcutDoc {
   updatedAt: number;
 }
 
-/** File name without ".pdf" and without the " (2)" a copy gets (src/engine/reuse.ts copyName). */
-const stem = (name: string) => name.replace(/\.pdf$/i, '').replace(/\s\(\d+\)$/, '');
+/** File name without ".pdf", the " (2)" a copy gets (src/engine/reuse.ts copyName) and a " · <partner>" suffix. */
+const stem = (name: string) =>
+  name
+    .replace(/\.pdf$/i, '')
+    .replace(/\s·\s.*$/, '')
+    .replace(/\s\(\d+\)$/, '');
 
 /** Template id: the name every copy of a document shares, case folded. */
 export function templateKey(name: string): string {
