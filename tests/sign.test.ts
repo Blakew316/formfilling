@@ -316,6 +316,17 @@ describe('entry checks', () => {
     expect(v.signer).toHaveLength(LIMITS.signer);
   });
 
+  it('strips direction overrides, so a name or amount cannot read differently on screen than in the PDF', () => {
+    // U+202E flips what follows: "Dana \u202Enodnol" shows as "Dana london", "$\u202E0001" as "$1000".
+    const v = validateEntries(
+      payload([{ blank: 'name', type: 'text', text: 'Pay $\u202E0001\u202C now \u2066x\u2069' }], { signer: 'Dana \u202Enodnol\u202C' }),
+      blanks,
+      opts,
+    );
+    expect(v.signer).toBe('Dana nodnol');
+    expect((v.entries[0] as { text: string }).text).toBe('Pay $0001 now x');
+  });
+
   it('refuses something that is not a set of entries', () => {
     expect(() => validateEntries(null, blanks, opts)).toThrow(EntriesError);
     expect(() => validateEntries({ v: 2, entries: [] }, blanks, opts)).toThrow(EntriesError);
