@@ -62,8 +62,8 @@ struct RootView: View {
             .sheet(item: $model.inkRequest) { request in
                 InkPadSheet(request: request)
             }
-            .fileImporter(isPresented: $model.importing, allowedContentTypes: [.pdf]) { result in
-                if case .success(let url) = result { model.open(url: url) }
+            .fileImporter(isPresented: $model.picker, allowedContentTypes: model.picking.types) { result in
+                if case .success(let url) = result { model.picked(url) }
             }
             .dropDestination(for: DroppedPDF.self) { items, _ in
                 guard let item = items.first else { return false }
@@ -146,7 +146,7 @@ private struct PlatformRoot: View {
                 .ignoresSafeArea()
             if model.app.open {
                 DocumentScreen()
-            } else {
+            } else if !model.app.showsPageDialog {
                 tabs
             }
         }
@@ -209,7 +209,7 @@ private struct PlatformRoot: View {
                 CanvasView(webView: model.web.webView)
                 if showsDocument {
                     DocumentScreen()
-                } else {
+                } else if !model.app.showsPageDialog {
                     sectionView
                 }
             }

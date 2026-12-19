@@ -2,6 +2,7 @@
 // The web app stays the source of truth for documents, details and signatures; this keeps a copy to draw from.
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #endif
@@ -132,7 +133,14 @@ final class AppModel {
     private(set) var signature: Ink?
     private(set) var initials: Ink?
     var toast: Toast?
-    var importing = false
+    /// The file picker is up; `picking` says what for.
+    var picker = false
+    private(set) var picking = FilePick.open
+    /// Import PDF (the picker for opening a document).
+    var importing: Bool {
+        get { picker && picking == .open }
+        set { if newValue { pick(.open) } else { picker = false } }
+    }
     /// The document camera is up (iPhone, iPad): Scan in Documents, or Scan Form from Siri and Shortcuts.
     var scanning = false
     var inkRequest: InkRequest?
@@ -243,14 +251,44 @@ final class AppModel {
 
     /// Opens a PDF from the file importer, Files, Finder or a drop.
     func open(url: URL) {
+        guard let data = read(url) else { return }
+        open(name: url.lastPathComponent, data: data)
+    }
+
+    func pick(_ what: FilePick) {
+        picking = what
+        picker = true
+    }
+
+    /// A file chosen in the picker, handled as `picking` asked.
+    func picked(_ url: URL) {
+        switch picking {
+        case .open:
+            open(url: url)
+        case .batch(let id):
+            // Batch reads the CSV in the page and shows its steps over the library (AppStatus.showsPageDialog).
+            guard let data = read(url, limit: 5 * 1024 * 1024, tooBig: "CSV is over 5 MB.") else { return }
+            web.call("openBatch", [id, url.lastPathComponent], blob: data)
+        case .verify:
+            guard let data = read(url) else { return }
+            web.call("verifyFile", [url.lastPathComponent], blob: data)
+        }
+    }
+
+    /// Reads a picked or opened file inside its security scope, or says why it couldn't.
+    private func read(_ url: URL, limit: Int = 80 * 1024 * 1024, tooBig: String = "File is over 80 MB.") -> Data? {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let data = try Data(contentsOf: url)
-            open(name: url.lastPathComponent, data: data)
-        } catch {
-            show("Couldn’t read \(url.lastPathComponent)")
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= limit else {
+            show(tooBig)
+            return nil
         }
+        guard let data = try? Data(contentsOf: url) else {
+            show("Couldn’t read \(url.lastPathComponent)")
+            return nil
+        }
+        return data
     }
 
     func open(name: String, data: Data) {
@@ -423,5 +461,22 @@ final class AppModel {
     private func json<T: Encodable>(_ value: T) -> String {
         guard let data = try? JSONEncoder().encode(value) else { return "null" }
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// What the file picker is choosing.
+enum FilePick: Equatable {
+    /// A PDF to open.
+    case open
+    /// A CSV for Batch, filling the saved document with this id once per row.
+    case batch(String)
+    /// A PDF to check with Verify a copy.
+    case verify
+
+    var types: [UTType] {
+        switch self {
+        case .open, .verify: [.pdf]
+        case .batch: [.commaSeparatedText, .plainText]
+        }
     }
 }

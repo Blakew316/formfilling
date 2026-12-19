@@ -52,6 +52,9 @@ export const NATIVE_METHODS = [
   'password',
   // Siri and Shortcuts (src/native/shortcuts.ts)
   'fillTemplate',
+  // Library screens the app has no native form of: Batch from a CSV, Verify a copy
+  'openBatch',
+  'verifyFile',
   // PDF bytes: the token for an upload asked for with postBytes
   'blobToken',
   // iCloud sync (src/state/sync.ts)

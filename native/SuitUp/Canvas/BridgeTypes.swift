@@ -52,10 +52,16 @@ struct SavedState: Decodable, Sendable {
 struct AppStatus: Decodable, Equatable, Sendable {
     /// A document is open in the editor.
     var open: Bool
+    /// A page dialog (Batch, Verify a copy) is up over the library, so the web view must not be covered.
+    var modal: Bool?
     var busy: Bool
     var error: String?
     /// A protected PDF is waiting for its password.
     var ask: PasswordAsk?
+}
+
+extension AppStatus {
+    var showsPageDialog: Bool { !open && modal == true }
 }
 
 struct PasswordAsk: Decodable, Equatable, Sendable {

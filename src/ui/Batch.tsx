@@ -19,6 +19,7 @@ import type { OpenedPdf } from '../pdf/pdfjs';
 import type { Content } from '../state/editor';
 import { loadDoc, type SavedDoc, type SavedDocMeta } from '../state/library';
 import { cellText, createBatch, openPreview, previewValue, rowContent, zipBatch, zipName, type BatchPdf, type BatchPlan, type PreviewDoc } from './batch';
+import { isNative, nativeShare } from '../native/bridge';
 import { Icon } from './Icons';
 import { displayName } from './Landing';
 import { downloadBlob } from './output';
@@ -45,6 +46,8 @@ interface Props {
   docs: SavedDocMeta[];
   /** Library id of the template, when started from a document's menu; otherwise the first step lists the library. */
   templateId?: string;
+  /** A CSV already picked (the native app has no file input here): read as soon as the template is. */
+  csv?: File;
   profile: Profile;
   /** Opens the template's PDF, asking for its password when it has one. */
   open: (bytes: Uint8Array, name: string, id: string) => Promise<OpenedPdf>;
@@ -68,7 +71,7 @@ interface Sheet {
 
 const pad3 = (n: number) => String(n).padStart(3, '0');
 
-export function Batch({ docs, templateId, profile, open, onCreated, onClose }: Props) {
+export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose }: Props) {
   const [step, setStep] = useState<Step>(templateId ? 'csv' : 'template');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -141,6 +144,14 @@ export function Batch({ docs, templateId, profile, open, onCreated, onClose }: P
     },
     [tpl],
   );
+
+  const csvRead = useRef(false);
+  useEffect(() => {
+    if (csv && tpl && !csvRead.current) {
+      csvRead.current = true;
+      void readCsv(csv);
+    }
+  }, [csv, tpl, readCsv]);
 
   const base = useMemo<Content>(() => {
     if (!tpl || start === 'blank') return { items: [], formValues: {} };
@@ -215,7 +226,8 @@ export function Batch({ docs, templateId, profile, open, onCreated, onClose }: P
     setZipped(0);
     try {
       const zip = await zipBatch(created, tpl.pdf, { onProgress: setZipped, stopped: () => stop.current });
-      if (zip) downloadBlob(zip, zipName(tpl.record.name));
+      if (zip && isNative()) nativeShare(new Uint8Array(await zip.arrayBuffer()), zipName(tpl.record.name));
+      else if (zip) downloadBlob(zip, zipName(tpl.record.name));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Couldn’t prepare the PDFs.');
     } finally {

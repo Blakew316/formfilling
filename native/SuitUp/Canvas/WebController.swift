@@ -49,6 +49,9 @@ final class WebController: NSObject, WKNavigationDelegate {
         super.init()
         proxy.target = self
         web.navigationDelegate = self
+        #if os(macOS)
+        web.uiDelegate = self
+        #endif
     }
 
     func load() {
@@ -187,3 +190,17 @@ private final class MessageProxy: NSObject, WKScriptMessageHandler {
         target?.receive(message)
     }
 }
+
+#if os(macOS)
+// A file input on the page (Batch's CSV step, after a CSV that didn't read) does nothing in a Mac web view unless the
+// app shows the open panel itself. iPhone and iPad web views show the document picker on their own.
+extension WebController: WKUIDelegate {
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        return await panel.begin() == .OK ? panel.urls : nil
+    }
+}
+#endif

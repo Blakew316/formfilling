@@ -1,4 +1,5 @@
-// Documents: every PDF opened so far, newest first, as cards. Tap to reopen; long-press for Share, Print, Delete.
+// Documents: every PDF opened so far, newest first, as cards. Tap to reopen; long-press for Share, Print, Fill from
+// CSV (Batch) and Delete. Verify a copy sits by the title.
 // Scan (iPhone and iPad with a camera) sits by the title, and by Import PDF when the library is empty.
 import SwiftUI
 
@@ -14,9 +15,16 @@ struct LibraryView: View {
                 HStack(spacing: 12) {
                     ScreenTitle("Documents")
                     Spacer(minLength: 0)
-                    if DocumentScanner.isAvailable && !model.docs.isEmpty {
-                        GlassIconButton(symbol: "doc.viewfinder", label: "Scan") { model.scanning = true }
-                            .hudGlass(Circle())
+                    // Neighbouring glass shares one container so each samples the background, not the other.
+                    GlassEffectContainer(spacing: 10) {
+                        HStack(spacing: 10) {
+                            GlassIconButton(symbol: "checkmark.seal", label: "Verify a copy") { model.pick(.verify) }
+                                .hudGlass(Circle())
+                            if DocumentScanner.isAvailable && !model.docs.isEmpty {
+                                GlassIconButton(symbol: "doc.viewfinder", label: "Scan") { model.scanning = true }
+                                    .hudGlass(Circle())
+                            }
+                        }
                     }
                 }
                 if let latest = updates.available {
@@ -76,6 +84,7 @@ private struct DocumentCard: View {
         .contextMenu {
             Button("Share", systemImage: "square.and.arrow.up") { model.share(doc.id) }
             Button("Print", systemImage: "printer") { model.printSaved(doc.id) }
+            Button("Fill from CSV", systemImage: "tablecells") { model.pick(.batch(doc.id)) }
             Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
         }
         .confirmationDialog("Delete \(doc.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {

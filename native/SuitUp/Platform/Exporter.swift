@@ -1,4 +1,4 @@
-// Hands a finished PDF to the system: share sheet, save panel or print dialog.
+// Hands a finished PDF (or Batch's zip of them) to the system: share sheet, save panel or print dialog.
 import SwiftUI
 import UniformTypeIdentifiers
 #if os(iOS)
@@ -23,7 +23,9 @@ enum Exporter {
         let unsafe = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.newlines).union(.controlCharacters)
         let cleaned = name.components(separatedBy: unsafe).joined(separator: "-").trimmingCharacters(in: .whitespaces)
         let base = cleaned.isEmpty ? "Document" : cleaned
-        return base.lowercased().hasSuffix(".pdf") ? base : base + ".pdf"
+        let lower = base.lowercased()
+        // Batch hands over its copies as one .zip; everything else is a PDF.
+        return lower.hasSuffix(".pdf") || lower.hasSuffix(".zip") ? base : base + ".pdf"
     }
 
     #if os(iOS)
@@ -66,8 +68,8 @@ enum Exporter {
     #else
     static func save(_ data: Data, name: String) {
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.pdf]
         panel.nameFieldStringValue = safeName(name)
+        panel.allowedContentTypes = panel.nameFieldStringValue.lowercased().hasSuffix(".zip") ? [.zip] : [.pdf]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {

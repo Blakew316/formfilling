@@ -227,7 +227,7 @@ export function App() {
   );
 
   /** Batch: open with a template's id (its More menu) or with none (the template list); null is closed. */
-  const [batch, setBatch] = useState<{ templateId?: string } | null>(null);
+  const [batch, setBatch] = useState<{ templateId?: string; csv?: File } | null>(null);
   const openForBatch = useCallback((bytes: Uint8Array, name: string, id: string) => open(bytes, name, id).finally(() => setProgress(null)), [open]);
   const batchCreated = useCallback(
     (ids: string[], templateId: string) => {
@@ -349,6 +349,7 @@ export function App() {
     progress,
     error,
     open: !!doc,
+    modal: !doc && (!!batch || !!verified),
     ask: ask && { name: ask.name, retry: ask.retry },
     answer: (password) => {
       ask?.answer(password);
@@ -360,6 +361,8 @@ export function App() {
     fillAgain,
     remove,
     updateSaved,
+    batch: (templateId, csv) => setBatch({ templateId, csv }),
+    verify,
   });
   useCloudSync({ store, storeRef, changeStore, refresh, openId: doc?.open.id ?? null });
 
@@ -408,6 +411,7 @@ export function App() {
         <Batch
           docs={docs}
           templateId={batch.templateId}
+          csv={batch.csv}
           profile={saved.profile}
           open={openForBatch}
           onCreated={batchCreated}

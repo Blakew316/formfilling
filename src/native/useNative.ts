@@ -34,6 +34,8 @@ interface AppHooks {
   progress: string | null;
   error: string | null;
   open: boolean;
+  /** A page dialog (Batch, Verify a copy) is up over the library; the app uncovers the web view while it is. */
+  modal: boolean;
   /** A protected PDF is waiting for its password (the app asks natively; the web prompt is hidden under native screens). */
   ask: { name: string; retry: boolean } | null;
   /** The typed password, or null to cancel the open. */
@@ -44,6 +46,9 @@ interface AppHooks {
   fillAgain: (id: string, mode: FillAgainMode) => Promise<void>;
   remove: (id: string) => Promise<void>;
   updateSaved: (patch: Partial<Saved>) => void;
+  /** Opens Batch for a saved document with the CSV already read. */
+  batch: (id: string, csv: File) => void;
+  verify: (file: File) => Promise<void>;
 }
 
 export function useNativeApp(p: AppHooks): void {
@@ -73,6 +78,16 @@ export function useNativeApp(p: AppHooks): void {
     shareDoc: (id) => p.output(id, 'download'),
     printDoc: (id) => p.output(id, 'print'),
     fillTemplate,
+    openBatch: async (id, name, token) => {
+      const bytes = await fetchBlob(token).catch(() => null);
+      if (!bytes) return post('toast', { text: 'Open failed.' });
+      p.batch(id, new File([bytes as BlobPart], name || 'rows.csv', { type: 'text/csv' }));
+    },
+    verifyFile: async (name, token) => {
+      const bytes = await fetchBlob(token).catch(() => null);
+      if (!bytes) return post('toast', { text: 'Open failed.' });
+      await p.verify(new File([bytes as BlobPart], name || 'copy.pdf', { type: 'application/pdf' }));
+    },
     setProfile: (json, seq) => {
       profileSeq = Math.max(profileSeq, Number(seq) || 0);
       p.updateSaved({ profile: { ...EMPTY_PROFILE, ...(JSON.parse(json) as object) } });
@@ -90,7 +105,7 @@ export function useNativeApp(p: AppHooks): void {
     password: (value) => p.answer(value ? value : null),
   });
 
-  useNativePost('app', { open: p.open, busy: p.busy, error: p.error, ask: p.ask });
+  useNativePost('app', { open: p.open, modal: p.modal, busy: p.busy, error: p.error, ask: p.ask });
   useEffect(() => {
     if (isNative()) nativeProgress(p.progress);
   }, [p.progress]);
