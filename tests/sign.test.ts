@@ -16,7 +16,7 @@ import type { Field, FormWidget, ImageItem, Item, SignatureBlock, TextItem } fro
 import { extractDocument } from '../src/pdf/extract';
 import { buildSampleContract } from '../src/sample/sampleContract';
 import { applyEntries } from '../src/sign/apply';
-import { sendCandidates } from '../src/sign/blanks';
+import { blankLabel, sendCandidates } from '../src/sign/blanks';
 import { aadFor, fromBase64Url, newKey, open, seal, SEAL_OVERHEAD, toBase64Url } from '../src/sign/crypto';
 import { checkSends, createSend, openLink, sealEntries, sendEntries, signedName, type SendRecord } from '../src/sign/flow';
 import { submitEntries } from '../src/sign/api';
@@ -244,6 +244,13 @@ describe('partner blanks', () => {
       ['w:w1', 'Partner', 'text', 'company'],
       ['w:w3', 'Agree', 'checkbox', 'check'],
     ]);
+  });
+
+  it('names every blank it offers, also a form box with no caption of its own', () => {
+    const widgets: FormWidget[] = [{ id: 'w1', page: 0, rect: { x: 50, y: 50, w: 120, h: 16 }, name: 'topmostSubform[0].Page1[0].TaxId[0]', type: 'text', kind: 'unknown', label: '', value: '' }];
+    const loose = field({ id: 'f', kind: 'unknown', label: '', rect: { x: 50, y: 300, w: 160, h: 14 } });
+    const { blanks } = sendCandidates({ fields: [loose], blocks: [], widgets }, { items: [], formValues: {} }, owner);
+    expect(blanks.map(blankLabel)).toEqual(['Tax Id', 'Blank']);
   });
 });
 

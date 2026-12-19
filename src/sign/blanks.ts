@@ -21,9 +21,14 @@ export interface SendSource {
   widgets: FormWidget[];
 }
 
-/** A blank's name for lists: its own label, or what kind of blank it is. */
+/** A blank's name for lists: its own label, or what kind of blank it is, or "Blank" (as the batch sheet names it). */
 export function blankLabel(blank: Pick<SendBlank, 'label' | 'kind'>): string {
-  return blank.label || kindLabel(blank.kind);
+  return blank.label || kindLabel(blank.kind) || 'Blank';
+}
+
+/** A form field's name made readable, for a box with no caption: "Page1[0].TaxId[0]" becomes "Tax Id". */
+function nameLabel(name: string): string {
+  return name.split('.').pop()!.replace(/\[\d+\]/g, '').replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
 }
 
 /** A form widget as a blank, with a field shaped like a found blank so the same layout code places its value. */
@@ -31,6 +36,8 @@ function widgetBlank(w: FormWidget): SendBlank {
   const id = `w:${w.id}`;
   const kind = w.type === 'checkbox' ? 'check' : w.kind;
   const fontSize = Math.min(w.fontSize || 11, w.rect.h * 0.72);
+  // The editor names an uncaptioned box by its field name too (src/ui/PageView.tsx).
+  const label = w.label || nameLabel(w.name);
   const field: Field = {
     id,
     page: w.page,
@@ -38,7 +45,7 @@ function widgetBlank(w: FormWidget): SendBlank {
     baseline: w.rect.y + Math.min(w.rect.h, fontSize * 1.25) * 0.82,
     fontSize,
     kind,
-    label: w.label,
+    label,
     confidence: 'auto',
     source: w.type === 'checkbox' ? 'box' : 'cell',
   };
@@ -47,7 +54,7 @@ function widgetBlank(w: FormWidget): SendBlank {
     page: w.page,
     rect: w.rect,
     kind,
-    label: w.label,
+    label,
     field,
     widget: w.name,
     widgetType: w.type === 'checkbox' ? 'checkbox' : 'text',
