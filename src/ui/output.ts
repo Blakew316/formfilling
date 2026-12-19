@@ -91,6 +91,10 @@ export async function deliveredPdf(mode: 'download' | 'print', d: Delivery): Pro
       preparedAt: Date.now(),
     });
     noteIssued({ filled: filledSha, original: originalSha, id: d.id, name: d.name, at: Date.now() });
+  } else {
+    // Without a record, Verify recognises the copy by the whole file.
+    const [originalSha, filledSha] = await Promise.all([sha256Hex(d.bytes), sha256Hex(bytes)]);
+    noteIssued({ filled: filledSha, original: originalSha, id: d.id, name: d.name, at: Date.now() });
   }
   return encrypt ? protect(bytes, d.password!) : bytes;
 }
