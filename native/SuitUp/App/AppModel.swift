@@ -119,6 +119,7 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
 @Observable
 final class AppModel {
     let web = WebController()
+    let cloud = CloudSync()
     private let server: LocalServer
 
     private(set) var ready = false
@@ -143,6 +144,7 @@ final class AppModel {
         let root = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Web", isDirectory: true)
         server = LocalServer(root: root)
         web.onMessage = { [weak self] message in self?.handle(message) }
+        cloud.connect(web)
         server.start()
         web.load()
     }
@@ -154,6 +156,7 @@ final class AppModel {
         case .active:
             server.start()
             web.reloadIfNeeded()
+            cloud.resume()
         case .background:
             #if os(iOS)
             // iOS suspends the socket in the background; release the port cleanly and bind again on return.
@@ -206,6 +209,8 @@ final class AppModel {
             if style == "success" { successTick += 1 } else { selectTick += 1 }
         case .toast(let text):
             show(text)
+        case .sync(let message):
+            cloud.receive(message)
         }
     }
 
