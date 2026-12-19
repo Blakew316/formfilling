@@ -129,6 +129,8 @@ button:disabled { cursor: default; }
 }
 .input:hover { border-color: var(--hair-strong); }
 .input:focus { background: var(--panel); border-color: var(--reactor); box-shadow: 0 0 0 3px var(--reactor-soft); }
+/* The browser's grey hint read under 4.5:1 on these fills (1.5:1 on the dark signing sheet); this one clears it in both themes. */
+.input::placeholder, .search input::placeholder { color: color-mix(in srgb, var(--ink-2), var(--steel)); opacity: 1; }
 
 /* Start screen */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
