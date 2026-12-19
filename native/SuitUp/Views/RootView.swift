@@ -71,6 +71,7 @@ struct RootView: View {
                 return true
             }
             .importsDeviceScans()
+            .documentHandoff()
             #if os(iOS)
             .onOpenURL { url in model.open(url: url) }
             #endif
