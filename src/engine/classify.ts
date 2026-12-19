@@ -53,8 +53,17 @@ export function kindLabel(kind: FieldKind): string {
 export function captionLabel(text: string): string {
   const t = text.replace(/[:*_]+\s*$/, '').replace(/^\d+\.\s*/, '').trim().toLowerCase();
   const short = t.length > 26 ? `${t.slice(0, 25).trimEnd()}…` : t;
-  return short.replace(/(^|[\s/(&-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase());
+  return short.replace(/(^|[\s/(&-])([a-z][a-z.']*)/g, (_, p: string, word: string) => {
+    if (ABBREVIATIONS.has(word.replace(/\./g, ''))) return p + word.toUpperCase();
+    if (p && SMALL_WORDS.has(word)) return p + word;
+    return p + word[0].toUpperCase() + word.slice(1);
+  });
 }
+
+/** Written in capitals in a caption: "SSN", "ZIP", "P.O. Box". */
+const ABBREVIATIONS = new Set(['ssn', 'zip', 'id', 'dob', 'ein', 'fein', 'tin', 'itin', 'po', 'mi', 'usa', 'llc', 'vin', 'dl']);
+/** Kept in lower case inside a caption: "Date of Birth", "Reason for Leaving". */
+const SMALL_WORDS = new Set(['of', 'and', 'or', 'the', 'an', 'for', 'to', 'by', 'at', 'per', 'with', 'from']);
 
 /** Labels about someone other than the signer: a landlord's name, an emergency contact's phone, a previous address, a witness. */
 const OTHERS =

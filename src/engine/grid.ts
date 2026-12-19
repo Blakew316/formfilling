@@ -11,7 +11,7 @@
  * name, or a previous address, is never filled with the signer's.
  */
 import { dateHintIn } from './dateHint';
-import { classifyBlank, kindLabel, OTHER_SECTION } from './classify';
+import { captionLabel, classifyBlank, kindLabel, OTHER_SECTION } from './classify';
 import type { Candidate } from './detect';
 import { cellTemplate, findCombs, marksIn } from './template';
 import type { Segment } from './textModel';
@@ -26,12 +26,6 @@ const DECORATION = /^[\s$()\-/.:#]*$/;
 /** Captions about someone other than the signer, or about things the profile cannot know. */
 const NOT_SIGNER = /work|landlord|supervisor|manager|emergency|reference|co-?applicant|spouse|guarantor|previous|prior|relationship|occupant|agent|referred|apartment|unit|rent\b|salary|income|employer|company|make|model|year|license|vehicle|pet|occupation|reason|birth|ssn|social|driver/i;
 const OWN_KINDS: FieldKind[] = ['fullName', 'firstName', 'lastName', 'middleInitial', 'email', 'phone', 'street', 'city', 'state', 'zip', 'cityStateZip', 'address'];
-
-function titleCase(text: string): string {
-  const t = text.replace(/[:*]+$/, '').replace(/^\d+\.\s*/, '').trim().toLowerCase();
-  const short = t.length > 26 ? `${t.slice(0, 25).trimEnd()}…` : t;
-  return short.replace(/(^|[\s/(&-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase());
-}
 
 /** Joins collinear pieces (cells usually draw their borders separately) into whole lines. */
 /** Joins collinear pieces of a drawn horizontal line into one. */
@@ -70,10 +64,10 @@ function judge(caption: string, section: string): { kind: FieldKind; confidence:
   const c = classifyBlank(`${caption.replace(/^\(|\)$/g, '')}:`, '');
   const own = !NOT_SIGNER.test(caption) && !OTHER_SECTION.test(section);
   // A witness's or co-applicant's line keeps its caption and is only signed when the person chooses to.
-  if (c.kind === 'signature' || c.kind === 'initials') return c.confidence === 'auto' ? { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) } : { kind: c.kind, confidence: 'suggest', label: titleCase(caption) };
+  if (c.kind === 'signature' || c.kind === 'initials') return c.confidence === 'auto' ? { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) } : { kind: c.kind, confidence: 'suggest', label: captionLabel(caption) };
   if (c.kind === 'date') return { kind: 'date', confidence: own ? 'auto' : 'none', label: 'Date' };
   if (own && OWN_KINDS.includes(c.kind)) return { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) };
-  return { kind: 'unknown', confidence: 'none', label: titleCase(caption) };
+  return { kind: 'unknown', confidence: 'none', label: captionLabel(caption) };
 }
 
 export function detectGridFields(rules: Rules | undefined, segments: Segment[], existing: Candidate[], pageIndex: number, startId: number): Candidate[] {
@@ -256,7 +250,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
       .filter((s) => s.baseline < a.y && a.y - s.baseline < 70 && s.left < x2 && s.right > x1)
       .sort((p, q) => q.baseline - p.baseline)[0];
     if (!above) continue;
-    push(rect, b.y - Math.max(2.5, rect.h * 0.22), Math.min(10, rect.h * 0.7), 'unknown', 'none', titleCase(above.text), 'cell', above.text);
+    push(rect, b.y - Math.max(2.5, rect.h * 0.22), Math.min(10, rect.h * 0.7), 'unknown', 'none', captionLabel(above.text), 'cell', above.text);
   }
 
   // 4. Checkboxes: a small square counts only when a word sits right beside it (Yes, No, an option name).
@@ -272,7 +266,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     if (combs.some((c) => overlaps(c.rect, box))) continue;
     const word = wordAfter(box.x + box.w, box.y + box.h);
     if (!word) continue;
-    push({ x: box.x, y: box.y, w: box.w, h: box.h }, box.y + box.h, box.h, 'check', 'none', titleCase(word), 'box', word);
+    push({ x: box.x, y: box.y, w: box.w, h: box.h }, box.y + box.h, box.h, 'check', 'none', captionLabel(word), 'box', word);
   }
   // Yes / No answers whose squares could not be read from the drawing get a square in the usual place.
   for (const s of segments) {

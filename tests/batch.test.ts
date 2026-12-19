@@ -190,7 +190,7 @@ describe('matching columns', () => {
     const targets = batchTargets(form.fields, form.widgets);
     const byLabel = (label: string) => targets.find((t) => t.type === 'one' && t.label === label)!.key;
     const headers = ['SSN', 'Birth Date', 'Phone', 'Monthly rent', 'taxId', 'Favourite colour'];
-    expect(autoMap(headers, targets)).toEqual([byLabel('Ssn'), byLabel('Birth Date'), 'all:phone', byLabel('Monthly Rent'), 'form:taxId', null]);
+    expect(autoMap(headers, targets)).toEqual([byLabel('SSN'), byLabel('Birth Date'), 'all:phone', byLabel('Monthly Rent'), 'form:taxId', null]);
   });
 
   it('names documents from the company column, else a person, else any name', () => {
