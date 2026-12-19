@@ -607,9 +607,19 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   }
   .sidebar.is-open { transform: none; }
   .sidebar-grip { display: block; flex: none; width: 40px; height: 5px; margin: 2px auto 4px; border-radius: 3px; background: var(--hair-strong); }
-  /* Messages show under the page bar, clear of the round buttons and the open sheet's tools. */
+  /* Tool hints show under the page bar, clear of the round buttons and the open sheet's tools. */
   .toast, .hint { top: calc(62px + env(safe-area-inset-top)); bottom: auto; animation-name: drop; }
+  /* Messages share the top row with the page bar, on its right and as tall as it: clear of the page bar at any
+     page count, of the bar over a selected item (the first page starts below this row), the round buttons and
+     the sheet. Two lines fit the row. With the page drawer open they sit to its right. */
+  .toast {
+    top: calc(10px + env(safe-area-inset-top)); left: auto; right: calc(10px + env(safe-area-inset-right)); transform: none;
+    display: flex; align-items: center; justify-content: center; min-height: 42px; max-width: calc(100vw - 221px - env(safe-area-inset-right));
+    font-size: 13px; line-height: 1.25; text-align: center; animation-name: drop-row;
+  }
+  .workspace:has(.pagebar.is-open) > .toast { max-width: calc(100vw - min(232px, 78vw) - 18px - env(safe-area-inset-right)); }
 }
+@keyframes drop-row { from { opacity: 0; transform: translateY(-8px); } }
 @media (max-width: 900px) {
   /* The sort goes under the filters when both do not fit, rather than off the edge. */
   .shelf-tools { order: 3; flex: 1 1 100%; flex-wrap: wrap; margin: 8px 0 0; justify-content: space-between; }
