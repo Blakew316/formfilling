@@ -46,6 +46,11 @@ export const NATIVE_METHODS = [
   'setTheme',
   'insets',
   'password',
+  // iCloud sync (src/state/sync.ts)
+  'syncApply',
+  'syncPdf',
+  'syncNeed',
+  'syncStop',
 ] as const;
 
 export type NativeMethod = (typeof NATIVE_METHODS)[number];

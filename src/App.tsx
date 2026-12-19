@@ -16,6 +16,7 @@ import type { Saved } from './state/storage';
 import type { OpenDocument } from './ui/context';
 import { Landing, type FillAgainMode } from './ui/Landing';
 import { useNativeApp } from './native/useNative';
+import { useCloudSync } from './native/useSync';
 import { deliver, downloadBlob } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
 import { ProfilesCtx, type ProfilesApi } from './ui/ProfileSwitch';
@@ -307,6 +308,7 @@ export function App() {
     remove,
     updateSaved,
   });
+  useCloudSync({ store, storeRef, changeStore, refresh, openId: doc?.open.id ?? null });
 
   const prompt = ask && (
     <PasswordDialog
