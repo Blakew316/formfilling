@@ -456,6 +456,13 @@ export function detectFields(pages: PageText[]): Detection {
     }
   }
 
+  // Initials asked for on a page whose every signature line someone else has signed are that person's,
+  // unless they recur on other pages as a running "Initials" footer.
+  const signedPages = new Set(blocks.filter((b) => b.facts.signed && blocks.every((o) => o.page !== b.page || o.facts.signed)).map((b) => b.page));
+  for (const f of all) {
+    if (f.kind === 'initials' && f.confidence === 'auto' && !f.repeatKey && signedPages.has(f.page)) f.confidence = 'suggest';
+  }
+
   const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, filled: _f, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);
     return dateHint ? { ...field, dateHint } : field;

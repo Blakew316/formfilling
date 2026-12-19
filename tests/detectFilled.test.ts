@@ -146,3 +146,32 @@ describe('a form row already filled in for someone else', () => {
     expect(plan.map((a) => a.field.kind).sort()).toEqual(['city', 'state', 'street', 'zip']);
   });
 });
+
+describe('initials asked for on a page someone else already signed', () => {
+  async function consentPage(signed: boolean): Promise<Uint8Array> {
+    const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([612, 792]);
+    const line = (text: string, x: number, top: number) => page.drawText(text, { x, y: 792 - top, size: 11, font });
+    line('I authorize the landlord to obtain a consumer report about me.', 72, 110);
+    line('Signature: _____________________', 72, 190);
+    line('Date: ___________________', 72, 220);
+    line('If you would like a free copy of the report, please initial here: ______', 72, 300);
+    if (signed) page.drawImage(await doc.embedPng(INK.src), { x: 140, y: 792 - 190 - 6, width: 110, height: 30 });
+    return doc.save();
+  }
+
+  it('are left for that person', async () => {
+    const { fields, blocks } = detectFields((await read(await consentPage(true))).texts);
+    expect(fields.find((f) => f.kind === 'initials')?.confidence).not.toBe('auto');
+    const plan = planAutofill({ fields, blocks, profile, today, filled: new Set(), hasSignature: true, hasInitials: true });
+    expect(plan.map((a) => a.field.kind)).toEqual([]);
+  });
+
+  it('are the signer’s on a page nobody signed yet', async () => {
+    const { fields, blocks } = detectFields((await read(await consentPage(false))).texts);
+    const plan = planAutofill({ fields, blocks, profile, today, filled: new Set(), hasSignature: true, hasInitials: true });
+    expect(plan.map((a) => a.field.kind).sort()).toEqual(['date', 'initials', 'signature']);
+  });
+});
