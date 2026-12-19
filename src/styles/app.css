@@ -463,7 +463,7 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .shelf-tools { display: flex; align-items: center; gap: 8px; margin-left: 10px; }
 .chips { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-s); border: 1px solid var(--hair); background: var(--panel); }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-xs);
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-xs); white-space: nowrap;
   font-family: var(--hud); font-size: 13px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel);
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
@@ -596,7 +596,8 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   .sidebar-grip { display: block; flex: none; width: 40px; height: 5px; margin: 2px auto 4px; border-radius: 3px; background: var(--hair-strong); }
 }
 @media (max-width: 900px) {
-  .shelf-tools { order: 3; flex: 1 1 100%; margin: 8px 0 0; justify-content: space-between; }
+  /* The sort goes under the filters when both do not fit, rather than off the edge. */
+  .shelf-tools { order: 3; flex: 1 1 100%; flex-wrap: wrap; margin: 8px 0 0; justify-content: space-between; }
   .search { order: 4; }
   .chip { padding: 0 8px; }
   .vault { margin-top: 28px; gap: 12px; }
