@@ -17,6 +17,10 @@ final class WebController: NSObject, WKNavigationDelegate {
     private(set) var isReady = false
     private var queued: [(name: String, args: [String], blob: Data?)] = []
     private var loadAttempts = 0
+    /// The page load in flight; nil once it finished or was given up. Only this one may retry. Starting a load
+    /// cancels the one before it, and that cancelled load must not schedule a reload of its own: 250 ms later it
+    /// would reload a page already running, stopping its fetches mid-task.
+    private var navigation: WKNavigation?
 
     override init() {
         let proxy = MessageProxy()
@@ -56,12 +60,13 @@ final class WebController: NSObject, WKNavigationDelegate {
 
     func load() {
         isReady = false
-        webView.load(URLRequest(url: LocalServer.origin))
+        navigation = webView.load(URLRequest(url: LocalServer.origin))
     }
 
     /// Reloads if the page never reached "ready" (server was down, or the content process was killed in the background).
+    /// A load still in flight is left alone: it retries on its own.
     func reloadIfNeeded() {
-        guard !isReady else { return }
+        guard !isReady, navigation == nil else { return }
         loadAttempts = 0
         load()
     }
@@ -163,16 +168,32 @@ final class WebController: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+        // A load replaced by a newer one fails too (cancelled); the newer one carries on.
+        guard let navigation, navigation === self.navigation else { return }
         // The server may not be listening yet (first launch, or just back from the background). Try again shortly.
         guard loadAttempts < 40 else {
             log.error("page did not load: \(error.localizedDescription, privacy: .public)")
+            self.navigation = nil
             return
         }
         loadAttempts += 1
-        Task { @MainActor [weak self] in
+        Task { @MainActor [weak self, navigation] in
             try? await Task.sleep(for: .milliseconds(250))
-            self?.load()
+            guard let self, self.navigation === navigation, !self.isReady else { return }
+            self.load()
         }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let navigation, navigation === self.navigation else { return }
+        self.navigation = nil
+        loadAttempts = 0
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+        guard let navigation, navigation === self.navigation else { return }
+        log.error("page load failed after it began: \(error.localizedDescription, privacy: .public)")
+        self.navigation = nil
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

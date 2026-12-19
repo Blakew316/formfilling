@@ -170,7 +170,9 @@ export async function selfTest(): Promise<SelfTestReport> {
   } catch (e) {
     const where = `step ${steps.length + 1}`;
     const message = e instanceof Error ? e.message : String(e);
-    return { ok: false, steps, error: e instanceof Failed ? `${where}: ${message}` : `${where}: ${e instanceof Error ? e.name : 'Error'}: ${message}` };
+    // openPdf and others rethrow with a message for people; the cause says what actually broke.
+    const cause = e instanceof Error && e.cause !== undefined ? ` (cause: ${e.cause instanceof Error ? `${e.cause.name}: ${e.cause.message}` : String(e.cause)})` : '';
+    return { ok: false, steps, error: e instanceof Failed ? `${where}: ${message}` : `${where}: ${e instanceof Error ? e.name : 'Error'}: ${message}${cause}` };
   }
 }
 
