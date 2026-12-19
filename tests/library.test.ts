@@ -273,8 +273,9 @@ describe('backup file', () => {
       content: { items: [], formValues: { a: 'b' } },
     };
     const profiles: ProfileStore = { activeId: 'p', profiles: [entry('p', { fullName: 'Avery Stone' })] };
-    const original = await parseBackup(new Uint8Array(await buildBackup([doc], profiles).arrayBuffer()));
-    const entries = await readZip(new Uint8Array(await buildBackup([doc], profiles).arrayBuffer()));
+    const zip = new Uint8Array(await buildBackup([doc], profiles, new Date(2026, 11, 18)).arrayBuffer());
+    const original = await parseBackup(zip);
+    const entries = await readZip(zip);
     const folder = 'suitup-backup-2026-12-18';
     const apple = new Uint8Array([0, 5, 22, 7, 0, 2, 0, 0]);
     const rezipped = writeZip([
