@@ -9,9 +9,10 @@ import { planAutofill } from '../src/engine/autofill';
 import { classifyBlank, classifyLabel } from '../src/engine/classify';
 import { detectFields } from '../src/engine/detect';
 import { EMPTY_PROFILE, type Profile } from '../src/engine/profile';
-import type { Field } from '../src/engine/types';
+import type { Field, Item } from '../src/engine/types';
 import { extractDocument } from '../src/pdf/extract';
-import { textsForField } from '../src/ui/fill';
+import { inkForField, textsForField } from '../src/ui/fill';
+import { relayout } from '../src/ui/relayout';
 import { formatDateLike } from '../src/ui/format';
 import { overflows } from '../src/ui/textMetrics';
 
@@ -186,5 +187,26 @@ describe('templates with two-underscore parts', () => {
 
   it('does not take a lone pair of underscores for a blank', async () => {
     expect(await detectLines(['Name: ____________ __ see above'])).toHaveLength(1);
+  });
+});
+
+describe('a document filled before its blanks were numbered as they are now', () => {
+  // Blank ids count blanks in reading order, so reading "___-__-____" as one blank instead of two
+  // renumbers every blank after it. Saved answers still carry the old ids.
+  it('ties each saved answer to the blank it sits in, so Auto-fill neither writes over it nor skips the blank its old id now names', async () => {
+    const fields = await detectLines(['SSN: ___-__-____', 'Name: ______________________', 'Date: ________________', 'Signature: ______________________']);
+    const [, name, date, sign] = fields;
+    expect([name.id, date.id, sign.id]).toEqual(['p0-f1', 'p0-f2', 'p0-f3']);
+    // As saved when the SSN template counted as two blanks: name p0-f2, date p0-f3, signature p0-f4.
+    const ink = { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', aspect: 3 };
+    const saved: Item[] = [
+      { ...textsForField(name, 'Jordan Ellison')[0], fieldId: 'p0-f2' },
+      { ...inkForField(sign, ink, 'signature'), fieldId: 'p0-f4' },
+    ];
+    const { items } = relayout({ items: saved, formValues: {} }, fields);
+    expect(items.map((it) => it.fieldId)).toEqual([name.id, sign.id]);
+    const filled = new Set(items.flatMap((it) => (it.fieldId ? [it.fieldId] : [])));
+    const plan = planAutofill({ fields, blocks: [], profile, today, filled, hasSignature: true, hasInitials: true });
+    expect(plan.map((a) => a.field.id)).toEqual([date.id]);
   });
 });
