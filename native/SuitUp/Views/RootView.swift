@@ -238,7 +238,7 @@ private struct GlassTabBar: View {
     private static let inset: CGFloat = 4
 
     private var height: CGFloat {
-        TabBarItem.height(labelLine: labelLine) + 2 * Self.inset
+        BarItemLabel.height(labelLine: labelLine) + 2 * Self.inset
     }
 
     var body: some View {
@@ -246,7 +246,7 @@ private struct GlassTabBar: View {
             HStack(spacing: 8) {
                 HStack(spacing: 0) {
                     ForEach(AppTab.sections) { tab in
-                        TabBarItem(tab: tab, selected: selection == tab, labelLine: labelLine, pill: pill) {
+                        TabBarItem(tab: tab, selected: selection == tab, pill: pill) {
                             selection = tab
                         }
                     }
@@ -277,59 +277,25 @@ private struct GlassTabBar: View {
 private struct TabBarItem: View {
     let tab: AppTab
     let selected: Bool
-    let labelLine: CGFloat
     let pill: Namespace.ID
     let action: () -> Void
-    @Environment(\.colorScheme) private var scheme
-
-    private static let icon: CGFloat = 20
-    private static let pad: CGFloat = 5
-
-    static func height(labelLine: CGFloat) -> CGFloat {
-        icon + 2 + labelLine + 2 * pad
-    }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 2) {
-                Image(systemName: tab.symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(height: Self.icon)
-                Text(tab.title)
-                    .font(.hud(10, relativeTo: .caption2))
-                    .textCase(.uppercase)
-                    .tracking(0.3)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(height: labelLine)
-            }
-            .foregroundStyle(foreground)
-            .padding(.horizontal, 4)
-            .padding(.vertical, Self.pad)
-            .frame(minWidth: 52)
-            .background {
-                if selected {
-                    Capsule()
-                        .fill(Palette.accent.opacity(0.22))
-                        .overlay { Capsule().strokeBorder(Palette.accent.opacity(0.6), lineWidth: 1) }
-                        .matchedGeometryEffect(id: "pill", in: pill)
+            BarItemLabel(title: tab.title, symbol: tab.symbol, selected: selected)
+                .background {
+                    if selected {
+                        BarPill().matchedGeometryEffect(id: "pill", in: pill)
+                    }
                 }
-            }
-            .padding(.horizontal, 1)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+                .padding(.horizontal, 1)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer()
-    }
-
-    /// Cyan on the pill in dark mode. In light mode cyan on the pale pill is too faint for 10-point text (about 2.4:1),
-    /// so the selected item takes the dark text colour and the others the secondary one.
-    private var foreground: Color {
-        if scheme == .dark { return selected ? Palette.accent : Palette.text }
-        return selected ? Palette.text : Palette.secondary
     }
 }
 #else
