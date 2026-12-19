@@ -93,6 +93,8 @@ enum BridgeMessage: Sendable {
     case library([DocSummary])
     case saved(SavedState)
     case share(name: String, data: Data)
+    /// A "Send for signature" link to hand to the share sheet.
+    case shareLink(url: URL, title: String)
     case print(Data)
     case haptic(String)
     case toast(String)
@@ -110,6 +112,7 @@ enum BridgeMessage: Sendable {
     private struct Text: Decodable { let text: String }
     private struct Style: Decodable { let style: String }
     private struct Progress: Decodable { let text: String? }
+    private struct Link: Decodable { let url: String; let title: String? }
 
     /// Types whose PDF bytes come through LocalServer after the message (postBytes in src/native/bridge.ts).
     static let uploadTypes: Set<String> = ["share", "print", "syncPdf"]
@@ -142,6 +145,10 @@ enum BridgeMessage: Sendable {
                 guard let blob else { return nil }
                 let file = try decoder.decode(File.self, from: data)
                 self = .share(name: file.name ?? "Document.pdf", data: blob)
+            case "shareLink":
+                let link = try decoder.decode(Link.self, from: data)
+                guard let url = URL(string: link.url), url.scheme == "https" else { return nil }
+                self = .shareLink(url: url, title: link.title ?? "")
             case "print":
                 guard let blob else { return nil }
                 self = .print(blob)

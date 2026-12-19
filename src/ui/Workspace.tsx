@@ -3,7 +3,7 @@
  * and provides them to the page and panel components through context.
  * Download, Print and Share first list the person's blanks still empty (BlankCheck).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
@@ -32,6 +32,9 @@ import { deliver } from './output';
 import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
 import { useNativeWorkspace } from '../native/useNative';
+import { useNativeActions } from '../native/bridge';
+
+const SendDialog = lazy(() => import('../sign/SendDialog'));
 
 interface Props {
   doc: OpenDocument;
@@ -83,6 +86,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const [saving, setSaving] = useState(false);
   /** The check before export is showing, for this kind of output. */
   const [check, setCheck] = useState<'download' | 'print' | null>(null);
+  const [sending, setSending] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const live = useRef({ state, saved });
   live.current = { state, saved };
@@ -402,10 +406,11 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
 
   const { undo, redo } = pages;
   useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next: nextBlank, setFactor, requestInk, undo, redo, pageBusy: pages.busy });
+  useNativeActions({ send: () => setSending(true) });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || dialog || check) return;
+      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || dialog || check || sending) return;
       const { state: s } = live.current;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
@@ -437,7 +442,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, check, dispatch, undo, redo, doc.pages]);
+  }, [dialog, check, sending, dispatch, undo, redo, doc.pages]);
 
   const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, requestInk };
 
@@ -494,6 +499,10 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
                     <Icon name="print" size={18} />
                     Print
                   </button>
+                  <button className="button button-quiet side-send" disabled={saving} onClick={() => setSending(true)}>
+                    <Icon name="send" size={18} />
+                    Send for signature
+                  </button>
                 </div>
                 <RecordToggle sealed={doc.sealed} />
               </div>
@@ -547,6 +556,11 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
               void deliverNow(check);
             }}
           />
+        )}
+        {sending && (
+          <Suspense fallback={null}>
+            <SendDialog doc={doc} content={storable} profile={saved.profile} onClose={() => setSending(false)} />
+          </Suspense>
         )}
         {dialog && (
           <SignatureDialog

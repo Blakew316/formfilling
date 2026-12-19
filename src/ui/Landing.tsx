@@ -8,7 +8,7 @@
  * restores the whole library and shows how much this browser holds. Verify a copy checks a signed
  * PDF against its signing record and this library.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatBytes } from '../state/backup';
 import { storageUsed, type SavedDocMeta } from '../state/library';
 import { JarvisCore } from './Jarvis';
@@ -40,6 +40,8 @@ interface Props {
   onRestore: (file: File) => void;
   /** Checks a PDF against its signing record. */
   onVerify: (file: File) => void;
+  /** Links sent for signature (src/sign/SentList.tsx), shown above the documents. */
+  sent?: ReactNode;
 }
 
 type Sort = 'recent' | 'name';
@@ -114,7 +116,7 @@ const STATUS = {
   new: 'Not started',
 } as const;
 
-export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBatch, onBackup, onRestore, onVerify }: Props) {
+export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBatch, onBackup, onRestore, onVerify, sent }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const restoreInput = useRef<HTMLInputElement>(null);
   const verifyInput = useRef<HTMLInputElement>(null);
@@ -277,6 +279,7 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
         />
       </header>
 
+      {sent}
       {docs.length > 0 && (
         <main className="shelf">
           <div className="shelf-head">

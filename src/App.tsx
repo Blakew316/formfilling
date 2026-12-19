@@ -33,6 +33,8 @@ import type { OpenedPdf } from './pdf/pdfjs';
 import { openDocument } from './ui/openDocument';
 import { VerifyDialog } from './ui/VerifyDialog';
 import { Workspace } from './ui/Workspace';
+import { SentList } from './sign/SentList';
+import { useSends } from './sign/useSends';
 
 const MAX_BYTES = 80 * 1024 * 1024;
 
@@ -365,6 +367,9 @@ export function App() {
     verify,
   });
   useCloudSync({ store, storeRef, changeStore, refresh, openId: doc?.open.id ?? null });
+  // Links sent for signature: a signed one comes back as a new document (src/sign/useSends.ts).
+  const sends = useSends({ refresh });
+  const docIds = useMemo(() => new Set(docs.map((d) => d.id)), [docs]);
 
   const prompt = ask && (
     <PasswordDialog
@@ -385,6 +390,11 @@ export function App() {
     return (
       <ProfilesCtx.Provider value={profilesApi}>
         <Workspace key={doc.open.id} doc={doc.open} initial={doc.content} focus={doc.focus} saved={saved} updateSaved={updateSaved} onClose={close} />
+        {sends.notice && (
+          <div className="toast" role="status">
+            {sends.notice}
+          </div>
+        )}
       </ProfilesCtx.Provider>
     );
   return (
@@ -393,7 +403,7 @@ export function App() {
         busy={busy}
         progress={progress}
         error={error}
-        notice={notice}
+        notice={notice ?? sends.notice}
         docs={docs}
         onFile={openFile}
         onOpen={openSaved}
@@ -406,6 +416,7 @@ export function App() {
         onBackup={backup}
         onRestore={restore}
         onVerify={verify}
+        sent={<SentList sends={sends.sends} docIds={docIds} onOpen={openSaved} onRevoke={sends.revoke} onRemove={sends.remove} />}
       />
       {batch && (
         <Batch

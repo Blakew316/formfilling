@@ -1,7 +1,12 @@
-# Netlify build settings: a static site, built with Vite into dist.
+# Netlify build settings: a static site, built with Vite into dist, plus the signing relay
+# for "Send for signature" (netlify/functions, storing sealed bytes in Netlify Blobs).
 [build]
   command = "npm run build"
   publish = "dist"
 
 [build.environment]
   NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

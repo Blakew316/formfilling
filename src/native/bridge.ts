@@ -57,6 +57,8 @@ export const NATIVE_METHODS = [
   'verifyFile',
   // PDF bytes: the token for an upload asked for with postBytes
   'blobToken',
+  // Send for signature (src/sign/SendDialog.tsx)
+  'send',
   // iCloud sync (src/state/sync.ts)
   'syncApply',
   'syncPdf',
@@ -212,6 +214,11 @@ export async function fetchBlob(token: string): Promise<Uint8Array> {
 /** Hands a finished PDF to the app, which shows the share sheet (iPhone) or a save panel (Mac). */
 export function nativeShare(bytes: Uint8Array, name: string): void {
   postBytes('share', { name }, bytes).catch(() => post('toast', { text: 'Share failed.' }));
+}
+
+/** Hands a link to the app's share sheet (iPhone) or sharing menu (Mac). */
+export function nativeShareLink(url: string, title: string): void {
+  post('shareLink', { url, title });
 }
 
 export function nativePrint(bytes: Uint8Array): void {
