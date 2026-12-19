@@ -19,6 +19,8 @@ import { useDialogFocus } from './useDialogFocus';
 interface Props {
   role: ImageItem['role'];
   fullName: string;
+  /** Said under the title, e.g. that the line being signed is the other party's. */
+  note?: string;
   onSave: (ink: SavedInk) => void;
   onClose: () => void;
 }
@@ -142,7 +144,7 @@ function UploadPane({ color, noun, onInk }: { color: string; noun: string; onInk
   );
 }
 
-export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
+export function SignatureDialog({ role, fullName, note, onSave, onClose }: Props) {
   const { ink, setInk } = useInk();
   const [mode, setMode] = useState<Mode>('draw');
   const [color, setColor] = useState(INK_COLORS.find((c) => c.id === ink)!.value);
@@ -190,6 +192,7 @@ export function SignatureDialog({ role, fullName, onSave, onClose }: Props) {
             <Icon name="close" />
           </button>
         </header>
+        {note && <p className="dialog-sub">{note}</p>}
 
         <div className="segmented" role="tablist">
           {MODES.map((m) => (

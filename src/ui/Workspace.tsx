@@ -87,7 +87,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   useEffect(() => {
     if (notice) setToast(notice);
   }, [notice]);
-  const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void } | null>(null);
+  const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void; note?: string } | null>(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -264,15 +264,21 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         return addItems([{ id: newId(), type: 'check', page: field.page, x: field.rect.x - size * 0.05, y: field.rect.y - size * 0.1, size, fieldId: field.id }]);
       }
       if (existing) return dispatch({ type: 'select', id: existing.id });
-      if (ownerOf(field, doc.blocks, sv.profile) === 'other') setToast('Other party’s line');
+      const others = ownerOf(field, doc.blocks, sv.profile) === 'other';
       if (field.kind === 'signature' || field.kind === 'initials') {
         const role = field.kind;
         const place = (ink: SavedInk) => {
           const item = inkForField(field, ink, role);
           addItems([item, ...repeatsOf(field).map((f) => inkForField(f, ink, role))], item.id);
         };
-        return sv[role] ? place(sv[role]!) : requestInk(role, place);
+        if (sv[role]) {
+          if (others) setToast('Other party’s line');
+          return place(sv[role]!);
+        }
+        // A toast would sit under the dialog's scrim, unread: the dialog says it instead.
+        return setDialog({ role, then: place, note: others ? 'Other party’s line' : undefined });
       }
+      if (others) setToast('Other party’s line');
       const text = valueFor(field.kind, sv.profile, new Date());
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
@@ -281,7 +287,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       addItems([...parts, ...copies], item.id, text ? null : item.id);
       if (copies.length) setToast(`Filled ${copies.length + 1}`);
     },
-    [addItems, dispatch, doc.blocks, repeatsOf, requestInk],
+    [addItems, dispatch, doc.blocks, repeatsOf],
   );
 
   /**
@@ -670,6 +676,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
           <SignatureDialog
             role={dialog.role}
             fullName={saved.profile.fullName}
+            note={dialog.note}
             onClose={() => setDialog(null)}
             onSave={(ink) => {
               updateSaved({ [dialog.role]: ink });
