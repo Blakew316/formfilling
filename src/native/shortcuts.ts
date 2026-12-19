@@ -9,7 +9,7 @@
  * A template is a saved document filled again as a new copy, the start screen's "Fill again".
  * Copies made that way ("Lease (2).pdf"), batch copies ("Lease · Acme Corp.pdf", src/engine/batch.ts)
  * and signed returns ("Lease · signed.pdf") fold into one template, keyed by the name they share,
- * so a saved shortcut keeps working as copies come and go. It fills from the newest copy.
+ * so a saved shortcut keeps working as copies come and go. It fills from the newest plain copy.
  */
 import type { SavedDocMeta } from '../state/library';
 import { displayName, type FillAgainMode } from '../ui/Landing';
@@ -38,27 +38,47 @@ export function templateKey(name: string): string {
   return stem(name).trim().toLowerCase();
 }
 
-/** Newest copy of each document, keyed by template id. */
-function newestCopies(docs: SavedDocMeta[]): Map<string, SavedDocMeta> {
-  const out = new Map<string, SavedDocMeta>();
+/** A batch copy or a signed return ("Lease · Acme Corp", "Lease · signed"): it holds someone else's entries. */
+const derived = (name: string) => /\s·\s/.test(name.replace(/\.pdf$/i, ''));
+
+interface Group {
+  /** The most recently saved copy of any kind, for ordering and the name shown. */
+  newest: SavedDocMeta;
+  /** What Fill Template fills from: the newest plain copy, else the newest copy. */
+  source: SavedDocMeta;
+}
+
+/** Each document with its copies, keyed by template id. */
+function groups(docs: SavedDocMeta[]): Map<string, Group> {
+  const out = new Map<string, Group>();
   for (const d of docs) {
     const key = templateKey(d.name);
-    const current = out.get(key);
-    if (!current || d.updatedAt > current.updatedAt) out.set(key, d);
+    const g = out.get(key);
+    if (!g) {
+      out.set(key, { newest: d, source: d });
+      continue;
+    }
+    if (d.updatedAt > g.newest.updatedAt) g.newest = d;
+    const better = derived(g.source.name) && !derived(d.name);
+    const same = derived(g.source.name) === derived(d.name);
+    if (better || (same && d.updatedAt > g.source.updatedAt)) g.source = d;
   }
   return out;
 }
 
 /** One template per document and its copies, most recently used first. */
 export function templateList(docs: SavedDocMeta[]): ShortcutTemplate[] {
-  return [...newestCopies(docs)]
-    .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
-    .map(([id, d]) => ({ id, name: displayName(stem(d.name)) }));
+  return [...groups(docs)]
+    .sort((a, b) => b[1].newest.updatedAt - a[1].newest.updatedAt)
+    .map(([id, g]) => ({ id, name: displayName(stem(g.source.name)) }));
 }
 
-/** The saved document a template fills from (its newest copy), or null when none is saved. */
+/**
+ * The saved document a template fills from, or null when none is saved: the newest plain copy, so a signed
+ * return (the other party's entries, possibly locked) or a batch row is used only when nothing else is left.
+ */
 export function templateSource(docs: SavedDocMeta[], id: string): string | null {
-  return newestCopies(docs).get(id)?.id ?? null;
+  return groups(docs).get(id)?.source.id ?? null;
 }
 
 /** What the app keeps for Shortcuts. No previews: these live in UserDefaults. */

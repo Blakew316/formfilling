@@ -102,6 +102,18 @@ describe('shortcuts lists', () => {
     expect(templateSource([], 'reseller_agreement')).toBeNull();
   });
 
+  it('fills from a plain copy rather than a signed return or a batch row, unless nothing else is left', () => {
+    const lease = [meta('p', 'Lease.pdf', 100), meta('s', 'Lease · signed.pdf', 400), meta('r', 'Lease · Acme Corp.pdf', 300)];
+    expect(templateSource(lease, 'lease')).toBe('p');
+    expect(templateSource([...lease, meta('q', 'Lease (2).pdf', 200)], 'lease')).toBe('q');
+    expect(templateSource(lease.slice(1), 'lease')).toBe('s');
+    // Listed by its latest use, under the plain name.
+    expect(templateList([meta('x', 'Other.pdf', 350), ...lease])).toEqual([
+      { id: 'lease', name: 'Lease' },
+      { id: 'other', name: 'Other' },
+    ]);
+  });
+
   it('lists every document newest first, with display names and no previews', () => {
     const lists = shortcutLists(LIBRARY);
     expect(lists.docs).toEqual([
