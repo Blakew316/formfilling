@@ -20,6 +20,7 @@ import { useMarkupDraw } from './Draw';
 import { isTap } from './markup';
 import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
+import { captionPx } from './readable';
 import { boxChecked, boxValue, widgetFontSize, widgetLook } from './widgetLook';
 
 /** Touch screens get larger targets on small blanks. Read once: a device rarely changes how it points. */
@@ -63,6 +64,9 @@ function release(drawn: MutableRefObject<Drawn | null>): void {
   }
 }
 
+/** A touch tap's click comes this long after its pointerup, at most. */
+const CLICK_AFTER_TAP_MS = 500;
+
 /**
  * Runs `action` when the press that began with `e` ends as a tap. A swipe to scroll the page on a
  * phone ends in pointercancel or travels too far, so it never places anything or opens the keyboard.
@@ -75,7 +79,18 @@ function onTap(e: ReactPointerEvent, action: () => void) {
     if (ev.pointerId !== id) return;
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
-    if (ev.type === 'pointerup' && isTap(down, { x: ev.clientX, y: ev.clientY, t: performance.now() }, touch)) action();
+    if (ev.type !== 'pointerup' || !isTap(down, { x: ev.clientX, y: ev.clientY, t: performance.now() }, touch)) return;
+    action();
+    // The tap is done. Its click still follows, at the same spot; when the action zoomed the page in for typing
+    // (src/ui/useTypingZoom.ts), another blank now sits there and would take it.
+    if (touch) {
+      const swallow = (click: MouseEvent) => {
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), CLICK_AFTER_TAP_MS);
+    }
   };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
@@ -270,6 +285,8 @@ export function PageView({ page }: { page: PageInfo }) {
           // A blank with a printed template ("(   )   -", "/   /") shows its caption in the template's widest space,
           // clear of the printed marks, and no wider than that space unless nothing closes it on the right.
           const space = field.slots?.reduce((a, s) => (s.w > a.w ? s : a));
+          // Too small to read at this zoom (a phone at fit width): no caption, only the tinted blank and its line.
+          const caption = field.kind !== 'check' && !field.filled ? captionPx(field.rect.h, zoom) : null;
           return (
             <button
               key={field.id}
@@ -280,12 +297,13 @@ export function PageView({ page }: { page: PageInfo }) {
                 top: field.rect.y * zoom,
                 width: field.rect.w * zoom,
                 height: field.rect.h * zoom,
-                fontSize: Math.min(10, field.rect.h * zoom * 0.6),
+                fontSize: caption ?? undefined,
                 ...(space && { paddingLeft: Math.max(4, (space.x - field.rect.x) * zoom) }),
                 ...(pads && { '--hit-t': `${pads[i].t}px`, '--hit-r': `${pads[i].r}px`, '--hit-b': `${pads[i].b}px`, '--hit-l': `${pads[i].l}px` }),
               }}
               title={field.filled ? 'Already filled' : owner === 'other' ? 'Other party' : field.label || 'Fill'}
-              aria-label={field.filled ? `${label}, already filled` : undefined}
+              // The name for screen readers, also when the caption is too small to draw.
+              aria-label={field.filled ? `${label}, already filled` : label}
               onClick={() => fillField(field)}
               onKeyDown={(e) => {
                 // A blank reached with Tab takes typing straight away, as a form field does; Space and Enter still press it.
@@ -294,9 +312,7 @@ export function PageView({ page }: { page: PageInfo }) {
                 typeInto(field, e.key);
               }}
             >
-              {field.kind !== 'check' && !field.filled && (
-                <span style={space && !space.open ? { maxWidth: space.w * zoom, overflow: 'hidden' } : undefined}>{label}</span>
-              )}
+              {caption !== null && <span style={space && !space.open ? { maxWidth: space.w * zoom, overflow: 'hidden' } : undefined}>{label}</span>}
             </button>
           );
         })}

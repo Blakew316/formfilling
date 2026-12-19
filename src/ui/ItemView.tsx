@@ -13,6 +13,7 @@ import { ItemBar } from './ItemBar';
 import { asPrinted, isLong } from './fit';
 import { frameOf, handlesOf, HIGHLIGHT_RGB, HIT_PAD, moveItem, penStrokes, placedByHand, resizeItem, strokePath, type Handle } from './markup';
 import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
+import { coarsePointer } from './useTypingZoom';
 
 /** Size of a text item's box: its widest line by the number of lines, or the template its parts are laid into. */
 export function textBox(item: Pick<TextItem, 'text' | 'fontSize' | 'spans'>): { w: number; h: number } {
@@ -190,6 +191,7 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
             wrap="off"
             rows={1}
             spellCheck={false}
+            enterKeyHint="done"
             aria-label="Text on document"
             // An answer laid into a template is edited as one run across the whole template, so a click anywhere on it stays in the editor.
             style={{ font, width: Math.max(frame.w, typed.w) * zoom + 8, height: Math.max(frame.h, typed.h) * zoom + 1 }}
@@ -201,10 +203,11 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
             }}
             onKeyDown={(e) => {
               e.stopPropagation();
-              // Enter finishes; Shift+Enter starts a new line. Workspace settles the text once editing ends.
+              // Enter finishes; Shift+Enter starts a new line. Workspace settles the text once editing ends. On a touch
+              // screen Enter is the keyboard's Done, so it lets go of the box too, as the bar's Done does.
               if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') {
                 e.preventDefault();
-                dispatch({ type: 'finish', id: item.id });
+                dispatch(e.key === 'Enter' && coarsePointer() ? { type: 'select', id: null } : { type: 'finish', id: item.id });
               } else if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 // Tab goes on to the next blank, Shift+Tab back to the one before, as in a form.
                 e.preventDefault();
@@ -233,7 +236,7 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
           </div>
         ))}
       <ItemFace item={item} frame={frame} />
-      {selected && (editing || picked || !item.fieldId) && <ItemBar item={item} below={frame.y * zoom < 48} />}
+      {selected && (editing || picked || !item.fieldId) && <ItemBar item={item} below={frame.y * zoom < 48} typing={editing && coarsePointer()} />}
       {selected && !editing && (
         <>
           <button className="item-remove" aria-label="Remove" onPointerDown={(e) => e.stopPropagation()} onClick={remove}>

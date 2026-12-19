@@ -1,8 +1,10 @@
 /**
  * The small bar over a selected item: text size (A− / A+), stroke weight for lines and
  * drawings, and the pen colour. It keeps focus where it was, so text being typed stays
- * in edit mode while its size or colour changes.
+ * in edit mode while its size or colour changes. While typing on a touch screen it also
+ * has Next (the next empty blank, opened for typing) and Done, and stays on the page.
  */
+import { useLayoutEffect, useRef } from 'react';
 import type { Item } from '../engine/types';
 import type { InkId } from '../state/storage';
 import { useWorkspace } from './context';
@@ -29,9 +31,22 @@ function colourOf(item: Item): InkId | null {
   return inkIdOf(item.color);
 }
 
-export function ItemBar({ item, below }: { item: Item; below: boolean }) {
-  const { dispatch } = useWorkspace();
+export function ItemBar({ item, below, typing = false }: { item: Item; below: boolean; typing?: boolean }) {
+  const { dispatch, tabFrom } = useWorkspace();
   const { setInk } = useInk();
+  const bar = useRef<HTMLDivElement>(null);
+  // On a touch screen the bar stays over the page, so scrolling can always bring all of it into view; one hanging
+  // past the page's right edge was cut off by the screen. Set here, before the page scrolls the box into view.
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el || !typing) return;
+    el.style.translate = '';
+    const page = el.closest('.page')?.getBoundingClientRect();
+    if (!page) return;
+    const r = el.getBoundingClientRect();
+    const dx = r.right > page.right ? Math.max(page.left - r.left, page.right - r.right) : r.left < page.left ? page.left - r.left : 0;
+    if (dx) el.style.translate = `${dx}px 0`;
+  });
   const colour = colourOf(item);
   if (item.type === 'box') return null;
 
@@ -48,6 +63,7 @@ export function ItemBar({ item, below }: { item: Item; below: boolean }) {
 
   return (
     <div
+      ref={bar}
       className={`item-bar${below ? ' is-below' : ''}`}
       role="toolbar"
       aria-label="Item"
@@ -96,6 +112,18 @@ export function ItemBar({ item, below }: { item: Item; below: boolean }) {
           />
         ))}
       </div>
+      {typing && (
+        <>
+          <span className="item-bar-rule" />
+          <button className="item-bar-step item-bar-word" onClick={() => tabFrom(item.id, false, true)}>
+            Next
+          </button>
+          {/* Finished with it: also let go of it, so its remove and resize handles do not sit over the form. */}
+          <button className="item-bar-step item-bar-word" onClick={() => dispatch({ type: 'select', id: null })}>
+            Done
+          </button>
+        </>
+      )}
     </div>
   );
 }

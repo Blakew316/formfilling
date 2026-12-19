@@ -44,8 +44,11 @@ export interface WorkspaceContext {
   typeAt: (page: number, x: number, y: number) => void;
   /** Starts a blank's text with a typed character; used when a blank reached with Tab is typed on. */
   typeInto: (field: Field, text: string) => void;
-  /** Finishes the text being typed and focuses the next empty blank in reading order (the one before with `back`), as Tab does in a form. */
-  tabFrom: (id: string, back: boolean) => void;
+  /**
+   * Finishes the text being typed and focuses the next empty blank in reading order (the one before with `back`), as Tab does
+   * in a form. With `open` (Next on a phone), opens the next of the person's empty blanks for typing instead.
+   */
+  tabFrom: (id: string, back: boolean, open?: boolean) => void;
   /** Opens the signature dialog; `then` runs with the new ink once it is saved. */
   requestInk: (role: ImageItem['role'], then?: (ink: SavedInk) => void) => void;
 }
