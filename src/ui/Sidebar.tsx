@@ -71,94 +71,97 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open,
     <aside className={`sidebar${open ? ' is-open' : ''}`} aria-label="Details and tools">
       <button className="sidebar-grip" aria-label="Close panel" onClick={onClose} />
       {top}
-      {doc.sealed && (
-        <div className="notice">
-          <Icon name="lock" size={16} />
-          <p>Digitally sealed PDF. Editing voids the seal.</p>
-        </div>
-      )}
-      {!!doc.password && (
-        <div className="notice is-info">
-          <Icon name="lock" size={16} />
-          <p>Password-protected. Downloads keep the same password; prints don’t need it.</p>
-        </div>
-      )}
+      {/* Only this part scrolls: nothing passes under the top block, which would show through its glass. */}
+      <div className="side-scroll">
+        {doc.sealed && (
+          <div className="notice">
+            <Icon name="lock" size={16} />
+            <p>Digitally sealed PDF. Editing voids the seal.</p>
+          </div>
+        )}
+        {!!doc.password && (
+          <div className="notice is-info">
+            <Icon name="lock" size={16} />
+            <p>Password-protected. Downloads keep the same password; prints don’t need it.</p>
+          </div>
+        )}
 
-      <section className="panel">
-        <button className="button button-reactor button-wide" onClick={onAutofill}>
-          Auto-fill
-        </button>
-        <p className="panel-status">
-          {mine.length === 0 && doc.widgets.length === 0 ? 'No blanks found' : left === 0 ? 'All blanks filled' : `${left} of ${mine.length} left`}
-          {left > 0 && (
-            <button className="link" onClick={onNext}>
-              Next
+        <section className="panel">
+          <button className="button button-reactor button-wide" onClick={onAutofill}>
+            Auto-fill
+          </button>
+          <p className="panel-status">
+            {mine.length === 0 && doc.widgets.length === 0 ? 'No blanks found' : left === 0 ? 'All blanks filled' : `${left} of ${mine.length} left`}
+            {left > 0 && (
+              <button className="link" onClick={onNext}>
+                Next
+              </button>
+            )}
+          </p>
+        </section>
+
+        <section className="panel">
+          <h3>Add</h3>
+          <div className="tools">
+            {TOOLS.map((t) => (
+              <button key={t.tool} className={`tool${state.tool === t.tool ? ' is-on' : ''}`} aria-pressed={state.tool === t.tool} onClick={() => pick(t.tool)}>
+                <Icon name={t.icon} />
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+          <MarkupTools pick={pick} />
+          <div className="inks">
+            {(['signature', 'initials'] as const).map((role) => (
+              <button key={role} className="ink" onClick={() => requestInk(role)} aria-label={`${saved[role] ? 'Change' : 'Create'} ${role}`}>
+                {saved[role] ? <img src={saved[role]!.src} alt="" /> : <span className="ink-empty">{role === 'signature' ? 'Signature' : 'Initials'}</span>}
+                <span className="ink-action">{saved[role] ? 'Change' : 'Create'}</span>
+              </button>
+            ))}
+          </div>
+          {onInitialAll && (
+            <button
+              className="button button-quiet button-wide initial-all"
+              onClick={() => {
+                onInitialAll();
+                onClose();
+              }}
+            >
+              <Icon name="initials" size={18} />
+              Initial every page
             </button>
           )}
-        </p>
-      </section>
+        </section>
 
-      <section className="panel">
-        <h3>Add</h3>
-        <div className="tools">
-          {TOOLS.map((t) => (
-            <button key={t.tool} className={`tool${state.tool === t.tool ? ' is-on' : ''}`} aria-pressed={state.tool === t.tool} onClick={() => pick(t.tool)}>
-              <Icon name={t.icon} />
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-        <MarkupTools pick={pick} />
-        <div className="inks">
-          {(['signature', 'initials'] as const).map((role) => (
-            <button key={role} className="ink" onClick={() => requestInk(role)} aria-label={`${saved[role] ? 'Change' : 'Create'} ${role}`}>
-              {saved[role] ? <img src={saved[role]!.src} alt="" /> : <span className="ink-empty">{role === 'signature' ? 'Signature' : 'Initials'}</span>}
-              <span className="ink-action">{saved[role] ? 'Change' : 'Create'}</span>
-            </button>
-          ))}
-        </div>
-        {onInitialAll && (
-          <button
-            className="button button-quiet button-wide initial-all"
-            onClick={() => {
-              onInitialAll();
-              onClose();
-            }}
-          >
-            <Icon name="initials" size={18} />
-            Initial every page
-          </button>
-        )}
-      </section>
-
-      <section className="panel">
-        <h3>Details</h3>
-        <ProfileSwitch />
-        <div className="details">
-          {DETAILS.map((d) => (
-            <label key={d.key} className={`field${d.half ? ' is-half' : ''}`}>
-              <span>{d.label}</span>
-              <input className="input" type={d.type ?? 'text'} autoComplete={d.auto} value={profile[d.key]} onChange={(e) => setProfile({ [d.key]: e.target.value })} />
+        <section className="panel">
+          <h3>Details</h3>
+          <ProfileSwitch />
+          <div className="details">
+            {DETAILS.map((d) => (
+              <label key={d.key} className={`field${d.half ? ' is-half' : ''}`}>
+                <span>{d.label}</span>
+                <input className="input" type={d.type ?? 'text'} autoComplete={d.auto} value={profile[d.key]} onChange={(e) => setProfile({ [d.key]: e.target.value })} />
+              </label>
+            ))}
+            <label className="field">
+              <span>Date style</span>
+              <select className="input" value={profile.dateFormat} onChange={(e) => setProfile({ dateFormat: e.target.value as DateFormat })}>
+                {(['long', 'us', 'iso'] as const).map((f) => (
+                  <option key={f} value={f}>
+                    {formatDate(today, f)}
+                  </option>
+                ))}
+              </select>
             </label>
-          ))}
-          <label className="field">
-            <span>Date style</span>
-            <select className="input" value={profile.dateFormat} onChange={(e) => setProfile({ dateFormat: e.target.value as DateFormat })}>
-              {(['long', 'us', 'iso'] as const).map((f) => (
-                <option key={f} value={f}>
-                  {formatDate(today, f)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <p className="panel-foot">
-          Saved on this device
-          <button className="link" onClick={onForget}>
-            Clear
-          </button>
-        </p>
-      </section>
+          </div>
+          <p className="panel-foot">
+            Saved on this device
+            <button className="link" onClick={onForget}>
+              Clear
+            </button>
+          </p>
+        </section>
+      </div>
     </aside>
   );
 }
