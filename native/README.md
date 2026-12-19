@@ -10,7 +10,7 @@ native/
   SuitUp/Canvas          local web server, web view, bridge message types
   SuitUp/Views           Documents, Signature, Details, Settings, document controls, sheets
   SuitUp/Theme           JARVIS palette, Rajdhani, glass modifier, backdrop, arc-reactor mark
-  SuitUp/Platform        share sheet / save panel / print
+  SuitUp/Platform        share sheet / save panel / print, update check, document scan
   SuitUp/Fonts           Rajdhani SemiBold + Bold (OFL)
   Icon/                  icon sources (SVG) and the scripts that render AppIcon.appiconset
   scripts/               build-web.sh, build.sh
@@ -62,6 +62,7 @@ Documents, details and signatures survive updates. They live in the web view's s
 - The web side is `src/native/` (`bridge.ts`, `useNative.ts`, `native.css`). In a normal browser it does nothing. In the app, it adds the `is-native` class, which hides the web's own home, sidebar, dock and toasts. Native draws those instead.
 - The page reports `app`, `doc`, `library`, `saved`, `share`, `print`, `haptic` and `toast` messages. A protected PDF's password request arrives as `app.ask`, and native asks for the password itself.
 - Native calls `openPdf`, `openSaved`, `deleteDoc`, `shareDoc`, `printDoc`, `back`, `autofill`, `tool`, `exportPdf`, `print`, `undo`, `redo`, `next`, `zoom`, `setProfile`, `setInk`, `clearDetails`, `setTheme`, `insets` and `password`.
+- Scan: iPhone and iPad use the VisionKit document camera (`DocumentScanner.swift`, shown when the device supports it). The Mac takes Continuity Camera scans and photos through File › Import from iPhone or iPad (`DeviceImport.swift`); a scanned document arrives as a PDF and opens as is. Pages become one PDF in `ScanComposer.swift` (long edge ≤ 2600 px, JPEG 0.8, pages sized to fit Letter), written as `Scan yyyy-MM-dd HH.mm.pdf` and opened like a picked file, so the scan reader and Auto-fill run on it.
 - The web keeps the page rail (page tools), the per-item bar and its own signature pad for taps on a signature blank. The web's backup / restore, rename, fill-again and profile switching are not shown natively yet.
 
 ## Icon

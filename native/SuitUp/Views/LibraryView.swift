@@ -1,21 +1,30 @@
 // Documents: every PDF opened so far, newest first, as cards. Tap to reopen; long-press for Share, Print, Delete.
+// Scan (iPhone and iPad with a camera) sits by the title, and by Import PDF when the library is empty.
 import SwiftUI
 
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(UpdateCheck.self) private var updates
+    @State private var scanning = false
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 14, alignment: .top)]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                ScreenTitle("Documents")
+                HStack(spacing: 12) {
+                    ScreenTitle("Documents")
+                    Spacer(minLength: 0)
+                    if DocumentScanner.isAvailable && !model.docs.isEmpty {
+                        GlassIconButton(symbol: "doc.viewfinder", label: "Scan") { scanning = true }
+                            .hudGlass(Circle())
+                    }
+                }
                 if let latest = updates.available {
                     UpdateButton(latest: latest) { updates.install() }
                 }
                 if model.docs.isEmpty {
-                    EmptyLibrary()
+                    EmptyLibrary { scanning = true }
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                         ForEach(model.docs) { doc in
@@ -28,6 +37,7 @@ struct LibraryView: View {
             .padding(.bottom, 32)
         }
         .background { HUDBackground() }
+        .documentScanner(isPresented: $scanning)
     }
 }
 
@@ -120,6 +130,7 @@ private struct SignedPill: View {
 
 private struct EmptyLibrary: View {
     @Environment(AppModel.self) private var model
+    let scan: () -> Void
 
     var body: some View {
         VStack(spacing: 20) {
@@ -136,6 +147,18 @@ private struct EmptyLibrary: View {
             .buttonStyle(.glassProminent)
             .tint(Palette.cyan)
             .controlSize(.large)
+            if DocumentScanner.isAvailable {
+                Button(action: scan) {
+                    Text("Scan")
+                        .hudLabel(16, bold: true, relativeTo: .headline)
+                        .foregroundStyle(Palette.text)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 30)
+                        .frame(width: 200)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 80)

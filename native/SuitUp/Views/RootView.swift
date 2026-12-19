@@ -70,6 +70,7 @@ struct RootView: View {
                 model.open(name: item.name, data: item.data)
                 return true
             }
+            .importsDeviceScans()
             #if os(iOS)
             .onOpenURL { url in model.open(url: url) }
             #endif

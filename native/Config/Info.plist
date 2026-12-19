@@ -22,6 +22,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan paper forms.</string>
 	<!-- version.json on the install site, passed by scripts/build.sh. Empty in development builds: no update check. -->
 	<key>SuitUpUpdateURL</key>
 	<string>$(SUITUP_UPDATE_URL)</string>

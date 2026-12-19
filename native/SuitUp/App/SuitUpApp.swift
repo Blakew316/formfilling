@@ -42,7 +42,7 @@ struct SuitUpApp: App {
     }
 }
 
-/// ⌘O open, ⌘E export, ⌘P print, and on the Mac ⌘Z / ⇧⌘Z for the open document.
+/// ⌘O open, ⌘E export, ⌘P print, and on the Mac ⌘Z / ⇧⌘Z for the open document and File › Import from iPhone or iPad.
 struct AppCommands: Commands {
     let model: AppModel
 
@@ -68,6 +68,7 @@ struct AppCommands: Commands {
             Button("Redo") { model.redoCommand() }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
         }
+        ImportFromDevicesCommands()
         #endif
     }
 }
