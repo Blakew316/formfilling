@@ -194,6 +194,9 @@ final class AppModel {
         case .ready:
             ready = true
             progress = nil
+            // A page that has just loaded has no document open. One it replaced (its web process ended) never said
+            // it closed, and a stale doc keeps Export and Print enabled and stops Open Document reopening that id.
+            doc = nil
             // A reloaded page starts counting profile edits from zero again.
             profileSeq = 0
             web.call("setTheme", [theme])
