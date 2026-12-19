@@ -384,7 +384,7 @@ export function App() {
   }, [doc, refresh]);
 
   // Links sent for signature: a signed one comes back as a new document (src/sign/useSends.ts).
-  const sends = useSends({ refresh });
+  const sends = useSends({ refresh, active: !doc });
   const docIds = useMemo(() => new Set(docs.map((d) => d.id)), [docs]);
   /** Sent as a dialog: the native app's own library has no Sent list (src/sign/SentDialog.tsx). */
   const [sentOpen, setSentOpen] = useState(false);

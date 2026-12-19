@@ -2,10 +2,11 @@
  * The owner's sent links in the app: the list the start screen shows, and the check that turns a
  * signed link into a new library document ("<name> · signed").
  *
- * Waiting links are checked when the app starts and when its window or tab comes back into view,
- * at most every 20 seconds; there is no timer. Only one window checks at a time (Web Locks where the
- * browser has them), and a result is stored only over a record that is still waiting, so two open
- * windows never save the same signature twice or turn a signed send back to expired.
+ * Waiting links are checked when the app starts, when its window or tab comes back into view, and on a
+ * timer while the library is on screen and a link is waiting (paused while the page is hidden), at most
+ * every 20 seconds. Only one window checks at a time (Web Locks where the browser has them), and a result
+ * is stored only over a record that is still waiting, so two open windows never save the same signature
+ * twice or turn a signed send back to expired.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isNative, post } from '../native/bridge';
@@ -19,6 +20,35 @@ import { deleteSend, listSends, settleSend } from './sendStore';
 export const SENDS_CHANGED = 'suitup-sends';
 
 const MIN_GAP = 20_000;
+
+/** What pollSends needs of the page: whether it is shown, and word when that changes. */
+export interface Visibility {
+  readonly visibilityState: DocumentVisibilityState;
+  addEventListener(type: 'visibilitychange', fn: () => void): void;
+  removeEventListener(type: 'visibilitychange', fn: () => void): void;
+}
+
+/**
+ * Calls `check` again 20 seconds after the last check (`lastCheck`, whatever started it) while the page is visible,
+ * and not at all while it is hidden. Returns the function that stops it.
+ */
+export function pollSends(check: () => Promise<void>, lastCheck: () => number, page: Visibility = document): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (stopped || page.visibilityState !== 'visible') return;
+    timer = setTimeout(() => void check().finally(schedule), Math.max(1000, lastCheck() + MIN_GAP - Date.now()));
+  };
+  page.addEventListener('visibilitychange', schedule);
+  schedule();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    page.removeEventListener('visibilitychange', schedule);
+  };
+}
 
 /** Runs `job` unless another window of the app is already checking. */
 async function exclusive<T>(job: () => Promise<T>): Promise<T | undefined> {
@@ -45,7 +75,8 @@ export interface Sends {
   remove: (id: string) => Promise<void>;
 }
 
-export function useSends(opts: { refresh: () => Promise<void> | void }): Sends {
+/** `active`: the library is on screen (no document open), so waiting links are also checked on a timer. */
+export function useSends(opts: { refresh: () => Promise<void> | void; active?: boolean }): Sends {
   const [sends, setSends] = useState<SendRecord[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const running = useRef(false);
@@ -104,6 +135,14 @@ export function useSends(opts: { refresh: () => Promise<void> | void }): Sends {
       window.removeEventListener(SENDS_CHANGED, onChanged);
     };
   }, [check, reload]);
+
+  // A signature sent back while the library is open shows up without a focus change. Nothing runs when no link waits.
+  const waiting = sends.some((s) => s.state === 'waiting');
+  const active = opts.active ?? true;
+  useEffect(() => {
+    if (!active || !waiting) return;
+    return pollSends(() => check(), () => last.current);
+  }, [active, waiting, check]);
 
   useEffect(() => {
     if (!notice) return;
