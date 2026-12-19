@@ -65,8 +65,9 @@ const INK_SIDE: Record<Role, number> = { signature: 1200, initials: 600 };
 function failureOf(error: unknown): Failure {
   if (error instanceof SignApiError) {
     if (error.status === 0) return { title: 'Offline', text: 'Can’t reach the server.', retry: true };
-    // Also what a partner sees after signing, once the sender's app has collected the entries and cleared the link.
-    if (error.status === 404) return { title: 'Link closed', text: 'It was signed or revoked. Ask the sender if you need a new one.' };
+    // Also what a partner sees after signing, once the sender's app has collected the entries and cleared the link,
+    // and on any visit after the first to an expired link, which the relay deletes when it reports it.
+    if (error.status === 404) return { title: 'Link closed', text: 'It was signed, revoked or expired. Ask the sender if you need a new one.' };
     if (error.status === 410 && error.code === 'signed') return { title: 'Already signed', text: 'This link has been used.' };
     if (error.status === 410) return { title: 'Link expired', text: 'Ask the sender for a new one.' };
     return { title: 'Server error', text: 'Try again in a moment.', retry: true };
