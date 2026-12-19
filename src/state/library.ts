@@ -4,7 +4,9 @@
  * downloaded or printed later.
  *
  * Metadata and file bytes live in separate stores so listing documents never
- * loads the PDFs themselves. Nothing here leaves the device.
+ * loads the PDFs themselves. Documents made from one template by Batch keep a key to
+ * a single shared copy of its PDF instead of a copy each (shareFile). Nothing here
+ * leaves the device.
  */
 import { sha256Hex } from '../engine/hash';
 import type { Content } from './editor';
@@ -53,6 +55,18 @@ function changed(id: string, deleted = false, file = false): void {
 const DB = 'suitup';
 const META = 'docs';
 const DATA = 'docData';
+/** Prefix of the DATA key that holds a PDF shared by several documents, followed by its SHA-256. */
+const SHARED = 'file:';
+
+/** What DATA holds for a document: its own PDF, or the key of a shared one. */
+interface DataRecord {
+  bytes?: Uint8Array;
+  file?: string;
+  content: Content;
+}
+
+/** Documents this tab knows keep a shared PDF, with its key, so a quick save writes the key back instead of a copy. */
+const sharedOf = new Map<string, string>();
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 /** The open database once ready, so a save can start its transaction without waiting a turn. */
@@ -110,12 +124,26 @@ export async function listDocs(): Promise<SavedDocMeta[]> {
 
 export async function loadDoc(id: string): Promise<SavedDoc | null> {
   const tx = (await db()).transaction([META, DATA]);
+  const datas = tx.objectStore(DATA);
   const [meta, data] = await Promise.all([
     request(tx.objectStore(META).get(id) as IDBRequest<SavedDocMeta | undefined>),
-    request(tx.objectStore(DATA).get(id) as IDBRequest<{ bytes: Uint8Array; content: Content } | undefined>),
+    // A shared PDF is read in the same transaction, chained on the callback so the transaction stays open.
+    new Promise<DataRecord | undefined>((resolve, reject) => {
+      const req = datas.get(id) as IDBRequest<DataRecord | undefined>;
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const record = req.result;
+        if (!record?.file || record.bytes) return resolve(record);
+        const shared = datas.get(record.file) as IDBRequest<{ bytes: Uint8Array } | undefined>;
+        shared.onerror = () => reject(shared.error);
+        shared.onsuccess = () => resolve(shared.result && { ...record, bytes: shared.result.bytes });
+      };
+    }),
   ]);
   if (meta) known.set(id, meta);
-  return meta && data ? { ...meta, ...data } : null;
+  if (data?.file) sharedOf.set(id, data.file);
+  else sharedOf.delete(id);
+  return meta && data?.bytes ? { ...meta, bytes: data.bytes, content: data.content } : null;
 }
 
 /** How full a document is, for the gallery's status line. */
@@ -132,28 +160,77 @@ export async function fingerprint(bytes: Uint8Array): Promise<string | undefined
 }
 
 /**
+ * Stores a PDF once for many documents (Batch). Pass the result to createDoc as `shared`; null where the
+ * browser cannot fingerprint it (insecure http), and documents then keep their own copies.
+ */
+export async function shareFile(bytes: Uint8Array): Promise<{ key: string; sha: string } | null> {
+  const sha = await fingerprint(bytes);
+  if (!sha) return null;
+  const key = SHARED + sha;
+  const tx = (await db()).transaction(DATA, 'readwrite');
+  tx.objectStore(DATA).put({ bytes }, key);
+  await done(tx);
+  return { key, sha };
+}
+
+/**
  * Stores a newly opened PDF. The bytes are written once; later saves only touch the content.
- * `content` starts a copy with fill-ins already in place ("Fill again").
+ * `content` starts a copy with fill-ins already in place ("Fill again"). `shared` (from shareFile, for the
+ * same bytes) stores a key to that copy instead of the bytes.
  */
 export async function createDoc(
   name: string,
   bytes: Uint8Array,
   pages: number,
   thumb?: string,
-  opts: { locked?: boolean; content?: Content } = {},
+  opts: { locked?: boolean; content?: Content; shared?: { key: string; sha: string } | null } = {},
 ): Promise<string> {
   const id = crypto.randomUUID();
   const now = Date.now();
   const content = opts.content ?? { items: [], formValues: {} };
-  const sha = await fingerprint(bytes);
+  const shared = opts.shared ?? undefined;
+  const sha = shared?.sha ?? (await fingerprint(bytes));
   const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined };
   const tx = (await db()).transaction([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta);
-  tx.objectStore(DATA).put({ bytes, content }, id);
+  const datas = tx.objectStore(DATA);
+  datas.put((shared ? { file: shared.key, content } : { bytes, content }) satisfies DataRecord, id);
+  if (shared) {
+    // Written again if a sweep took it after shareFile, so the key never points at nothing.
+    const there = datas.count(shared.key);
+    there.onsuccess = () => void (there.result || datas.put({ bytes }, shared.key));
+  }
   await done(tx);
   known.set(id, meta);
+  if (shared) sharedOf.set(id, shared.key);
   changed(id, false, true);
   return id;
+}
+
+/**
+ * Deletes the shared PDF with fingerprint `sha` once no document refers to it. Only documents whose
+ * original has that fingerprint can, so only their records are read, stopping at the first that does.
+ */
+async function sweep(sha: string | undefined): Promise<void> {
+  if (!sha) return;
+  const key = SHARED + sha;
+  const tx = (await db()).transaction([META, DATA], 'readwrite');
+  const datas = tx.objectStore(DATA);
+  const there = datas.count(key);
+  there.onsuccess = () => {
+    if (!there.result) return;
+    const all = tx.objectStore(META).getAll() as IDBRequest<SavedDocMeta[]>;
+    all.onsuccess = () => {
+      const ids = all.result.filter((m) => m.sha === sha).map((m) => m.id);
+      const check = (i: number) => {
+        if (i >= ids.length) return void datas.delete(key);
+        const record = datas.get(ids[i]) as IDBRequest<DataRecord | undefined>;
+        record.onsuccess = () => (record.result?.file === key ? undefined : check(i + 1));
+      };
+      check(0);
+    };
+  };
+  await done(tx);
 }
 
 /** Every saved document with its file and content, for a backup. */
@@ -172,11 +249,15 @@ export async function allDocs(): Promise<SavedDoc[]> {
  */
 export async function putDoc(doc: SavedDoc, opts: { quiet?: boolean } = {}): Promise<void> {
   const { bytes, content, ...meta } = doc;
+  const before = known.get(doc.id)?.sha;
   const tx = (await db()).transaction([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta satisfies SavedDocMeta);
-  tx.objectStore(DATA).put({ bytes, content }, doc.id);
+  tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, doc.id);
   await done(tx);
   known.set(doc.id, meta);
+  // Now its own copy: a shared PDF it used may have no other user left.
+  sharedOf.delete(doc.id);
+  await sweep(before ?? meta.sha).catch(() => undefined);
   if (!opts.quiet) changed(doc.id, false, true);
 }
 
@@ -202,20 +283,21 @@ export async function saveContent(id: string, content: Content, bytes?: Uint8Arr
   const tx = database.transaction([META, DATA], 'readwrite');
   const metas = tx.objectStore(META);
   const datas = tx.objectStore(DATA);
-  const write = (m: SavedDocMeta, file: Uint8Array) => {
+  const write = (m: SavedDocMeta, record: Omit<DataRecord, 'content'>) => {
     const next = { ...m, updatedAt: Date.now(), ...summarize(content) };
     metas.put(next);
-    datas.put({ bytes: file, content }, id);
+    // A document on a shared PDF keeps pointing at it.
+    datas.put((record.file ? { file: record.file, content } : { bytes: record.bytes, content }) satisfies DataRecord, id);
     known.set(id, next);
   };
   if (meta && bytes) {
-    write(meta, bytes);
+    write(meta, { bytes, file: sharedOf.get(id) });
     tx.commit?.();
   } else {
     const m = metas.get(id) as IDBRequest<SavedDocMeta | undefined>;
-    const d = datas.get(id) as IDBRequest<{ bytes: Uint8Array } | undefined>;
+    const d = datas.get(id) as IDBRequest<DataRecord | undefined>;
     d.onsuccess = () => {
-      if (m.result && d.result) write(m.result, d.result.bytes);
+      if (m.result && d.result) write(m.result, d.result);
     };
   }
   await done(tx);
@@ -230,10 +312,12 @@ export async function replaceFile(id: string, bytes: Uint8Array, content: Conten
   const next = { ...meta, pages, thumb: thumb ?? meta.thumb, updatedAt: Date.now(), ...summarize(content) } satisfies SavedDocMeta;
   const tx = database.transaction([META, DATA], 'readwrite');
   tx.objectStore(META).put(next);
-  tx.objectStore(DATA).put({ bytes, content }, id);
+  tx.objectStore(DATA).put({ bytes, content } satisfies DataRecord, id);
   await done(tx);
   // Later quick saves reuse these details, so they must carry the new page count and preview.
   known.set(id, next);
+  sharedOf.delete(id);
+  await sweep(meta.sha).catch(() => undefined);
   changed(id, false, true);
 }
 
@@ -264,10 +348,14 @@ export async function renameDoc(id: string, name: string): Promise<void> {
 
 /** Deletes a document. `quiet` is iCloud sync applying a deletion made on another device. */
 export async function deleteDoc(id: string, opts: { quiet?: boolean } = {}): Promise<void> {
+  const sha = known.get(id)?.sha;
   const tx = (await db()).transaction([META, DATA], 'readwrite');
   tx.objectStore(META).delete(id);
   tx.objectStore(DATA).delete(id);
   known.delete(id);
+  sharedOf.delete(id);
   await done(tx);
+  // The last document on a shared PDF takes it along.
+  await sweep(sha).catch(() => undefined);
   if (!opts.quiet) changed(id, true);
 }
