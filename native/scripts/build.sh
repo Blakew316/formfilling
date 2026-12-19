@@ -198,6 +198,82 @@ else
   echo "warning: the Mac app is signed but not notarized; macOS will ask to allow it in Privacy & Security." >&2
 fi
 
+# Self-test: the app runs src/native/selfTest.ts in its own web view, prints one "SUITUP-SELFTEST PASS|FAIL"
+# line and exits (native/SuitUp/App/SelfTest.swift). It uses a non-persistent data store, its own port and no
+# iCloud, so it never touches saved documents. Nothing ships unless it passes in the iPhone Simulator and in
+# the Mac app being shipped. SUITUP_SKIP_SELFTEST=1 skips it.
+# run_capped SECONDS LOG COMMAND...: runs COMMAND with its output in LOG; stops it after SECONDS.
+run_capped() {
+  local limit="$1" log="$2" waited=0 pid
+  shift 2
+  "$@" > "$log" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$limit" ]; then
+      kill "$pid" 2>/dev/null || true
+      echo "SUITUP-SELFTEST FAIL timed out after ${limit}s" >> "$log"
+      break
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  wait "$pid" 2>/dev/null || true
+}
+# selftest_check NAME LOG: fails the build unless LOG's last self-test line is a pass.
+selftest_check() {
+  local result
+  result="$(grep -E '^SUITUP-SELFTEST ' "$2" | tail -n 1 || true)"
+  case "$result" in
+    "SUITUP-SELFTEST PASS"*) echo "$1: ${result#SUITUP-SELFTEST }" ;;
+    *)
+      tail -n 40 "$2" >&2 || true
+      fail "$1 self-test failed: ${result:-no result}"
+      ;;
+  esac
+}
+if [ "${SUITUP_SKIP_SELFTEST:-}" != "1" ]; then
+  echo "== Self-test, iPhone Simulator"
+  xcodebuild -project "$native/SuitUp.xcodeproj" -scheme SuitUp -configuration Release \
+    -destination "generic/platform=iOS Simulator" -derivedDataPath "$build/sim" -quiet \
+    CODE_SIGNING_ALLOWED=NO SUITUP_ICLOUD=NO CURRENT_PROJECT_VERSION="$build_number" \
+    SUITUP_UPDATE_URL="$base/version.json" build || fail "Simulator build failed"
+  sim_app="$(find "$build/sim/Build/Products" -maxdepth 2 -path "*iphonesimulator*" -name "$app.app" | head -n 1)"
+  [ -n "$sim_app" ] || fail "Simulator build did not produce an .app"
+  # A simulator of its own ("Suit Up Self-Test", made once on the newest iOS runtime), so a run never installs over
+  # or deletes a copy of the app in a simulator in use. Prints "RUNTIME DEVICE_TYPE UDID" (UDID "-": not made yet).
+  sim="$(xcrun simctl list devices -j | python3 -c '
+import json, re, sys
+runtimes = json.load(sys.stdin)["devices"]
+plain = re.compile(r"\.iOS-\d+(-\d+)*$")  # skips device-specific runtimes such as iOS-27-2-iPhone19-4
+def version(key):
+    return [int(n) for n in key.rsplit(".", 1)[-1].split("-")[1:]]
+for key in sorted((k for k in runtimes if plain.search(k)), key=version, reverse=True):
+    devices = runtimes[key]
+    mine = [d for d in devices if d["name"] == "Suit Up Self-Test" and d.get("isAvailable")]
+    phones = [d for d in devices if d.get("isAvailable") and d["name"].startswith("iPhone") and d.get("deviceTypeIdentifier")]
+    if mine:
+        print(key, mine[0].get("deviceTypeIdentifier", "-"), mine[0]["udid"])
+        break
+    if phones:
+        print(key, phones[0]["deviceTypeIdentifier"], "-")
+        break
+')"
+  [ -n "$sim" ] || fail "no iOS simulator runtime with an iPhone (Xcode > Settings > Components)"
+  read -r sim_runtime sim_type udid <<< "$sim"
+  if [ "$udid" = "-" ]; then udid="$(xcrun simctl create "Suit Up Self-Test" "$sim_type" "$sim_runtime")"; fi
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b > /dev/null
+  xcrun simctl install "$udid" "$sim_app"
+  run_capped 300 "$build/selftest-ios.log" \
+    xcrun simctl launch --console-pty --terminate-running-process "$udid" com.blakew316.suitup -SuitUpSelfTest YES
+  xcrun simctl shutdown "$udid" || true
+  selftest_check "iPhone Simulator" "$build/selftest-ios.log"
+
+  echo "== Self-test, Mac"
+  run_capped 300 "$build/selftest-mac.log" "$mac_app/Contents/MacOS/$app" -SuitUpSelfTest YES
+  selftest_check "Mac" "$build/selftest-mac.log"
+fi
+
 echo "== Install page"
 # manifest.plist points at "Suit Up.ipa" (appURL above), whatever name the export used.
 cp "$ipa" "$install/$app.ipa"
