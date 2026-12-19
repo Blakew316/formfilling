@@ -3,7 +3,7 @@
  * and provides them to the page and panel components through context.
  * Download, Print and Share first list the person's blanks still empty (BlankCheck).
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
@@ -111,6 +111,61 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const zoom = fit * factor;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+
+  // A zoom keeps the spot under its anchor (the middle of the view) where it was, rather than leaving the
+  // scroll offset as it was, which showed another page once the pages above grew or shrank.
+  const lastScroll = useRef({ top: 0, left: 0 });
+  const shown = useRef({ zoom, pages: doc.pages });
+  useEffect(() => {
+    const el = scroller.current!;
+    const note = () => (lastScroll.current = { top: el.scrollTop, left: el.scrollLeft });
+    el.addEventListener('scroll', note, { passive: true });
+    return () => el.removeEventListener('scroll', note);
+  }, []);
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = { zoom, pages: doc.pages };
+    const el = scroller.current;
+    const from = lastScroll.current;
+    // A page edit lays out other pages (it scrolls to the edited one itself); at the very top there is nothing to keep.
+    if (!el || was.zoom === zoom || was.pages !== doc.pages || (from.top === 0 && from.left === 0)) return;
+    const style = getComputedStyle(el);
+    const padLeft = parseFloat(style.paddingLeft);
+    const padRight = parseFloat(style.paddingRight);
+    const gap = parseFloat(style.rowGap) || 0;
+    const ax = (padLeft + el.clientWidth - padRight) / 2;
+    const ay = el.clientHeight / 2;
+    const x = from.left + ax;
+    const y = from.top + ay;
+    const box = el.getBoundingClientRect();
+    const sheets = el.querySelectorAll<HTMLElement>('[data-page]');
+    const scale = zoom / was.zoom;
+    // Padding and gaps keep their size; only the pages scale. So a page's old top is its new top less what the pages above it grew.
+    let grown = 0;
+    for (let i = 0; i < sheets.length; i++) {
+      const page = doc.pages[i];
+      if (!page) break;
+      const oldH = page.height * was.zoom;
+      const newH = page.height * zoom;
+      const r = sheets[i].getBoundingClientRect();
+      const top = el.scrollTop + r.top - box.top;
+      const oldTop = top - grown;
+      if (y >= oldTop + oldH + gap && i < sheets.length - 1) {
+        grown += newH - oldH;
+        continue;
+      }
+      const dy = y - oldTop;
+      const ny = top + (dy <= oldH ? Math.max(0, dy) * scale : newH + dy - oldH);
+      const left = el.scrollLeft + r.left - box.left;
+      const room = el.clientWidth - padLeft - padRight;
+      const oldLeft = padLeft + Math.max(0, (room - page.width * was.zoom) / 2);
+      const dx = x - oldLeft;
+      const nx = left + (dx < 0 ? dx : dx <= page.width * was.zoom ? dx * scale : page.width * zoom + dx - page.width * was.zoom);
+      el.scrollTo({ left: nx - ax, top: ny - ay });
+      lastScroll.current = { top: el.scrollTop, left: el.scrollLeft };
+      break;
+    }
+  }, [zoom, doc.pages]);
 
   useEffect(() => {
     if (!toast) return;
