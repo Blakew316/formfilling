@@ -23,6 +23,8 @@ export interface Segment {
   fontSize: number;
   /** Index of the visual line; segments on the same line share it. */
   line: number;
+  /** The fonts its text is set in, as the viewer names them. */
+  fonts: string[];
 }
 
 /** Rough widths per 1000 units, used only for characters the font data does not cover. */
@@ -87,6 +89,7 @@ export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): S
           baseline: it.y,
           fontSize: it.fontSize,
           line: lineIndex,
+          fonts: [],
         };
         segments.push(current);
       } else if (gap > it.fontSize * 0.12 && !/\s$/.test(current.text) && !/^\s/.test(it.str)) {
@@ -99,6 +102,7 @@ export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): S
       current.x1.push(...x1);
       current.right = Math.max(current.right, it.x + it.width);
       current.fontSize = Math.max(current.fontSize, it.fontSize);
+      if (!current.fonts.includes(it.fontName)) current.fonts.push(it.fontName);
     }
   });
   return segments;

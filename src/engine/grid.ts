@@ -70,6 +70,40 @@ function judge(caption: string, section: string): { kind: FieldKind; confidence:
   return { kind: 'unknown', confidence: 'none', label: captionLabel(caption) };
 }
 
+/**
+ * Text someone wrote in as an answer, which is never a caption or a heading: writing over a blank
+ * already found written on, or a line sitting on a ruled row's bottom line under that row's printed
+ * caption, set in a font the caption does not use (how a filled-in application carries its answers).
+ * Printed text under a caption, such as "Yes No" under a question or a table's second header line,
+ * shares the form's fonts and stays printed text.
+ */
+function answerText(segments: Segment[], hs: HLine[], existing: Candidate[]): Set<Segment> {
+  const out = new Set<Segment>();
+  const filled = existing.filter((f) => f.filled);
+  for (const s of segments) {
+    if (s.text.includes('_') || DECORATION.test(s.text)) continue;
+    const over = filled.some((f) => s.left < f.rect.x + f.rect.w && s.right > f.rect.x && s.baseline >= f.rect.y && s.baseline <= f.rect.y + f.rect.h + 1);
+    // On the row's bottom line, below a caption printed in the same row in other type.
+    const bottom = hs.some((l) => l.x1 <= s.left + 2 && l.x2 >= s.right - 2 && l.y >= s.baseline - 1 && l.y - s.baseline <= s.fontSize * 0.6);
+    const top = bottom ? hs.filter((l) => l.x1 <= s.left + 2 && l.x2 >= s.left + 4 && l.y < s.baseline - s.fontSize * 0.6).sort((a, b) => b.y - a.y)[0] : undefined;
+    const underCaption =
+      !!top &&
+      segments.some(
+        (p) =>
+          p !== s &&
+          p.fontSize <= CAPTION_MAX &&
+          !DECORATION.test(p.text) &&
+          p.baseline > top.y + 1 &&
+          p.baseline < s.baseline - s.fontSize * 0.6 &&
+          p.left < s.right &&
+          p.right > s.left &&
+          !p.fonts.some((f) => s.fonts.includes(f)),
+      );
+    if (over || underCaption) out.add(s);
+  }
+  return out;
+}
+
 export function detectGridFields(rules: Rules | undefined, segments: Segment[], existing: Candidate[], pageIndex: number, startId: number): Candidate[] {
   if (!rules || (!rules.h.length && !rules.boxes.length && !rules.cells?.length)) return [];
   const allH = mergeH(rules.h);
@@ -83,8 +117,11 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
   const out: Candidate[] = [];
   let n = startId;
   const taken = (r: Rect) => [...existing, ...out].some((f) => overlaps(f.rect, r));
+  // Captions, labels and headings are read from printed text only; answers already written in are skipped.
+  const answers = answerText(segments, hs, existing);
+  const printed = segments.filter((s) => !answers.has(s));
   const sectionOf = (seg: Segment) =>
-    segments
+    printed
       .filter((s) => s.fontSize >= 10 && s.baseline < seg.baseline && seg.baseline - s.baseline < 400)
       .sort((a, b) => b.baseline - a.baseline)[0]?.text ?? '';
   const textIn = (r: Rect, except?: Segment) =>
@@ -116,7 +153,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
   };
 
   // 1. Cells headed by a caption: the answer goes in the space under the caption.
-  const captions = segments.filter((s) => s.fontSize <= CAPTION_MAX && !s.text.includes('_') && !DECORATION.test(s.text) && s.text.trim().length <= 90);
+  const captions = printed.filter((s) => s.fontSize <= CAPTION_MAX && !s.text.includes('_') && !DECORATION.test(s.text) && s.text.trim().length <= 90);
   // Rows where a name or contact cell already holds an answer: someone's details are written there.
   const takenRows: { top: number; bottom: number }[] = [];
   const rowOf = new Map<Candidate, { top: number; bottom: number }>();
@@ -198,13 +235,13 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     const r = comb.rect;
     const midY = r.y + r.h / 2;
     const label =
-      segments
+      printed
         .filter((s) => s.right <= r.x + 2 && r.x - s.right < 150 && Math.abs(s.baseline - s.fontSize * 0.35 - midY) < Math.max(r.h * 0.75, 6))
         .sort((a, b) => b.right - a.right)[0] ??
-      segments
+      printed
         .filter((s) => s.baseline <= r.y + 1 && r.y - s.baseline < 14 && s.left < r.x + r.w && s.right > r.x - 4)
         .sort((a, b) => b.baseline - a.baseline)[0] ??
-      segments
+      printed
         .filter((s) => s.baseline - s.fontSize * 0.75 >= r.y + r.h - 1 && s.baseline - s.fontSize * 0.75 - (r.y + r.h) < 10 && s.left < r.x + r.w && s.right > r.x - 4)
         .sort((a, b) => a.baseline - b.baseline)[0];
     const caption = label?.text.replace(/[\s:*]+$/, '') ?? '';
