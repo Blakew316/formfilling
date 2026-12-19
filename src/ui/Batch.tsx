@@ -18,7 +18,7 @@ import type { SignatureBlock } from '../engine/types';
 import type { OpenedPdf } from '../pdf/pdfjs';
 import type { Content } from '../state/editor';
 import { loadDoc, type SavedDoc, type SavedDocMeta } from '../state/library';
-import { cellText, createBatch, openPreview, previewValue, rowContent, zipBatch, zipName, type BatchPdf, type BatchPlan, type PreviewDoc } from './batch';
+import { cellText, createBatch, openPreview, previewValue, rowContent, zipBatch, zipName, type BatchPdf, type BatchPlan, type PreviewDoc } from './batchRun';
 import { isNative, nativeShare } from '../native/bridge';
 import { Icon } from './Icons';
 import { displayName } from './Landing';

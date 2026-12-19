@@ -1,6 +1,6 @@
 /**
  * Batch: one saved document as the template, one CSV row per new document. This file decides where
- * each column goes and what each document is called; src/ui/batch.ts turns a row into fill-ins and
+ * each column goes and what each document is called; src/ui/batchRun.ts turns a row into fill-ins and
  * src/ui/Batch.tsx is the screen.
  *
  * A column goes to a target:

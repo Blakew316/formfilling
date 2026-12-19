@@ -14,7 +14,7 @@ import type { Field, FormWidget, TextItem } from '../src/engine/types';
 import { extractDocument } from '../src/pdf/extract';
 import { buildSampleContract } from '../src/sample/sampleContract';
 import type { Content } from '../src/state/editor';
-import type { BatchPlan } from '../src/ui/batch';
+import type { BatchPlan } from '../src/ui/batchRun';
 import { textsForField } from '../src/ui/fill';
 import { buildTemplateForm } from './fixtures/templateForm';
 import { FakeIndexedDB } from './fakeIdb';
@@ -39,7 +39,7 @@ vi.mock('../src/ui/textMetrics', async () => {
   };
 });
 
-const { cellText, createBatch, previewValue, rowContent, zipName } = await import('../src/ui/batch');
+const { cellText, createBatch, previewValue, rowContent, zipName } = await import('../src/ui/batchRun');
 
 const profile: Profile = { ...EMPTY_PROFILE, fullName: 'Avery Stone', company: 'Lakeside Trading LLC', dateFormat: 'long' };
 const blank: Content = { items: [], formValues: {} };
@@ -247,7 +247,7 @@ describe('names', () => {
 describe('createBatch', () => {
   let fake: FakeIndexedDB;
   let lib: typeof import('../src/state/library');
-  let batch: typeof import('../src/ui/batch');
+  let batch: typeof import('../src/ui/batchRun');
   let sample: Awaited<ReturnType<typeof read>>;
   let bytes: Uint8Array;
 
@@ -260,7 +260,7 @@ describe('createBatch', () => {
     vi.stubGlobal('indexedDB', fake);
     vi.resetModules();
     lib = await import('../src/state/library');
-    batch = await import('../src/ui/batch');
+    batch = await import('../src/ui/batchRun');
   });
   afterEach(() => {
     fake.closed = true;
