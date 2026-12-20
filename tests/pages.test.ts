@@ -2,7 +2,7 @@
  * Page edits: the plan for each edit, how placed items follow their pages, the rebuilt file
  * (read back with the viewer library), and where "Initial every page" finds room.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDict, PDFDocument, PDFName, StandardFonts, degrees } from '@cantoo/pdf-lib';
 import { Occupancy, candidates, chooseSpots, initialsSize, initialsTargets } from '../src/engine/clearSpot';
@@ -203,6 +203,26 @@ describe('rebuilding the file', () => {
     doc.getPage(0).setRotation(degrees(270));
     const bytes = await applyPagePlan(await doc.save(), planFor({ type: 'rotate', page: 0, by: 180 }, 1));
     expect((await readBack(bytes))[0].rotate).toBe(90);
+  });
+
+  it('gives the same bytes for the same file and plan when the dates are kept', async () => {
+    // A scan turned upright on import must come out the same each time, or bringing it in again makes a second copy.
+    const src = await makeDoc(['A', 'B']);
+    const plan = planFor({ type: 'rotate', page: 1, by: 90 }, 2);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const a = await applyPagePlan(src, plan, undefined, { keepDates: true });
+      const byHand = await applyPagePlan(src, plan);
+      vi.setSystemTime(new Date('2026-06-01T12:34:56Z'));
+      const b = await applyPagePlan(src, plan, undefined, { keepDates: true });
+      expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+      // A page edit made by hand still records when it was made.
+      expect(Buffer.from(byHand).equals(Buffer.from(await applyPagePlan(src, plan)))).toBe(false);
+      expect((await readBack(b))[1].rotate).toBe(90);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('refuses a plan that does not fit the file', async () => {

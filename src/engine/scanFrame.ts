@@ -4,6 +4,7 @@
  * finds are then put back where they sit on the page as shown (unskew, toShownPage): the frame the
  * page is drawn in, typed answers are placed in and export writes to.
  */
+import type { PageText } from './detect';
 import { turnPoint, type Turn } from './pages';
 import type { Field, Rect } from './types';
 
@@ -80,4 +81,18 @@ export function toShownPage(fields: Field[], page: ScanFrame): void {
     if (f.captionRect) f.captionRect = turnRect(f.captionRect, width, height, turn);
     delete f.slots;
   }
+}
+
+/** What reading a scanned page gave (src/pdf/scan.ts ScanPage): text and rules in its upright copy's frame. */
+type Reading = Pick<PageText, 'items' | 'rules' | 'skew' | 'turn'>;
+
+/**
+ * A page's text with what reading its scan gave. A page whose content stays turned a quarter on the
+ * page as shown (a file that could not be rewritten upright: protected, signed or already saved) is
+ * left unread, as a picture: its blanks would stand across the lines as shown, and answers, written
+ * level on the page, could not run along them.
+ */
+export function withReading(text: PageText, reading: Reading): PageText {
+  if (reading.turn && reading.turn % 180 !== 0) return text;
+  return { ...text, items: reading.items, rules: reading.rules, skew: reading.skew, turn: reading.turn };
 }

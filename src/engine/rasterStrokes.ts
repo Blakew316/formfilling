@@ -90,10 +90,14 @@ export function strokes(ink: Raster, minLen: number, maxThick: number, barMax: n
   };
   const lines: PixelLine[] = [];
   const bars: PixelRect[] = [];
-  for (const b of done) {
+  const stroke = wholeStrokes(done, maxThick);
+  for (const [i, b] of done.entries()) {
     const t = b.bottom - b.top + 1;
     // A rule or bar has paper along at least one side; a row cut through blurred bold text has ink on both.
-    if (t <= barMax && Math.min(density(b.top - 2, b.from, b.to), density(b.bottom + 2, b.from, b.to)) > 0.3) continue;
+    // A rule printed thick in places and thin in others gives a band per part, and the thin part runs
+    // between the thick ones, so its paper is looked for beside the whole stroke as well.
+    const inked = (top: number, bottom: number) => Math.min(density(top - 2, b.from, b.to), density(bottom + 2, b.from, b.to)) > 0.3;
+    if (t <= barMax && inked(b.top, b.bottom) && inked(stroke[i].top, stroke[i].bottom)) continue;
     if (t <= maxThick) lines.push({ at: (b.top + b.bottom + 1) / 2, from: b.from, to: b.to + 1, t });
     else if (t <= barMax) bars.push({ x: b.from, y: b.top, w: b.to - b.from + 1, h: t });
     else if (t <= maxThick * 15) {
@@ -115,6 +119,38 @@ export function strokes(ink: Raster, minLen: number, maxThick: number, barMax: n
     } else merged.push({ ...l });
   }
   return { lines: merged.sort((a, b) => a.at - b.at || a.from - b.from), bars };
+}
+
+/**
+ * For each band, the rows of the whole stroke it is part of: bands lying side by side (along the
+ * same stretch, at most two rows apart) joined, as long as together they are still no thicker than
+ * a line. A band on its own is its own stroke.
+ */
+function wholeStrokes(bands: { top: number; bottom: number; from: number; to: number }[], maxThick: number): { top: number; bottom: number }[] {
+  const parent = bands.map((_, i) => i);
+  const find = (i: number) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  const order = bands.map((_, i) => i).sort((a, b) => bands[a].top - bands[b].top);
+  for (let k = 0; k < order.length; k++) {
+    const a = bands[order[k]];
+    for (let m = k + 1; m < order.length && bands[order[m]].top <= a.bottom + 3; m++) {
+      const b = bands[order[m]];
+      const overlap = Math.min(a.to, b.to) - Math.max(a.from, b.from);
+      if (overlap >= 0.5 * Math.min(a.to - a.from, b.to - b.from)) parent[find(order[m])] = find(order[k]);
+    }
+  }
+  const span = new Map<number, { top: number; bottom: number }>();
+  bands.forEach((b, i) => {
+    const s = span.get(find(i));
+    if (s) (s.top = Math.min(s.top, b.top)), (s.bottom = Math.max(s.bottom, b.bottom));
+    else span.set(find(i), { top: b.top, bottom: b.bottom });
+  });
+  return bands.map((b, i) => {
+    const s = span.get(find(i))!;
+    return s.bottom - s.top + 1 <= maxThick ? s : b;
+  });
 }
 
 /** The image turned about its diagonal, so columns can be read as rows. */

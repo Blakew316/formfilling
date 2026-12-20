@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectFields } from '../src/engine/detect';
 import { turnPoint, type Turn } from '../src/engine/pages';
-import { toShownPage, uprightPage } from '../src/engine/scanFrame';
+import { toShownPage, uprightPage, withReading } from '../src/engine/scanFrame';
 import type { Field, Rect } from '../src/engine/types';
 import { pageOf, word } from './fixtures/pageText';
 
@@ -71,5 +71,20 @@ describe('detection on a page shown turned', () => {
     const widget = turned(upright[0].rect, 612, 792, turn);
     const found = detectFields([{ ...pageOf(items), width: 792, height: 612, turn, widgets: [widget] }]).fields;
     expect(found.map((f) => f.label)).toEqual(['Date']);
+  });
+});
+
+describe('what a page gets from reading its scan', () => {
+  const picture = { width: 792, height: 612, items: [], rules: { h: [], v: [], boxes: [] } };
+  const reading = { items: pageOf([word('Name', 72, 100)]).items, rules: { h: [{ y: 100, x1: 110, x2: 300 }], v: [], boxes: [] }, skew: 0.01 };
+
+  it('takes the words and lines read, with the turn they were read at', () => {
+    expect(withReading(picture, reading)).toMatchObject({ items: reading.items, rules: reading.rules, skew: 0.01 });
+    expect(withReading(picture, { ...reading, turn: 180 })).toMatchObject({ items: reading.items, turn: 180 });
+  });
+
+  it.each([90, 270] as Turn[])('leaves a page whose content stays turned %i degrees unread', (turn) => {
+    // Blanks there would stand across the lines as shown, and level answers could not run along them.
+    expect(withReading(picture, { ...reading, turn })).toBe(picture);
   });
 });

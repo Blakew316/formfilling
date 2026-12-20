@@ -45,6 +45,24 @@ describe('ruled lines and bars', () => {
     expect(h.filter((l) => l.y > 32 && l.y < 48)).toEqual([]);
   });
 
+  it('keeps a rule whole where it prints thick in stretches and thin between them', () => {
+    // Drawn as ink, not scanned, as it came out of a scanned table border: six pixels thick at both
+    // ends, one pixel across the middle. The thin row runs the whole length with the thick parts'
+    // ink on both sides of it, yet the stroke as a whole has paper on both sides.
+    const width = 1000;
+    const height = 60;
+    const data = new Uint8Array(width * height);
+    const fill = (y0: number, y1: number, x0: number, x1: number) => {
+      for (let y = y0; y <= y1; y++) data.fill(1, y * width + x0, y * width + x1 + 1);
+    };
+    fill(27, 32, 50, 300);
+    fill(27, 32, 700, 950);
+    fill(30, 30, 50, 950);
+    const { h } = findRules({ width, height, data }, SCALE);
+    expect(h).toHaveLength(1);
+    expect(h[0]).toMatchObject({ at: expect.closeTo(30, 0), from: 50, to: 951 });
+  });
+
   it('keeps a long rule whole where a dark label box stands on it', () => {
     // The label's band and the rule under it touch; the rule must not end where the label ends.
     const { h, v } = page(260, 80, [rect(20, 40, 80, 52), hRule(20, 240, 52.4)]);
@@ -73,6 +91,19 @@ describe('cells and boxes between rules', () => {
     expect(boxes).toHaveLength(1);
     expect(boxes[0]).toMatchObject({ x: expect.closeTo(100, 0), y: expect.closeTo(20, 0), w: expect.closeTo(11, 0), h: expect.closeTo(11, 0) });
     expect(cells).toEqual([]);
+  });
+
+  it('finds a check box set between two rules, beside a table column, as a box', () => {
+    // As on a wage form's table: the box's top and bottom edges lie just inside the row's rules and its
+    // sides are short uprights between them. Those sides belong to the box, not to a row of cells.
+    const box = [rect(100, 20.6, 108.2, 21.3), rect(100, 28.2, 108.2, 28.9), rect(100, 20.6, 100.7, 28.9), rect(107.5, 20.6, 108.2, 28.9)];
+    for (const seed of [1, 2]) {
+      const { boxes, cells, v } = page(260, 90, [hRule(20, 240, 20), hRule(20, 240, 29.5), vRule(95, 20, 80), ...box], seed);
+      expect(boxes, `seed ${seed}`).toHaveLength(1);
+      expect(boxes[0]).toMatchObject({ x: expect.closeTo(100, 0), y: expect.closeTo(20.6, 0), w: expect.closeTo(8.2, 0) });
+      expect(cells, `seed ${seed}`).toEqual([]);
+      expect(v.filter((l) => l.x > 97 && l.x < 110), `seed ${seed}`).toEqual([]);
+    }
   });
 
   it('finds no uprights in letters standing between two rules', () => {

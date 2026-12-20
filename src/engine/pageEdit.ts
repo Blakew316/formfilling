@@ -205,8 +205,10 @@ export async function countPages(bytes: Uint8Array): Promise<number> {
 /**
  * Returns the PDF rebuilt to `plan`. `insert` is the PDF whose pages `{ from: 'insert' }` entries refer to.
  * Throws an Error with a message fit to show when a file cannot be opened for writing.
+ * `keepDates` leaves the file's dates as they were, so the same file and plan always give the same
+ * bytes: a scan turned upright on import is then recognised as the same file when brought in again.
  */
-export async function applyPagePlan(bytes: Uint8Array, plan: PageSource[], insert?: Uint8Array): Promise<Uint8Array> {
+export async function applyPagePlan(bytes: Uint8Array, plan: PageSource[], insert?: Uint8Array, opts: { keepDates?: boolean } = {}): Promise<Uint8Array> {
   if (!plan.length) throw new Error('A document needs at least one page.');
   const doc = await load(bytes, 'source');
   const context = doc.context;
@@ -261,6 +263,6 @@ export async function applyPagePlan(bytes: Uint8Array, plan: PageSource[], inser
   if (form) pruneFields(context, form, new Set(leaves.flatMap((p) => annotRefs(context, p.node).map(String))));
 
   collectGarbage(context, new Set(leaves.map((p) => p.ref.toString())), rootRef);
-  doc.setModificationDate(new Date());
+  if (!opts.keepDates) doc.setModificationDate(new Date());
   return doc.save({ updateFieldAppearances: false, addDefaultPage: false });
 }
