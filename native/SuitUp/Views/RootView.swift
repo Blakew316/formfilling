@@ -50,7 +50,14 @@ struct RootView: View {
             .modifier(PasswordPrompt())
             .overlay(alignment: .top) { ToastView() }
             .overlay {
-                if model.app.busy { BusyView(text: model.progress) }
+                // The spinner while a document opens fades in and out with the page it waits for.
+                ZStack {
+                    if model.app.busy {
+                        BusyView(text: model.progress)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.smooth(duration: 0.2), value: model.app.busy)
             }
             .lockCover()
             .sheet(item: $model.inkRequest) { request in
