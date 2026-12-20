@@ -67,7 +67,10 @@ export function isTap(down: { x: number; y: number; t: number }, up: { x: number
   return Math.hypot(up.x - down.x, up.y - down.y) <= TAP_SLOP && (!touch || up.t - down.t <= TAP_MS);
 }
 
-/** Marks text and ink the person moved or sized, so relayout on reopen leaves them where they are. */
+/**
+ * Marks text and ink the person moved or sized. On reopening, such an answer stays bound to the blank it was
+ * moved onto (src/ui/rebind.ts) and is left out of the mending of documents stored before blanks' places were.
+ */
 export function placedByHand<T extends Item>(item: T): T {
   return item.type === 'text' || item.type === 'image' ? { ...item, placed: 'user' } : item;
 }

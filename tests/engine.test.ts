@@ -410,7 +410,7 @@ describe('printed templates', async () => {
     const again = [...removed, ...textsForField(f, '(737) 555-0142')];
     expect(again).toHaveLength(1);
     expect(again[0].spans!.map((s) => s.text)).toEqual(['737', '555-0142']);
-    // Reopening re-lays it in place: still one item, same parts.
+    // Reopening leaves it as stored: still one item, same parts.
     const { items } = relayout({ items: again, formValues: {} }, fields);
     expect(items).toHaveLength(1);
     expect((items[0] as TextItem).spans!.map((s) => s.text)).toEqual(['737', '555-0142']);

@@ -135,7 +135,7 @@ function fitsSmallestOn(field: Field, text: string, pageWidth = Infinity): boole
  * (datePatternOf) and the page widths. Dates on blanks too short for a date written out are left out
  * of the style: this app writes those as numbers for want of room (conform), so they say nothing of the
  * person's style, and counted they would turn the document's other dates into numbers, depending on
- * the order things were filled in and again each time the document is reopened (src/ui/relayout.ts).
+ * the order things were filled in.
  */
 export function formatContext(items: readonly Item[], fields: readonly Field[], pageWidth?: (page: number) => number): FormatContext {
   const byId = new Map(fields.map((f) => [f.id, f]));
