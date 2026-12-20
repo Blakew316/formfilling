@@ -13,17 +13,17 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type Rea
 import { createRoot } from 'react-dom/client';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { EMPTY_PROFILE, valueFor } from '../engine/profile';
-import type { Item, PageInfo } from '../engine/types';
+import type { PageInfo } from '../engine/types';
 import type { EditorState } from '../state/editor';
 import type { InkId, Saved, SavedInk } from '../state/storage';
 import { Ctx, type WorkspaceContext } from '../ui/context';
 import { hitPads } from '../ui/hitPads';
 import { Icon } from '../ui/Icons';
-import { itemFrame, ItemFace } from '../ui/ItemView';
+import { ItemMark } from '../ui/ItemMark';
 import { JarvisMark } from '../ui/Jarvis';
 import { SignatureDialog } from '../ui/SignatureDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, rasterizeText } from '../ui/textMetrics';
+import { baselineRatio, DOC_LINE_HEIGHT, rasterizeText } from '../ui/textMetrics';
 import { defaultApi, SignApiError, submitEntries } from './api';
 import { applyEntries } from './apply';
 import { blankLabel } from './blanks';
@@ -89,41 +89,6 @@ async function shrink(ink: SavedInk, side: number): Promise<SavedInk> {
   c.imageSmoothingQuality = 'high';
   c.drawImage(img, 0, 0, canvas.width, canvas.height);
   return { src: canvas.toDataURL('image/png'), aspect: canvas.width / canvas.height };
-}
-
-/** A placed value, drawn as the editor draws it but not movable. */
-function Mark({ item, zoom }: { item: Item; zoom: number }) {
-  const frame = itemFrame(item);
-  const style = {
-    left: frame.x * zoom,
-    top: frame.y * zoom,
-    width: item.type === 'text' ? undefined : frame.w * zoom,
-    height: frame.h * zoom,
-    color: item.type === 'text' ? item.color : undefined,
-  };
-  const font = item.type === 'text' ? `${item.fontSize * zoom}px/${DOC_LINE_HEIGHT} ${DOC_FONT}` : undefined;
-  return (
-    <div className={`item item-${item.type} sign-mark`} style={style}>
-      {item.type === 'text' &&
-        (item.spans?.length ? (
-          <div className="item-text" style={{ font, position: 'relative', width: frame.w * zoom, height: frame.h * zoom }}>
-            {item.spans.map((s, i) => {
-              const size = s.fontSize ?? item.fontSize;
-              return (
-                <span key={i} style={{ position: 'absolute', left: s.dx * zoom, top: (item.fontSize - size) * baselineRatio() * zoom, fontSize: size * zoom }}>
-                  {s.text}
-                </span>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="item-text" style={{ font }}>
-            {item.text}
-          </div>
-        ))}
-      <ItemFace item={item} frame={frame} />
-    </div>
-  );
 }
 
 /** The rendered page: drawn when it comes near the screen, freed when it is far away. */
@@ -440,7 +405,7 @@ export function SignApp() {
             {preview
               .filter((it) => it.page === p.index)
               .map((it, i) => (
-                <Mark key={`${it.fieldId}-${i}`} item={it} zoom={zoom} />
+                <ItemMark key={`${it.fieldId}-${i}`} item={it} zoom={zoom} className="sign-mark" />
               ))}
             {byPage(p.index).map((b, i) => {
               const style = { left: b.rect.x * zoom, top: b.rect.y * zoom, width: b.rect.w * zoom, height: b.rect.h * zoom };

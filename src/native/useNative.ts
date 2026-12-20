@@ -163,6 +163,8 @@ interface WorkspaceHooks {
   redo: () => void;
   /** A page edit or an undo across one is in progress. */
   pageBusy: boolean;
+  /** Step by step is up: the app puts its own bars away so the guide's sheet has the screen. */
+  guide: boolean;
 }
 
 export function useNativeWorkspace(p: WorkspaceHooks): void {
@@ -207,6 +209,7 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
       tool: state.tool,
       saving: p.saving,
       sealed: doc.sealed,
+      guide: p.guide,
     },
   });
   useEffect(() => () => post('doc', { doc: null }), []);

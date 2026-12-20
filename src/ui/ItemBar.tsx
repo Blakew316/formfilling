@@ -10,6 +10,7 @@ import type { InkId } from '../state/storage';
 import { useWorkspace } from './context';
 import { INK_COLORS } from './ink';
 import { inkIdOf, useInk } from './inkColor';
+import { keepFocusAll } from './press';
 
 const MIN_FONT = 6;
 const MAX_FONT = 48;
@@ -67,12 +68,10 @@ export function ItemBar({ item, below, typing = false }: { item: Item; below: bo
       className={`item-bar${below ? ' is-below' : ''}`}
       role="toolbar"
       aria-label="Item"
-      // Keeps the text being edited focused, and stops the click from starting a drag.
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-      }}
-      onMouseDown={(e) => e.preventDefault()}
+      // Stops a press from starting a drag. keepFocus keeps the text being edited focused (cancelling pointerdown
+      // would too, but kills every button here on an iPhone).
+      onPointerDown={(e) => e.stopPropagation()}
+      {...keepFocusAll}
       onDoubleClick={(e) => e.stopPropagation()}
     >
       {sized && (

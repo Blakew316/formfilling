@@ -16,7 +16,7 @@ import { createAutosave, type SaveState } from '../state/autosave';
 import { datePatternOf, type FormatContext } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
-import { clampToPage, inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
+import { checkForField, clampToPage, inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
 import { withInk } from './inkColor';
 import { itemFrame } from './ItemView';
 import { moveItem, placedByHand, shiftInside } from './markup';
@@ -36,7 +36,9 @@ import { RecordToggle } from './RecordToggle';
 import { spotsFrom, type Spot } from './tabOrder';
 import { useOtherWindow } from './useOtherWindow';
 import { coarsePointer, useTypingZoom } from './useTypingZoom';
-import { Guide, useAnswer, type GuideHandle } from './Guide';
+import { Guide, type GuideHandle } from './Guide';
+import { useAnswer } from './useAnswer';
+import { keepFocus } from './press';
 import { guideSteps, skippedSteps } from './guideSteps';
 import { useNativeWorkspace } from '../native/useNative';
 import { useNativeActions } from '../native/bridge';
@@ -87,9 +89,6 @@ function pagesOpenPref(): boolean {
 
 /** Blanks that take typed text; ticks, signatures and initials are placed by pressing the blank. */
 const typedKind = (kind: Field['kind']) => kind !== 'check' && kind !== 'signature' && kind !== 'initials';
-
-/** Stops a button from taking focus, so a text box being typed into stays open while it is pressed. */
-const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
 /** "Filled 3" for an answer copied to the blanks that repeat it, with how many are too long for theirs. */
 function filledNote(copies: { items: TextItem[]; long: number }, more: number, suffix = ''): string {
@@ -366,8 +365,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const existing = s.present.items.find((it) => it.fieldId === field.id);
       if (field.kind === 'check') {
         if (existing) return dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== existing.id) }) });
-        const size = Math.max(field.rect.w, field.rect.h) * 1.1;
-        return addItems([{ id: newId(), type: 'check', page: field.page, x: field.rect.x - size * 0.05, y: field.rect.y - size * 0.1, size, fieldId: field.id }]);
+        return addItems([checkForField(field)]);
       }
       if (existing) return dispatch({ type: 'select', id: existing.id });
       const others = ownerOf(field, doc.blocks, sv.profile) === 'other';
@@ -702,11 +700,13 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
 
   // Step by step (src/ui/Guide.tsx). It opens by itself when a document opens on a touch screen with blanks of the
   // person's left to fill, unless it opened at a blank picked elsewhere.
-  const [guide, setGuide] = useState(
-    () =>
-      !focus &&
-      coarsePointer() &&
-      openBlanks({ fields: opened.fields, items: initial?.items ?? [], skipped: initial?.skipped, isOthers: isOthersFor(opened.blocks, saved.profile) }).length > 0,
+  // 'auto' when it opened by itself (it rises once the page is drawn), 'tap' when opened from a button.
+  const [guide, setGuide] = useState<false | 'auto' | 'tap'>(() =>
+    !focus &&
+    coarsePointer() &&
+    openBlanks({ fields: opened.fields, items: initial?.items ?? [], skipped: initial?.skipped, isOthers: isOthersFor(opened.blocks, saved.profile) }).length > 0
+      ? 'auto'
+      : false,
   );
   const guideRef = useRef<GuideHandle>(null);
   const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, present: state.present });
@@ -721,7 +721,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       // Typing on the page ends (and is settled) first; the panel and any tool are put away.
       dispatch({ type: 'tool', tool: null });
       setPanelOpen(false);
-      setGuide(true);
+      setGuide((g) => g || 'tap');
     });
     guideRef.current?.focus();
   }, [dispatch]);
@@ -733,7 +733,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const { undo, redo } = pages;
   // The app's Next opens the guide, and moves it on while it is open.
   const next = () => (guideRef.current ? guideRef.current.next() : stepsLeft ? openGuide() : nextBlank());
-  useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next, setFactor, requestInk, undo, redo, pageBusy: pages.busy });
+  useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next, setFactor, requestInk, undo, redo, pageBusy: pages.busy, guide: !!guide });
   useNativeActions({ send });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -804,10 +804,10 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
                   <ThemeToggle />
                 </div>
                 <div className="side-row">
-                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length || pages.busy} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={undo}>
+                  <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length || pages.busy} {...keepFocus} onClick={undo}>
                     <Icon name="undo" />
                   </button>
-                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length || pages.busy} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={redo}>
+                  <button className="icon-button" aria-label="Redo" title="Redo" disabled={!state.future.length || pages.busy} {...keepFocus} onClick={redo}>
                     <Icon name="redo" />
                   </button>
                   <div className="zoom">
@@ -887,17 +887,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             {toast}
           </div>
         )}
-        {guide && (
-          <Guide
-            ref={guideRef}
-            answer={answer}
-            onClose={() => setGuide(false)}
-            onDownload={() => {
-              setGuide(false);
-              void output('download');
-            }}
-          />
-        )}
+        {guide && <Guide ref={guideRef} auto={guide === 'auto'} answer={answer} onClose={() => setGuide(false)} onDownload={() => void output('download')} />}
         {check && (
           <BlankCheck
             blanks={left}

@@ -14,29 +14,22 @@ struct DocumentScreen: View {
     var body: some View {
         let doc = model.doc
         let tool = doc?.tool.flatMap(Tool.init(rawValue:))
+        // Step by step is up in the page: its sheet takes the screen, so the bars step aside until it closes.
+        let guide = doc?.guide == true
         VStack(spacing: 0) {
             #if os(iOS)
-            topBar(doc)
+            if !guide {
+                topBar(doc)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             #endif
             Spacer(minLength: 0)
-            GlassEffectContainer(spacing: 10) {
-                VStack(spacing: 10) {
-                    if let tool {
-                        HintCapsule(text: tool.hint) { model.select(nil) }
-                            .glassEffectID("hint", in: glass)
-                            .glassEffectTransition(reduceMotion ? .materialize : .matchedGeometry)
-                    }
-                    ToolCapsule(
-                        selected: tool,
-                        sheetSource: sheetSource,
-                        onAutofill: { showAutofill = true },
-                        onSelect: { model.select($0) }
-                    )
-                    .glassEffectID("tools", in: glass)
-                }
+            if !guide {
+                tools(tool)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy(duration: 0.32), value: tool)
         }
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.32), value: guide)
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 8)
@@ -76,6 +69,27 @@ struct DocumentScreen: View {
     #endif
     /// 8 below the capsule, the capsule (53 tall, 56 at its xLarge cap) and 8 above it.
     private static let bottomClearance: CGFloat = 72
+
+    /// The armed tool's hint over the tool capsule, in one glass container so the hint morphs out of the capsule.
+    private func tools(_ tool: Tool?) -> some View {
+        GlassEffectContainer(spacing: 10) {
+            VStack(spacing: 10) {
+                if let tool {
+                    HintCapsule(text: tool.hint) { model.select(nil) }
+                        .glassEffectID("hint", in: glass)
+                        .glassEffectTransition(reduceMotion ? .materialize : .matchedGeometry)
+                }
+                ToolCapsule(
+                    selected: tool,
+                    sheetSource: sheetSource,
+                    onAutofill: { showAutofill = true },
+                    onSelect: { model.select($0) }
+                )
+                .glassEffectID("tools", in: glass)
+            }
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy(duration: 0.32), value: tool)
+    }
 
     #if os(iOS)
     /// Back, the document's name and share/print on one row. The name takes the room between the two controls and

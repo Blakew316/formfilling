@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
 import { EMPTY_PROFILE } from '../src/engine/profile';
 import type { Field, FieldKind, Item, SignatureBlock } from '../src/engine/types';
-import { MAX_CHECK_SCALE, MAX_CROP_SCALE, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel } from '../src/ui/guideSteps';
+import { MAX_CHECK_SCALE, MAX_CROP_SCALE, answerWord, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel, yesNoPartner } from '../src/ui/guideSteps';
 
 function field(id: string, page: number, y: number, kind: FieldKind = 'unknown', extra: Partial<Field> = {}): Field {
   return { id, page, rect: { x: 72, y, w: 160, h: 14 }, baseline: y + 12, fontSize: 11, kind, label: '', confidence: 'auto', source: 'underscore', ...extra };
@@ -229,3 +229,50 @@ describe('guide close-up', () => {
     }
   });
 });
+
+describe('yes / no questions', () => {
+  // A checkbox printed beside a word, as the detector labels it.
+  const box = (id: string, x: number, label: string, y = 300, page = 0) => field(id, page, y, 'check', { label, rect: { x, y, w: 10, h: 10 }, baseline: y + 9 });
+
+  it('reads yes and no only on checkboxes', () => {
+    expect(answerWord(box('y', 100, ' Yes '))).toBe('yes');
+    expect(answerWord(box('n', 140, 'NO'))).toBe('no');
+    expect(answerWord(box('m', 180, 'Maybe'))).toBeNull();
+    expect(answerWord(field('t', 0, 300, 'unknown', { label: 'Yes' }))).toBeNull();
+  });
+
+  it('pairs a Yes box with the No box beside it on its line', () => {
+    const yes = box('y', 100, 'Yes');
+    const no = box('n', 140, 'No');
+    const fields = [yes, no, box('y2', 100, 'Yes', 340), box('n2', 140, 'No', 340)];
+    expect(yesNoPartner(yes, fields)).toBe(no);
+    expect(yesNoPartner(no, fields)).toBe(yes);
+  });
+
+  it('leaves alone boxes on other lines or pages, too far apart, with the same word, or in a list of options', () => {
+    expect(yesNoPartner(box('y', 100, 'Yes'), [box('y', 100, 'Yes'), box('n', 140, 'No', 320)])).toBeNull();
+    expect(yesNoPartner(box('y', 100, 'Yes'), [box('y', 100, 'Yes'), box('n', 140, 'No', 300, 1)])).toBeNull();
+    expect(yesNoPartner(box('y', 100, 'Yes'), [box('y', 100, 'Yes'), box('n', 300, 'No')])).toBeNull();
+    expect(yesNoPartner(box('a', 100, 'Yes'), [box('a', 100, 'Yes'), box('b', 140, 'Yes')])).toBeNull();
+    // Another option between them: Yes's nearest box is not a No.
+    const options = [box('y', 100, 'Yes'), box('m', 120, 'Maybe'), box('n', 140, 'No')];
+    expect(yesNoPartner(options[0], options)).toBeNull();
+  });
+
+  it('pairs only boxes that are each other’s nearest', () => {
+    const fields = [box('y1', 100, 'Yes'), box('n', 150, 'No'), box('y2', 170, 'Yes')];
+    expect(yesNoPartner(fields[0], fields)).toBeNull();
+    expect(yesNoPartner(fields[2], fields)).toBe(fields[1]);
+  });
+
+  it('asks a pair once, at its first box, and not at all once either box is ticked or both are skipped', () => {
+    const fields = [field('name', 0, 200), box('y', 100, 'Yes'), box('n', 140, 'No'), box('pet', 100, 'Dog', 360)];
+    expect(ids(guideSteps({ fields, items: [], isOthers: nobody }))).toEqual(['name', 'y', 'pet']);
+    expect(ids(guideSteps({ fields, items: [tick('n')], isOthers: nobody }))).toEqual(['name', 'pet']);
+    expect(ids(guideSteps({ fields, items: [tick('y')], isOthers: nobody }))).toEqual(['name', 'pet']);
+    expect(ids(guideSteps({ fields, items: [], skipped: ['y', 'n'], isOthers: nobody }))).toEqual(['name', 'pet']);
+    // Gone through again for the skipped: the question is asked at the box that was skipped.
+    expect(ids(guideSteps({ fields, items: [], skipped: ['y', 'n'], isOthers: nobody, only: new Set(['y']) }))).toEqual(['y']);
+  });
+});
+

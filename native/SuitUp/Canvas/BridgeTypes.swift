@@ -89,6 +89,8 @@ struct DocStatus: Decodable, Equatable, Sendable {
     var tool: String?
     var saving: Bool
     var sealed: Bool
+    /// Step by step is up in the page; the document screen puts its bars away meanwhile.
+    var guide: Bool?
 }
 
 enum BridgeMessage: Sendable {

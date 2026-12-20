@@ -3,7 +3,7 @@
  * Shared by one-click filling, Auto-fill and free placement so all three look the same.
  */
 import { formatDate, type Profile } from '../engine/profile';
-import type { Field, ImageItem, Item, TextItem } from '../engine/types';
+import type { CheckItem, Field, ImageItem, Item, TextItem } from '../engine/types';
 import { newId, type Tool } from '../state/editor';
 import type { SavedInk } from '../state/storage';
 import { conform, type FormatContext } from './format';
@@ -130,6 +130,12 @@ export function onBlank(field: Field, item: TextItem): boolean {
   const base = item.y + item.fontSize * baselineRatio() + 1;
   const left = Math.min(field.rect.x, field.slots?.[0]?.x ?? Infinity) - 6;
   return Math.abs(base - field.baseline) < 4 && item.x >= left && item.x <= field.rect.x + field.rect.w;
+}
+
+/** A tick on a checkbox blank, a little larger than the printed square so it reads as written in. */
+export function checkForField(field: Field): CheckItem {
+  const size = Math.max(field.rect.w, field.rect.h) * 1.1;
+  return { id: newId(), type: 'check', page: field.page, x: field.rect.x - size * 0.05, y: field.rect.y - size * 0.1, size, fieldId: field.id };
 }
 
 /**

@@ -1,0 +1,123 @@
+/**
+ * The pieces of Step by step (src/ui/Guide.tsx) that deal with the screen and the phone rather than the
+ * steps: riding above the keyboard, reading the printed question for a checkbox, waiting for the page to be
+ * drawn, the app's haptics, and the drag down that closes the sheet.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import type { Field } from '../engine/types';
+import { isNative, post } from '../native/bridge';
+import { useWorkspace } from './context';
+import { pageLines, questionFor, type TextLine } from './guideQuestion';
+
+/**
+ * The sheet sits in what is visible: above a phone's keyboard, which only shrinks the visual viewport. The
+ * dock is sized to the visible height and lifted by the keyboard's height (eased, so the sheet rides up
+ * with the keyboard instead of jumping once it is up).
+ */
+export function useVisibleArea(root: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const vv = window.visualViewport;
+    let width = 0;
+    let tallest = 0;
+    const apply = () => {
+      const layout = document.documentElement.clientHeight || window.innerHeight;
+      const height = vv ? vv.height : window.innerHeight;
+      const bottom = vv ? vv.offsetTop + vv.height : height;
+      const w = Math.round(vv ? vv.width : window.innerWidth);
+      if (w !== width) {
+        width = w;
+        tallest = 0;
+      }
+      tallest = Math.max(tallest, height);
+      el.style.setProperty('--guide-vh', `${Math.round(height)}px`);
+      el.style.setProperty('--guide-kb', `${Math.max(0, Math.round(layout - bottom))}px`);
+      // The same test the typing zoom uses (src/ui/readable.ts): much shorter than it has been means the keyboard is up.
+      el.classList.toggle('is-keyboard', height < tallest - 120);
+    };
+    apply();
+    vv?.addEventListener('resize', apply);
+    vv?.addEventListener('scroll', apply);
+    window.addEventListener('resize', apply);
+    return () => {
+      vv?.removeEventListener('resize', apply);
+      vv?.removeEventListener('scroll', apply);
+      window.removeEventListener('resize', apply);
+    };
+  }, [root]);
+}
+
+/** The questions printed for checkboxes, read from each page's words once (src/ui/guideQuestion.ts). */
+export function useQuestion(field: Field | null): string {
+  const { doc } = useWorkspace();
+  const pages = useRef(new Map<number, Promise<TextLine[]>>());
+  const [found, setFound] = useState<{ id: string; text: string } | null>(null);
+  useEffect(() => {
+    pages.current.clear();
+  }, [doc.proxy]);
+  useEffect(() => {
+    if (!field || field.kind !== 'check') return;
+    let live = true;
+    let lines = pages.current.get(field.page);
+    if (!lines) {
+      lines = pageLines(doc.proxy, field.page).catch(() => []);
+      pages.current.set(field.page, lines);
+    }
+    void lines.then((l) => live && setFound({ id: field.id, text: questionFor(field.rect, l) }));
+    return () => {
+      live = false;
+    };
+  }, [doc.proxy, field]);
+  return field && found?.id === field.id ? found.text : '';
+}
+
+/** Resolves once the first page of the document is drawn, or after `wait` ms, whichever is first. */
+export function pageDrawn(wait: number): Promise<void> {
+  const until = performance.now() + wait;
+  return new Promise((done) => {
+    const look = () => (document.querySelector('.page .page-sheet canvas') || performance.now() > until ? done() : requestAnimationFrame(look));
+    look();
+  });
+}
+
+/** A light tap from the phone as each step is answered, and a firmer one at the end (the app's own haptics). */
+export function haptic(style: 'select' | 'success'): void {
+  if (isNative()) post('haptic', { style });
+}
+
+/** How far the sheet is dragged down before letting go closes it, in CSS pixels. */
+const DRAG_CLOSE = 90;
+
+/**
+ * A drag down on the sheet's top edge pulls it down; let go far enough, or flick it, and it closes. Returns
+ * the edge's pointer handlers. The sheet follows the finger through --guide-drag, without a render.
+ */
+export function useDragToClose(sheet: RefObject<HTMLElement | null>, close: () => void) {
+  const drag = useRef<{ id: number; y: number; t: number; dy: number } | null>(null);
+  const end = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    const fast = d.dy / Math.max(1, performance.now() - d.t) > 0.6;
+    sheet.current?.classList.remove('is-dragging');
+    sheet.current?.style.setProperty('--guide-drag', '0px');
+    if (d.dy > DRAG_CLOSE || (fast && d.dy > 24)) close();
+  };
+  return {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if ((e.target as Element).closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      drag.current = { id: e.pointerId, y: e.clientY, t: performance.now(), dy: 0 };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      sheet.current?.classList.add('is-dragging');
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      d.dy = Math.max(0, e.clientY - d.y);
+      sheet.current?.style.setProperty('--guide-drag', `${d.dy}px`);
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+  };
+}

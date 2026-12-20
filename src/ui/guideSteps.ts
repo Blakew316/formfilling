@@ -26,13 +26,57 @@ export interface StepInput {
   only?: ReadonlySet<string>;
 }
 
-/** The blanks Step by step asks for, in reading order. Checkboxes, signatures and initials are steps too. */
+/**
+ * The blanks Step by step asks for, in reading order. Checkboxes, signatures and initials are steps too. A
+ * printed Yes / No pair is one question (yesNoPartner): asked at its first box, and not at all once either
+ * box is ticked.
+ */
 export function guideSteps({ fields, items, skipped, isOthers, only }: StepInput): Field[] {
   const filled = filledIds(items);
   const skip = new Set(skipped);
   const boxes = coverBoxes(items);
   const out = fields.filter((f) => (only ? only.has(f.id) : !skip.has(f.id)) && !f.filled && !filled.has(f.id) && !covered(f, boxes) && !isOthers(f));
-  return out.sort((a, b) => readingOrder(a, b));
+  const asked = new Set(out);
+  return out
+    .filter((f) => {
+      const other = f.kind === 'check' ? yesNoPartner(f, fields) : null;
+      return !other || (!filled.has(other.id) && !(asked.has(other) && readingOrder(other, f) < 0));
+    })
+    .sort((a, b) => readingOrder(a, b));
+}
+
+/** "yes" or "no" for a checkbox printed beside that word; null for any other. */
+export function answerWord(field: Pick<Field, 'kind' | 'label'>): 'yes' | 'no' | null {
+  if (field.kind !== 'check') return null;
+  const word = field.label.trim().toLowerCase();
+  return word === 'yes' ? 'yes' : word === 'no' ? 'no' : null;
+}
+
+/** How far apart, in points, the two boxes of a Yes / No pair can be along their line. */
+const PAIR_GAP = 90;
+
+/** The checkbox nearest along the same printed line, within PAIR_GAP. */
+function nearestOnLine(field: Field, fields: readonly Field[]): Field | null {
+  let best: Field | null = null;
+  let gap = PAIR_GAP;
+  for (const f of fields) {
+    if (f === field || f.kind !== 'check' || f.page !== field.page || Math.abs(f.baseline - field.baseline) > 3) continue;
+    const d = Math.abs(f.rect.x - field.rect.x);
+    if (d <= gap) [best, gap] = [f, d];
+  }
+  return best;
+}
+
+/**
+ * The other box of a printed Yes / No pair: the checkbox beside the other word, nearest on the same line,
+ * with this one as its own nearest. Null for a checkbox alone or one of a list of options.
+ */
+export function yesNoPartner(field: Field, fields: readonly Field[]): Field | null {
+  const word = answerWord(field);
+  if (!word) return null;
+  const other = nearestOnLine(field, fields);
+  const theirs = other && answerWord(other);
+  return other && theirs && theirs !== word && nearestOnLine(other, fields) === field ? other : null;
 }
 
 /**
