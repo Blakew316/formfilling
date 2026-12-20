@@ -1,6 +1,8 @@
 // Walks Step by step through one PDF in the built app and records every step: count, page, caption, title, kind,
 // the form fields ringed, the value shown live in the field, and (with --export) the downloaded PDF.
-// usage: node walk.cjs <chromium|webkit|webkit-native> <name> <pdf> [--export] [--profile] [--port=5334]
+// usage: node walk.cjs <chromium|webkit|webkit-native> <name> <pdf> [--export] [--profile] [--sign] [--port=5344]
+// --sign saves a drawn signature and initials first, and presses Sign or Initial at those steps instead of Skip.
+// --shot=3,25 saves a screenshot of those steps (at twice the pixels) as <mode>-<name>-step<n>.png and stops after the last.
 // WebKit needs PLAYWRIGHT_BROWSERS_PATH set by the caller; Chromium must run without it.
 const fs = require('fs');
 const path = require('path');
@@ -15,6 +17,8 @@ const port = [...flags].find((f) => f.startsWith('--port='))?.slice(7) ?? '5344'
 const URL = `http://127.0.0.1:${port}/`;
 const FILE = 'input[type=file][accept="application/pdf,.pdf"]:not([aria-label])';
 const tag = `${mode}-${name}`;
+const shots = new Set(([...flags].find((f) => f.startsWith('--shot='))?.slice(7) ?? '').split(',').filter(Boolean).map(Number));
+const lastShot = Math.max(0, ...shots);
 
 /** A made-up value for a typed step, by what the title and caption say it takes. */
 function valueFor(step, i) {
@@ -34,14 +38,30 @@ async function launch() {
   const native = mode === 'webkit-native';
   const type = mode.startsWith('webkit') ? pw.webkit : pw.chromium;
   const browser = await type.launch();
-  const opts = mode.startsWith('webkit') ? { ...pw.devices['iPhone 13'], deviceScaleFactor: 1, acceptDownloads: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true };
+  const opts = mode.startsWith('webkit') ? { ...pw.devices['iPhone 13'], deviceScaleFactor: shots.size ? 2 : 1, acceptDownloads: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true };
   const ctx = await browser.newContext(opts);
   if (native) await ctx.addInitScript(() => { window.webkit = { messageHandlers: { suitup: { postMessage(m) { (window.__posts ||= []).push(m); } } } }; });
-  if (flags.has('--profile')) {
-    await ctx.addInitScript(() => {
+  if (flags.has('--profile') || flags.has('--sign')) {
+    const profile = flags.has('--profile') ? { fullName: 'Pat Q Example', company: 'Example Co', title: 'Owner', email: 'pat@example.com', phone: '555-010-2000', street: '1 Main St', city: 'Springfield', state: 'IL', zip: '62701', dateFormat: 'us' } : {};
+    await ctx.addInitScript(({ profile, sign }) => {
       if (localStorage.getItem('suitup.profiles')) return;
-      localStorage.setItem('suitup.v1', JSON.stringify({ profile: { fullName: 'Pat Q Example', company: 'Example Co', title: 'Owner', email: 'pat@example.com', phone: '555-010-2000', street: '1 Main St', city: 'Springfield', state: 'IL', zip: '62701', dateFormat: 'us' }, signature: null, initials: null }));
-    });
+      let ink = null;
+      if (sign) {
+        const c = document.createElement('canvas');
+        c.width = 300;
+        c.height = 100;
+        const g = c.getContext('2d');
+        g.lineWidth = 6;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(10, 80);
+        g.bezierCurveTo(60, -20, 120, 140, 180, 30);
+        g.bezierCurveTo(220, -10, 250, 90, 290, 40);
+        g.stroke();
+        ink = { src: c.toDataURL('image/png'), aspect: 3 };
+      }
+      localStorage.setItem('suitup.v1', JSON.stringify({ profile, signature: ink, initials: ink }));
+    }, { profile, sign: flags.has('--sign') });
   }
   const page = await ctx.newPage();
   const errors = [];
@@ -131,6 +151,10 @@ async function press(page, text) {
       if (seen.has(c)) problems.push(`step ${i}: widget ${c} already in step ${seen.get(c)}`);
       seen.set(c, i);
     }
+    if (shots.has(i)) {
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${OUT}/${tag}-step${i}.png` });
+    }
     const before = s;
     if (s.typed) {
       const v = valueFor(s, i);
@@ -150,6 +174,9 @@ async function press(page, text) {
     } else if (s.options.length) {
       await page.locator('.guide-options button, .guide-choice button').first().click();
       rec.picked = s.options[0];
+    } else if (s.sign && flags.has('--sign')) {
+      await page.locator('.guide-wide').click();
+      rec.picked = 'sign';
     } else {
       await press(page, 'Skip');
       rec.picked = 'skip';
@@ -168,6 +195,7 @@ async function press(page, text) {
     }
     steps.push(rec);
     s = next;
+    if (lastShot && i >= lastShot) break;
   }
   // The form fields as the page holds them after the walk: each choice and check answered on its own boxes.
   const boxes = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.widget')].map((w) => [w.id, w.type === 'checkbox' || w.type === 'radio' ? (w.checked ? 'on' : 'off') : w.value])));
