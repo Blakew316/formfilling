@@ -9,6 +9,7 @@ import '@fontsource/rajdhani/600.css';
 import '@fontsource/rajdhani/700.css';
 import './styles/app.css';
 import './styles/glass.css';
+import './styles/touch.css';
 import './native/native.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

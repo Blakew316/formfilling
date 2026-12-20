@@ -4,13 +4,15 @@
  * delete behaviour. Positions are stored in page units and multiplied by the zoom
  * only here. What is drawn here must match what src/engine/exportPdf.ts writes.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { outlinePath, penOutline, penReach, plainStrokes } from '../engine/penInk';
 import type { Item, PageInfo, PenItem, Rect, TextItem } from '../engine/types';
-import { useWorkspace } from './context';
+import type { EditorState } from '../state/editor';
+import { useWorkspace, type OpenDocument } from './context';
 import { Icon } from './Icons';
 import { ItemBar } from './ItemBar';
 import { asPrinted, isLong } from './fit';
+import { padsAmong, type Pads } from './hitPads';
 import { frameOf, handlesOf, HIGHLIGHT_RGB, HIT_PAD, moveItem, penStrokes, placedByHand, resizeItem, strokePath, type Handle } from './markup';
 import { baselineRatio, DOC_FONT, DOC_LINE_HEIGHT, textWidth } from './textMetrics';
 import { coarsePointer } from './useTypingZoom';
@@ -85,6 +87,46 @@ function handleStyle(handle: Handle, item: Item, frame: Rect, zoom: number) {
   const x = handle === 'start' ? item.x : item.x + item.dx;
   const y = handle === 'start' ? item.y : item.y + item.dy;
   return { left: (x - frame.x) * zoom - 7, top: (y - frame.y) * zoom - 7 };
+}
+
+/** A Remove button's touch target on a touch screen, in CSS pixels; it is drawn at 22 (app.css). */
+const REMOVE_TARGET = 44;
+
+/** Where app.css puts the Remove button, in page pixels: over the item's top right corner, or 36 pixels right of a line's middle. */
+function removeBox(item: Item, box: Rect): Rect {
+  const right = box.x + box.w;
+  return item.type === 'line' ? { x: right + 14, y: box.y + box.h / 2 - 11, w: 22, h: 22 } : { x: right - 7, y: box.y - 15, w: 22, h: 22 };
+}
+
+/** The resize handles app.css and handleStyle draw, 14 pixels square, in page pixels. */
+function handleBoxes(item: Item, frame: Rect, zoom: number, box: Rect): Rect[] {
+  return handlesOf(item).map((h) => {
+    const at = handleStyle(h, item, frame, zoom);
+    if (at) return { x: box.x + at.left, y: box.y + at.top, w: 14, h: 14 };
+    return h === 'nw' ? { x: box.x - 10, y: box.y - 10, w: 14, h: 14 } : { x: box.x + box.w - 4, y: box.y + box.h - 4, w: 14, h: 14 };
+  });
+}
+
+/** What else on the item's page takes taps, as PageView draws it, in page points: blanks not yet answered (none while a tool is in hand), form fields and the other items. */
+function tapTargets(item: Item, doc: OpenDocument, state: EditorState): Rect[] {
+  const taken = new Set(state.present.items.map((it) => it.fieldId));
+  return [
+    ...(state.tool ? [] : doc.fields.filter((f) => f.page === item.page && !taken.has(f.id)).map((f) => f.rect)),
+    ...doc.widgets.filter((w) => w.page === item.page).map((w) => w.rect),
+    ...state.present.items.filter((it) => it.page === item.page && it.id !== item.id).map(itemFrame),
+  ];
+}
+
+/**
+ * Margins that take the Remove button's touch target out toward REMOVE_TARGET, stopping halfway to anything else on
+ * the page that takes taps: blanks, form fields, other items and this item's handles. The item's bar needs no room
+ * kept: it floats above the button and wins where they meet. Over a corner the margins never cover the item itself
+ * (touch.css lays them out round it), where a press moves the item or edits it; beside a line they keep clear of it.
+ */
+function removePads(item: Item, frame: Rect, zoom: number, around: Rect[]): Pads {
+  const box = { x: frame.x * zoom, y: frame.y * zoom, w: frame.w * zoom, h: frame.h * zoom };
+  const others = [...around.map((r) => ({ x: r.x * zoom, y: r.y * zoom, w: r.w * zoom, h: r.h * zoom })), ...handleBoxes(item, frame, zoom, box)];
+  return padsAmong(removeBox(item, box), item.type === 'line' ? [...others, box] : others, REMOVE_TARGET);
 }
 
 export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
@@ -171,6 +213,7 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
   const typed = item.type === 'text' ? textBox({ text: item.text, fontSize: item.fontSize }) : frame;
   // An answer on its blank that runs past it (over the printed words) or off the page, even once shrunk.
   const long = isLong(item, field, pageWidth, editing);
+  const pads = selected && !editing && coarsePointer() ? removePads(item, frame, zoom, tapTargets(item, doc, state)) : null;
 
   return (
     <div
@@ -239,7 +282,13 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
       {selected && (editing || picked || !item.fieldId) && <ItemBar item={item} below={frame.y * zoom < 48} typing={editing && coarsePointer()} />}
       {selected && !editing && (
         <>
-          <button className="item-remove" aria-label="Remove" onPointerDown={(e) => e.stopPropagation()} onClick={remove}>
+          <button
+            className="item-remove"
+            aria-label="Remove"
+            style={pads ? ({ '--hit-t': `${pads.t}px`, '--hit-r': `${pads.r}px`, '--hit-b': `${pads.b}px`, '--hit-l': `${pads.l}px` } as CSSProperties) : undefined}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={remove}
+          >
             <Icon name="close" size={12} />
           </button>
           {handlesOf(item).map((h) => (

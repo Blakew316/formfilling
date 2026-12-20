@@ -56,7 +56,9 @@ function press(button: HTMLButtonElement, e: TouchEvent<Element>, from: { x: num
   const t = e.changedTouches[0];
   if (!t || !from || button.disabled || Math.hypot(t.clientX - from.x, t.clientY - from.y) > SLOP) return;
   const r = button.getBoundingClientRect();
-  if (t.clientX < r.left - SLOP || t.clientX > r.right + SLOP || t.clientY < r.top - SLOP || t.clientY > r.bottom + SLOP) return;
+  const near = t.clientX >= r.left - SLOP && t.clientX <= r.right + SLOP && t.clientY >= r.top - SLOP && t.clientY <= r.bottom + SLOP;
+  // Lifted on the button's invisible touch margin (touch.css), which can reach further than SLOP, counts as on it.
+  if (!near && !button.contains(document.elementFromPoint(t.clientX, t.clientY))) return;
   // The button's own click handler runs, inside the touch, so focus given there still raises a phone's keyboard.
   button.click();
 }

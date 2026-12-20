@@ -9,15 +9,22 @@
 export const CAPTION_MIN_PX = 9;
 /** Largest caption, in CSS pixels. */
 export const CAPTION_MAX_PX = 10;
+/** On a phone, the one caption size: what a phone's small labels are raised to (touch.css), and no caption is bigger. */
+export const PHONE_CAPTION_PX = 13;
 /** A caption takes this share of its blank's height… */
 const CAPTION_SHARE = 0.7;
 /** …up to this many points, so a tall blank's caption is no larger than a one-line blank's (any blank 10.6 points or taller gets this size). */
 const CAPTION_PT = 7.4;
 
-/** The caption's size on screen for a blank `height` points tall at `zoom` (CSS pixels per point), or null when it would be too small to read. */
-export function captionPx(height: number, zoom: number): number | null {
-  const px = Math.min(CAPTION_MAX_PX, zoom * Math.min(height * CAPTION_SHARE, CAPTION_PT));
-  return px >= CAPTION_MIN_PX ? px : null;
+/**
+ * The caption's size on screen for a blank `height` points tall at `zoom` (CSS pixels per point), or null when it
+ * would be too small to read. On a `phone` the smallest and largest size are both PHONE_CAPTION_PX: a caption shows
+ * at that size once its share of the blank reaches it (about 176% zoom for a one-line blank), and not before.
+ */
+export function captionPx(height: number, zoom: number, phone = false): number | null {
+  const [min, max] = phone ? [PHONE_CAPTION_PX, PHONE_CAPTION_PX] : [CAPTION_MIN_PX, CAPTION_MAX_PX];
+  const px = Math.min(max, zoom * Math.min(height * CAPTION_SHARE, CAPTION_PT));
+  return px >= min ? px : null;
 }
 
 /** Size typed text shows at on a touch screen, in CSS pixels: what iOS itself zooms a text field to. */

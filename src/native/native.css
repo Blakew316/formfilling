@@ -37,6 +37,29 @@
   /* Phones: the page navigator floats below the app's top controls, and the first page starts below it. */
   .is-native .pages { padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 60px); }
   .is-native .pagebar { top: calc(var(--native-top, env(safe-area-inset-top)) + 8px); }
+  /* Open, the page drawer runs the screen's height, its head and foot clear of the app's top and bottom controls. */
   .is-native .pagebar.is-open { top: 0; bottom: 0; }
   .is-native .pagebar.is-open .pagebar-head { padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 12px); }
+  .is-native .pagebar.is-open .pagebar-foot { padding-bottom: calc(var(--native-bottom, env(safe-area-inset-bottom)) + 14px); }
+}
+
+/*
+ * Dialogs and sheets keep what they hold between the app's top and bottom controls. One taller than that room
+ * scrolls inside; its lists, which scroll anyway, give up height first, so its title and buttons stay in view.
+ * Over the library (Batch, Verify a copy, Sent) the app shows no controls but the insets keep their last values:
+ * the room is smaller than it need be there, and those dialogs still fit.
+ */
+.is-native .scrim {
+  grid-template-rows: minmax(0, 1fr);
+  padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 16px);
+  padding-bottom: calc(var(--native-bottom, env(safe-area-inset-bottom)) + 16px);
+}
+.is-native .scrim > .dialog { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+/* Only those lists give up height: anything else that clips (a long file name, the sent list) would be cut off instead. */
+.is-native .scrim > .dialog > * { flex-shrink: 0; }
+.is-native .scrim > .dialog > :is(.blanks-list, .send-blanks, .batch-body) { flex-shrink: 1; }
+@media (max-width: 600px) {
+  /* Phones: a sheet rises from the bottom edge, under the app's bottom controls, its content padded clear of them. */
+  .is-native .scrim-sheet { padding: calc(var(--native-top, env(safe-area-inset-top)) + 8px) 0 0; }
+  .is-native .scrim-sheet .dialog { padding-bottom: calc(20px + var(--native-bottom, env(safe-area-inset-bottom))); }
 }
