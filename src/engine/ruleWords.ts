@@ -61,7 +61,7 @@ export interface Mark {
  */
 export function askedBy(mark: Mark, marks: Mark[], pieces: Piece[]): string {
   const choice = (p: Piece) => marks.some((m) => Math.abs(m.baseline - p.baseline) < 3 && m.x1 <= p.x0 + 1 && p.x0 - m.x1 < 8);
-  const clean = (t: string) => t.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const clean = (t: string) => t.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*:$/, '');
   const before = pieces.filter((p) => Math.abs(p.baseline - mark.baseline) < 3 && p.x1 <= mark.x0 + 1).sort((p, q) => q.x1 - p.x1);
   const own = before.find((p) => !choice(p));
   if (own) return clean(own.text);

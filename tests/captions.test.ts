@@ -165,4 +165,13 @@ describe('checkbox choices in a sentence', () => {
     expect(checks.map((f) => [f.caption, f.section])).toEqual([['submits', 'Applicant'], ['will not submit', 'Applicant']]);
     expect(fields.find((f) => f.kind === 'money')).toMatchObject({ caption: 'application deposit', prefix: '$' });
   });
+
+  it('names a write-in choice, box and line, by the question they answer', () => {
+    const page = pageOf([word('Applicant was notified by:', 36, 86), word('phone', 48, 100)], [rule(97, 240, 100.5)], [box(36, 100), box(86, 100)]);
+    const fields = detect(page);
+    const asked = { section: 'Applicant was notified by', label: 'Applicant Was Notified by' };
+    expect(fields.find((f) => f.source === 'line')).toMatchObject(asked);
+    expect(fields.find((f) => f.kind === 'check' && !f.caption)).toMatchObject(asked);
+    expect(fields.find((f) => f.caption === 'phone')).toMatchObject({ kind: 'check', label: 'Phone', section: 'Applicant was notified by' });
+  });
 });

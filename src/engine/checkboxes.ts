@@ -231,6 +231,8 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     box.caption = caption;
     if (at) box.captionRect = at;
     if (section) box.section = section;
-    if (caption) box.label = captionLabel(caption.split(/\s+/).length > 4 ? caption.split(/\s+/).slice(0, 4).join(' ') : caption);
+    // A box with no words of its own (the write-in choice "❑ ________ notified") is named by what it answers.
+    const named = caption || section;
+    if (named) box.label = captionLabel(named.split(/\s+/).length > 4 ? named.split(/\s+/).slice(0, 4).join(' ') : named);
   }
 }
