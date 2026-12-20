@@ -8,8 +8,9 @@
  * (the order Tab takes, src/ui/tabOrder.ts). They are worked out again from the document after every
  * answer, so a blank an answer was copied into (one that repeats it) is never asked for.
  */
+import { blankValueFor } from '../engine/autofill';
 import { blankLabel, covered, coverBoxes, filledIds } from '../engine/blanks';
-import { valueFor, type Profile } from '../engine/profile';
+import type { Profile } from '../engine/profile';
 import type { Field, Item, Rect, TextItem } from '../engine/types';
 import { textsForField } from './fill';
 import type { FormatContext } from './format';
@@ -120,13 +121,14 @@ export function answerOn(field: Pick<Field, 'id'>, items: readonly Item[]): Text
 
 /**
  * What a typed step's box starts with: the answer already on the blank, so going back shows it; otherwise
- * what Auto-fill would write there (the saved detail one-click filling uses, worded for this blank: a
- * state code where the name will not fit, a date in the document's style), so Next accepts it.
+ * what Auto-fill and one-click filling write there (blankValueFor, worded for this blank: a state code
+ * where the name will not fit, a date in the document's style, as numbers where written out it is too
+ * long for the blank), so Next accepts it.
  */
 export function prefill(field: Field, items: readonly Item[], profile: Profile, today: Date, ctx: FormatContext = {}): string {
   const typed = answerOn(field, items);
   if (typed) return typed.text;
-  const value = valueFor(field.kind, profile, today);
+  const value = blankValueFor(field, profile, today);
   return value ? textsForField(field, value, ctx)[0].text : '';
 }
 

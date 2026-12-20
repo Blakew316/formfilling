@@ -8,7 +8,7 @@ import { newId, type Tool } from '../state/editor';
 import type { SavedInk } from '../state/storage';
 import { conform, type FormatContext } from './format';
 import { templateParts } from './template';
-import { baselineRatio, fitFontSize, textWidth } from './textMetrics';
+import { baselineRatio, fitFontSize, MIN_FIT_SIZE, textWidth } from './textMetrics';
 
 const SIGNATURE_HEIGHT = 34;
 const INITIALS_HEIGHT = 22;
@@ -17,6 +17,17 @@ const INITIALS_HEIGHT = 22;
 function textStart(field: Field): number {
   const last = field.slots?.[field.slots.length - 1];
   return last?.open ? last.x : field.rect.x + 2;
+}
+
+/** Slack past the end of an underline or caption blank, in points: the same allowance as textMetrics' overflows(). */
+const SLACK = 4;
+
+/**
+ * Where an answer must end (spills, src/ui/fit.ts). A grid cell's box already stops 3 points short of its
+ * ruled line (src/engine/grid.ts), so an answer in a cell gets no slack: it stays clear of the line.
+ */
+export function blankEnd(field: Field): number {
+  return field.rect.x + field.rect.w + (field.source === 'cell' ? 0 : SLACK);
 }
 
 /**
@@ -119,8 +130,12 @@ function templated(field: Field, text: string, ctx: FormatContext, cap?: number)
 export function textsForField(field: Field, raw: string, ctx: FormatContext = {}, cap?: number): TextItem[] {
   // The wording does not depend on `cap`: a line's shared size never turns "Texas" into "TX".
   const preferred = startSize(field);
-  const room = field.rect.x + field.rect.w - 2 - textStart(field);
-  const text = raw ? conform(field, raw, ctx, (s) => textWidth(s, preferred) <= room) : raw;
+  const x = textStart(field);
+  const room = field.rect.x + field.rect.w - 2 - x;
+  // Whether a wording fits at the blank's own size, and at the smallest size: past that it is too long (spills).
+  const fits = (s: string) => textWidth(s, preferred) <= room;
+  const fitsSmallest = (s: string) => x + textWidth(s, MIN_FIT_SIZE) <= blankEnd(field);
+  const text = raw ? conform(field, raw, ctx, fits, fitsSmallest) : raw;
   return [(text && templated(field, text, ctx, cap)) || textForField(field, text, cap)];
 }
 

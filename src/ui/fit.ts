@@ -5,23 +5,12 @@
  */
 import { blankLabel, type OpenBlank } from '../engine/blanks';
 import type { Field, Item, TextItem } from '../engine/types';
-import { onBlank, textsForField } from './fill';
+import { blankEnd, onBlank, textsForField } from './fill';
 import type { FormatContext } from './format';
 import { baselineRatio, MIN_FIT_SIZE, textWidth } from './textMetrics';
 
-/** Slack past the end of an underline or caption blank, in points: the same allowance as textMetrics' overflows(). */
-const SLACK = 4;
-
 /** Closest written text comes to the page's right edge, in points. */
 export const PAGE_EDGE = 4;
-
-/**
- * Where an answer must end. A grid cell's box already stops 3 points short of its ruled line
- * (src/engine/grid.ts), so an answer in a cell gets no slack: it stays clear of the line.
- */
-function blankEnd(field: Field): number {
-  return field.rect.x + field.rect.w + (field.source === 'cell' ? 0 : SLACK);
-}
 
 /** Right edge of a written answer in page units: its longest line, or its last placed piece. */
 export function textRight(item: TextItem, size = item.fontSize): number {
