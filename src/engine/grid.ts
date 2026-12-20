@@ -15,44 +15,20 @@ import { captionLabel, classifyBlank, isTodayDate, kindLabel, OTHER_SECTION, thi
 import type { Candidate } from './detect';
 import { NOT_SIGNER, OWN_KINDS } from './naming';
 import { tidyCaption } from './rowText';
+import { answerText, CAPTION_MAX, DECORATION, writtenAnswers } from './answerText';
+import { gridRows, splitMerged } from './cellFit';
+import { cutAtRules, textRow } from './cellText';
+import { findCells, mergeH, mergeV } from './cells';
+import { inArea, OFFICE, officeAreas, shaded } from './setAside';
+import { pageWords, tableCells, type CellBlank } from './tableCells';
 import { cellTemplate, findCombs, marksIn } from './template';
 import type { Segment } from './textModel';
 import type { Confidence, FieldKind, Rect, Rules } from './types';
 
 type HLine = Rules['h'][number];
-type VLine = Rules['v'][number];
 
-/** Captions are small; section titles and body text are larger. */
-const CAPTION_MAX = 9.5;
-const DECORATION = /^[\s$()\-/.:#]*$/;
 
-/** Joins collinear pieces (cells usually draw their borders separately) into whole lines. */
-/** Joins collinear pieces of a drawn horizontal line into one. */
-export function mergeH(lines: HLine[]): HLine[] {
-  const sorted = [...lines].sort((a, b) => a.y - b.y || a.x1 - b.x1);
-  const out: HLine[] = [];
-  for (const l of sorted) {
-    const last = out.find((o) => Math.abs(o.y - l.y) < 1 && l.x1 <= o.x2 + 2 && l.x2 >= o.x1 - 2);
-    if (last) {
-      last.x1 = Math.min(last.x1, l.x1);
-      last.x2 = Math.max(last.x2, l.x2);
-    } else out.push({ ...l });
-  }
-  return out;
-}
-
-function mergeV(lines: VLine[]): VLine[] {
-  const sorted = [...lines].sort((a, b) => a.x - b.x || a.y1 - b.y1);
-  const out: VLine[] = [];
-  for (const l of sorted) {
-    const last = out.find((o) => Math.abs(o.x - l.x) < 1 && l.y1 <= o.y2 + 2 && l.y2 >= o.y1 - 2);
-    if (last) {
-      last.y1 = Math.min(last.y1, l.y1);
-      last.y2 = Math.max(last.y2, l.y2);
-    } else out.push({ ...l });
-  }
-  return out;
-}
+export { mergeH, writtenAnswers };
 
 function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -75,42 +51,15 @@ function judge(caption: string, section: string): { kind: FieldKind; confidence:
 }
 
 /**
- * Text someone wrote in as an answer, which is never a caption or a heading: writing over a blank
- * already found written on, or a line sitting on a ruled row's bottom line under that row's printed
- * caption, set in a font the caption does not use (how a filled-in application carries its answers).
- * Printed text under a caption, such as "Yes No" under a question or a table's second header line,
- * shares the form's fonts and stays printed text.
+ * Kind and confidence for a table cell. A table's heading names what its column holds, but in a table of
+ * people's details ("Name", "Phone" down the side, "Applicant" and "Co-applicant" across the top) the
+ * row's label is what the cell asks for, so the label decides when only it names a kind.
  */
-function answerText(segments: Segment[], hs: HLine[], existing: Candidate[]): Set<Segment> {
-  const out = new Set<Segment>();
-  const filled = existing.filter((f) => f.filled);
-  for (const s of segments) {
-    if (s.text.includes('_') || DECORATION.test(s.text)) continue;
-    const over = filled.some((f) => s.left < f.rect.x + f.rect.w && s.right > f.rect.x && s.baseline >= f.rect.y && s.baseline <= f.rect.y + f.rect.h + 1);
-    // On the row's bottom line, below a caption printed in the same row in other type.
-    const bottom = hs.some((l) => l.x1 <= s.left + 2 && l.x2 >= s.right - 2 && l.y >= s.baseline - 1 && l.y - s.baseline <= s.fontSize * 0.6);
-    const top = bottom ? hs.filter((l) => l.x1 <= s.left + 2 && l.x2 >= s.left + 4 && l.y < s.baseline - s.fontSize * 0.6).sort((a, b) => b.y - a.y)[0] : undefined;
-    const underCaption =
-      !!top &&
-      segments.some(
-        (p) =>
-          p !== s &&
-          p.fontSize <= CAPTION_MAX &&
-          !DECORATION.test(p.text) &&
-          p.baseline > top.y + 1 &&
-          p.baseline < s.baseline - s.fontSize * 0.6 &&
-          p.left < s.right &&
-          p.right > s.left &&
-          !p.fonts.some((f) => s.fonts.includes(f)),
-      );
-    if (over || underCaption) out.add(s);
-  }
-  return out;
-}
-
-/** The answers already written in on a page (see answerText), which titles never read as a heading. */
-export function writtenAnswers(rules: Rules | undefined, segments: Segment[], existing: Candidate[]): Set<Segment> {
-  return answerText(segments, rules ? mergeH(rules.h) : [], existing);
+function cellJudge(c: CellBlank, section: string): { kind: FieldKind; confidence: Confidence; label: string } {
+  const j = judge(c.caption, section);
+  if (j.kind !== 'unknown' || !c.rowLabel) return j;
+  const byRow = judge(c.rowLabel, section);
+  return byRow.kind === 'unknown' ? j : { ...byRow, confidence: 'none' };
 }
 
 /**
@@ -137,7 +86,10 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
   if (!rules || (!rules.h.length && !rules.boxes.length && !rules.cells?.length)) return [];
   const allH = mergeH(rules.h);
   const allV = mergeV(rules.v);
-  const combs = findCombs(rules, segments, allH, allV);
+  const found = findCombs(rules, segments, allH, allV);
+  // Boxes stacked into a grid are table cells (read below), not combs.
+  const gridded = gridRows(found, [...rules.boxes, ...(rules.cells ?? [])]);
+  const combs = found.filter((c) => !gridded.has(c));
   // A comb's own outline is not a cell border.
   const inComb = (x1: number, x2: number, y1: number, y2: number) =>
     combs.some((c) => x1 >= c.rect.x - 2 && x2 <= c.rect.x + c.rect.w + 2 && y1 >= c.rect.y - 1.5 && y2 <= c.rect.y + c.rect.h + 1.5);
@@ -149,10 +101,22 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
   // Captions, labels and headings are read from printed text only; answers already written in are skipped.
   const answers = answerText(segments, hs, existing);
   const printed = segments.filter((s) => !answers.has(s));
-  const sectionOf = (seg: Segment) =>
+  const sectionAt = (y: number) =>
     printed
-      .filter((s) => s.fontSize >= 10 && s.baseline < seg.baseline && seg.baseline - s.baseline < 400)
+      .filter((s) => s.fontSize >= 10 && s.baseline < y && y - s.baseline < 400)
       .sort((a, b) => b.baseline - a.baseline)[0]?.text ?? '';
+  const sectionOf = (seg: Segment) => sectionAt(seg.baseline);
+  // Set aside for the office: in a box or table headed "OFFICE USE ONLY", or under such a heading printed
+  // over it with no other heading between.
+  const cells = findCells(allH, allV);
+  const office = officeAreas(cells, printed);
+  const forOffice = (r: Rect) =>
+    inArea(r, office) ||
+    OFFICE.test(
+      printed
+        .filter((s) => s.fontSize >= 10 && s.baseline < r.y + 2 && r.y - s.baseline < 250 && s.left < r.x + r.w && s.right > r.x)
+        .sort((a, b) => b.baseline - a.baseline)[0]?.text ?? '',
+    );
   const textIn = (r: Rect, except?: Segment) =>
     segments.filter(
       (s) =>
@@ -168,7 +132,8 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     return caption && /\p{L}/u.test(caption) ? { caption, captionRect: { x: at.left, y: at.baseline - at.fontSize * 0.8, w: at.right - at.left, h: at.fontSize } } : {};
   };
   const push = (rect: Rect, baseline: number, fontSize: number, kind: FieldKind, confidence: Confidence, label: string, source: Candidate['source'], before: string, at?: Segment) => {
-    if (taken(rect)) return;
+    // Nothing is written on a band painted dark (a tick box drawn on one still takes a tick), or in the office's part.
+    if (taken(rect) || (kind !== 'check' && shaded(rect, rules.fills)) || forOffice(rect)) return;
     out.push({
       ...captioned(at),
       id: `p${pageIndex}-g${n++}`,
@@ -188,7 +153,8 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
   };
 
   // 1. Cells headed by a caption: the answer goes in the space under the caption.
-  const captions = printed.filter((s) => s.fontSize <= CAPTION_MAX && !s.text.includes('_') && !DECORATION.test(s.text) && s.text.trim().length <= 90);
+  const cut = printed.flatMap((s) => cutAtRules(s, vs));
+  const captions = cut.filter((s) => s.fontSize <= CAPTION_MAX && !s.text.includes('_') && !DECORATION.test(s.text) && s.text.trim().length <= 90);
   // Rows where a name or contact cell already holds an answer: someone's details are written there.
   const takenRows: { top: number; bottom: number }[] = [];
   const rowOf = new Map<Candidate, { top: number; bottom: number }>();
@@ -210,6 +176,10 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
       ...rowmates.filter((s) => s.left >= seg.right).map((s) => s.left - 4),
     );
     if (/:\s*$/.test(seg.text) && bottom.y - seg.baseline > 30) continue;
+    if (OFFICE.test(seg.text)) continue;
+    // A caption set in the middle of its cell is a label or a heading over the cells around it; a cell
+    // that takes the answer prints its caption at its top left.
+    if (seg.left - left > 15 && Math.abs((seg.left + seg.right) / 2 - (left + right) / 2) < (right - left) * 0.12) continue;
     const cell: Rect = { x: left, y: seg.baseline, w: right - left, h: bottom.y - seg.baseline };
     const inside = textIn(cell, seg);
     if (inside.some((s) => !DECORATION.test(s.text))) {
@@ -222,7 +192,9 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     const prefixEnds = deco.flatMap((d) => [...d.text].flatMap((ch, i) => ('$#'.includes(ch) ? [d.x1[i] + 3] : [])));
     const startX = Math.max(left + 1, seg.left - 2, ...prefixEnds);
     const rect: Rect = { x: startX, y: seg.baseline + 1.5, w: right - 3 - startX, h: bottom.y - 1 - (seg.baseline + 1.5) };
-    if (rect.w < 14 || rect.h < 6) continue;
+    // Under 8pt is the strip left under a caption in a cell that only names the box beside it; the space a
+    // short cell of a table of printed text leaves beside a long one is not a blank either.
+    if (rect.w < 14 || rect.h < 8 || textRow(seg, { left, right, top: top.y, bottom: bottom.y, x1: bottom.x1, x2: bottom.x2 }, cut)) continue;
     const j = judge(seg.text, sectionOf(seg));
     const fontSize = Math.min(10, Math.max(6.5, rect.h * 0.82));
     push(rect, bottom.y - Math.max(2.2, rect.h * 0.16), fontSize, j.kind, j.confidence, j.label, 'cell', seg.text, seg);
@@ -249,6 +221,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
 
   // Tables in contracts and price lists also have captioned cells; only a page with several reads as a form.
   if (out.length < 4) out.length = 0;
+  const isForm = out.some((f) => f.source === 'cell');
 
   // Comb boxes take one character each. A comb inside a captioned cell or on a "Label:" blank is
   // that blank's template; any other comb is a blank of its own, named by the words beside it.
@@ -291,6 +264,47 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     }
   }
 
+  // Table cells and boxes: an empty cell named by its column's heading and its row's label, or by the
+  // caption printed beside it (tableCells.ts).
+  const cellBlanks = tableCells({
+    cells,
+    squares: [...rules.boxes, ...(rules.cells ?? [])],
+    combs: combs.map((c) => c.rect),
+    words: pageWords(segments, rules.sideways, answers),
+    segments,
+    form: isForm,
+    fills: rules.fills,
+  });
+  splitMerged(existing, out, cellBlanks);
+  for (const c of cellBlanks) {
+    const r = c.box;
+    if (c.tick) {
+      push(r, r.y + r.h, r.h, 'check', 'none', captionLabel(c.caption), 'box', c.caption);
+      const added = out[out.length - 1];
+      if (added?.rect === r) Object.assign(added, { caption: c.caption, captionRect: c.captionRect });
+      continue;
+    }
+    const startX = c.start;
+    const end = r.x + r.w - 2;
+    const rect: Rect = { x: startX, y: r.y + 1.5, w: end - startX, h: r.h - 3 };
+    if (rect.w < 6 || rect.h < 5) continue;
+    const j = cellJudge(c, sectionAt(r.y));
+    const fontSize = Math.min(10, Math.max(6.5, rect.h * 0.82));
+    push(rect, r.y + r.h - Math.max(2.2, rect.h * 0.16), fontSize, j.kind, c.repeated ? 'none' : j.confidence, j.label, 'cell', c.caption);
+    const added = out[out.length - 1];
+    if (added?.rect !== rect) continue;
+    Object.assign(added, { caption: c.caption, captionRect: c.captionRect, ...(c.section ? { section: c.section } : {}) });
+    const mark = c.inside.map((d) => d.text).join('').match(/[$#]/);
+    if (mark) added.prefix = mark[0];
+    added.dateHint = dateHintIn(c.caption);
+    if (/^st\.?$/i.test(c.caption)) added.shortState = true;
+    const template = cellTemplate(marksIn(c.inside), startX, end);
+    if (template) {
+      added.slots = template.slots;
+      added.marks = template.marks;
+    }
+  }
+
   // 2. Free-standing lines with their caption underneath: "(Signed/Applicant)   Date".
   for (const seg of captions) {
     const capTop = seg.baseline - seg.fontSize;
@@ -309,7 +323,6 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
   }
 
   // 3. Empty ruled bands (writing lines under a caption such as "List all occupants"), on form pages only.
-  const isForm = out.some((f) => f.source === 'cell');
   const wide = !isForm ? [] : hs.filter((l) => l.x2 - l.x1 >= 150).sort((a, b) => a.y - b.y);
   for (let i = 0; i < wide.length; i++) {
     const a = wide[i];
