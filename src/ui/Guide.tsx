@@ -1,38 +1,41 @@
 /**
- * Step by step: one blank at a time, big, on a sheet over the document, so a form is filled on a phone
- * without aiming at blanks a millimetre tall. Each step shows a sharp close-up of the page round the
- * blank (src/ui/GuideCrop.tsx), the blank's name, and one large box with the keyboard for that kind of
- * answer; a printed Yes / No question is answered with Yes or No, another checkbox with Check or Leave
- * empty, a signature or initials with Sign. Which blanks and in what order is src/ui/guideSteps.ts.
+ * Step by step: one blank at a time, on a sheet under the document, so a form is filled on a phone without
+ * aiming at blanks a millimetre tall. The page stays in view above the sheet and each step brings its blank
+ * there, marked, with the words printed round it (src/ui/useGuideStage.ts); the sheet shows the blank's name
+ * and one large box with the keyboard for that kind of answer, and what is typed shows in the blank on the page
+ * as it will be written. A printed Yes / No question is answered with Yes or No, another checkbox with Check or
+ * Leave empty, a signature or initials with Sign. A blank tapped on the page becomes the step shown. Which
+ * blanks and in what order is src/ui/guideSteps.ts.
  *
  * Answers go through the editor as typing on the page does (src/ui/useAnswer.ts), so undo, autosave, the
  * printed templates, learning into the details, copying to repeating blanks and the too-long flag all
  * behave the same. One text box stays mounted from step to step and takes focus inside the tap that
- * moves on, so a phone's keyboard stays up between steps; the step buttons never take focus from it
- * (src/ui/press.ts, which is also what makes them work at all on an iPhone).
+ * moves on, so a phone's keyboard stays up between steps; the step buttons, and the blanks on the page,
+ * never take focus from it (src/ui/press.ts, which is also what makes them work at all on an iPhone).
  *
- * Opened by itself as a document opens, the sheet waits for the page and its first close-up to be drawn
- * and then rises; opened from a tap it is up at once. It rides on a phone's keyboard, follows a drag down
- * on its top edge, and goes back down when closed.
+ * Opened by itself as a document opens, the sheet waits for the page to be drawn and then rises; opened from
+ * a tap it is up at once. It rides on a phone's keyboard, follows a drag down on its top edge, and goes back
+ * down when closed. It is a dialog that leaves the page usable, so it does not dim it.
  */
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { isOthersFor } from '../engine/autofill';
 import { filledIds } from '../engine/blanks';
 import { calmCaps } from '../engine/classify';
 import { upperFirst } from '../engine/rowText';
-import type { Field, ImageItem } from '../engine/types';
+import type { Field, ImageItem, TextItem } from '../engine/types';
 import { useWorkspace } from './context';
-import { checkForField, formatContext } from './fill';
-import { isLong } from './fit';
-import { Crop, CropCache } from './GuideCrop';
+import { checkForField, formatContext, textsForField } from './fill';
+import { evenLines, isLong, spills } from './fit';
 import { GuideEnd } from './GuideEnd';
-import { haptic, pageDrawn, useDragToClose, useQuestion, useVisibleArea } from './guideHooks';
+import { NO_FOCUS, type GuideFocusStore } from './guideFocus';
+import { haptic, pageDrawn, useDragToClose, usePrinted, useVisibleArea } from './guideHooks';
 import { useSheetResize } from './useSheetResize';
-import { answerWord, calmSection, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepTitle, yesNoPartner } from './guideSteps';
+import { aheadFrom, answerWord, calmSection, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepTitle, yesNoPartner } from './guideSteps';
 import { Icon } from './Icons';
 import { withInk } from './inkColor';
 import { keepFocus } from './press';
+import { readingOrder } from './tabOrder';
 import { useDialogFocus } from './useDialogFocus';
 import '../styles/guide.css';
 
@@ -42,33 +45,46 @@ export interface GuideHandle {
   next: () => void;
   /** Focuses the step's box (or its button), inside the tap that opened the guide, so the keyboard comes up at once. */
   focus: () => void;
+  /** Shows the step for blank `id`, tapped on the page: one gone through, one ahead, or another of the person's blanks. */
+  goTo: (id: string) => void;
+  /** The stage, the part of the screen above the sheet where the page shows: its top and bottom in client coordinates. */
+  stage: () => { top: number; bottom: number } | null;
 }
 
 interface Props {
   ref?: Ref<GuideHandle>;
-  /** Opened by itself as the document opened: it waits for the page and its first close-up before it rises. */
+  /** Opened by itself as the document opened: it waits for the page to be drawn before it rises. */
   auto?: boolean;
   /** Writes a typed answer (useAnswer); true when it is too long for its blank. */
   answer: (field: Field, text: string) => boolean;
+  /** Where the step shown and the answer being typed are told to the page (src/ui/guideFocus.ts). */
+  focus: GuideFocusStore;
+  /** The guide starts going down (Close, Escape, a drag, the end of the pass): the page can start going back as the sheet goes. */
+  onLeave?: () => void;
+  /** The guide has gone down: it can be taken off the screen. */
   onClose: () => void;
   /** Download from the end of the pass; the guide goes down as it starts. */
   onDownload: () => void;
 }
 
-/** A pass through the blanks: those answered or skipped in it, in order, the step shown, and for Go through skipped the blanks it covers. */
+/**
+ * A pass through the blanks: those answered or skipped in it, in order, the step shown, for Go through skipped
+ * the blanks it covers, and the blank tapped on the page that the blanks ahead now start from.
+ */
 interface Pass {
   done: string[];
   at: number;
   only: string[] | null;
+  from: string | null;
 }
 
-export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props) {
+export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, onClose, onDownload }: Props) {
   const { doc, state, dispatch, saved, fillField, requestInk } = useWorkspace();
   const items = state.present.items;
   // Opened with nothing left but blanks skipped before: it goes through those.
   const [pass, setPass] = useState<Pass>(() => {
     const input = { fields: doc.fields, items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) };
-    return { done: [], at: 0, only: guideSteps(input).length ? null : skippedSteps(input).map((f) => f.id) };
+    return { done: [], at: 0, only: guideSteps(input).length ? null : skippedSteps(input).map((f) => f.id), from: null };
   });
   /** Blanks skipped since the guide opened and still empty: the finish counts them and Go through skipped takes them. */
   const [skips, setSkips] = useState<string[]>([]);
@@ -83,18 +99,13 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
   /** Shown at once, from a tap, it still eases in, from a few pixels lower. */
   const [entered, setEntered] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const stageArea = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
   useDialogFocus(sheet);
   useVisibleArea(root);
-
-  const cache = useMemo(() => new CropCache({ proxy: doc.proxy, pages: doc.pages }), [doc.proxy, doc.pages]);
-  useEffect(() => {
-    cache.open();
-    return () => cache.dispose();
-  }, [cache]);
 
   const isOthers = useMemo(() => isOthersFor(doc.blocks, saved.profile), [doc.blocks, saved.profile]);
   const byId = useMemo(() => new Map(doc.fields.map((f) => [f.id, f])), [doc.fields]);
@@ -107,53 +118,58 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
   const done = useMemo(() => pass.done.filter((id) => byId.has(id)), [pass.done, byId]);
   const ahead = useMemo(() => {
     const seen = new Set(done);
-    return steps.filter((f) => !seen.has(f.id)).map((f) => f.id);
-  }, [steps, done]);
+    return aheadFrom(
+      steps.filter((f) => !seen.has(f.id)),
+      pass.from ? byId.get(pass.from) : null,
+    ).map((f) => f.id);
+  }, [steps, done, pass.from, byId]);
   const spot = guideSpot(ahead, done, pass.at);
   const field = spot.id ? (byId.get(spot.id) ?? null) : null;
   const typed = !!field && isTyped(field.kind);
   const existing = field ? items.find((it) => it.fieldId === field.id) : undefined;
   const partner = field ? yesNoPartner(field, doc.fields) : null;
-  const value = field && typed ? (draft?.id === field.id ? draft.value : prefill(field, items, saved.profile, new Date(), formatContext(items, doc.fields, (page) => doc.pages[page]?.width ?? Infinity))) : '';
-  const pageWidth = field ? (doc.pages[field.page]?.width ?? Infinity) : Infinity;
+  const pageWidthOf = useCallback((page: number) => doc.pages[page]?.width ?? Infinity, [doc.pages]);
+  const ctx = useMemo(() => formatContext(items, doc.fields, pageWidthOf), [items, doc.fields, pageWidthOf]);
+  const value = field && typed ? (draft?.id === field.id ? draft.value : prefill(field, items, saved.profile, new Date(), ctx)) : '';
+  const pageWidth = field ? pageWidthOf(field.page) : Infinity;
   const long = !!field && typed && (warned?.id === field.id ? warned.value === value : existing?.type === 'text' && existing.text === value && isLong(existing, field, pageWidth));
   const keyboard = field && typed ? keyboardFor(field) : null;
-  const question = useQuestion(field);
-  // The steps after this one, drawn ahead so moving on shows them at once.
-  const upcoming = useMemo(() => {
-    const at = Math.min(pass.at, done.length);
-    return [...done.slice(at + 1), ...ahead.slice(at < done.length ? 0 : 1)]
-      .slice(0, 3)
-      .map((id) => byId.get(id))
-      .filter((f): f is Field => !!f);
-  }, [pass.at, done, ahead, byId]);
+  // The next few steps' pages are read ahead, so their names and captions are known when they come up.
+  const upcoming = useMemo(() => ahead.slice(0, 4).flatMap((id) => byId.get(id) ?? []), [ahead, byId]);
+  const printed = usePrinted(field, upcoming);
 
-  const now = useRef({ field, existing, partner, value, typed, warned, draft, skips });
-  now.current = { field, existing, partner, value, typed, warned, draft, skips };
+  // The answer in the box, laid out on its blank as Next will write it (its template, the document's date style,
+  // one size with the answers on its line), shown on the page while it differs from what is written there.
+  const replacing = typed && existing?.type === 'text' && existing.text !== value;
+  const preview = useMemo((): { items: TextItem[]; long: boolean } | null => {
+    if (!field || !typed || !value.trim() || (existing?.type === 'text' && existing.text === value)) return null;
+    const parts = withInk(textsForField(field, value.trim(), ctx), saved.inkColor) as TextItem[];
+    const line = items.filter((it) => it.page === field.page && it.fieldId !== field.id);
+    const laid = evenLines([...line, ...parts], doc.fields, pageWidthOf, ctx).slice(line.length) as TextItem[];
+    return { items: laid, long: laid.some((it) => spills(field, it, pageWidthOf(field.page))) };
+  }, [field, typed, value, existing, ctx, saved.inkColor, items, doc.fields, pageWidthOf]);
+  useLayoutEffect(() => {
+    focusStore.set({ id: field?.id ?? null, preview: preview?.items ?? null, replacing: !!replacing, long: !!preview?.long });
+  }, [focusStore, field, preview, replacing]);
+  useLayoutEffect(() => () => focusStore.set(NO_FOCUS), [focusStore]);
 
-  // Opened by itself: up once the page and the first close-up are drawn (or soon regardless), never before.
-  const [cropShown, setCropShown] = useState(false);
+  const now = useRef({ field, existing, partner, value, typed, warned, draft, skips, ahead, done });
+  now.current = { field, existing, partner, value, typed, warned, draft, skips, ahead, done };
+
+  // Opened by itself: up once the page is drawn (or soon regardless), never before.
   useEffect(() => {
     if (phase !== 'wait') return;
     let live = true;
-    const ready = cropShown || !field;
-    if (!ready) {
-      const t = window.setTimeout(() => live && setPhase('in'), 1600);
-      return () => {
-        live = false;
-        window.clearTimeout(t);
-      };
-    }
     void pageDrawn(900).then(() => live && setPhase('in'));
     return () => {
       live = false;
     };
-  }, [phase, cropShown, field]);
+  }, [phase]);
   useEffect(() => {
     const id = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(id);
   }, []);
-  /** Up and done moving (the 0.5s rise): only then are the steps ahead drawn, which would stall it. */
+  /** Up and done moving (the 0.5s rise): only then does the sheet glide between step heights. */
   const [risen, setRisen] = useState(false);
   useEffect(() => {
     if (phase !== 'in') return;
@@ -200,6 +216,14 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
     (id: string) => dispatch({ type: 'edit', update: (c) => (c.skipped?.includes(id) ? { ...c, skipped: c.skipped.filter((x) => x !== id) } : c) }),
     [dispatch],
   );
+
+  /** Writes what was typed in the box for the step shown, when it changed the answer: kept, as leaving a box on the page keeps it. True when written. */
+  const keepTyped = useCallback(() => {
+    const { field: f, existing: had, value: text, draft: typing } = now.current;
+    if (!f || !isTyped(f.kind) || typing?.id !== f.id || !text.trim() || (had?.type === 'text' && had.text === text)) return false;
+    answer(f, text);
+    return true;
+  }, [answer]);
 
   const skip = useCallback(() => {
     const { field: f, existing: had, partner: other } = now.current;
@@ -293,28 +317,102 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
   }, [answer, go, setSkipped, skip, state.present.items, tick]);
 
   const back = useCallback(() => move(() => setPass((p) => ({ ...p, at: Math.max(0, Math.min(p.at, p.done.length) - 1) })), -1), [move]);
-  const again = useCallback(() => move(() => setPass({ done: [], at: 0, only: now.current.skips })), [move]);
-  /** Down and away: the keyboard goes as the sheet slides off, and the guide is gone once it has. */
+  const again = useCallback(() => move(() => setPass({ done: [], at: 0, only: now.current.skips, from: null })), [move]);
+
+  /**
+   * A blank tapped on the page becomes the step shown: a step gone through is gone back to; one ahead is asked
+   * now, and the pass carries on from it; another of the person's blanks (answered or skipped before) is shown
+   * as a step gone through. The other party's blanks, and ones already written on in the PDF, are not steps.
+   */
+  const goTo = useCallback(
+    (tapped: string) => {
+      const { field: f, ahead: rest, done: gone } = now.current;
+      // A printed Yes / No question is one step, kept under the first of its boxes: either box goes to that step.
+      const box = byId.get(tapped);
+      const other = box ? yesNoPartner(box, doc.fields) : null;
+      const steps = [...gone, ...rest];
+      const id = box && other && (steps.includes(other.id) || (!steps.includes(tapped) && readingOrder(other, box) < 0)) ? other.id : tapped;
+      const target = byId.get(id);
+      if (!target || target.filled || isOthers(target)) return;
+      if (f?.id === id) return focusStep();
+      const wrote = keepTyped();
+      haptic('select');
+      move(
+        () =>
+          setPass((p) => {
+            // The step left, just written, is one gone through now, so Back still reaches it.
+            const done = wrote && f && !p.done.includes(f.id) ? [...p.done, f.id] : p.done;
+            const i = done.indexOf(id);
+            if (i >= 0) return { ...p, done, at: i };
+            if (rest.includes(id)) return { ...p, done, at: done.length, from: id };
+            return { ...p, done: [...done, id], at: done.length };
+          }),
+        f && readingOrder(target, f) < 0 ? -1 : 1,
+      );
+    },
+    [byId, doc.fields, focusStep, isOthers, keepTyped, move],
+  );
+
+  /** The slide down under way (its timer), set once: a second Close or Escape while the sheet goes changes nothing. */
+  const going = useRef(0);
+  useEffect(() => () => window.clearTimeout(going.current), []);
+  /** Down and away: the keyboard goes as the sheet slides off, the page starts going back meanwhile, and the guide is gone once it has. */
   const leave = useCallback(
     (then: () => void) => {
+      if (going.current) return;
       input.current?.blur();
       setPhase('out');
-      window.setTimeout(then, 260);
+      onLeave?.();
+      going.current = window.setTimeout(then, 260);
     },
-    [],
+    [onLeave],
   );
   const close = useCallback(() => {
-    const { field: f, existing: had, value: text, draft: typing } = now.current;
-    // What was typed in the box is kept, as leaving a box on the page keeps it.
-    if (f && isTyped(f.kind) && typing?.id === f.id && text.trim() && !(had?.type === 'text' && had.text === text)) answer(f, text);
+    if (going.current) return;
+    keepTyped();
     leave(onClose);
-  }, [answer, leave, onClose]);
+  }, [keepTyped, leave, onClose]);
   const removeInk = useCallback(() => {
     const had = now.current.existing;
     if (had) dispatch({ type: 'edit', select: null, update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== had.id) }) });
   }, [dispatch]);
 
-  useImperativeHandle(ref, () => ({ next, focus: focusStep }), [next, focusStep]);
+  const stage = useCallback(() => {
+    const area = stageArea.current;
+    if (!area) return null;
+    // The dock covers what is visible (useVisibleArea), so its top is the visible area's; the stage is laid out inside it.
+    const top = (window.visualViewport?.offsetTop ?? 0) + area.offsetTop;
+    return { top, bottom: top + area.offsetHeight };
+  }, []);
+
+  // One handle for the guide's whole life, calling through to this render's functions: a handle remade when an
+  // answer changes `next` would be unset while that commit's effects run, and the step published there frames
+  // the page through `stage`.
+  const latest = useRef({ next, focusStep, goTo, stage });
+  latest.current = { next, focusStep, goTo, stage };
+  useImperativeHandle(
+    ref,
+    () => ({
+      next: () => latest.current.next(),
+      focus: () => latest.current.focusStep(),
+      goTo: (id: string) => latest.current.goTo(id),
+      stage: () => latest.current.stage(),
+    }),
+    [],
+  );
+
+  // Escape closes, wherever focus is (the page stays usable beside the guide), unless a dialog over it takes Escape.
+  const closeNow = useRef(close);
+  closeNow.current = close;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      closeNow.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // A blank this pass is on can be filled from elsewhere (an answer copied into it): its step changes kind.
   useEffect(() => {
@@ -342,30 +440,32 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
   const noOn = !!field && !!partner && filled.has((answerWord(field) === 'no' ? field : partner).id);
   const ink = existing?.type === 'image' ? existing : null;
   // A Yes / No pair asks its question: in a table, its row and column ("Pet 1 · Neutered?", told apart in
-  // detection), else the question printed by it. A lone checkbox shows the question over its option.
-  const section = field?.section?.trim() ?? '';
-  const asked = section.includes(' · ') ? upperFirst(calmSection(section)) : question || upperFirst(calmCaps(section));
-  const label = field ? (partner ? asked || 'Yes or no' : stepTitle(field, doc.fields)) : '';
-  const caption = field?.kind === 'check' && !partner ? question : '';
+  // detection), else the question printed by it. Any other blank is titled by its printed caption, or by the
+  // words printed with it when detection named it nothing. Until those words are read the title waits, empty,
+  // rather than showing "Yes or no" or "Blank" and then changing (the pages of the next steps are read ahead).
+  const fieldSection = field?.section?.trim() ?? '';
+  const asked = fieldSection.includes(' · ')
+    ? upperFirst(calmSection(fieldSection))
+    : printed.known
+      ? printed.question || upperFirst(calmCaps(fieldSection))
+      : '';
+  const label = !field
+    ? ''
+    : partner
+      ? asked || (printed.known ? 'Yes or no' : '')
+      : printed.name?.name || (printed.known ? stepTitle(field, doc.fields) : '');
+  // The line over the title: a lone checkbox's question; else the blank's section (where on the form it sits),
+  // unless the title already says it, and its printed date format, or the words printed before it.
+  const calmed = fieldSection && upperFirst(calmSection(fieldSection));
+  const section = calmed && !partner && !label.toLowerCase().includes(calmed.toLowerCase()) ? calmed : '';
+  const caption = !field ? '' : field.kind === 'check' ? (partner ? '' : printed.question) : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';
 
   return (
     <div ref={root} className={`guide is-${phase}${entered ? ' is-entered' : ''}${auto ? ' is-auto' : ''}`}>
-      <div className="guide-scrim" onClick={phase === 'in' ? close : undefined} />
       <div className="guide-dock">
-        <div
-          ref={sheet}
-          className="guide-sheet"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Step by step"
-          tabIndex={-1}
-          {...keepFocus}
-          onKeyDown={(e) => {
-            if (e.key !== 'Escape') return;
-            e.preventDefault();
-            close();
-          }}
-        >
+        {/* The page shows through here, above the sheet; useGuideStage brings each step's blank into it. */}
+        <div ref={stageArea} className="guide-stage" />
+        <div ref={sheet} className="guide-sheet" role="dialog" aria-label="Step by step" tabIndex={-1} {...keepFocus}>
           <div className="guide-top" {...dragHandlers}>
             <span className="guide-grip" aria-hidden="true" />
             <span className="guide-count" aria-live="polite">
@@ -379,9 +479,6 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
           <div className="guide-bar" aria-hidden="true">
             <span style={{ transform: `scaleX(${share})` }} />
           </div>
-          {field && (
-            <Crop field={field} upcoming={upcoming} settled={risen} cache={cache} dir={dir} items={items} fields={byId} pageWidth={pageWidth} onShown={() => setCropShown(true)} />
-          )}
           {field && (
             <div key={field.id} className={`guide-step ${dir > 0 ? 'is-fwd' : 'is-back'}`}>
               {caption && <p className="guide-caption">{caption}</p>}

@@ -1,13 +1,15 @@
 /**
  * One page of the document: the rendered sheet, the blanks that can be filled,
- * the PDF's own form fields, and everything placed so far.
+ * the PDF's own form fields, and everything placed so far. While Step by step is open
+ * the page shows the blank it is on (src/ui/GuideSpot.tsx), and a tap on a blank makes
+ * that blank the guide's step instead of filling it or typing on the page.
  *
  * A page draws its canvas only when it comes within a screen of the visible area,
  * and frees it once it is more than two screens away, so a long contract at high
  * zoom holds a few canvases rather than one per page (iOS blanks pages past its
  * canvas memory limit).
  */
-import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { ownerOf } from '../engine/autofill';
 import { fitCells } from '../engine/template';
@@ -17,9 +19,14 @@ import { pdfjs } from '../pdf/pdfjs';
 import { isMarkupTool } from '../state/editor';
 import { useWorkspace } from './context';
 import { useMarkupDraw } from './Draw';
+import { useGuideFocus } from './guideFocus';
+import { fieldAt } from './guideStage';
+import { GuideSpot } from './GuideSpot';
+import { yesNoPartner } from './guideSteps';
 import { isTap } from './markup';
 import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
+import { keepFocus } from './press';
 import { captionPx } from './readable';
 import { useNarrow } from './useNarrow';
 import { boxChecked, boxValue, widgetFontSize, widgetLook } from './widgetLook';
@@ -168,7 +175,15 @@ function Widget({ widget }: { widget: FormWidget }) {
 }
 
 export function PageView({ page }: { page: PageInfo }) {
-  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt, typeInto } = useWorkspace();
+  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt, typeInto, guide } = useWorkspace();
+  // The blank Step by step is on (and the other box of a printed Yes / No question it asks), and its answer on
+  // the page while the guide's box holds another.
+  const current = useGuideFocus(guide?.focus, (f) => f.id);
+  const replaced = useGuideFocus(guide?.focus, (f) => (f.replacing ? f.id : null));
+  const pair = useMemo(() => {
+    const f = current ? doc.fields.find((x) => x.id === current) : undefined;
+    return f?.kind === 'check' ? (yesNoPartner(f, doc.fields)?.id ?? null) : null;
+  }, [current, doc.fields]);
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(page.index < 2);
@@ -276,8 +291,17 @@ export function PageView({ page }: { page: PageInfo }) {
         const box = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - box.left) / zoom;
         const y = (e.clientY - box.top) / zoom;
+        // Step by step is open: a tap on a blank (an answered one, under its answer, too) makes it the step shown;
+        // anywhere else does nothing, and focus stays in the guide's box either way.
+        if (guide) {
+          e.preventDefault();
+          onTap(e, () => {
+            const field = fieldAt(doc.fields, page.index, x, y, 8 / zoom);
+            if (field) guide.go(field.id);
+          });
+        }
         // Markup tools draw by dragging; the others place with a tap, so scrolling past never places anything.
-        if (state.tool) {
+        else if (state.tool) {
           if (draw.begin(e)) return;
           // As with typing below: focus must stay in the new text box rather than move to the page.
           e.preventDefault();
@@ -305,7 +329,7 @@ export function PageView({ page }: { page: PageInfo }) {
             <button
               key={field.id}
               id={`slot-${field.id}`}
-              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}${field.filled ? ' is-filled' : ''}`}
+              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}${field.filled ? ' is-filled' : ''}${current === field.id || pair === field.id ? ' is-current' : ''}`}
               style={{
                 left: field.rect.x * zoom,
                 top: field.rect.y * zoom,
@@ -318,10 +342,12 @@ export function PageView({ page }: { page: PageInfo }) {
               title={field.filled ? 'Already filled' : owner === 'other' ? 'Other party' : field.label || 'Fill'}
               // The name for screen readers, also when the caption is too small to draw.
               aria-label={field.filled ? `${label}, already filled` : label}
-              onClick={() => fillField(field)}
+              // With the guide open a press on a blank leaves focus in the guide's box, so a phone keeps its keyboard up.
+              {...(guide ? keepFocus : {})}
+              onClick={() => (guide ? guide.go(field.id) : fillField(field))}
               onKeyDown={(e) => {
                 // A blank reached with Tab takes typing straight away, as a form field does; Space and Enter still press it.
-                if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !TYPED.test(field.kind)) return;
+                if (guide || e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !TYPED.test(field.kind)) return;
                 e.preventDefault();
                 typeInto(field, e.key);
               }}
@@ -334,8 +360,9 @@ export function PageView({ page }: { page: PageInfo }) {
         <Widget key={w.id} widget={w} />
       ))}
       {items.map((it) => (
-        <ItemView key={it.id} item={it} page={page} />
+        <ItemView key={it.id} item={it} page={page} hidden={!!replaced && it.fieldId === replaced} />
       ))}
+      {guide && <GuideSpot page={page.index} />}
       {draw.preview}
     </div>
   );

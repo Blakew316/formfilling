@@ -1,7 +1,7 @@
 /**
  * An item drawn where it sits on the page, as the editor draws it, but fixed: nothing to select, move or edit.
- * The partner's sign page (src/sign/SignApp.tsx) shows placed values with it, and Step by step's close-up
- * (src/ui/GuideCrop.tsx) the answers already on the page round a blank.
+ * The partner's sign page (src/sign/SignApp.tsx) shows placed values with it, and Step by step
+ * (src/ui/GuideSpot.tsx) the answer being typed, in its blank on the page.
  */
 import type { Item } from '../engine/types';
 import { itemFrame, ItemFace } from './ItemView';
