@@ -13,10 +13,12 @@ import { blankLabel, covered, coverBoxes, filledIds } from '../engine/blanks';
 import { calmCaps } from '../engine/classify';
 import { upperFirst } from '../engine/rowText';
 import type { Profile } from '../engine/profile';
-import type { Field, Item, TextItem } from '../engine/types';
+import type { Field, FormWidget, Item, TextItem } from '../engine/types';
 import { textsForField } from './fill';
 import type { FormatContext } from './format';
 import { readingOrder } from './tabOrder';
+import { openWidgetSteps } from './widgetAnswers';
+import { isWidgetStep, orderSpot } from './widgetSteps';
 
 export interface StepInput {
   fields: readonly Field[];
@@ -27,25 +29,33 @@ export interface StepInput {
   isOthers: (field: Field) => boolean;
   /** A second pass over these blanks only (Go through skipped): skipped or not, as long as they are still empty. */
   only?: ReadonlySet<string>;
+  /** The PDF's own form fields: their steps (src/ui/widgetSteps.ts) join the printed blanks' in reading order. */
+  widgets?: readonly FormWidget[];
+  /** What the form fields hold (Content.formValues): a field holding an answer is not asked for. */
+  formValues?: Readonly<Record<string, string>>;
+  /** A signed document: its signature fields are not asked for. */
+  sealed?: boolean;
 }
 
 /**
  * The blanks Step by step asks for, in reading order. Checkboxes, signatures and initials are steps too. A
  * printed Yes / No pair is one question (yesNoPartner): asked at its first box, and not at all once either
- * box is ticked.
+ * box is ticked. The PDF's own form fields still empty are steps among them, each as a blank where it sits.
  */
-export function guideSteps({ fields, items, skipped, isOthers, only }: StepInput): Field[] {
+export function guideSteps({ fields, items, skipped, isOthers, only, widgets, formValues, sealed }: StepInput): Field[] {
   const filled = filledIds(items);
   const skip = new Set(skipped);
   const boxes = coverBoxes(items);
   const out = fields.filter((f) => (only ? only.has(f.id) : !skip.has(f.id)) && !f.filled && !filled.has(f.id) && !covered(f, boxes) && !isOthers(f));
   const asked = new Set(out);
+  const own = widgets?.length ? openWidgetSteps({ widgets, formValues: formValues ?? {}, items, skipped, only, sealed, fields }).map((s) => s.field) : [];
   return out
     .filter((f) => {
       const other = f.kind === 'check' ? yesNoPartner(f, fields) : null;
       return !other || (!filled.has(other.id) && !(asked.has(other) && readingOrder(other, f) < 0));
     })
-    .sort((a, b) => readingOrder(a, b));
+    .concat(own)
+    .sort((a, b) => readingOrder(orderSpot(a), orderSpot(b)));
 }
 
 /** "yes" or "no" for a checkbox printed beside that word (or its letter, Y or N); null for any other. */
@@ -63,7 +73,7 @@ function nearestOnLine(field: Field, fields: readonly Field[]): Field | null {
   let best: Field | null = null;
   let gap = PAIR_GAP;
   for (const f of fields) {
-    if (f === field || f.kind !== 'check' || f.page !== field.page || Math.abs(f.baseline - field.baseline) > 3) continue;
+    if (f === field || f.kind !== 'check' || f.page !== field.page || Math.abs(f.baseline - field.baseline) > 3 || isWidgetStep(f.id)) continue;
     const d = Math.abs(f.rect.x - field.rect.x);
     if (d <= gap) [best, gap] = [f, d];
   }
@@ -76,7 +86,8 @@ function nearestOnLine(field: Field, fields: readonly Field[]): Field | null {
  */
 export function yesNoPartner(field: Field, fields: readonly Field[]): Field | null {
   const word = answerWord(field);
-  if (!word) return null;
+  // A form field's own boxes are paired by the form itself (src/ui/widgetSteps.ts).
+  if (!word || isWidgetStep(field.id)) return null;
   const other = nearestOnLine(field, fields);
   const theirs = other && answerWord(other);
   return other && theirs && theirs !== word && nearestOnLine(other, fields) === field ? other : null;
@@ -86,8 +97,8 @@ export function yesNoPartner(field: Field, fields: readonly Field[]): Field | nu
  * The blanks skipped before (here or in the check before export) and still empty, for a guide opened
  * when nothing else is left. Not checkboxes: leaving one empty is an answer.
  */
-export function skippedSteps({ fields, items, skipped, isOthers }: Omit<StepInput, 'only'>): Field[] {
-  return guideSteps({ fields, items, isOthers, only: new Set(skipped) }).filter((f) => f.kind !== 'check');
+export function skippedSteps({ skipped, ...input }: Omit<StepInput, 'only'>): Field[] {
+  return guideSteps({ ...input, only: new Set(skipped) }).filter((f) => f.kind !== 'check');
 }
 
 /** Blanks that take typed text; ticks, signatures and initials are answered with a button. */
@@ -116,7 +127,7 @@ export function guideSpot(ahead: readonly string[], done: readonly string[], at:
  * follow in reading order, and the ones before it come round at the end of the pass. `ahead` is in reading order.
  */
 export function aheadFrom<T extends Pick<Field, 'id' | 'page' | 'rect'>>(ahead: readonly T[], from: Pick<Field, 'id' | 'page' | 'rect'> | null | undefined): T[] {
-  const i = from ? ahead.findIndex((f) => readingOrder(f, from) >= 0) : -1;
+  const i = from ? ahead.findIndex((f) => readingOrder(orderSpot(f), orderSpot(from)) >= 0) : -1;
   return i <= 0 ? [...ahead] : [...ahead.slice(i), ...ahead.slice(0, i)];
 }
 

@@ -5,8 +5,7 @@
  * list blanks still empty first (as the editor does); Verify a copy checks a signed PDF.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isOthersFor } from './engine/autofill';
-import { openBlanks, type OpenBlank } from './engine/blanks';
+import type { OpenBlank } from './engine/blanks';
 import { detectFields } from './engine/detect';
 import { sha256Hex } from './engine/hash';
 import type { LibraryMatch, Verdict } from './engine/verify';
@@ -26,6 +25,7 @@ import { useNativeApp } from './native/useNative';
 import { useCloudSync } from './native/useSync';
 import { loadIssued } from './state/issued';
 import { BlankCheck } from './ui/BlankCheck';
+import { blanksLeft } from './ui/blanksLeft';
 import { longAnswers } from './ui/fit';
 import { deliver, downloadBlob, type Delivery } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
@@ -237,7 +237,7 @@ export function App() {
         const content = relayout(record.content, fields);
         const delivery: Delivery = { id, bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets, fields };
         // The app's own library has no place for this sheet, so there the copy goes straight out.
-        const blanks = isNative() ? [] : openBlanks({ fields, items: content.items, skipped: content.skipped, isOthers: isOthersFor(blocks, activeEntry(storeRef.current).profile) });
+        const blanks = isNative() ? [] : blanksLeft({ fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature }, content, activeEntry(storeRef.current).profile);
         const long = isNative() ? [] : longAnswers(fields, content.items, (page) => pdf.pages[page]?.width ?? Infinity);
         if (blanks.length || long.length) setCheck({ id, mode, blanks, long, delivery });
         else await deliver(mode, delivery);
