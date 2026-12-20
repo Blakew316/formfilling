@@ -5,6 +5,7 @@
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { Rect } from '../engine/types';
+import { viewportOf } from '../pdf/orient';
 
 /** A run of printed words on one line, in page points from the top left, as fields are. */
 export interface TextLine {
@@ -76,10 +77,13 @@ export function linesOf(runs: readonly { x: number; baseline: number; width: num
   return out.map(({ x, right, baseline, text }) => ({ x, right, baseline, text }));
 }
 
-/** Reads a page's lines from the PDF (pdf.js text content, turned to the page's top-left points). */
-export async function pageLines(proxy: PDFDocumentProxy, pageIndex: number): Promise<TextLine[]> {
+/**
+ * Reads a page's lines from the PDF (pdf.js text content, turned to the page's top-left points). `turn` is the
+ * page's turn in the view (PageInfo), so lines and fields share one set of points.
+ */
+export async function pageLines(proxy: PDFDocumentProxy, pageIndex: number, turn?: number): Promise<TextLine[]> {
   const page = await proxy.getPage(pageIndex + 1);
-  const view = page.getViewport({ scale: 1 });
+  const view = viewportOf(page, 1, turn);
   const content = await page.getTextContent();
   const runs = (content.items as Run[])
     .filter((it) => typeof it.str === 'string')

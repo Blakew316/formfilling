@@ -56,6 +56,8 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
   const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, profile) !== 'other');
   // The same count the check before export lists: skipped blanks are not left.
   const left = openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, profile) }).length;
+  // Nothing to fill: the Text tool, then a tap where the words go (the hint at the bottom says so).
+  const none = mine.length === 0 && doc.widgets.length === 0;
   const today = new Date();
 
   const pick = (tool: Tool) => {
@@ -89,6 +91,12 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
             <p>Password-protected. Downloads keep the same password; prints don’t need it.</p>
           </div>
         )}
+        {doc.xfaOnly && (
+          <div className="notice">
+            <Icon name="alert" size={16} />
+            <p>XFA form: its fields can’t be read here. Print it to PDF in Adobe Reader, then open that file.</p>
+          </div>
+        )}
 
         <section className="panel">
           <button className="button button-reactor button-wide" onClick={onAutofill}>
@@ -100,14 +108,28 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
               Step by step
             </button>
           )}
-          <p className="panel-status">
-            {mine.length === 0 && doc.widgets.length === 0 ? 'No blanks found' : left === 0 ? 'All blanks filled' : `${left} of ${mine.length} left`}
-            {left > 0 && (
-              <button className="link" onClick={onNext}>
-                Next
-              </button>
-            )}
-          </p>
+          {/* An XFA-only form says why above; any other page without blanks can still be written on. */}
+          {!doc.xfaOnly && (
+            <p className="panel-status">
+              {none ? 'No blanks found' : left === 0 ? 'All blanks filled' : `${left} of ${mine.length} left`}
+              {left > 0 && (
+                <button className="link" onClick={onNext}>
+                  Next
+                </button>
+              )}
+              {none && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    dispatch({ type: 'tool', tool: 'text' });
+                    onClose();
+                  }}
+                >
+                  Add text
+                </button>
+              )}
+            </p>
+          )}
         </section>
 
         <section className="panel">

@@ -61,14 +61,14 @@ export function useQuestion(field: Field | null): string {
     let live = true;
     let lines = pages.current.get(field.page);
     if (!lines) {
-      lines = pageLines(doc.proxy, field.page).catch(() => []);
+      lines = pageLines(doc.proxy, field.page, doc.pages[field.page]?.turn).catch(() => []);
       pages.current.set(field.page, lines);
     }
     void lines.then((l) => live && setFound({ id: field.id, text: questionFor(field.rect, l) }));
     return () => {
       live = false;
     };
-  }, [doc.proxy, field]);
+  }, [doc.proxy, doc.pages, field]);
   return field && found?.id === field.id ? found.text : '';
 }
 

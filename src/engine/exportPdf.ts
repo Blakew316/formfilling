@@ -594,7 +594,11 @@ function dropEncryptionLeftovers(doc: PDFDocument): void {
  * opened for writing (password-protected or damaged); callers show that message as is.
  */
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
-  const redactions = redactedPages(input.items, input.pages.length);
+  // A redacted page becomes a picture drawn the way the editor shows it, so each box covers what it was drawn over.
+  const redactions = redactedPages(input.items, input.pages.length).map((r) => {
+    const turn = input.pages[r.index]?.turn;
+    return turn ? { ...r, turn } : r;
+  });
   if (redactions.length && !input.rasterizePages) throw new Error('Redaction isn’t available here.');
   const doc = await openForWriting(input.bytes, input.password);
   // A copy of a copy: the old signing record's numbers describe a file that no longer exists.

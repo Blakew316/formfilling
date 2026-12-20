@@ -9,6 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RenderTask } from 'pdfjs-dist';
 import type { Field, Item, Rect } from '../engine/types';
+import { viewportOf } from '../pdf/orient';
 import { pdfjs } from '../pdf/pdfjs';
 import type { OpenDocument } from './context';
 import { asPrinted } from './fit';
@@ -88,7 +89,7 @@ export class CropCache {
         canvas.width = Math.max(1, Math.round(region.w * px));
         canvas.height = Math.max(1, Math.round(region.h * px));
         // Only the region is drawn: the shift moves it to the canvas's corner after the page's own transform.
-        task = proxy.render({ canvas, viewport: proxy.getViewport({ scale: px }), transform: [1, 0, 0, 1, -region.x * px, -region.y * px], annotationMode: pdfjs.AnnotationMode.ENABLE });
+        task = proxy.render({ canvas, viewport: viewportOf(proxy, px, page.turn), transform: [1, 0, 0, 1, -region.x * px, -region.y * px], annotationMode: pdfjs.AnnotationMode.ENABLE });
         await task.promise;
         if (cancelled || this.disposed) {
           discard(canvas);

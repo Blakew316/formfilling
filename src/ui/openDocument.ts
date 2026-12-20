@@ -11,5 +11,17 @@ export async function openDocument(id: string, name: string, bytes: Uint8Array, 
   // After a page edit, scanned pages are read again; unchanged ones come from the cache (src/pdf/ocr.ts).
   const pdf = opened ?? (await (await import('../pdf/pdfjs')).openPdf(bytes, { scan: {} }));
   const { fields, blocks } = detectFields(pdf.texts);
-  return { id, name, bytes, proxy: pdf.proxy, pages: pdf.pages, fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature, password: pdf.password };
+  return {
+    id,
+    name,
+    bytes,
+    proxy: pdf.proxy,
+    pages: pdf.pages,
+    fields,
+    blocks,
+    widgets: pdf.widgets,
+    sealed: pdf.hasDigitalSignature,
+    password: pdf.password,
+    ...(pdf.xfaOnly && { xfaOnly: true }),
+  };
 }

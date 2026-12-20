@@ -9,13 +9,13 @@
  * reopens that file first, so placed items always land on the pages they were placed on.
  */
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type RefObject } from 'react';
-import { focusAfter, isIdentity, itemBox, planFor, remapItems, type PageOp } from '../engine/pages';
+import { filePlan, focusAfter, isIdentity, itemBox, planFor, remapItems, type PageOp } from '../engine/pages';
 import { remapSkipped } from '../engine/blanks';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState } from '../state/editor';
 import { replaceFile } from '../state/library';
 import type { Saved, SavedInk } from '../state/storage';
-import { hasSignatureSeal } from '../pdf/extract';
+import { readSeal } from '../pdf/seal';
 import type { OpenDocument } from './context';
 import { openDocument } from './openDocument';
 import { textWidth } from './textMetrics';
@@ -36,13 +36,13 @@ interface Options {
 
 const MAX_INSERT = 80 * 1024 * 1024;
 
-/** Confirmation for edits whose result is not obvious at a glance. */
-function describe(op: PageOp, insert?: Uint8Array): string | null {
+/** Confirmation for edits whose result is not obvious at a glance. `sealLost`: the inserted PDF was digitally signed. */
+function describe(op: PageOp, sealLost: boolean): string | null {
   if (op.type === 'delete') return op.pages.length === 1 ? `Page ${op.pages[0] + 1} deleted` : `${op.pages.length} pages deleted`;
   if (op.type === 'blank') return `Blank page added as page ${op.at + 1}`;
   if (op.type === 'insert') {
     const what = `Inserted ${op.count} ${op.count === 1 ? 'page' : 'pages'} at page ${op.at + 1}`;
-    return insert && hasSignatureSeal(insert) ? `${what} · its digital seal is not kept` : what;
+    return sealLost ? `${what} · its digital seal is not kept` : what;
   }
   return null;
 }
@@ -143,7 +143,7 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
       let thumb: string | undefined;
       try {
         const { renderThumb } = await import('../pdf/pdfjs');
-        thumb = await renderThumb(next.proxy);
+        thumb = await renderThumb(next.proxy, undefined, 1, next.pages[0]?.turn);
       } catch {
         // The library keeps its previous preview.
       }
@@ -151,7 +151,7 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
       if (!content) return release(next);
       setDoc(next);
       release(old);
-      await replaceFile(old.id, bytes, content, next.pages.length, thumb);
+      await replaceFile(old.id, bytes, content, next.pages.length, thumb, next.sealed);
     },
     [release, setDoc],
   );
@@ -197,7 +197,7 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
       if (isIdentity(plan, d.pages.length)) return;
       void guard(async () => {
         const { applyPagePlan } = await import('../engine/pageEdit');
-        const bytes = await applyPagePlan(d.bytes, plan, insert);
+        const bytes = await applyPagePlan(d.bytes, filePlan(plan, d.pages), insert);
         const move = (c: Content): Content => {
           const after = { ...c, items: remapItems(c.items, plan, d.pages, (it) => itemBox(it, textWidth)), ...(c.skipped && { skipped: remapSkipped(c.skipped, plan) }) };
           revisions.current.set(c, d.bytes);
@@ -213,7 +213,7 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
           dispatch({ type: 'edit', select: null, editing: null, update: (c) => (c === before ? after : move(c)) });
           return after;
         });
-        const done = describe(op, insert);
+        const done = describe(op, !!insert && (await readSeal(insert)).sealed);
         if (done) notify(done);
       });
     },

@@ -8,7 +8,7 @@
  * long contract costs nothing noticeable.
  */
 import type { PageSource } from './pages';
-import type { Field, FieldKind, Item, Rect } from './types';
+import type { Field, FieldKind, FormWidget, Item, Rect } from './types';
 
 export interface OpenBlank {
   /** The detected blank's id. */
@@ -96,6 +96,20 @@ export function openBlanks({ fields, items, skipped, isOthers }: BlankInput): Op
     out.push({ id: f.id, page: f.page, rect: f.rect, label: blankLabel(f) });
   }
   return out.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+}
+
+/**
+ * The PDF's own text and choice fields still empty, one per field name (a field's widgets share its value), for the
+ * library tile: a document with some is never called signed. Read-only fields and checkboxes are left out (an
+ * unticked box is an answer too).
+ */
+export function emptyWidgets(widgets: readonly FormWidget[], formValues: Readonly<Record<string, string>>): number {
+  const empty = new Set<string>();
+  for (const w of widgets) {
+    if (w.readOnly || (w.type !== 'text' && w.type !== 'select')) continue;
+    if (!(formValues[w.name] ?? w.value).trim()) empty.add(w.name);
+  }
+  return empty.size;
 }
 
 /**

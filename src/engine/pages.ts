@@ -13,7 +13,8 @@ export type Turn = 0 | 90 | 180 | 270;
 
 /** One page of the edited document. */
 export type PageSource =
-  | { from: 'doc'; index: number; turn: Turn }
+  /** `byHand`: the person turned it, so it is shown as the file says from now on (TURNED_KEY). */
+  | { from: 'doc'; index: number; turn: Turn; byHand?: true }
   | { from: 'blank'; width: number; height: number }
   /** A page of the PDF being inserted, by its index in that file. */
   | { from: 'insert'; index: number };
@@ -26,6 +27,26 @@ export type PageOp =
   | { type: 'blank'; at: number; width: number; height: number }
   /** Inserts `count` pages of another PDF so its first page lands at position `at`. */
   | { type: 'insert'; at: number; count: number };
+
+/**
+ * Document information entry listing the pages (1-based, space-separated) the person turned by hand. Those are
+ * shown as the file says; any other page whose text runs sideways is turned in the view (src/pdf/orient.ts), so
+ * without this a page turned on purpose would be turned straight back.
+ */
+export const TURNED_KEY = 'SuitUpTurned';
+
+/** Page indices (0-based) listed in a TURNED_KEY value; anything else lists none. */
+export function parseTurned(value: unknown): Set<number> {
+  const out = new Set<number>();
+  if (typeof value !== 'string') return out;
+  for (const part of value.split(/[\s,]+/)) if (/^[1-9]\d{0,5}$/.test(part)) out.add(Number(part) - 1);
+  return out;
+}
+
+/** A TURNED_KEY value for page indices (0-based). */
+export function formatTurned(pages: Iterable<number>): string {
+  return [...new Set(pages)].sort((a, b) => a - b).map((i) => i + 1).join(' ');
+}
 
 export function normalTurn(degrees: number): Turn {
   return ((((Math.round(degrees / 90) * 90) % 360) + 360) % 360) as Turn;
@@ -55,6 +76,15 @@ export function planFor(op: PageOp, count: number): PageSource[] {
       plan.splice(clamp(op.at), 0, ...Array.from({ length: op.count }, (_, index): PageSource => ({ from: 'insert', index })));
       return plan;
   }
+}
+
+/**
+ * The plan as the file needs it. The view turns a page whose text runs sideways (PageInfo.turn) without touching
+ * the file, and plans are made from the pages as shown; a page the person turns is written turned from how they
+ * saw it, and marked so the view never turns it back to its text.
+ */
+export function filePlan(plan: PageSource[], pages: readonly Pick<PageInfo, 'turn'>[]): PageSource[] {
+  return plan.map((p) => (p.from === 'doc' && p.turn ? { ...p, turn: normalTurn(p.turn + (pages[p.index]?.turn ?? 0)), byHand: true } : p));
 }
 
 /** True when the plan leaves the document exactly as it is. */

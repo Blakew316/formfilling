@@ -19,9 +19,12 @@ export interface OpenDocument {
   fields: Field[];
   blocks: SignatureBlock[];
   widgets: FormWidget[];
+  /** Digitally signed: editing voids the signature (src/pdf/seal.ts). Adobe usage rights do not count. */
   sealed: boolean;
   /** Set for an encrypted file: the password that opened it, or '' when it needs none. Kept in memory only. */
   password?: string;
+  /** An XFA-only form: its fields cannot be read here, and its pages show Adobe's "Please wait..." */
+  xfaOnly?: boolean;
 }
 
 export interface WorkspaceContext {

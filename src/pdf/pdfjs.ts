@@ -6,6 +6,7 @@ import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { extractDocument, type ExtractedDocument } from './extract';
+import { viewportOf } from './orient';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -94,7 +95,7 @@ export async function openPdf(bytes: Uint8Array, opts: OpenOptions = {}): Promis
     throw new Error(name === 'PasswordException' || (asked && !opts.askPassword) ? 'This PDF needs a password.' : 'Not a readable PDF.', { cause });
   }
   if (!asked) password = (await isEncrypted(proxy)) ? (opts.password ?? '') : undefined;
-  const extracted = await extractDocument(pdfjs, proxy, bytes);
+  const extracted = await extractDocument(pdfjs, proxy, bytes, { password });
   if (opts.scan && extracted.scanPages.length) {
     try {
       // Loaded only here, so text PDFs never fetch the recogniser.
@@ -120,11 +121,14 @@ async function isEncrypted(proxy: PDFDocumentProxy): Promise<boolean> {
 
 export { pdfjs };
 
-/** Renders a page (the first unless told otherwise) as a small JPEG for previews. */
-export async function renderThumb(proxy: PDFDocumentProxy, width = 360, pageNumber = 1): Promise<string> {
+/**
+ * Renders a page (the first unless told otherwise) as a small JPEG for previews, turned as the editor shows it
+ * (`turn`, from the page's PageInfo).
+ */
+export async function renderThumb(proxy: PDFDocumentProxy, width = 360, pageNumber = 1, turn?: number): Promise<string> {
   const page = await proxy.getPage(pageNumber);
-  const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: width / base.width });
+  const base = viewportOf(page, 1, turn);
+  const viewport = viewportOf(page, width / base.width, turn);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(viewport.width);
   canvas.height = Math.round(viewport.height);

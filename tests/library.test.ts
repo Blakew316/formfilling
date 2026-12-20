@@ -358,6 +358,17 @@ describe('library tile status', () => {
     expect(isSigned({ signed: false, sealed: true, left: 3 })).toBe(false);
     expect(isSigned({ signed: false, sealed: false, left: 0 })).toBe(false);
   });
+
+  it('says neither Signed nor Filled while the PDF’s own fields are empty', () => {
+    // A blank W-9: Reader-extended, not signed, nothing done.
+    expect(tileStatus({ filled: 0, signed: false, sealed: false, left: 0, widgetsLeft: 12 })).toEqual({ kind: 'new', label: 'Not started' });
+    // Signed by one party, with fields of its own still empty.
+    expect(tileStatus({ filled: 0, signed: false, sealed: true, left: 0, widgetsLeft: 2 })).toEqual({ kind: 'new', label: 'Not started' });
+    expect(isSigned({ signed: false, sealed: true, widgetsLeft: 2 })).toBe(false);
+    expect(tileStatus({ filled: 3, signed: true, left: 0, widgetsLeft: 4 })).toEqual({ kind: 'filled', label: 'In progress' });
+    expect(tileStatus({ filled: 3, signed: true, left: 0, widgetsLeft: 0 })).toEqual({ kind: 'signed', label: 'Signed' });
+    expect(tileStatus({ filled: 3, signed: false, left: 0, widgetsLeft: 0 })).toEqual({ kind: 'filled', label: 'Filled' });
+  });
 });
 
 describe('fill again', () => {

@@ -85,7 +85,7 @@ function Thumb({ page, pages, marks, dragging, onDragStart, onKeyMove, suppressC
       ([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        renderThumb(doc.proxy, THUMB_WIDTH * Math.min(2, window.devicePixelRatio || 1), index + 1)
+        renderThumb(doc.proxy, THUMB_WIDTH * Math.min(2, window.devicePixelRatio || 1), index + 1, doc.pages[index]?.turn)
           .then((url) => {
             list[index] = url;
             if (!cancelled) redraw();
