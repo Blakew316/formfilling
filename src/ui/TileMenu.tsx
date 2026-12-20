@@ -97,7 +97,7 @@ export function TileMenu({ anchor, label, sections, onClose }: Props) {
 
   return createPortal(
     <>
-      <div className="menu-backdrop" {...backdrop} />
+      <div className="menu-backdrop" aria-hidden="true" {...backdrop} />
       <div ref={menu} className="menu" role="menu" aria-label={label} onKeyDown={move} style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
         {body}
       </div>

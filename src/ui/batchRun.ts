@@ -13,10 +13,10 @@ import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
 import { writeZip, type ZipEntry } from '../state/backup';
 import type { Content } from '../state/editor';
 import { createDoc, loadDoc, shareFile } from '../state/library';
-import { textsForField } from './fill';
+import { formatContext, textsForField } from './fill';
 import { evenLines, isLong } from './fit';
 import { deliveredPdf, finishedPdf, outputName } from './output';
-import { datePatternOf, parseDate, type FormatContext } from './format';
+import { parseDate, type FormatContext } from './format';
 import { relayout } from './relayout';
 
 /** Everything a row needs to become a document's fill-ins. */
@@ -70,6 +70,10 @@ function taken(content: Content): Set<string> {
 
 const pageWidthOf = (plan: BatchPlan) => (page: number) => plan.pages?.[page]?.width ?? Infinity;
 
+/** The wording context every row starts from: the template's date style and page widths (formatContext). */
+const planContext = (plan: BatchPlan): FormatContext =>
+  formatContext(plan.base.items, plan.targets.flatMap((t) => t.fields), pageWidthOf(plan));
+
 /**
  * The fill-ins for one row. Columns aimed at one blank replace whatever the template has there;
  * columns aimed at every blank of a kind fill only blanks the template leaves empty and that no
@@ -86,7 +90,7 @@ export function rowContent(plan: BatchPlan, row: string[]): Content {
 function rowFill(plan: BatchPlan, row: string[]): { content: Content; from: Map<string, number[]> } {
   const { base, profile } = plan;
   const byKey = new Map(plan.targets.map((t) => [t.key, t]));
-  const ctx: FormatContext = { datePattern: datePatternOf(base.items) };
+  const ctx = planContext(plan);
   const used: { target: Target; value: string; cols: number[] }[] = [];
   plan.mapping.forEach((key, col) => {
     const target = key ? byKey.get(key) : undefined;
@@ -166,7 +170,7 @@ export function previewValue(plan: BatchPlan, target: Target, raw: string): { te
   const value = cellText(raw);
   const field = target.fields[0];
   if (!value || !field) return { text: value };
-  const ctx: FormatContext = { datePattern: datePatternOf(plan.base.items) };
+  const ctx = planContext(plan);
   const [item] = textsForField(field, textFor(field, value, ctx, plan.profile), ctx);
   return { text: item.type === 'text' ? item.text : value };
 }

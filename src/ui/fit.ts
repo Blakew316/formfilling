@@ -5,12 +5,9 @@
  */
 import { blankLabel, type OpenBlank } from '../engine/blanks';
 import type { Field, Item, TextItem } from '../engine/types';
-import { blankEnd, onBlank, textsForField } from './fill';
+import { blankEnd, onBlank, PAGE_EDGE, textsForField } from './fill';
 import type { FormatContext } from './format';
 import { baselineRatio, MIN_FIT_SIZE, textWidth } from './textMetrics';
-
-/** Closest written text comes to the page's right edge, in points. */
-export const PAGE_EDGE = 4;
 
 /** Right edge of a written answer in page units: its longest line, or its last placed piece. */
 export function textRight(item: TextItem, size = item.fontSize): number {

@@ -7,7 +7,7 @@ import { newId, type Content, type EditorAction, type EditorState } from '../sta
 import type { Saved } from '../state/storage';
 import { textForField, textsForField } from './fill';
 import { spills } from './fit';
-import { datePatternOf } from './format';
+import type { FormatContext } from './format';
 import { answerOn } from './guideSteps';
 import { withInk } from './inkColor';
 
@@ -19,6 +19,8 @@ export interface AnswerDeps {
   /** Settles a text item once its editing ends (Workspace's commitText); `quiet` leaves "too long" to the caller. */
   commitText: (id: string, before?: string, quiet?: boolean) => void;
   pageWidth: (page: number) => number;
+  /** The wording context for a set of answers: the document's date style and page widths (formatContext, src/ui/fill.ts). */
+  context: (items: readonly Item[]) => FormatContext;
   /** The document's content now: an answer is settled once a render shows it. */
   present: Content;
 }
@@ -33,7 +35,7 @@ export interface AnswerDeps {
  * the answer is too long for its blank, measured as it will be laid out; it is written all the same and
  * flagged, as on the page, and the guide says so on the step.
  */
-export function useAnswer({ live, dispatch, even, commitText, pageWidth, present }: AnswerDeps): (field: Field, text: string) => boolean {
+export function useAnswer({ live, dispatch, even, commitText, pageWidth, context, present }: AnswerDeps): (field: Field, text: string) => boolean {
   const settle = useRef<{ id: string; before: string }[]>([]);
   useEffect(() => {
     if (!settle.current.length) return;
@@ -65,9 +67,9 @@ export function useAnswer({ live, dispatch, even, commitText, pageWidth, present
           return { ...c, items, ...(skipped !== c.skipped && { skipped }) };
         },
       });
-      const ctx = { datePattern: datePatternOf([...s.present.items, typed]) };
+      const ctx = context([...s.present.items, typed]);
       return existing?.placed !== 'user' && textsForField(field, text.trim(), ctx).some((p) => spills(field, p, pageWidth(field.page)));
     },
-    [live, dispatch, even, pageWidth],
+    [live, dispatch, even, pageWidth, context],
   );
 }

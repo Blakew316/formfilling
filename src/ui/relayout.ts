@@ -12,9 +12,8 @@
  */
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
-import { inkForField, textsForField } from './fill';
+import { formatContext, inkForField, textsForField } from './fill';
 import { evenLines } from './fit';
-import { datePatternOf } from './format';
 import { splitPhone } from './template';
 import { baselineRatio } from './textMetrics';
 
@@ -100,7 +99,7 @@ export function relayout(saved: Content, fields: Field[]): Content {
     } else if (answer && splitPhone(answer.text)) dropped.add(it.id);
     else untouched.add(it.id);
   }
-  const ctx = { datePattern: datePatternOf(content.items) };
+  const ctx = formatContext(content.items, fields);
   const filled = new Set(content.items.flatMap((it) => (it.fieldId && (it.type !== 'text' || it.text.trim()) ? [it.fieldId] : [])));
 
   for (const it of content.items) {

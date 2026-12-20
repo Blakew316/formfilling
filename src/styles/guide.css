@@ -15,6 +15,8 @@
   transition: opacity 0.32s var(--ease);
 }
 .guide.is-in .guide-scrim { opacity: 1; pointer-events: auto; }
+/* Opened from a tap the guide arrives already in: the dim layer still fades in as the sheet rises, not at once. */
+@starting-style { .guide.is-in .guide-scrim { opacity: 0; } }
 .guide.is-out .guide-scrim { transition-duration: 0.24s; }
 
 .guide-dock {
@@ -43,9 +45,17 @@
 .guide.is-in.is-entered .guide-sheet { transform: translateY(var(--guide-drag)); opacity: 1; }
 .guide.is-out .guide-sheet { transform: translateY(calc(105% + 40px)); transition: transform 0.26s cubic-bezier(0.4, 0, 1, 1), opacity 0.26s; }
 .guide-sheet.is-dragging { transition: none; }
-/* While the card's height eases between steps its parts keep their final sizes. */
+/* While the card's height eases between steps its parts keep their final sizes (held by src/ui/useSheetResize.ts). */
 .guide-sheet.is-resizing { overflow: hidden; }
 .guide-sheet.is-resizing > * { flex-shrink: 0; }
+/* While the docked sheet glides, Back, Skip and Next hold still and may sit past its moving bottom edge: shown, not
+   clipped (a glide only starts when everything fits). Its colour runs on below that edge in one piece, so no seam
+   shows between the sheet and the fill under it at fractional positions. */
+.guide-sheet.is-gliding { overflow: visible; }
+.guide-sheet.is-gliding::before {
+  content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 121px;
+  background: var(--glass-solid); pointer-events: none;
+}
 /* The keyboard covers the home indicator, so the sheet sits right on it. */
 .guide.is-keyboard .guide-sheet { padding-bottom: 10px; }
 
@@ -97,6 +107,8 @@
 
 /* Room for two lines of the question on every step, so the sheet and its close-up keep one size from step to step. */
 .guide-step { flex: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 58px; }
+/* A phone on its side has no height to give every step the same room: steps take only what they need. */
+@media (max-height: 500px) { .guide-step { min-height: 0; } }
 .guide-step.is-fwd { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 .guide-step.is-back { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 @keyframes guide-step-fwd { from { opacity: 0; transform: translateX(18px); } }
@@ -124,7 +136,7 @@
 .guide-choice { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .guide-big.is-on { color: var(--reactor-ink); background: var(--tint-on); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 2px var(--reactor), 0 0 22px var(--glow); }
 /* Ink already on the blank: shown as it sits on the page. */
-.guide-ink { flex: none; display: flex; align-items: center; gap: 12px; height: 64px; padding: 6px 8px 6px 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgba(10, 120, 163, 0.18); }
+.guide-ink { flex: none; display: flex; align-items: center; gap: 12px; height: 56px; padding: 6px 8px 6px 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgba(10, 120, 163, 0.18); }
 .guide-ink img { flex: 1; min-width: 0; height: 100%; object-fit: contain; object-position: left center; }
 .guide-ink .link { flex: none; margin: 0; padding: 10px; color: #06729c; }
 
@@ -178,8 +190,11 @@
   .is-native .guide.is-keyboard .guide-sheet { padding-bottom: 10px; }
 }
 
-/* While the guide is up, the page's own floating controls step back behind it. */
-.workspace:has(> .guide) :is(.pagebar, .fab, .guide-launch) { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+/* While the guide is up, the page's own floating controls step back behind it, and fade back as it slides away. */
+.workspace:has(> .guide:not(.is-out)) :is(.pagebar, .fab, .guide-launch) { opacity: 0; pointer-events: none; }
+@media (max-width: 900px) {
+  .pagebar, .fab { transition: opacity 0.2s; }
+}
 
 /* The phone buttons' way in: a capsule with its name beside the two round buttons. */
 @media (max-width: 900px) {

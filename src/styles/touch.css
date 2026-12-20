@@ -29,12 +29,12 @@
   .blanks-list li + li .blanks-skip::after { top: -1px; }
 
   /* Signature colours (24 pixels, 10 apart, with the pad 28 above and the dialog's padding below): 44 square, the
-     gap between them split. Clear sits in the pad's corner: out to the pad's edges and down over it as far as 44 needs. */
+     gap between them split. Clear, in the pad's corner, keeps its own size: a margin there would lie over the
+     drawing, where a dot or the dot of an i would erase the signature. */
   .swatches button { position: relative; }
   .swatches button::after { content: ''; position: absolute; inset: -10px -5px; }
   .swatches button:first-child::after { left: -15px; }
   .swatches button:last-child::after { right: -15px; }
-  .pad-clear::after { content: ''; position: absolute; top: -10px; right: -10px; left: 0; height: 44px; }
 
   /* Step by step's Back (40 tall): 2 more above and below; Close over it is 12 away. */
   .guide-back { position: relative; }

@@ -120,11 +120,11 @@ export class CropCache {
    * Draws the steps ahead one after another, once the step's animation is over. A
    * later call replaces an earlier one's list.
    */
-  prefetch(fields: Field[], size: Size): void {
+  prefetch(fields: Field[], size: Size, wait = 480): void {
     const run = ++this.ahead;
     void (async () => {
-      // After the 0.3s slide (and the sheet's rise): pdf.js paints on the main thread and would stall the animation.
-      await new Promise((done) => setTimeout(done, 480));
+      // After the step's 0.3s slide: pdf.js paints on the main thread and would stall the animation.
+      if (wait) await new Promise((done) => setTimeout(done, wait));
       for (const f of fields) {
         if (run !== this.ahead || this.disposed) return;
         await this.draw(f, size);
@@ -258,8 +258,12 @@ export function Crop({ field, upcoming, settled, cache, dir, items, fields, page
     };
   }, [cache, field, size]);
 
+  // The first list after the rise is drawn at once: no step is sliding yet. Later ones wait out the step's slide.
+  const primed = useRef(false);
   useEffect(() => {
-    if (settled && size && size.w >= 8 && size.h >= 8) cache.prefetch(upcoming, size);
+    if (!settled || !size || size.w < 8 || size.h < 8) return;
+    cache.prefetch(upcoming, size, primed.current ? 480 : 0);
+    primed.current = true;
     // `upcoming` follows `field`; drawing again for a new list alone would only restart the same prefetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cache, settled, field, size]);

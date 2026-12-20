@@ -59,6 +59,10 @@
 /* Only those lists give up height: anything else that clips (a long file name, the sent list) would be cut off instead. */
 .is-native .scrim > .dialog > * { flex-shrink: 0; }
 .is-native .scrim > .dialog > :is(.blanks-list, .send-blanks, .batch-body) { flex-shrink: 1; }
+/* A short screen (a phone on its side) leaves no room for that: there the lists keep their height and the dialog scrolls whole. */
+@media (max-height: 500px) {
+  .is-native .scrim > .dialog > :is(.blanks-list, .send-blanks, .batch-body) { flex-shrink: 0; }
+}
 @media (max-width: 600px) {
   /* Phones: a sheet rises from the bottom edge, under the app's bottom controls, its content padded clear of them. */
   .is-native .scrim-sheet { padding: calc(var(--native-top, env(safe-area-inset-top)) + 8px) 0 0; }

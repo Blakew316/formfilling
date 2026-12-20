@@ -13,10 +13,10 @@ import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
 import { saveContent, setLeft } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
-import { datePatternOf, type FormatContext } from './format';
+import type { FormatContext } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
-import { checkForField, clampToPage, inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
+import { checkForField, clampToPage, formatContext, inkForField, itemForTool, relaidText, textForField, textsForField } from './fill';
 import { withInk } from './inkColor';
 import { itemFrame } from './ItemView';
 import { moveItem, placedByHand, shiftInside } from './markup';
@@ -41,7 +41,7 @@ import { useAnswer } from './useAnswer';
 import { keepFocus } from './press';
 import { guideSteps, skippedSteps } from './guideSteps';
 import { useNativeWorkspace } from '../native/useNative';
-import { useNativeActions } from '../native/bridge';
+import { isNative, useNativeActions } from '../native/bridge';
 
 const SendDialog = lazy(() => import('../sign/SendDialog'));
 
@@ -109,6 +109,16 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void; note?: string } | null>(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const panelButton = useRef<HTMLButtonElement>(null);
+  /**
+   * Puts the phone sheet away from its Close button, its dim layer or Escape. Focus left inside the sheet
+   * would sit on controls that slid off screen, so it goes back to the button that opens the sheet.
+   */
+  const closePanel = useCallback(() => {
+    setPanelOpen(false);
+    const at = document.activeElement;
+    if (!at || at === document.body || at.closest('.sidebar')) panelButton.current?.focus({ preventScroll: true });
+  }, []);
   const [saving, setSaving] = useState(false);
   /** The check before export is showing, for this kind of output. */
   const [check, setCheck] = useState<'download' | 'print' | 'send' | null>(null);
@@ -315,7 +325,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
 
   const pageWidth = useCallback((page: number) => doc.pages[page]?.width ?? Infinity, [doc.pages]);
   /** Answers on one printed line or grid row take one size (src/ui/fit.ts); run whenever answers are laid out. */
-  const even = useCallback((items: Item[]) => evenLines(items, doc.fields, pageWidth, { datePattern: datePatternOf(items) }), [doc.fields, pageWidth]);
+  /** The wording answers take beyond their own blank: the document's date style and page widths (src/ui/fill.ts). */
+  const wording = useCallback((items: readonly Item[]) => formatContext(items, doc.fields, pageWidth), [doc.fields, pageWidth]);
+  const even = useCallback((items: Item[]) => evenLines(items, doc.fields, pageWidth, wording(items)), [doc.fields, pageWidth, wording]);
 
   const addItems = useCallback(
     (items: Item[], select?: string | null, editing?: string | null) =>
@@ -385,7 +397,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       }
       if (others) setToast('Other party’s line');
       const text = blankValueFor(field, sv.profile, new Date());
-      const ctx = { datePattern: datePatternOf(s.present.items) };
+      const ctx = wording(s.present.items);
       const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
       const item = parts[parts.length - 1];
       // Too long even at the smallest size: opened for typing, marked, rather than written over the words after it.
@@ -397,7 +409,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       addItems([...parts, ...copies.items], item.id, text ? null : item.id);
       if (copies.items.length) setToast(filledNote(copies, 1));
     },
-    [addItems, dispatch, doc.blocks, doc.pages, laying, repeatsOf],
+    [addItems, dispatch, doc.blocks, doc.pages, laying, repeatsOf, wording],
   );
 
   /**
@@ -430,7 +442,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const text = item.text.trim();
       // A typed answer snaps into the blank's printed template (phone brackets, date slashes, comb boxes).
       // Still where the blank put it: lay it out again. Moved by hand: only the wording changes.
-      const ctx = { datePattern: datePatternOf(s.present.items) };
+      const ctx = wording(s.present.items);
       const next = relaidText(field, item, ctx);
       if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: even(c.items.flatMap((it) => (it.id === id ? next : [it]))) }) });
       const laid = (next ?? [item]).filter((it): it is TextItem => it.type === 'text');
@@ -456,7 +468,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       addItems(copies.items);
       if (!long) setToast(filledNote(copies, 0, ' more'));
     },
-    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, even, laying, updateSaved],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, even, laying, updateSaved, wording],
   );
 
   // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
@@ -591,7 +603,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     // A value too long for its blank even at the readable floor is written all the same, flagged and listed
     // in the check before export, where the person shortens it or keeps it inside its blank. It is measured
     // as it will be written (state code, formatted date, template pieces), not as stored.
-    const ctx = { datePattern: datePatternOf(s.present.items) };
+    const ctx = wording(s.present.items);
     let tight = 0;
     const laid = planned.map((a): Item[] => {
       if (a.type !== 'text') return [inkForField(a.field, sv[a.role]!, a.role)];
@@ -611,7 +623,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     }
     dispatch({ type: 'edit', select: null, update: (c) => ({ items: even([...c.items, ...withInk(items, sv.inkColor)]), formValues: { ...c.formValues, ...formFill } }) });
     setToast(`Filled ${count}${tight ? ` · ${tight} too long` : ''}`);
-  }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, laying, requestInk]);
+  }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, laying, requestInk, wording]);
 
   /** The person's blanks still empty, as the check before export lists them. */
   const blanksLeft = useCallback((): OpenBlank[] => {
@@ -710,7 +722,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       : false,
   );
   const guideRef = useRef<GuideHandle>(null);
-  const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, present: state.present });
+  const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, context: wording, present: state.present });
   // Blanks it would ask for: those left, or else those skipped and still empty.
   const stepsLeft = useMemo(() => {
     const input = { fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) };
@@ -739,7 +751,16 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || dialog || check || sending || guide) return;
+      if (dialog || check || sending || guide) return;
+      const typing = target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+      // Escape puts the phone sheet away, as it closes the other dimmed sheets, also from a field inside it.
+      // Wider windows show the panel beside the pages, where Escape keeps clearing the tool or selection.
+      if (e.key === 'Escape' && panelOpen && !isNative() && matchMedia('(max-width: 900px)').matches && (!typing || target.closest('.sidebar'))) {
+        e.preventDefault();
+        closePanel();
+        return;
+      }
+      if (typing) return;
       const { state: s } = live.current;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
@@ -775,7 +796,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, check, sending, guide, dispatch, undo, redo, doc.pages]);
+  }, [dialog, check, sending, guide, dispatch, undo, redo, doc.pages, panelOpen, closePanel]);
 
   const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk };
 
@@ -790,7 +811,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
               <PageView key={p.index} page={p} />
             ))}
           </div>
-          <SidebarScrim open={panelOpen} onClose={() => setPanelOpen(false)} />
+          <SidebarScrim open={panelOpen} onClose={closePanel} />
           <Sidebar
             top={
               <div className="side-top">
@@ -805,7 +826,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
                   </div>
                   <ThemeToggle />
                   {/* Phones only (app.css), where the panel is a sheet over the page. */}
-                  <button className="icon-button side-close" aria-label="Close" onClick={() => setPanelOpen(false)}>
+                  <button className="icon-button side-close" aria-label="Close" onClick={closePanel}>
                     <Icon name="close" />
                   </button>
                 </div>
@@ -866,7 +887,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
               Step by step
             </button>
           )}
-          <button className="button button-quiet" aria-label="Details and tools" onClick={() => setPanelOpen((o) => !o)}>
+          <button ref={panelButton} className="button button-quiet" aria-label="Details and tools" onClick={() => setPanelOpen((o) => !o)}>
             <Icon name="panel" size={18} />
           </button>
           <button className="button button-ink" aria-label="Download" disabled={saving} onClick={() => output('download')}>

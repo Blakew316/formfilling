@@ -57,7 +57,7 @@ function numericPattern(text: string): string | undefined {
 }
 
 /** The numeric date pattern the person already typed elsewhere in the document, if they used one. */
-export function datePatternOf(items: Item[]): string | undefined {
+export function datePatternOf(items: readonly Item[]): string | undefined {
   const counts = new Map<string, number>();
   for (const it of items) {
     const pattern = it.type === 'text' ? numericPattern(it.text) : undefined;
@@ -79,8 +79,10 @@ export function numericDates(text: string, pattern?: string): string[] {
 }
 
 export interface FormatContext {
-  /** Date pattern used elsewhere in the document; applied to date blanks that print none. */
+  /** Date pattern used elsewhere in the document; applied to date blanks that print none (formatContext, src/ui/fill.ts). */
   datePattern?: string;
+  /** Page widths, so a date shortened to fit its blank is also measured against the page's edge. */
+  pageWidth?: (page: number) => number;
 }
 
 /**
@@ -97,8 +99,10 @@ export function conform(field: Field, text: string, ctx: FormatContext, fits: (s
   if (date && pattern) out = formatDateLike(date, pattern);
   // A date too long for its blank even shrunk ("December 20, 2026" on a short line) is written as the first of its
   // numeric forms that fits, rather than flagged. A blank that prints its own pattern or template is written as printed.
+  // Where even the shortest form is too long, that one is written, flagged as too long but spilling least.
   if (field.kind === 'date' && !field.dateHint && !field.slots?.length && !fitsSmallest(out)) {
-    out = numericDates(out, ctx.datePattern).find(fitsSmallest) ?? out;
+    const forms = numericDates(out, ctx.datePattern);
+    out = forms.find(fitsSmallest) ?? forms[forms.length - 1] ?? out;
   }
   const code = stateCode(out);
   if (field.kind === 'state' && code && (field.shortState || !fits(out))) out = code;

@@ -62,15 +62,15 @@ describe('format matching', () => {
     expect(conform(field({ kind: 'state', shortState: true }), 'new york', {}, fits)).toBe('NY');
   });
 
-  test('writes a date too long for its blank as the longest of its numeric forms that fits', () => {
+  test('writes a date too long for its blank as the longest of its numeric forms that fits, else the shortest', () => {
     const date = field({ kind: 'date' });
     // A blank that takes this many characters even at the smallest size.
     const upTo = (n: number) => (s: string) => s.length <= n;
     expect(conform(date, 'December 20, 2026', {}, fits, upTo(17))).toBe('December 20, 2026');
     expect(conform(date, 'December 20, 2026', {}, fits, upTo(10))).toBe('12/20/2026');
     expect(conform(date, 'December 20, 2026', {}, fits, upTo(8))).toBe('12/20/26');
-    // Nothing shorter fits: kept, and flagged as too long.
-    expect(conform(date, 'December 20, 2026', {}, fits, upTo(6))).toBe('December 20, 2026');
+    // Nothing fits: the shortest form, flagged as too long but running over least.
+    expect(conform(date, 'December 20, 2026', {}, fits, upTo(6))).toBe('12/20/26');
     // Not a date: never reworded.
     expect(conform(date, 'On signing', {}, fits, upTo(4))).toBe('On signing');
   });

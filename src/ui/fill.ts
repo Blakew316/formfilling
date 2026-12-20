@@ -6,7 +6,7 @@ import { formatDate, type Profile } from '../engine/profile';
 import type { CheckItem, Field, ImageItem, Item, TextItem } from '../engine/types';
 import { newId, type Tool } from '../state/editor';
 import type { SavedInk } from '../state/storage';
-import { conform, type FormatContext } from './format';
+import { conform, datePatternOf, parseDate, type FormatContext } from './format';
 import { templateParts } from './template';
 import { baselineRatio, fitFontSize, MIN_FIT_SIZE, textWidth } from './textMetrics';
 
@@ -21,6 +21,9 @@ function textStart(field: Field): number {
 
 /** Slack past the end of an underline or caption blank, in points: the same allowance as textMetrics' overflows(). */
 const SLACK = 4;
+
+/** Closest written text comes to the page's right edge, in points. */
+export const PAGE_EDGE = 4;
 
 /**
  * Where an answer must end (spills, src/ui/fit.ts). A grid cell's box already stops 3 points short of its
@@ -122,6 +125,29 @@ function templated(field: Field, text: string, ctx: FormatContext, cap?: number)
   };
 }
 
+/** Whether text written from where a blank's answer starts ends inside the blank and the page once shrunk to the smallest size (spills, src/ui/fit.ts). */
+function fitsSmallestOn(field: Field, text: string, pageWidth = Infinity): boolean {
+  return textStart(field) + textWidth(text, MIN_FIT_SIZE) <= Math.min(blankEnd(field), pageWidth - PAGE_EDGE);
+}
+
+/**
+ * What wording a document's answers take beyond their own blank: the date style the person used
+ * (datePatternOf) and the page widths. Dates on blanks too short for a date written out are left out
+ * of the style: this app writes those as numbers for want of room (conform), so they say nothing of the
+ * person's style, and counted they would turn the document's other dates into numbers, depending on
+ * the order things were filled in and again each time the document is reopened (src/ui/relayout.ts).
+ */
+export function formatContext(items: readonly Item[], fields: readonly Field[], pageWidth?: (page: number) => number): FormatContext {
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  const cramped = (it: Item) => {
+    const field = it.type === 'text' && it.fieldId ? byId.get(it.fieldId) : undefined;
+    if (!field || field.kind !== 'date' || field.dateHint || field.slots?.length) return false;
+    const date = parseDate((it as TextItem).text);
+    return !!date && !fitsSmallestOn(field, formatDate(date, 'long'), pageWidth?.(field.page));
+  };
+  return { datePattern: datePatternOf(items.filter((it) => !cramped(it))), ...(pageWidth && { pageWidth }) };
+}
+
 /**
  * Text for a blank, as the item to place. When the blank prints a template ("(   )   -", "/   /",
  * "-   -", comb boxes) the answer is laid into it part by part; a value without the template's
@@ -134,7 +160,7 @@ export function textsForField(field: Field, raw: string, ctx: FormatContext = {}
   const room = field.rect.x + field.rect.w - 2 - x;
   // Whether a wording fits at the blank's own size, and at the smallest size: past that it is too long (spills).
   const fits = (s: string) => textWidth(s, preferred) <= room;
-  const fitsSmallest = (s: string) => x + textWidth(s, MIN_FIT_SIZE) <= blankEnd(field);
+  const fitsSmallest = (s: string) => fitsSmallestOn(field, s, ctx.pageWidth?.(field.page));
   const text = raw ? conform(field, raw, ctx, fits, fitsSmallest) : raw;
   return [(text && templated(field, text, ctx, cap)) || textForField(field, text, cap)];
 }

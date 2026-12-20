@@ -7,9 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
 import { EMPTY_PROFILE } from '../src/engine/profile';
 import type { Field, FieldKind, Item, SignatureBlock } from '../src/engine/types';
-import { textsForField } from '../src/ui/fill';
+import { formatContext, textsForField } from '../src/ui/fill';
 import { spills } from '../src/ui/fit';
 import { datePatternOf } from '../src/ui/format';
+import { relayout } from '../src/ui/relayout';
 import { MAX_CHECK_SCALE, MAX_CROP_SCALE, answerWord, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel, yesNoPartner } from '../src/ui/guideSteps';
 
 function field(id: string, page: number, y: number, kind: FieldKind = 'unknown', extra: Partial<Field> = {}): Field {
@@ -165,7 +166,7 @@ describe('a prefilled date fits its blank', () => {
   const date = (w: number, extra: Partial<Field> = {}) => field('when', 0, 100, 'date', { rect: { x: 72, y: 100, w, h: 14 }, ...extra });
   /** What Next does with the box as it starts (useAnswer): measured with the document's date style, the answer included. */
   const accepted = (f: Field, value: string, items: Item[] = []) =>
-    !textsForField(f, value, { datePattern: datePatternOf([...items, text(f.id, value)]) }).some((p) => spills(f, p, 612));
+    !textsForField(f, value, formatContext([...items, text(f.id, value)], [f], () => 612)).some((p) => spills(f, p, 612));
 
   it('keeps the date written out wherever it fits, shrunk if need be', () => {
     expect(prefill(date(160), [], long, today)).toBe('December 20, 2026');
@@ -187,6 +188,28 @@ describe('a prefilled date fits its blank', () => {
     expect(prefill(date(62), dayFirst, long, today, ctx)).toBe('20/12/2026');
     expect(prefill(date(34), dayFirst, long, today, ctx)).toBe('20/12/26');
     expect(accepted(date(34), '20/12/26', dayFirst)).toBe(true);
+  });
+
+  it('never takes a date it shortened for want of room as the date style of the document', () => {
+    const short = date(65);
+    const wide = field('wide', 0, 140, 'date', { rect: { x: 72, y: 140, w: 180, h: 14 } });
+    const fields = [short, wide];
+    const shortened = prefill(short, [], long, today);
+    expect(shortened).toBe('12/20/2026');
+    // Written as numbers because the date written out does not fit: no style, so the wide blank keeps it written out.
+    const cramped = [text(short.id, shortened)];
+    const ctx = formatContext(cramped, fields, () => 612);
+    expect(datePatternOf(cramped)).toBe('MM/DD/YYYY');
+    expect(ctx.datePattern).toBeUndefined();
+    expect(prefill(wide, cramped, long, today, ctx)).toBe('December 20, 2026');
+    // Reopening the document does not rewrite the written-out date either.
+    const items = [...textsForField(short, shortened, ctx), ...textsForField(wide, 'December 20, 2026', ctx)];
+    const reopened = relayout({ items, formValues: {} }, fields).items.map((it) => (it.type === 'text' ? it.text : ''));
+    expect(reopened).toEqual(['12/20/2026', 'December 20, 2026']);
+    // Typed as numbers where written out it would fit: the person's style, and the other dates follow it.
+    const typed = [text(wide.id, '12/20/2026')];
+    expect(formatContext(typed, fields).datePattern).toBe('MM/DD/YYYY');
+    expect(prefill(short, typed, long, today, formatContext(typed, fields))).toBe('12/20/2026');
   });
 
   it('writes a date the way its blank prints it, even where that is too long', () => {
