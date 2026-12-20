@@ -1,5 +1,5 @@
 /**
- * Step by step (src/ui/guide.ts): which blanks it asks for and in what order, where a pass stands as
+ * Step by step (src/ui/guideSteps.ts): which blanks it asks for and in what order, where a pass stands as
  * steps are answered, skipped and gone back to, what a step's box starts with, the keyboard each blank
  * gets, and how much of the page a close-up shows.
  */
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
 import { EMPTY_PROFILE } from '../src/engine/profile';
 import type { Field, FieldKind, Item, SignatureBlock } from '../src/engine/types';
-import { MAX_CHECK_SCALE, MAX_CROP_SCALE, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel } from '../src/ui/guide';
+import { MAX_CHECK_SCALE, MAX_CROP_SCALE, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel } from '../src/ui/guideSteps';
 
 function field(id: string, page: number, y: number, kind: FieldKind = 'unknown', extra: Partial<Field> = {}): Field {
   return { id, page, rect: { x: 72, y, w: 160, h: 14 }, baseline: y + 12, fontSize: 11, kind, label: '', confidence: 'auto', source: 'underscore', ...extra };

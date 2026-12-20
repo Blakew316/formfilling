@@ -37,7 +37,7 @@ import { spotsFrom, type Spot } from './tabOrder';
 import { useOtherWindow } from './useOtherWindow';
 import { coarsePointer, useTypingZoom } from './useTypingZoom';
 import { Guide, useAnswer, type GuideHandle } from './Guide';
-import { guideSteps, skippedSteps } from './guide';
+import { guideSteps, skippedSteps } from './guideSteps';
 import { useNativeWorkspace } from '../native/useNative';
 import { useNativeActions } from '../native/bridge';
 

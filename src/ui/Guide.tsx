@@ -3,7 +3,7 @@
  * without aiming at blanks a millimetre tall. Each step shows a sharp close-up of the page round the
  * blank (rendered for it, not the small page enlarged), the blank's name, and one large box with the
  * keyboard for that kind of answer; a checkbox is answered with Check or Leave empty, a signature or
- * initials with Sign. Which blanks and in what order is src/ui/guide.ts.
+ * initials with Sign. Which blanks and in what order is src/ui/guideSteps.ts.
  *
  * Answers go through the editor as typing on the page does (useAnswer below), so undo, autosave, the
  * printed templates, learning into the details, copying to repeating blanks and the too-long flag all
@@ -23,7 +23,7 @@ import { useWorkspace } from './context';
 import { textForField, textsForField } from './fill';
 import { isLong, spills } from './fit';
 import { datePatternOf } from './format';
-import { answerOn, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel } from './guide';
+import { answerOn, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel } from './guideSteps';
 import { Icon } from './Icons';
 import { withInk } from './inkColor';
 import { useDialogFocus } from './useDialogFocus';
