@@ -154,6 +154,19 @@ export function likeness(place: BlankPlace, field: Field): number | null {
   return shared / (area(place) + area(field.rect) - shared);
 }
 
+/** How far each edge of a blank may lie from the stored place's and the blank still be the one stored there, found where it was. */
+const SAME = 3;
+
+/**
+ * True when `field` is the very blank stored at `place`, found where it was: not a part of it, nor it read
+ * together with a neighbour, nor another blank that lies across it.
+ */
+export function sameBlank(place: BlankPlace, field: Field): boolean {
+  if (!sameSort(place, field)) return false;
+  const r = field.rect;
+  return Math.max(Math.abs(r.x - place.x), Math.abs(r.y - place.y), Math.abs(r.x + r.w - (place.x + place.w)), Math.abs(r.y + r.h - (place.y + place.h))) <= SAME;
+}
+
 /** The blank at a stored place now: of those `free` lets through, the one most like it (likeness). Null when none is there any more. */
 export function blankAt(place: BlankPlace, fields: readonly Field[], free: (f: Field) => boolean): Field | null {
   let best: Field | null = null;

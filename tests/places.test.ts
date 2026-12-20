@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Field, FieldKind, Item, TextItem } from '../src/engine/types';
 import type { BlankPlace, Content } from '../src/state/editor';
 import { planFor } from '../src/engine/pages';
-import { blankAt, hasPlaces, likeness, placeOf, readPlaces, remapParked, skippedAt, stampOf, withPlaces } from '../src/state/places';
+import { blankAt, hasPlaces, likeness, placeOf, readPlaces, remapParked, sameBlank, skippedAt, stampOf, withPlaces } from '../src/state/places';
 import { signedCopy } from '../src/sign/flow';
 import type { SendBlank } from '../src/sign/package';
 import { baseOf, mergeDocs, type SyncDoc } from '../src/state/sync';
@@ -111,6 +111,20 @@ describe('a stored place finds its blank again', () => {
     expect(likeness(was, right)).not.toBeNull();
     expect(blankAt(was, [left, right], free)?.id).toBe('p0-r2');
     expect(blankAt(was, [left, right], (f) => f !== right)?.id).toBe('p0-r1');
+  });
+
+  it('as the very blank stored there while every edge lies within 3 points of where it was', () => {
+    const boxed = (x: number, y: number, w: number, h: number): Field => ({ ...blank('p0-r7', x, y, w), rect: { x, y, w, h } });
+    expect(sameBlank(was, blank('p0-r7', 70, 120, 230))).toBe(true);
+    expect(sameBlank(was, boxed(73, 117, 224, 18))).toBe(true);
+    // One edge further off: a part of it, it read together with what is beside it, or a blank lying across it.
+    expect(sameBlank(was, boxed(73.5, 120, 226.5, 12))).toBe(false);
+    expect(sameBlank(was, boxed(70, 120, 226.5, 12))).toBe(false);
+    expect(sameBlank(was, boxed(70, 116.5, 230, 15.5))).toBe(false);
+    expect(sameBlank(was, boxed(70, 120, 230, 15.5))).toBe(false);
+    // A box of the other sort, or on another page, is never it.
+    expect(sameBlank(placeOf(blank('p0-g1', 88, 182, 8, 'check')), { ...blank('p0-r1', 88, 182), rect: { x: 88, y: 182, w: 8, h: 8 } })).toBe(false);
+    expect(sameBlank({ ...was, page: 1 }, blank('p0-r7', 70, 120, 230))).toBe(false);
   });
 
   it('nowhere when no blank of its sort is there any more', () => {
@@ -307,6 +321,24 @@ describe('two stored copies merged', () => {
     const merged = mergeDocs(base, local, remote).content;
     expect(merged.places).toEqual({ 'p0-r0': here });
     expect(hasPlaces(merged)).toBe(true);
+  });
+
+  it('take no place from the copy whose file is not kept: its ids number another file’s blanks', () => {
+    const on = (updatedAt: number, pdf: string, content: Content): SyncDoc => ({ ...doc(updatedAt, content), pdf: pdf.repeat(64) });
+    const base = baseOf(on(1, 'a', { items: [text('a', 'p0-r0')], formValues: {} }));
+    // Here, on the file as it was: stored with the blank's place. There: a page deleted, so another file, stored by a build that keeps no places.
+    const local = on(2, 'a', stored({ items: [text('a', 'p0-r0')], formValues: {}, places: { 'p0-r0': here } }));
+    const remote = on(3, 'b', { items: [text('a', 'p0-r0')], formValues: {} });
+    const merged = mergeDocs(base, local, remote);
+    expect(merged.pdf).toBe(remote.pdf);
+    expect(merged.content).not.toHaveProperty('places');
+    // Nor a place the editor here carries for a blank its session did not find.
+    const held = on(2, 'a', { items: [text('a', 'p0-x0')], formValues: {}, parked: { 'p0-x0': here } });
+    const kept = mergeDocs(baseOf(on(1, 'a', { items: [text('a', 'p0-x0')], formValues: {} })), held, on(3, 'b', { items: [text('a', 'p0-x0')], formValues: {} }));
+    expect(kept.content).not.toHaveProperty('parked');
+    // The same copies of one file keep both.
+    expect(mergeDocs(base, local, on(3, 'a', { items: [text('a', 'p0-r0')], formValues: {} })).content.places).toEqual({ 'p0-r0': here });
+    expect(mergeDocs(null, held, on(3, 'a', { items: [text('a', 'p0-x0')], formValues: {} })).content.parked).toEqual({ 'p0-x0': here });
   });
 
   it('stay without places when neither copy has them', () => {

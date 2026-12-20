@@ -318,9 +318,16 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
   // How the pages were turned in the view when items were placed (Content.turns) is a fact about the file, so it follows the file kept.
   const turns = source.content.turns;
   const merged: Content = { items, formValues, ...(skipped.length > 0 && { skipped }), ...(turns && { turns }) };
-  // Each blank keeps the place stored by the copy its answer or skip came from (src/state/places.ts).
+  // Each blank keeps the place stored by the copy its answer or skip came from (src/state/places.ts). A place is
+  // told on one file: where the copies' files differ, only the copy whose file is kept has places for the merged
+  // content, whose ids number that file's blanks.
   const fromLocal = new Set(picked.flatMap(({ item, side }) => (side === 'local' && item.fieldId ? [item.fieldId] : [])));
-  const content = mergedPlaces(merged, local.content, remote.content, (id) => fromLocal.has(id) || (ls.has(id) && !rs.has(id)));
+  const told = (doc: SyncDoc): Content => {
+    if (local.pdf === remote.pdf || doc === source) return doc.content;
+    const { places: _places, placesFor: _for, parked: _parked, ...bare } = doc.content;
+    return bare;
+  };
+  const content = mergedPlaces(merged, told(local), told(remote), (id) => fromLocal.has(id) || (ls.has(id) && !rs.has(id)));
   const out: SyncDoc = {
     id: remote.id,
     name,

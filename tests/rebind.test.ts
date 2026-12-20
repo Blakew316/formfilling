@@ -412,6 +412,178 @@ describe('answers placed by hand in a document stored before places were kept', 
   });
 });
 
+describe('answers placed by hand whose ids other blanks carry now, in a document stored before places were kept', () => {
+  it('stay with the blanks they sit on where a line no longer found has given their ids to the blanks after it', () => {
+    const lines = (found: boolean): Field[] =>
+      ruled([
+        ['Name:', 36, 100, 300],
+        ['Phone:', 36, 130, 300],
+        ...(found ? ([['Fax:', 36, 160, 300]] as [string, number, number, number][]) : []),
+        ['Employer:', 36, 190, 300],
+        ['Signature:', 36, 230, 320],
+        ['Date:', 36, 260, 320],
+      ]);
+    const was = lines(true);
+    const now = lines(false);
+    const f = (label: string) => byLabel(was, label);
+    const employer = textsForField(f('Employer'), 'Acme Supply')[0];
+    const sign = inkForField(f('Signature'), INK, 'signature');
+    const content: Content = {
+      items: [
+        { ...textsForField(f('Name'), 'Jordan Ellison')[0], id: 'name' },
+        { ...textsForField(f('Phone'), '512-555-0100')[0], id: 'phone' },
+        // Nudged two points down and right with the arrow keys.
+        { ...employer, id: 'employer', x: employer.x + 2, y: employer.y + 2, placed: 'user' },
+        // Enlarged a fifth by its lower corner: its upper corner stays.
+        { ...sign, id: 'sign', placedAt: 1, w: sign.w * 1.2, h: sign.h * 1.2, placed: 'user' },
+      ],
+      formValues: {},
+    };
+    // The employer's id is the signature line's now, and the signature's the line under it.
+    expect(byLabel(now, 'Signature').id).toBe(f('Employer').id);
+    expect(byLabel(now, 'Date').id).toBe(f('Signature').id);
+    const open = rebind(content, now);
+    expect(shown(open, now)).toEqual({ Name: 'Jordan Ellison', Phone: '512-555-0100', Employer: 'Acme Supply', Signature: 'signature' });
+    expect(drawn(open.items)).toEqual(drawn(content.items));
+    expect(open1(now, open)).toEqual(['Date']);
+  });
+
+  it('a typed answer nudged by hand stays in its own blank, not the one beside it on that line or the line above', () => {
+    /** Two blanks on one line under a name line, with one more line between that is found only in one of the two readings. */
+    const lines = (between: boolean): Field[] =>
+      ruled([
+        ['Name:', 36, 100, 300],
+        ...(between ? ([['Unit:', 36, 160, 300]] as [string, number, number, number][]) : []),
+        ['Phone:', 36, 230, 200],
+        ['Email:', 220, 230, 560],
+      ]);
+    /** The blank the answer typed into `label` and nudged two points down and right is bound to, stored on `was` and opened on `now`. */
+    const boundOf = (was: Field[], now: Field[], label: string): string | undefined => {
+      const typed = textsForField(byLabel(was, label), 'x')[0];
+      const content: Content = { items: [{ ...textsForField(byLabel(was, 'Name'), 'Jordan Ellison')[0], id: 'name' }, { ...typed, id: 'a', x: typed.x + 2, y: typed.y + 2, placed: 'user' }], formValues: {} };
+      const id = rebind(content, now).items.find((it) => it.id === 'a')!.fieldId;
+      return now.find((f) => f.id === id)?.label;
+    };
+    const [without, withIt] = [lines(false), lines(true)];
+    // A line found since: the email's id is the phone blank's now (beside it), the phone's the new line's (above it).
+    expect(byLabel(withIt, 'Phone').id).toBe(byLabel(without, 'Email').id);
+    expect(boundOf(without, withIt, 'Email')).toBe('Email');
+    expect(byLabel(withIt, 'Unit').id).toBe(byLabel(without, 'Phone').id);
+    // The new line starts left of the phone blank: the answer lies across it, though not on its line.
+    expect(byLabel(withIt, 'Unit').rect.x).toBeLessThan(byLabel(without, 'Phone').rect.x);
+    expect(boundOf(without, withIt, 'Phone')).toBe('Phone');
+    // A line no longer found: the phone's id is the email blank's now, after it on the line.
+    expect(byLabel(without, 'Email').id).toBe(byLabel(withIt, 'Phone').id);
+    expect(boundOf(withIt, without, 'Phone')).toBe('Phone');
+  });
+
+  it('a signature made larger stays with its own line, not the blank beside it on that line', () => {
+    const lines = (found: boolean): Field[] =>
+      ruled([
+        ['Name:', 36, 100, 300],
+        ...(found ? ([['Employer:', 36, 190, 300]] as [string, number, number, number][]) : []),
+        ['Date:', 36, 230, 200],
+        ['Signature:', 220, 230, 560],
+      ]);
+    const was = lines(false);
+    const now = lines(true);
+    const sign = inkForField(byLabel(was, 'Signature'), INK, 'signature');
+    const content: Content = {
+      items: [
+        { ...textsForField(byLabel(was, 'Name'), 'Jordan Ellison')[0], id: 'name' },
+        // Enlarged a fifth by its upper corner: its foot stays on its line.
+        { ...sign, id: 'sign', placedAt: 1, y: sign.y - sign.h * 0.2, w: sign.w * 1.2, h: sign.h * 1.2, placed: 'user' },
+      ],
+      formValues: {},
+    };
+    // The line found since took the date line's id, and the date line the signature's.
+    expect(byLabel(now, 'Date').id).toBe(byLabel(was, 'Signature').id);
+    const open = rebind(content, now);
+    expect(shown(open, now)).toEqual({ Name: 'Jordan Ellison', Signature: 'signature' });
+    expect(open1(now, open)).toEqual(['Employer', 'Date']);
+  });
+
+  it('a signature made larger stays with its own line, not the blank after it on that line', () => {
+    const lines = (found: boolean): Field[] =>
+      ruled([
+        ['Name:', 36, 100, 300],
+        ...(found ? ([['Fax:', 36, 160, 300]] as [string, number, number, number][]) : []),
+        ['Signature:', 36, 230, 320],
+        ['Date:', 330, 230, 560],
+      ]);
+    const was = lines(true);
+    const now = lines(false);
+    const sign = inkForField(byLabel(was, 'Signature'), INK, 'signature');
+    const content: Content = {
+      items: [
+        { ...textsForField(byLabel(was, 'Name'), 'Jordan Ellison')[0], id: 'name' },
+        { ...sign, id: 'sign', placedAt: 1, y: sign.y - sign.h * 0.2, w: sign.w * 1.2, h: sign.h * 1.2, placed: 'user' },
+      ],
+      formValues: {},
+    };
+    // The fax line is no longer found: the signature's id is the date line's now.
+    expect(byLabel(now, 'Date').id).toBe(byLabel(was, 'Signature').id);
+    const open = rebind(content, now);
+    expect(shown(open, now)).toEqual({ Name: 'Jordan Ellison', Signature: 'signature' });
+    expect(open1(now, open)).toEqual(['Date']);
+  });
+});
+
+/** A blank with the box and baseline detection reads for it on a public form. */
+const read = (id: string, label: string, [x, y, w, h]: [number, number, number, number], baseline: number, kind: Field['kind'] = 'unknown'): Field => ({
+  id,
+  page: 0,
+  rect: { x, y, w, h },
+  baseline,
+  fontSize: 10,
+  kind,
+  label,
+  confidence: 'none',
+  source: 'line',
+});
+
+describe('an answer placed by hand, opened again on the same blanks', () => {
+  it('stays with its own blank when stored with places, though it was nudged onto a blank that lies across its own', () => {
+    // The second and third "explain" lines of a lease application: the third's box lies over most of the second's.
+    const fields = [read('p0-r6', 'Third line', [64.8, 115.4, 503.9, 19.5], 133.4), read('p0-r19', 'Second line', [64.8, 112.3, 511.2, 12.5], 121.8)];
+    const typed = textsForField(fields[1], 'See attached')[0];
+    // Six points down by hand: off its own line's band, still well above the third line.
+    const content = withPlaces({ items: [{ ...typed, id: 'a', y: typed.y + 6, placed: 'user' }], formValues: {} }, fields);
+    const open = rebind(content, fields);
+    expect(shown(open, fields)).toEqual({ 'Second line': 'See attached' });
+    expect(open1(fields, open)).toEqual(['Third line']);
+  });
+
+  it('stays with its own blank when stored before places were kept, though it was nudged towards the line under it', () => {
+    // An amount box over a full-width line, as on a state withholding form.
+    const fields = [read('p0-r0', 'Above', [36, 300, 200, 12.5], 309.5), read('p0-r1', 'Amount', [501.0, 335.7, 71.9, 10.0], 343.3), read('p0-r2', 'Under', [36.0, 341.6, 540.0, 12.5], 351.1)];
+    const typed = textsForField(fields[1], '120')[0];
+    const content: Content = { items: [{ ...textsForField(fields[0], 'Jordan Ellison')[0], id: 'w' }, { ...typed, id: 'a', y: typed.y + 6, placed: 'user' }], formValues: {} };
+    expect(rebind(content, fields)).toBe(content);
+    expect(open1(fields, content)).toEqual(['Under']);
+  });
+
+  it('stays with its own blank when stored before places were kept, though it was nudged up onto the line of a blank that lies across its own', () => {
+    const fields = [read('p0-r6', 'Third line', [64.8, 115.4, 503.9, 19.5], 133.4), read('p0-r19', 'Second line', [64.8, 112.3, 511.2, 12.5], 121.8)];
+    const typed = textsForField(fields[0], 'See attached')[0];
+    // Eleven points up by hand: still inside its own box, and now on the second line's own height.
+    const content: Content = { items: [{ ...typed, id: 'a', y: typed.y - 11, placed: 'user' }], formValues: {} };
+    expect(rebind(content, fields)).toBe(content);
+    expect(open1(fields, content)).toEqual(['Second line']);
+  });
+
+  it('keeps a signature made larger down over the next line with its own line, stored before places were kept', () => {
+    // A signature line with a full-width line under it, as on a federal transcript request.
+    const fields = [read('p0-r0', 'Above', [65.2, 640, 200, 12.5], 649.5), read('p0-r1', 'Signature', [65.2, 678.4, 279.6, 19.5], 696.4, 'signature'), read('p0-r2', 'Sign', [65.2, 706.7, 511.1, 12.5], 716.2)];
+    const ink = inkForField(fields[1], INK, 'signature');
+    // Twice as large by its lower right corner: the upper left corner stays where it was.
+    const big = { ...ink, id: 'sign', placedAt: 1, w: ink.w * 2, h: ink.h * 2, placed: 'user' as const };
+    const content: Content = { items: [{ ...textsForField(fields[0], 'Jordan Ellison')[0], id: 'w' }, big], formValues: {} };
+    expect(rebind(content, fields)).toBe(content);
+    expect(open1(fields, content)).toEqual(['Sign']);
+  });
+});
+
 describe('an answer whose line is no longer found', () => {
   // Occupant rows a line apart.
   const rows = ruled([
@@ -661,5 +833,54 @@ describe('two stored copies merged, one of them stored before places were kept',
     const open = relayout(merged, fields);
     expect(open.skipped).toEqual([f('Fax').id]);
     expect(openBlanks({ fields, items: open.items, skipped: open.skipped, isOthers: () => false }).map((b) => fields.find((x) => x.id === b.id)!.caption)).toEqual(['Name', 'Email']);
+  });
+});
+
+describe('two stored copies of different files, merged', () => {
+  // A sheet with one line more in front of the form. The other device deletes that sheet while a note is typed here.
+  const front = form({ top: true });
+  const second = onPage(before, 1);
+  const both = [...front, ...second];
+  const f = (label: string) => byLabel(second, label);
+  const phone = textsForField(f('Phone'), '512-555-0100')[0];
+  /** As this build stores it: the name typed, the phone number nudged three points right by hand, a line of the first sheet and the email line left empty. */
+  const base = withPlaces(
+    { items: [{ ...textsForField(f('Name'), 'Jordan Ellison')[0], id: 'name' }, { ...phone, id: 'phone', x: phone.x + 3, placed: 'user' }], formValues: {}, skipped: [byLabel(front, 'Name').id, f('Email').id] },
+    both,
+  );
+  const down = (id: string) => id.replace(/^p1-/, 'p0-');
+  /** The first page deleted: items and marks move to page 1 under its ids. */
+  const deleted = (c: Content): Content => ({
+    items: c.items.map((it) => ({ ...it, page: 0, fieldId: down(it.fieldId!) }) as Item),
+    formValues: c.formValues,
+    skipped: c.skipped!.filter((id) => id.startsWith('p1-')).map(down),
+  });
+  const doc = (content: Content, updatedAt: number, pdf: string, pages: number): SyncDoc => ({ id: 'd', name: 'a.pdf', pages, createdAt: 1, updatedAt, filled: 2, signed: false, pdf: pdf.repeat(64), content });
+  const note: TextItem = { id: 'note', type: 'text', page: 0, x: 300, y: 400, fontSize: 10, text: 'call first' };
+  const here = withPlaces({ ...rebind(base, both), items: [...rebind(base, both).items, note] }, both);
+  const mergedWith = (there: Content) => mergeDocs(baseOf(doc(base, 1, 'a', 2)), doc(here, 2, 'a', 2), doc(there, 3, 'b', 1));
+  const asFilled = (merged: SyncDoc) => {
+    expect(merged.pages).toBe(1);
+    const open = relayout(merged.content, before);
+    expect(shown(open, before)).toEqual({ Name: 'Jordan Ellison', Phone: '512-555-0100' });
+    expect(skippedLabels(open, before)).toEqual(['Email']);
+    expect(open1(before, open)).toEqual(['Signature', 'Date']);
+  };
+
+  it('borrow no place from the copy whose file is not kept, where the other build handed the stored places on', () => {
+    // A build that keeps no places hands them on as they were, told on the file with the sheet in front.
+    asFilled(mergedWith({ ...base, ...deleted(base) }));
+  });
+
+  it('borrow no place from the copy whose file is not kept, where the other build dropped the stored places', () => {
+    asFilled(mergedWith(deleted(base)));
+  });
+
+  it('keep the places of the copy whose file is kept', () => {
+    // The other device runs this build: its page edit stores the places of the blanks on the pages left.
+    const there = withPlaces(deleted(base), before);
+    const merged = mergedWith(there);
+    expect(Object.keys(merged.content.places ?? {}).sort()).toEqual(Object.keys(there.places!).sort());
+    asFilled(merged);
   });
 });

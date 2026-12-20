@@ -19,7 +19,8 @@ import { filledIds } from '../engine/blanks';
 import type { CheckItem, Field, ImageItem, Item, Rect, TextItem } from '../engine/types';
 import type { BlankPlace, Content } from '../state/editor';
 import { idMover, PARKED, parseBlankId } from './blankIds';
-import { blankAt, likeness, readPlaces, skippedAt } from '../state/places';
+import { blankAt, likeness, readPlaces, sameBlank, skippedAt } from '../state/places';
+import { DOC_LINE_HEIGHT } from './textMetrics';
 
 type Answer = TextItem | ImageItem | CheckItem;
 
@@ -88,6 +89,20 @@ function offset(s: Saved, f: Field): number {
 function rise(s: Saved, f: Field): number {
   if (s.item.type === 'check') return Math.abs(s.at.y - (f.rect.y + 0.4 * Math.max(f.rect.w, f.rect.h) * 1.1));
   return Math.abs(s.at.y - (s.item.type === 'image' ? f.baseline : f.baseline - 1));
+}
+
+/**
+ * True while an answer placed by hand still lies over the line the app writes on in `f`: that line passes through
+ * its first line of type, which starts across the blank. Ink holds the blank's printed line and reaches across
+ * the blank.
+ */
+function covers(s: Saved, f: Field): boolean {
+  const it = s.item;
+  if (it.type === 'check') return false;
+  if (it.type === 'image') return f.baseline >= it.y && f.baseline <= it.y + it.h && it.x < f.rect.x + f.rect.w && it.x + it.w > f.rect.x;
+  const r = region(it, f);
+  const line = f.baseline - 1;
+  return line >= it.y - 1 && line <= it.y + it.fontSize * DOC_LINE_HEIGHT + 1 && s.at.x >= r.x && s.at.x <= r.x + r.w;
 }
 
 /** What an old blank id names now, where no stored place says. */
@@ -166,14 +181,17 @@ export function rebind(content: Content, fields: readonly Field[], ratio: () => 
     return best;
   };
 
-  // Moved by hand, with a stored place: the blank at that place, wherever the person left the item. Where that
-  // blank is now read as more than one, the part the item sits on.
+  // Moved by hand, with a stored place: the blank at that place, wherever the person left the item. While that
+  // blank is found where it was, it is that one, though the item now lies on another blank across it. Where it
+  // is now read as more than one, the part the item sits on.
   for (const s of saved) {
-    if (!s.moved || !s.place) continue;
+    const { place } = s;
+    if (!s.moved || !place) continue;
     const ok = free(s);
-    const like = on(s).filter((f) => ok(f) && likeness(s.place!, f) !== null);
+    const like = on(s).filter((f) => ok(f) && likeness(place, f) !== null);
+    const same = blankAt(place, like, (f) => sameBlank(place, f));
     const under = like.filter((f) => gap(region(s.item, f), s.at) === 0).sort((a, b) => offset(s, a) - offset(s, b))[0];
-    bind(s, under ?? blankAt(s.place, like, () => true), true);
+    bind(s, same ?? under ?? blankAt(place, like, () => true), true);
   }
 
   // On a blank: each to the blank it sits on, the closest fits first. Where blanks now overlap, the one at the
@@ -215,15 +233,16 @@ export function rebind(content: Content, fields: readonly Field[], ratio: () => 
       continue;
     }
     // Otherwise the id is taken at its word only while nothing shows the blanks were numbered differently, and
-    // a blank found or lost before it would not show. So where it sits goes first: on the blank its id names,
-    // else on another blank's own line; then the blank its id names if that is near, else a blank it lies in;
-    // then the blank its id names, however far it was dragged.
+    // a blank found or lost before it would not show. So where it sits goes first: the blank its id names while
+    // the answer sits on it or still lies over its line (a nudge or a larger size leaves it there), else another
+    // blank's own line; then the blank its id names if that is near, else a blank it lies in; then the blank its
+    // id names, however far it was dragged.
     const told = byId.get(named.any(s.old) ?? '');
     const own = told && ok(told) ? told : null;
     const far = own ? gap(region(s.item, own), s.at) : Infinity;
     bind(
       s,
-      (far === 0 ? own : null) ??
+      (own && (far === 0 || covers(s, own)) ? own : null) ??
         nearest(s, (f, g) => g === 0 && rise(s, f) <= ON_LINE) ??
         (far <= REACH.moved ? own : null) ??
         nearest(s, (_f, g) => g === 0) ??
