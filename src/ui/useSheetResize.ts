@@ -82,8 +82,11 @@ const drawnNow = (g: Glide): Drawn<Element> => drawnAt(g.plan, g.rest, progress(
 /** A part that brings its own way in (the step's slide), which is not faded over. */
 const entering = (part: Element): boolean => part.getAnimations().some((a) => a instanceof CSSAnimation);
 
-/** Starts a glide: the look's edge, shown by the box as `box` says, the parts' offsets and fades. */
-function start(el: HTMLElement, plan: GlidePlan<Element>, now: Layout, box: keyof typeof BOX): Glide {
+/**
+ * Starts a glide: the look's edge, shown by the box as `box` says, the parts' offsets and fades. `takeover`: it
+ * takes over from a glide under way, from what that one drew in this frame.
+ */
+function start(el: HTMLElement, plan: GlidePlan<Element>, now: Layout, box: keyof typeof BOX, takeover: boolean): Glide {
   const moves: Animation[] = [];
   if (plan.edge) {
     el.classList.add('is-gliding', ...BOX[box]);
@@ -95,6 +98,11 @@ function start(el: HTMLElement, plan: GlidePlan<Element>, now: Layout, box: keyo
   for (const [part, shift] of plan.shifts) moves.push(part.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], MOTION));
   const fades = new Map<Element, Animation>();
   for (const [part, opacity] of plan.fades) fades.set(part, part.animate([{ opacity }, { opacity: 1 }], FADE));
+  // A glide that takes over is timed from this frame, the one whose drawing it starts from. Left to start in the
+  // next frame, as a glide from rest does, it would hold the edge for that frame, and would read as not yet begun
+  // (drawnNow) for as long as the compositor takes to start it.
+  const clock = takeover ? document.timeline.currentTime : null;
+  if (clock !== null) for (const a of [...moves, ...fades.values()]) a.startTime = clock;
   return { plan, rest: now.h, moves, fades };
 }
 
@@ -145,7 +153,7 @@ export function useSheetResize(sheet: RefObject<HTMLElement | null>, active: boo
         ? glideBox(plan.edge, { fits: el.scrollHeight <= el.clientHeight + 1, card: now.card, scroll: now.scroll, scrollbar: el.offsetWidth - el.clientWidth })
         : 'scroll';
       if (!box) return;
-      const g = start(el, plan, now, box);
+      const g = start(el, plan, now, box, !!drawn);
       glide = g;
       follow(g);
     };
