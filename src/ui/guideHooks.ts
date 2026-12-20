@@ -1,13 +1,13 @@
 /**
  * The pieces of Step by step (src/ui/Guide.tsx) that deal with the screen and the phone rather than the
- * steps: riding above the keyboard, reading the printed question for a checkbox, waiting for the page to be
+ * steps: riding above the keyboard, reading the printed words round a blank, waiting for the page to be
  * drawn, the app's haptics, and the drag down that closes the sheet.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { Field } from '../engine/types';
 import { isNative, post } from '../native/bridge';
 import { useWorkspace } from './context';
-import { pageLines, questionFor, type TextLine } from './guideQuestion';
+import { pageLines, printedName, questionFor, type PrintedName, type TextLine } from './guideQuestion';
 
 /**
  * The sheet sits in what is visible: above a phone's keyboard, which only shrinks the visual viewport. The
@@ -48,28 +48,43 @@ export function useVisibleArea(root: RefObject<HTMLElement | null>): void {
   }, [root]);
 }
 
-/** The questions printed for checkboxes, read from each page's words once (src/ui/guideQuestion.ts). */
-export function useQuestion(field: Field | null): string {
+/** What a blank's printed words say (src/ui/guideQuestion.ts): a checkbox's question, the name of a blank nothing else names. */
+export interface Printed {
+  question: string;
+  name: PrintedName | null;
+}
+
+const NOTHING: Printed = { question: '', name: null };
+
+/** A blank detection found no name for, which would be titled "Blank". */
+const unnamed = (f: Field) => f.kind === 'unknown' && !f.label.trim() && !f.caption?.trim();
+
+/** The printed words round the blank of the step shown, read from each page's words once. */
+export function usePrinted(field: Field | null): Printed {
   const { doc } = useWorkspace();
   const pages = useRef(new Map<number, Promise<TextLine[]>>());
-  const [found, setFound] = useState<{ id: string; text: string } | null>(null);
+  const [found, setFound] = useState<{ id: string; printed: Printed } | null>(null);
   useEffect(() => {
     pages.current.clear();
   }, [doc.proxy]);
   useEffect(() => {
-    if (!field || field.kind !== 'check') return;
+    if (!field || (field.kind !== 'check' && !unnamed(field))) return;
     let live = true;
     let lines = pages.current.get(field.page);
     if (!lines) {
       lines = pageLines(doc.proxy, field.page).catch(() => []);
       pages.current.set(field.page, lines);
     }
-    void lines.then((l) => live && setFound({ id: field.id, text: questionFor(field.rect, l) }));
+    void lines.then((l) => {
+      if (!live) return;
+      const printed = field.kind === 'check' ? { question: questionFor(field.rect, l), name: null } : { question: '', name: printedName(field, l) };
+      setFound({ id: field.id, printed });
+    });
     return () => {
       live = false;
     };
   }, [doc.proxy, field]);
-  return field && found?.id === field.id ? found.text : '';
+  return field && found?.id === field.id ? found.printed : NOTHING;
 }
 
 /** Every page at least partly in view is drawn (src/ui/PageView.tsx marks one that is not yet). */

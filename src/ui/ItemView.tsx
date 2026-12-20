@@ -129,7 +129,8 @@ function removePads(item: Item, frame: Rect, zoom: number, around: Rect[]): Pads
   return padsAmong(removeBox(item, box), item.type === 'line' ? [...others, box] : others, REMOVE_TARGET);
 }
 
-export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
+/** `hidden`: kept out of sight while Step by step shows another answer for its blank (src/ui/GuideSpot.tsx). */
+export function ItemView({ item, page, hidden = false }: { item: Item; page: PageInfo; hidden?: boolean }) {
   const { doc, state, dispatch, zoom, tabFrom } = useWorkspace();
   const selected = state.selectedId === item.id;
   const editing = state.editingId === item.id && item.type === 'text';
@@ -217,7 +218,7 @@ export function ItemView({ item, page }: { item: Item; page: PageInfo }) {
 
   return (
     <div
-      className={`item item-${item.type}${item.type === 'box' ? ` is-${item.style}` : ''}${thin ? ' is-thin' : ''}${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}${long ? ' is-long' : ''}`}
+      className={`item item-${item.type}${item.type === 'box' ? ` is-${item.style}` : ''}${thin ? ' is-thin' : ''}${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}${long ? ' is-long' : ''}${hidden ? ' is-hidden' : ''}`}
       title={long ? 'Too long to fit' : undefined}
       style={style}
       data-item={item.id}

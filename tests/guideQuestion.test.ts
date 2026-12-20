@@ -1,9 +1,10 @@
 /**
- * The question Step by step asks for a checkbox (src/ui/guideQuestion.ts): the printed words joined into
- * lines, and the line that asks the box's question found before it or just over it.
+ * What Step by step reads off the page (src/ui/guideQuestion.ts): the printed words joined into lines, the
+ * line that asks a checkbox's question found before it or just over it, and the printed words that name a
+ * blank detection left unnamed.
  */
 import { describe, expect, it } from 'vitest';
-import { linesOf, questionFor, type TextLine } from '../src/ui/guideQuestion';
+import { linesOf, printedName, questionFor, type TextLine } from '../src/ui/guideQuestion';
 
 const run = (x: number, baseline: number, text: string, width = text.length * 5, size = 10) => ({ x, baseline, width, size, text });
 const line = (x: number, baseline: number, text: string, right = x + text.length * 5): TextLine => ({ x, right, baseline, text });
@@ -49,5 +50,35 @@ describe('questionFor', () => {
     expect(questionFor(box(60, 100), [line(300, 90, 'Any pets?', 345)])).toBe('');
     // Printed after the box on its line: the words beside it are its option, not its question.
     expect(questionFor(box(60, 100), [line(80, 110, 'Yes, I agree?', 140)])).toBe('');
+  });
+});
+
+describe('printedName', () => {
+  // Five points a character, as line() measures, so a blank typed as underscores is found where it is drawn.
+  const typed = line(100, 200, 'Received on ______________ (date) at __________ (time)');
+  const blank = (x: number, w: number, baseline = 200) => ({ rect: { x, y: baseline - 10, w, h: 12 }, baseline });
+
+  it('names an underscore blank by the bracketed hint after it, keeping the words before it', () => {
+    // "Received on " is 12 characters: the first run of underscores starts 60 points in.
+    expect(printedName(blank(160, 70), [typed])).toEqual({ name: 'Date', before: 'Received on' });
+  });
+
+  it('finds the run of underscores the blank sits on along its line', () => {
+    // The second run starts after "Received on ______________ (date) at ", 37 characters in.
+    expect(printedName(blank(285, 50), [typed])).toEqual({ name: 'Time', before: '' });
+  });
+
+  it('names a ruled blank by the words printed before it, without the colon', () => {
+    const lines = [line(40, 300, 'Phone:', 70), line(200, 300, 'Fax', 215)];
+    expect(printedName(blank(76, 110, 300), lines)).toEqual({ name: 'Phone', before: '' });
+    // The nearest words before it on its line, not a line further left.
+    expect(printedName(blank(220, 90, 300), lines)).toEqual({ name: 'Fax', before: '' });
+  });
+
+  it('gives nothing when no words are printed near it', () => {
+    expect(printedName(blank(300, 100, 400), [line(40, 400, 'Name:', 65)])).toBeNull();
+    expect(printedName(blank(300, 100, 400), [])).toBeNull();
+    // Numbers and marks alone name nothing.
+    expect(printedName(blank(80, 100, 400), [line(40, 400, '1.', 50)])).toBeNull();
   });
 });

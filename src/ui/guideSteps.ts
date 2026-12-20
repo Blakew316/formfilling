@@ -1,7 +1,7 @@
 /**
- * Step by step: which blanks the guided fill asks for, in what order, what each step starts with, the
- * keyboard it wants, and how much of the page its close-up shows. Pure, so all of it is tested without a
- * browser; src/ui/Guide.tsx shows the steps and src/ui/Workspace.tsx writes the answers.
+ * Step by step: which blanks the guided fill asks for, in what order, what each step is titled and starts
+ * with, and the keyboard it wants. Pure, so all of it is tested without a browser; src/ui/Guide.tsx shows the
+ * steps, src/ui/useAnswer.ts writes the answers and src/ui/guideStage.ts frames each blank on the page.
  *
  * The steps are the person's own blanks still empty: not the other party's, not written on in the PDF
  * itself, not under a whiteout or redaction and not skipped, page by page, top to bottom, left to right
@@ -11,7 +11,7 @@
 import { blankValueFor } from '../engine/autofill';
 import { blankLabel, covered, coverBoxes, filledIds } from '../engine/blanks';
 import type { Profile } from '../engine/profile';
-import type { Field, Item, Rect, TextItem } from '../engine/types';
+import type { Field, Item, TextItem } from '../engine/types';
 import { textsForField } from './fill';
 import type { FormatContext } from './format';
 import { readingOrder } from './tabOrder';
@@ -109,6 +109,15 @@ export function guideSpot(ahead: readonly string[], done: readonly string[], at:
   return { id, position: i + 1, total: done.length + ahead.length };
 }
 
+/**
+ * The blanks ahead, from the blank at `from` on: a blank tapped on the page is asked for next, the ones after it
+ * follow in reading order, and the ones before it come round at the end of the pass. `ahead` is in reading order.
+ */
+export function aheadFrom<T extends Pick<Field, 'id' | 'page' | 'rect'>>(ahead: readonly T[], from: Pick<Field, 'id' | 'page' | 'rect'> | null | undefined): T[] {
+  const i = from ? ahead.findIndex((f) => readingOrder(f, from) >= 0) : -1;
+  return i <= 0 ? [...ahead] : [...ahead.slice(i), ...ahead.slice(0, i)];
+}
+
 /** The name a step shows: the printed caption, or what kind of blank it is (the name the check before export uses). */
 export function stepLabel(field: Pick<Field, 'kind' | 'label'>): string {
   return blankLabel(field);
@@ -189,42 +198,4 @@ export function keyboardFor(field: Pick<Field, 'kind' | 'label' | 'marks' | 'slo
   if (/\bzip\b|postal|\bssn\b|social security|\byear\b/.test(label)) return plain('numeric');
   if (/\brent\b|salary|income|amount|deposit|price|wage|\bfee\b|\$/.test(label)) return plain('decimal');
   return { inputMode: 'text', autoComplete: 'off', autoCapitalize: 'sentences', autoCorrect: 'on' };
-}
-
-/** Room kept round a blank in its close-up, in points: its caption sits above it in a cell, or to its left on a line. */
-const PAD = { top: 16, right: 14, bottom: 8, left: 14, leftOfLine: 72 };
-/** Most a close-up magnifies, in CSS pixels per point. */
-export const MAX_CROP_SCALE = 4;
-/** A checkbox's close-up magnifies less, so the question printed beside it shows too. */
-export const MAX_CHECK_SCALE = 2.5;
-/** Printed text in a close-up shows at least this tall, in CSS pixels, even when the blank is too wide to show whole. */
-const READABLE_PX = 14;
-
-/**
- * The part of the page a step's close-up shows, and its scale in CSS pixels per point, for a box `box`
- * CSS pixels in size: the blank with room for its caption, as large as fits (up to MAX_CROP_SCALE, or
- * MAX_CHECK_SCALE for a checkbox).
- * A blank too wide to show whole at a readable size shows from its left, where its caption is and
- * typing starts. Kept on the page.
- */
-export function cropRegion(
-  field: Pick<Field, 'kind' | 'rect' | 'source' | 'fontSize'>,
-  page: { width: number; height: number },
-  box: { w: number; h: number },
-): { region: Rect; scale: number } {
-  const r = field.rect;
-  const left = field.source === 'underscore' || field.source === 'line' || field.source === 'label' ? PAD.leftOfLine : PAD.left;
-  const x0 = Math.max(0, r.x - left);
-  const y0 = Math.max(0, r.y - PAD.top);
-  const need = { x: x0, y: y0, w: Math.min(page.width, r.x + r.w + PAD.right) - x0, h: Math.min(page.height, r.y + r.h + PAD.bottom) - y0 };
-  const fit = Math.min(box.w / Math.max(1, need.w), box.h / Math.max(1, need.h));
-  const floor = READABLE_PX / Math.max(6, field.fontSize || 10);
-  const scale = Math.min(field.kind === 'check' ? MAX_CHECK_SCALE : MAX_CROP_SCALE, Math.max(fit, floor));
-  const w = Math.min(page.width, box.w / scale);
-  const h = Math.min(page.height, box.h / scale);
-  // Centred on what it needs to show; from the left (and top) when that is wider (or taller) than the box.
-  const x = w >= need.w ? need.x + need.w / 2 - w / 2 : need.x;
-  const y = h >= need.h ? need.y + need.h / 2 - h / 2 : need.y;
-  const clamp = (v: number, size: number, max: number) => Math.min(Math.max(0, v), Math.max(0, max - size));
-  return { region: { x: clamp(x, w, page.width), y: clamp(y, h, page.height), w, h }, scale };
 }

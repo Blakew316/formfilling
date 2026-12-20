@@ -37,6 +37,8 @@ import { spotsFrom, type Spot } from './tabOrder';
 import { useOtherWindow } from './useOtherWindow';
 import { coarsePointer, useTypingZoom } from './useTypingZoom';
 import { Guide, type GuideHandle } from './Guide';
+import { createGuideFocus } from './guideFocus';
+import { useGuideStage } from './useGuideStage';
 import { useAnswer } from './useAnswer';
 import { keepFocus } from './press';
 import { guideSteps, skippedSteps } from './guideSteps';
@@ -126,6 +128,20 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const scroller = useRef<HTMLDivElement>(null);
   const live = useRef({ state, saved });
   live.current = { state, saved };
+
+  // Step by step (src/ui/Guide.tsx). It opens by itself when a document opens on a touch screen with blanks of the
+  // person's left to fill, unless it opened at a blank picked elsewhere.
+  // 'auto' when it opened by itself (it rises once the page is drawn), 'tap' when opened from a button.
+  const [guide, setGuide] = useState<false | 'auto' | 'tap'>(() =>
+    !focus &&
+    coarsePointer() &&
+    openBlanks({ fields: opened.fields, items: initial?.items ?? [], skipped: initial?.skipped, isOthers: isOthersFor(opened.blocks, saved.profile) }).length > 0
+      ? 'auto'
+      : false,
+  );
+  const guideRef = useRef<GuideHandle>(null);
+  /** The blank the guide is on and the answer being typed, for the page (src/ui/guideFocus.ts). */
+  const [guideFocus] = useState(createGuideFocus);
 
   const widest = useMemo(() => Math.max(...doc.pages.map((p) => p.width)), [doc.pages]);
   // Before the first paint, so the pages never show at full size and then shrink to fit, and draw once at the right size.
@@ -260,6 +276,21 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const it = live.current.state.present.items.find((i) => i.id === id);
       return it?.type === 'text' ? it.fontSize : undefined;
     },
+    zoom,
+    fit,
+    factor: factorNow,
+    setFactor,
+    lastScroll,
+    off: !!guide,
+  });
+  // While Step by step is open the page stays in view above it, zoomed to read, each step's blank brought into view (src/ui/useGuideStage.ts).
+  useGuideStage({
+    scroller,
+    open: !!guide,
+    focus: guideFocus,
+    stage: () => guideRef.current?.stage() ?? null,
+    fields: doc.fields,
+    pages: doc.pages,
     zoom,
     fit,
     factor: factorNow,
@@ -711,17 +742,6 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   );
   useEffect(() => void setLeft(doc.id, remaining).catch(() => undefined), [doc.id, remaining]);
 
-  // Step by step (src/ui/Guide.tsx). It opens by itself when a document opens on a touch screen with blanks of the
-  // person's left to fill, unless it opened at a blank picked elsewhere.
-  // 'auto' when it opened by itself (it rises once the page is drawn), 'tap' when opened from a button.
-  const [guide, setGuide] = useState<false | 'auto' | 'tap'>(() =>
-    !focus &&
-    coarsePointer() &&
-    openBlanks({ fields: opened.fields, items: initial?.items ?? [], skipped: initial?.skipped, isOthers: isOthersFor(opened.blocks, saved.profile) }).length > 0
-      ? 'auto'
-      : false,
-  );
-  const guideRef = useRef<GuideHandle>(null);
   const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, context: wording, present: state.present });
   // Blanks it would ask for: those left, or else those skipped and still empty.
   const stepsLeft = useMemo(() => {
@@ -798,11 +818,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     return () => window.removeEventListener('keydown', onKey);
   }, [dialog, check, sending, guide, dispatch, undo, redo, doc.pages, panelOpen, closePanel]);
 
-  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk };
+  const guiding = useMemo(() => ({ focus: guideFocus, go: (id: string) => guideRef.current?.goTo(id) }), [guideFocus]);
+  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk, guide: guide ? guiding : null };
 
   return (
     <Ctx.Provider value={context}>
-      <div className="workspace">
+      <div className={`workspace${guide ? ' is-guiding' : ''}`}>
 
         <div className="stage">
           <PageStrip pages={pages} open={pagesOpen} onToggle={togglePages} />
@@ -914,7 +935,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             {toast}
           </div>
         )}
-        {guide && <Guide ref={guideRef} auto={guide === 'auto'} answer={answer} onClose={() => setGuide(false)} onDownload={() => void output('download')} />}
+        {guide && <Guide ref={guideRef} auto={guide === 'auto'} answer={answer} focus={guideFocus} onClose={() => setGuide(false)} onDownload={() => void output('download')} />}
         {check && (
           <BlankCheck
             blanks={left}

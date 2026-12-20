@@ -8,6 +8,7 @@ import type { Field, ImageItem, SignatureBlock, FormWidget, PageInfo } from '../
 import type { EditorAction, EditorState } from '../state/editor';
 import type { Saved, SavedInk } from '../state/storage';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { GuideFocusStore } from './guideFocus';
 
 export interface OpenDocument {
   /** Key of the saved copy in the document library. */
@@ -52,6 +53,11 @@ export interface WorkspaceContext {
   tabFrom: (id: string, back: boolean, open?: boolean) => void;
   /** Opens the signature dialog; `then` runs with the new ink once it is saved. */
   requestInk: (role: ImageItem['role'], then?: (ink: SavedInk) => void) => void;
+  /**
+   * Step by step while it is open (src/ui/Guide.tsx), else null: the blank it is on and the answer being typed
+   * (`focus`), which the page marks, and `go`, which makes a blank tapped on the page the step shown.
+   */
+  guide: { focus: GuideFocusStore; go: (id: string) => void } | null;
 }
 
 export const Ctx = createContext<WorkspaceContext | null>(null);

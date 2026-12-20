@@ -1,23 +1,18 @@
 /*
- * Step by step (src/ui/Guide.tsx): one blank at a time on a sheet over the document.
+ * Step by step (src/ui/Guide.tsx): one blank at a time on a sheet under the document, which stays in view above
+ * it and is not dimmed. That part of the screen is the stage (.guide-stage), where src/ui/useGuideStage.ts
+ * brings each step's blank; taps go through it to the page.
  * Phones: a sheet docked to the bottom of what is visible, which is above the keyboard. The dock is sized to
  * the visible height (--guide-vh) and lifted by the keyboard's height (--guide-kb), eased, so the sheet rides
- * up with the keyboard. Back, Skip and Next sit at its bottom for the thumb. Wider screens: a glass card in the
- * middle. Opened by itself, the sheet waits off screen (is-wait) and rises once its first close-up is drawn;
- * from a tap it rises the same way at once (is-entered). Closing slides it back down (is-out). Between steps
- * of different heights its top edge glides (src/ui/useSheetResize.ts).
- * The close-up is the page itself, so it is white in both themes, and the blank's outline uses the page's own
- * reactor blue (.slot in app.css).
+ * up with the keyboard. Back, Skip and Next sit at its bottom for the thumb. Wider screens: a glass card docked
+ * at the bottom, over the pages and clear of the panels beside them (--guide-l, --guide-r). Opened by itself,
+ * the sheet waits off screen (is-wait) and rises once the page is drawn; from a tap it rises the same way at
+ * once (is-entered). Closing slides it back down (is-out). Between steps of different heights its top edge
+ * glides (src/ui/useSheetResize.ts).
+ * On the page, the blank the guide is on wears a ring of the page's own reactor blue (.guide-spot, drawn by
+ * src/ui/GuideSpot.tsx) and the other blanks step back.
  */
 .guide { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
-.guide-scrim {
-  position: absolute; inset: 0; background: rgba(2, 10, 16, 0.46); opacity: 0;
-  transition: opacity 0.32s var(--ease);
-}
-.guide.is-in .guide-scrim { opacity: 1; pointer-events: auto; }
-/* Opened from a tap the guide arrives already in: the dim layer still fades in as the sheet rises, not at once. */
-@starting-style { .guide.is-in .guide-scrim { opacity: 0; } }
-.guide.is-out .guide-scrim { transition-duration: 0.24s; }
 
 .guide-dock {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--guide-vh, 100%);
@@ -25,9 +20,12 @@
   padding-top: calc(8px + env(safe-area-inset-top));
   transform: translateY(calc(-1 * var(--guide-kb, 0px)));
   transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
-  /* Sized by what is visible, so the sheet can tell when the keyboard leaves it short of room (below). */
-  container-type: size;
 }
+/* In the app the stage starts under the status bar: the app's own top bar (DocumentScreen.topClearance, 56
+   points of --native-top) steps aside while the guide is up. */
+.is-native .guide-dock { padding-top: calc(8px + max(env(safe-area-inset-top), var(--native-top, 0px) - 56px)); }
+/* Everything above the sheet: the page shows through, and it gives up its height first when room is short. */
+.guide-stage { flex: 1 1 0; min-height: 0; }
 
 .guide-sheet {
   --guide-drag: 0px;
@@ -71,44 +69,12 @@
 .guide-bar { flex: none; height: 3px; margin-top: -4px; border-radius: 2px; background: var(--hair); overflow: hidden; }
 .guide-bar span { display: block; height: 100%; background: var(--reactor); box-shadow: 0 0 8px var(--glow); transform-origin: left; transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
 
-/* The close-up gives up height first when the visible area is short (the keyboard is up). */
-.guide-crop {
-  position: relative; flex: 0 1 184px; min-height: 72px; border-radius: 18px; overflow: hidden; isolation: isolate;
-  background: #fff; box-shadow: inset 0 0 0 1px rgba(10, 120, 163, 0.18), 0 0 0 1px var(--hair);
-}
-/* Only before the very first close-up is drawn: a soft sweep, never a blank white box. */
-.guide-crop.is-empty::after {
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgba(10, 159, 214, 0.1) 50%, transparent 70%) 0 0 / 220% 100%;
-  animation: guide-sweep 1.1s linear infinite;
-}
-@keyframes guide-sweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-/* Centred by its inline left/top, so the slide animates transform alone (WebKit drops a calc(-50% ± px) translate mid-animation). */
-.guide-shot { position: absolute; overflow: hidden; transition: opacity 0.18s; }
-.guide-shot.is-stale { opacity: 0.3; }
-.guide-canvas, .guide-canvas canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.guide-items { position: absolute; pointer-events: none; }
-.guide-item { cursor: default; }
-.guide-mark {
-  position: absolute; border-radius: 6px; pointer-events: none;
-  background: rgba(22, 180, 232, 0.1); box-shadow: 0 0 0 2.5px #16b4e8, 0 0 16px rgba(22, 180, 232, 0.45);
-  animation: guide-mark 0.42s cubic-bezier(0.32, 0.72, 0, 1);
-}
-@keyframes guide-mark { from { opacity: 0; transform: scale(1.12); } }
-/* Moving on, the next close-up slides in over the last, which slides away the other way. */
-.guide-shot.is-in-fwd { animation: guide-in-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.guide-shot.is-in-back { animation: guide-in-back 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.guide-shot.is-out-fwd { animation: guide-out-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.guide-shot.is-out-back { animation: guide-out-back 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-@keyframes guide-in-fwd { from { opacity: 0; transform: translateX(36px); } }
-@keyframes guide-in-back { from { opacity: 0; transform: translateX(-36px); } }
-@keyframes guide-out-fwd { to { opacity: 0; transform: translateX(-36px); } }
-@keyframes guide-out-back { to { opacity: 0; transform: translateX(36px); } }
-
-/* Room for two lines of the question on every step, so the sheet and its close-up keep one size from step to step. */
+/* Room for two lines of the question on every step, so the sheet keeps one size from step to step and the page
+   above it holds still. */
 .guide-step { flex: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 58px; }
-/* A phone on its side has no height to give every step the same room: steps take only what they need. */
+/* A phone on its side, or the keyboard up, leaves the page little room: steps take only what they need. */
 @media (max-height: 500px) { .guide-step { min-height: 0; } }
+.guide.is-keyboard .guide-step { min-height: 0; }
 .guide-step.is-fwd { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 .guide-step.is-back { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 @keyframes guide-step-fwd { from { opacity: 0; transform: translateX(18px); } }
@@ -156,18 +122,11 @@
 .guide-end-actions { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
 .guide-back { align-self: center; margin: 2px 0 0; padding: 8px 14px; font-size: 16px; }
 
-/* Short of room (a keyboard up on a small phone, or a phone on its side): the close-up goes before the box and
-   the buttons would; with less still, the sheet scrolls. */
-@container (max-height: 330px) {
-  .guide-crop { display: none; }
-}
-@container (max-height: 360px) {
-  .guide-sheet:has(.guide-note) .guide-crop, .guide-sheet:has(.guide-caption) .guide-crop { display: none; }
-}
-
-/* Wider screens: a card in the middle of what is visible. A phone on its side keeps the sheet. */
+/* Wider screens: a card docked at the bottom of what is visible, under the pages and clear of the panels beside
+   them (useGuideStage sets --guide-l and --guide-r), with the page above it. A phone on its side keeps the sheet. */
 @media (min-width: 601px) and (min-height: 500px) {
-  .guide-dock { justify-content: center; align-items: center; padding: 24px; }
+  .guide-dock { align-items: center; padding: 16px var(--guide-r, 16px) 16px var(--guide-l, 16px); }
+  .guide-stage { align-self: stretch; }
   .guide-sheet {
     width: 100%; max-width: 520px; padding: 0 22px 22px; border-radius: 30px;
     background: var(--glass-sheen), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
@@ -181,7 +140,6 @@
   .guide.is-keyboard .guide-sheet { padding-bottom: 22px; }
   .guide-top { touch-action: auto; cursor: default; }
   .guide-grip { display: none; }
-  .guide-crop { flex-basis: 220px; }
 }
 
 /* In the app its own bars step aside while the guide is up (DocumentScreen), so the sheet has the screen. */
@@ -216,10 +174,35 @@
   .is-native .guide-launch { top: calc(var(--native-top, 0px) + 14px); right: 16px; }
 }
 .side-guide { margin-top: 8px; }
-/* What an answer did (copied to the blanks that repeat it) shows above the guide's scrim. */
+/* What an answer did (copied to the blanks that repeat it) shows at the top, above the guide. */
 .workspace:has(> .guide) > .toast { z-index: 46; bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+
+/* On the page while the guide is up. The blank it is on: a ring of reactor blue with a soft glow, coming in afresh
+   on each step; the caption printed for it, a faint light. The answer being typed shows in the blank as it will be
+   written (.guide-preview), over the answer it replaces (hidden meanwhile). Fixed marks: taps go through. */
+.guide-spot {
+  position: absolute; border-radius: 4px; pointer-events: none;
+  background: rgba(22, 180, 232, 0.08); box-shadow: 0 0 0 2px #16b4e8, 0 0 12px 1px rgba(22, 180, 232, 0.45);
+  animation: guide-spot 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.guide-spot.is-check { border-radius: 3px; }
+@keyframes guide-spot { from { opacity: 0; transform: scale(1.06); } }
+.guide-cap { position: absolute; border-radius: 3px; pointer-events: none; background: rgba(22, 180, 232, 0.12); }
+.guide-preview { pointer-events: none; }
+.item.is-hidden { visibility: hidden; }
+/* The blank the guide is on shows only the ring; the others step back (until the page is drawn they stay hidden). */
+.slot.is-current, .slot.is-current:hover { background: none; box-shadow: none; }
+.slot.is-current span { visibility: hidden; }
+.workspace.is-guiding .page:not(.is-blank) .slot:not(.is-current) { opacity: 0.45; }
+.workspace.is-guiding .page:not(.is-blank) .slot.is-skipped:not(.is-current) { opacity: 0.25; }
+/* The page is for reading and for tapping a blank to go to it: answers on it are not picked up or moved, and
+   none shows its handles or toolbar. */
+.workspace.is-guiding .page .item, .workspace.is-guiding .page .item * { pointer-events: none; }
+.workspace.is-guiding .page :is(.item-bar, .item-remove, .item-resize) { display: none; }
+.workspace.is-guiding .page .item.is-selected:not(.is-long)::after { border-color: transparent; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .guide-sheet, .guide.is-in:not(.is-auto) .guide-sheet, .guide.is-out .guide-sheet { transform: none; }
   .guide.is-wait .guide-sheet, .guide.is-out .guide-sheet { opacity: 0; }
+  .guide-spot { animation: none; }
 }
