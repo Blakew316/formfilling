@@ -3,11 +3,12 @@
  * steps: riding above the keyboard, reading the printed words round a blank, waiting for the page to be
  * drawn, the app's haptics, and the drag down that closes the sheet.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { Field } from '../engine/types';
 import { isNative, post } from '../native/bridge';
 import { useWorkspace } from './context';
-import { pageLines, printedName, questionFor, type PrintedName, type TextLine } from './guideQuestion';
+import { printedName, questionFor, type PrintedName } from './guideQuestion';
+import { loadLines, usePageLines } from './printedLines';
 
 /**
  * The sheet sits in what is visible: above a phone's keyboard, which only shrinks the visual viewport. The
@@ -48,43 +49,36 @@ export function useVisibleArea(root: RefObject<HTMLElement | null>): void {
   }, [root]);
 }
 
-/** What a blank's printed words say (src/ui/guideQuestion.ts): a checkbox's question, the name of a blank nothing else names. */
+/**
+ * What a blank's printed words say (src/ui/guideQuestion.ts): a checkbox's question, the name of a blank nothing
+ * else names. `known` is false while the page they are printed on is still being read: the title waits for
+ * them rather than showing "Blank" or "Yes or no" for a moment and then changing.
+ */
 export interface Printed {
   question: string;
   name: PrintedName | null;
+  known: boolean;
 }
-
-const NOTHING: Printed = { question: '', name: null };
 
 /** A blank detection found no name for, which would be titled "Blank". */
 const unnamed = (f: Field) => f.kind === 'unknown' && !f.label.trim() && !f.caption?.trim();
 
-/** The printed words round the blank of the step shown, read from each page's words once. */
-export function usePrinted(field: Field | null): Printed {
+/**
+ * The printed words round the blank of the step shown. Each page is read once (src/ui/printedLines.ts), and the
+ * pages of the steps coming up (`upcoming`) are read ahead, so a step's name and caption are there when it shows.
+ */
+export function usePrinted(field: Field | null, upcoming: readonly Field[]): Printed {
   const { doc } = useWorkspace();
-  const pages = useRef(new Map<number, Promise<TextLine[]>>());
-  const [found, setFound] = useState<{ id: string; printed: Printed } | null>(null);
+  const lines = usePageLines(doc.proxy, field?.page);
+  const ahead = [...new Set(upcoming.map((f) => f.page))].join(',');
   useEffect(() => {
-    pages.current.clear();
-  }, [doc.proxy]);
-  useEffect(() => {
-    if (!field || (field.kind !== 'check' && !unnamed(field))) return;
-    let live = true;
-    let lines = pages.current.get(field.page);
-    if (!lines) {
-      lines = pageLines(doc.proxy, field.page).catch(() => []);
-      pages.current.set(field.page, lines);
-    }
-    void lines.then((l) => {
-      if (!live) return;
-      const printed = field.kind === 'check' ? { question: questionFor(field.rect, l), name: null } : { question: '', name: printedName(field, l) };
-      setFound({ id: field.id, printed });
-    });
-    return () => {
-      live = false;
-    };
-  }, [doc.proxy, field]);
-  return field && found?.id === field.id ? found.printed : NOTHING;
+    for (const page of ahead ? ahead.split(',') : []) void loadLines(doc.proxy, Number(page));
+  }, [doc.proxy, ahead]);
+  return useMemo((): Printed => {
+    if (!field || (field.kind !== 'check' && !unnamed(field))) return { question: '', name: null, known: true };
+    if (!lines) return { question: '', name: null, known: false };
+    return field.kind === 'check' ? { question: questionFor(field.rect, lines), name: null, known: true } : { question: '', name: printedName(field, lines), known: true };
+  }, [field, lines]);
 }
 
 /** Every page at least partly in view is drawn (src/ui/PageView.tsx marks one that is not yet). */

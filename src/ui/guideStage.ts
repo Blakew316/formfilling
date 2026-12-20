@@ -3,8 +3,9 @@
  * is called the stage here, and each step scrolls the page so its blank and the caption printed with it sit in
  * the stage, the blank about 40% of the way down: the page itself says what a blank is for and where its answer
  * goes. On a phone the page also zooms so its printed words read at about 14 pixels; the zoom is picked once,
- * as the guide opens, and kept from step to step. src/ui/useGuideStage.ts applies all this to the page; the
- * rules are pure, so they are tested without a browser.
+ * as the guide opens, and kept from step to step. As the guide closes the page glides back to the person's own
+ * zoom, turning about the blank so they keep their place (releaseView, viewBetween). src/ui/useGuideStage.ts
+ * applies all this to the page; the rules are pure, so they are tested without a browser.
  */
 import type { Field, Rect } from '../engine/types';
 
@@ -14,6 +15,11 @@ export const STAGE_DOWN = 0.4;
 export const STAGE_LEFT = 0.4;
 /** Room kept between what is framed and the stage's edges, in CSS pixels. */
 const MARGIN = 12;
+/**
+ * A caption printed well left of its blank shows whole as long as the blank still starts within this share of
+ * the stage's width, leaving the rest to show where the answer goes; further away, the caption's start gives way.
+ */
+export const BLANK_START = 0.8;
 
 /** Printed words read at this size on a phone while the guide is open, in CSS pixels… */
 export const GUIDE_TEXT_PX = 14;
@@ -90,7 +96,7 @@ const within = (v: number, lo: number, hi: number) => (lo > hi ? hi : Math.min(M
  * The scroll that frames a step in the stage. Down: the blank's middle at STAGE_DOWN of the stage, moved so
  * its caption shows too when the caption sits above or below it (a caption too far away to show with the
  * blank gives way to the blank). Across: the caption and the blank together, centred, or from the caption's
- * left edge when they are wider than the stage, as long as the blank starts within the stage's first 60%;
+ * left edge when they are wider than the stage, as long as the blank starts within BLANK_START of the stage;
  * with no caption known, STAGE_LEFT of the stage's width shows left of the blank, where captions are printed.
  * Kept within the scroller's range, so a blank near the page's edge sits as close to that place as it can.
  */
@@ -107,7 +113,7 @@ export function stageScroll({ blank, caption, page, zoom, stage, max }: StageInp
     const lo = Math.min(c.left, b.left);
     const hi = Math.max(c.right, b.right);
     if (hi - lo + 2 * MARGIN <= width) left = (lo + hi) / 2 - (stage.left + width / 2);
-    else left = within(c.left - MARGIN - stage.left, b.left - stage.left - width * 0.6, b.left - stage.left - MARGIN);
+    else left = within(c.left - MARGIN - stage.left, b.left - stage.left - width * BLANK_START, b.left - stage.left - MARGIN);
   }
 
   // The scrolls at which content from `lo` down to `hi` just shows: its top at the stage's top, its bottom at the stage's bottom.
@@ -128,6 +134,13 @@ export function stageScroll({ blank, caption, page, zoom, stage, max }: StageInp
  */
 export function stagePad(view: number, stage: Pick<Box, 'top' | 'bottom'>): number {
   return Math.max(0, Math.ceil(view - (stage.top + (stage.bottom - stage.top) * STAGE_DOWN)));
+}
+
+/** The box round two boxes. */
+export function rectAround(a: Rect, b: Rect): Rect {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
 /**
@@ -181,3 +194,144 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
 export const MOTION = cubicBezier(0.32, 0.72, 0, 1);
 /** How long a scroll between steps takes, in milliseconds. */
 export const SCROLL_MS = 300;
+
+/** A view of the pages: the zoom, in CSS pixels per point, and the scroll. */
+export interface View {
+  zoom: number;
+  left: number;
+  top: number;
+}
+
+/** How the pages sit in the scroller as laid out now, to work out where a point on a page shows at another zoom. */
+export interface PageLayout {
+  /** Each page's size in points. */
+  pages: readonly { width: number; height: number }[];
+  /** Each page's top left corner in the scroller's content at `zoom`, in CSS pixels. */
+  at: readonly { left: number; top: number }[];
+  zoom: number;
+  /** The width the pages are centred in: the scroller's, inside its padding. */
+  room: number;
+}
+
+/** A point on a page, in points. */
+export interface PagePoint {
+  page: number;
+  x: number;
+  y: number;
+}
+
+/** A point on a page and the place in the scroller's view where it stays while the zoom changes. */
+export interface Pivot {
+  p: PagePoint;
+  q: { x: number; y: number };
+}
+
+/**
+ * Where page `i`'s top left corner sits at zoom `z`. Only the pages scale, not the padding or the gaps between
+ * them, so a page's top moves by what the pages above it grow; across, a page narrower than the room is centred.
+ */
+export function pageCorner(l: PageLayout, i: number, z: number): { left: number; top: number } {
+  let above = 0;
+  for (let j = 0; j < i; j++) above += l.pages[j].height;
+  const centred = (at: number) => Math.max(0, (l.room - l.pages[i].width * at) / 2);
+  return { left: l.at[i].left + centred(z) - centred(l.zoom), top: l.at[i].top + (z - l.zoom) * above };
+}
+
+/** The page point at a place in the scroller's content, at the layout's zoom: on the last page that starts above it. */
+export function pointAt(l: PageLayout, left: number, top: number): PagePoint {
+  let page = 0;
+  while (page < l.at.length - 1 && l.at[page + 1].top <= top) page++;
+  return { page, x: (left - l.at[page].left) / l.zoom, y: (top - l.at[page].top) / l.zoom };
+}
+
+/** The scroll at zoom `z` that shows the pivot's page point at its place in the view. */
+export function scrollAbout(l: PageLayout, { p, q }: Pivot, z: number): { left: number; top: number } {
+  const c = pageCorner(l, p.page, z);
+  return { left: c.left + p.x * z - q.x, top: c.top + p.y * z - q.y };
+}
+
+/**
+ * The page point that shows at the same place in two views, and that place: zooming about it carries the one
+ * view into the other. Null when the two views have the same zoom.
+ */
+export function sharedPoint(l: PageLayout, from: View, to: View): Pivot | null {
+  const dz = from.zoom - to.zoom;
+  if (Math.abs(dz) < 1e-6) return null;
+  // Down, the padding and the gaps cancel out: it is one distance into the pages, put on the page it falls on.
+  const down = (from.top - to.top) / dz;
+  let page = 0;
+  let above = 0;
+  while (page < l.pages.length - 1 && above + l.pages[page].height <= down) above += l.pages[page++].height;
+  const c0 = pageCorner(l, page, from.zoom);
+  const c1 = pageCorner(l, page, to.zoom);
+  const p = { page, x: (from.left - to.left + c1.left - c0.left) / dz, y: down - above };
+  return { p, q: { x: c0.left + p.x * from.zoom - from.left, y: c0.top + p.y * from.zoom - from.top } };
+}
+
+/**
+ * The view part way (`k`, 0 to 1) through a glide from one view to another, as the guide closes and the page
+ * goes back to the person's own zoom: the zoom changes by equal ratios with the pages turning about `pivot` (by
+ * default the point the two views share), and the scroll makes up whatever that leaves between it and either
+ * end evenly along the way, so the glide starts and ends exactly on the two views. With the zoom unchanged the
+ * scroll simply moves across.
+ */
+export function viewBetween(l: PageLayout, from: View, to: View, k: number, pivot: Pivot | null = sharedPoint(l, from, to)): View {
+  const zoom = k >= 1 ? to.zoom : k <= 0 ? from.zoom : from.zoom * Math.pow(to.zoom / from.zoom, k);
+  if (!pivot) return { zoom, left: from.left + (to.left - from.left) * k, top: from.top + (to.top - from.top) * k };
+  const at = scrollAbout(l, pivot, zoom);
+  const start = scrollAbout(l, pivot, from.zoom);
+  const end = scrollAbout(l, pivot, to.zoom);
+  return {
+    zoom,
+    left: at.left + (from.left - start.left) * (1 - k) + (to.left - end.left) * k,
+    top: at.top + (from.top - start.top) * (1 - k) + (to.top - end.top) * k,
+  };
+}
+
+export interface ReleaseInput {
+  /** The pages as laid out now, at the zoom of `from`. */
+  layout: PageLayout;
+  /** The view as the guide starts to close. */
+  from: View;
+  /** The view from before the guide opened. */
+  before: View;
+  /** The blank the guide is on, its page and its box in points; null when there is none. */
+  blank: { page: number; rect: Rect } | null;
+  /** Where the person sees the page now (the stage above the sheet), in the scroller's view, from its top left corner. */
+  seen: Box;
+  /** The scroller's visible size. */
+  view: { width: number; height: number };
+  /** The furthest the scroller will scroll at the zoom of `before`, once the room kept below the last page has gone. */
+  max: { left: number; top: number };
+  /** The person has gone from step to step, or typed an answer, since the guide opened. */
+  moved: boolean;
+}
+
+/**
+ * Where the page goes as the guide closes, and the point it turns about on the way there (for viewBetween).
+ * Back to the view from before the guide opened when the person did nothing in the guide, or when the blank
+ * the guide is on shows whole there, as it does after a step or two near where they were. Otherwise the zoom
+ * goes back to the person's and the page stays where it is: the blank keeps its place on the screen while the
+ * page zooms about it (with the blank scrolled out of sight, the point at the same place in sight does), so
+ * the person keeps their place in the document instead of landing back where they started.
+ */
+export function releaseView({ layout, from, before, blank, seen, view, max, moved }: ReleaseInput): { to: View; pivot: Pivot | null } {
+  const z = before.zoom;
+  if (!moved) return { to: before, pivot: sharedPoint(layout, from, before) };
+  if (blank) {
+    const c = pageCorner(layout, blank.page, z);
+    const left = c.left + blank.rect.x * z;
+    const top = c.top + blank.rect.y * z;
+    const whole = left >= before.left && top >= before.top && left + blank.rect.w * z <= before.left + view.width && top + blank.rect.h * z <= before.top + view.height;
+    if (whole) return { to: before, pivot: sharedPoint(layout, from, before) };
+  }
+  let q = { x: (seen.left + seen.right) / 2, y: (seen.top + seen.bottom) / 2 };
+  if (blank) {
+    const c = pageCorner(layout, blank.page, from.zoom);
+    q = { x: c.left + (blank.rect.x + blank.rect.w / 2) * from.zoom - from.left, y: c.top + (blank.rect.y + blank.rect.h / 2) * from.zoom - from.top };
+  }
+  q = { x: clamp(q.x, seen.left, seen.right), y: clamp(q.y, seen.top, seen.bottom) };
+  const pivot = { p: pointAt(layout, from.left + q.x, from.top + q.y), q };
+  const at = scrollAbout(layout, pivot, z);
+  return { to: { zoom: z, left: clamp(at.left, 0, max.left), top: clamp(at.top, 0, max.top) }, pivot };
+}

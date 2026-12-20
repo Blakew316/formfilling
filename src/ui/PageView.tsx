@@ -9,7 +9,7 @@
  * zoom holds a few canvases rather than one per page (iOS blanks pages past its
  * canvas memory limit).
  */
-import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { ownerOf } from '../engine/autofill';
 import { fitCells } from '../engine/template';
@@ -22,6 +22,7 @@ import { useMarkupDraw } from './Draw';
 import { useGuideFocus } from './guideFocus';
 import { fieldAt } from './guideStage';
 import { GuideSpot } from './GuideSpot';
+import { yesNoPartner } from './guideSteps';
 import { isTap } from './markup';
 import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
@@ -175,9 +176,14 @@ function Widget({ widget }: { widget: FormWidget }) {
 
 export function PageView({ page }: { page: PageInfo }) {
   const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt, typeInto, guide } = useWorkspace();
-  // The blank Step by step is on, and its answer on the page while the guide's box holds another.
+  // The blank Step by step is on (and the other box of a printed Yes / No question it asks), and its answer on
+  // the page while the guide's box holds another.
   const current = useGuideFocus(guide?.focus, (f) => f.id);
   const replaced = useGuideFocus(guide?.focus, (f) => (f.replacing ? f.id : null));
+  const pair = useMemo(() => {
+    const f = current ? doc.fields.find((x) => x.id === current) : undefined;
+    return f?.kind === 'check' ? (yesNoPartner(f, doc.fields)?.id ?? null) : null;
+  }, [current, doc.fields]);
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(page.index < 2);
@@ -323,7 +329,7 @@ export function PageView({ page }: { page: PageInfo }) {
             <button
               key={field.id}
               id={`slot-${field.id}`}
-              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}${field.filled ? ' is-filled' : ''}${current === field.id ? ' is-current' : ''}`}
+              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}${field.filled ? ' is-filled' : ''}${current === field.id || pair === field.id ? ' is-current' : ''}`}
               style={{
                 left: field.rect.x * zoom,
                 top: field.rect.y * zoom,

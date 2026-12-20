@@ -284,13 +284,14 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     off: !!guide,
   });
   // While Step by step is open the page stays in view above it, zoomed to read, each step's blank brought into view (src/ui/useGuideStage.ts).
-  useGuideStage({
+  const { release: releaseGuide } = useGuideStage({
     scroller,
     open: !!guide,
     focus: guideFocus,
     stage: () => guideRef.current?.stage() ?? null,
     fields: doc.fields,
     pages: doc.pages,
+    proxy: doc.proxy,
     zoom,
     fit,
     factor: factorNow,
@@ -935,7 +936,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             {toast}
           </div>
         )}
-        {guide && <Guide ref={guideRef} auto={guide === 'auto'} answer={answer} focus={guideFocus} onClose={() => setGuide(false)} onDownload={() => void output('download')} />}
+        {guide && <Guide ref={guideRef} auto={guide === 'auto'} answer={answer} focus={guideFocus} onLeave={releaseGuide} onClose={() => setGuide(false)} onDownload={() => void output('download')} />}
         {check && (
           <BlankCheck
             blanks={left}

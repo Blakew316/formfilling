@@ -57,6 +57,9 @@ interface Props {
   answer: (field: Field, text: string) => boolean;
   /** Where the step shown and the answer being typed are told to the page (src/ui/guideFocus.ts). */
   focus: GuideFocusStore;
+  /** The guide starts going down (Close, Escape, a drag, the end of the pass): the page can start going back as the sheet goes. */
+  onLeave?: () => void;
+  /** The guide has gone down: it can be taken off the screen. */
   onClose: () => void;
   /** Download from the end of the pass; the guide goes down as it starts. */
   onDownload: () => void;
@@ -73,7 +76,7 @@ interface Pass {
   from: string | null;
 }
 
-export function Guide({ ref, auto = false, answer, focus: focusStore, onClose, onDownload }: Props) {
+export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, onClose, onDownload }: Props) {
   const { doc, state, dispatch, saved, fillField, requestInk } = useWorkspace();
   const items = state.present.items;
   // Opened with nothing left but blanks skipped before: it goes through those.
@@ -129,7 +132,9 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onClose, o
   const pageWidth = field ? pageWidthOf(field.page) : Infinity;
   const long = !!field && typed && (warned?.id === field.id ? warned.value === value : existing?.type === 'text' && existing.text === value && isLong(existing, field, pageWidth));
   const keyboard = field && typed ? keyboardFor(field) : null;
-  const printed = usePrinted(field);
+  // The next few steps' pages are read ahead, so their names and captions are known when they come up.
+  const upcoming = useMemo(() => ahead.slice(0, 4).flatMap((id) => byId.get(id) ?? []), [ahead, byId]);
+  const printed = usePrinted(field, upcoming);
 
   // The answer in the box, laid out on its blank as Next will write it (its template, the document's date style,
   // one size with the answers on its line), shown on the page while it differs from what is written there.
@@ -146,8 +151,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onClose, o
   }, [focusStore, field, preview, replacing]);
   useLayoutEffect(() => () => focusStore.set(NO_FOCUS), [focusStore]);
 
-  const now = useRef({ field, existing, partner, value, typed, warned, draft, skips, ahead });
-  now.current = { field, existing, partner, value, typed, warned, draft, skips, ahead };
+  const now = useRef({ field, existing, partner, value, typed, warned, draft, skips, ahead, done });
+  now.current = { field, existing, partner, value, typed, warned, draft, skips, ahead, done };
 
   // Opened by itself: up once the page is drawn (or soon regardless), never before.
   useEffect(() => {
@@ -318,8 +323,13 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onClose, o
    * as a step gone through. The other party's blanks, and ones already written on in the PDF, are not steps.
    */
   const goTo = useCallback(
-    (id: string) => {
-      const { field: f, ahead: rest } = now.current;
+    (tapped: string) => {
+      const { field: f, ahead: rest, done: gone } = now.current;
+      // A printed Yes / No question is one step, kept under the first of its boxes: either box goes to that step.
+      const box = byId.get(tapped);
+      const other = box ? yesNoPartner(box, doc.fields) : null;
+      const steps = [...gone, ...rest];
+      const id = box && other && (steps.includes(other.id) || (!steps.includes(tapped) && readingOrder(other, box) < 0)) ? other.id : tapped;
       const target = byId.get(id);
       if (!target || target.filled || isOthers(target)) return;
       if (f?.id === id) return focusStep();
@@ -338,19 +348,25 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onClose, o
         f && readingOrder(target, f) < 0 ? -1 : 1,
       );
     },
-    [byId, focusStep, isOthers, keepTyped, move],
+    [byId, doc.fields, focusStep, isOthers, keepTyped, move],
   );
 
-  /** Down and away: the keyboard goes as the sheet slides off, and the guide is gone once it has. */
+  /** The slide down under way (its timer), set once: a second Close or Escape while the sheet goes changes nothing. */
+  const going = useRef(0);
+  useEffect(() => () => window.clearTimeout(going.current), []);
+  /** Down and away: the keyboard goes as the sheet slides off, the page starts going back meanwhile, and the guide is gone once it has. */
   const leave = useCallback(
     (then: () => void) => {
+      if (going.current) return;
       input.current?.blur();
       setPhase('out');
-      window.setTimeout(then, 260);
+      onLeave?.();
+      going.current = window.setTimeout(then, 260);
     },
-    [],
+    [onLeave],
   );
   const close = useCallback(() => {
+    if (going.current) return;
     keepTyped();
     leave(onClose);
   }, [keepTyped, leave, onClose]);
@@ -422,8 +438,13 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onClose, o
   const noOn = !!field && !!partner && filled.has((answerWord(field) === 'no' ? field : partner).id);
   const ink = existing?.type === 'image' ? existing : null;
   // A Yes / No pair asks its printed question; any other blank is titled by its printed caption, or by the words
-  // printed with it when detection named it nothing (usePrinted reads those only for such a blank).
-  const label = !field ? '' : partner ? printed.question || 'Yes or no' : printed.name?.name || stepTitle(field, doc.fields);
+  // printed with it when detection named it nothing. Until those words are read the title waits, empty, rather
+  // than showing "Yes or no" or "Blank" and then changing (the pages of the next steps are read ahead).
+  const label = !field
+    ? ''
+    : partner
+      ? printed.question || (printed.known ? 'Yes or no' : '')
+      : printed.name?.name || (printed.known ? stepTitle(field, doc.fields) : '');
   // The line over the title: a lone checkbox's question; else the blank's section and its printed date format, or the words before it.
   const section = field?.section && !label.includes(field.section) ? field.section : '';
   const caption = !field ? '' : field.kind === 'check' ? (partner ? '' : printed.question) : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';

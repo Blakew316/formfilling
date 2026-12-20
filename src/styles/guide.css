@@ -9,8 +9,8 @@
  * the sheet waits off screen (is-wait) and rises once the page is drawn; from a tap it rises the same way at
  * once (is-entered). Closing slides it back down (is-out). Between steps of different heights its top edge
  * glides (src/ui/useSheetResize.ts).
- * On the page, the blank the guide is on wears a ring of the page's own reactor blue (.guide-spot, drawn by
- * src/ui/GuideSpot.tsx) and the other blanks step back.
+ * On the page, the blank the guide is on wears a ring of the page's own reactor blue inside its box (.guide-spot,
+ * drawn by src/ui/GuideSpot.tsx), the words printed for it a faint light, and the other blanks step back.
  */
 .guide { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
 
@@ -177,17 +177,19 @@
 /* What an answer did (copied to the blanks that repeat it) shows at the top, above the guide. */
 .workspace:has(> .guide) > .toast { z-index: 46; bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
 
-/* On the page while the guide is up. The blank it is on: a ring of reactor blue with a soft glow, coming in afresh
-   on each step; the caption printed for it, a faint light. The answer being typed shows in the blank as it will be
-   written (.guide-preview), over the answer it replaces (hidden meanwhile). Fixed marks: taps go through. */
+/* On the page while the guide is up. The blank it is on: a ring of reactor blue inside the blank's own box, its
+   glow inward only, coming in afresh on each step (src/ui/GuideSpot.tsx keeps its top below the words printed just
+   over the blank, so nothing of it crosses a caption). The words printed for the blank: a faint light. The answer
+   being typed shows in the blank as it will be written (.guide-preview), over the answer it replaces (hidden
+   meanwhile). Fixed marks: taps go through. */
 .guide-spot {
-  position: absolute; border-radius: 4px; pointer-events: none;
-  background: rgba(22, 180, 232, 0.08); box-shadow: 0 0 0 2px #16b4e8, 0 0 12px 1px rgba(22, 180, 232, 0.45);
+  position: absolute; border-radius: 3px; pointer-events: none;
+  box-shadow: inset 0 0 0 2px #16b4e8, inset 0 0 8px rgba(22, 180, 232, 0.4);
   animation: guide-spot 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
-.guide-spot.is-check { border-radius: 3px; }
-@keyframes guide-spot { from { opacity: 0; transform: scale(1.06); } }
-.guide-cap { position: absolute; border-radius: 3px; pointer-events: none; background: rgba(22, 180, 232, 0.12); }
+.guide-spot.is-check { border-radius: 2px; }
+@keyframes guide-spot { from { opacity: 0; } }
+.guide-cap { position: absolute; border-radius: 3px; pointer-events: none; background: rgba(22, 180, 232, 0.13); }
 .guide-preview { pointer-events: none; }
 .item.is-hidden { visibility: hidden; }
 /* The blank the guide is on shows only the ring; the others step back (until the page is drawn they stay hidden). */
