@@ -5,7 +5,8 @@
  * other-party rule that keeps Auto-fill and "Initial every page" off the counterparty's lines
  * (ownerOf, src/engine/autofill.ts). When no block is clearly theirs, blocks nobody could place are
  * picked instead; when there are none either, nothing is picked and the owner chooses. A blank the
- * owner skipped is offered but never picked.
+ * owner skipped is offered but never picked, and neither is a co-signer's line ("Tenant", "Tenant"): it is
+ * no more the partner's than the owner's.
  */
 import { ownerOf } from '../engine/autofill';
 import { coverBoxes, covered, filledIds } from '../engine/blanks';
@@ -94,7 +95,8 @@ export function sendCandidates(src: SendSource, content: Content, profile: Profi
   }
   blanks.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x);
   const skipped = new Set(content.skipped);
-  const pick = (owner: 'other' | 'unknown') => blanks.filter((b) => owners.get(b.id) === owner && !skipped.has(b.id)).map((b) => b.id);
+  const coSigners = new Set(src.fields.filter((f) => f.coSigner).map((f) => f.id));
+  const pick = (owner: 'other' | 'unknown') => blanks.filter((b) => owners.get(b.id) === owner && !skipped.has(b.id) && !coSigners.has(b.id)).map((b) => b.id);
   const other = pick('other');
   return { blanks, preset: other.length ? other : pick('unknown') };
 }

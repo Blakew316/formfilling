@@ -14,6 +14,7 @@ import { EMPTY_PROFILE } from '../src/engine/profile';
 import { nounOf } from '../src/engine/ruleWords';
 import { buildSegments } from '../src/engine/textModel';
 import type { Field, RawTextItem, Rules } from '../src/engine/types';
+import { sendCandidates } from '../src/sign/blanks';
 import { calmSection, guideSteps, stepTitle } from '../src/ui/guideSteps';
 import { box, endOf, pageOf, rule, word } from './fixtures/pageText';
 
@@ -173,6 +174,15 @@ describe('who signs or initials a line', () => {
     expect(stepsOf(found).map((f) => f.id)).toEqual(mine.map((f) => f.id));
   });
 
+  it('picks the landlord’s lines for a signing partner, and offers the co-tenants’ lines unpicked', () => {
+    const rows = [500, 536, 572, 608];
+    const found = detectFields([signPage([...rows.slice(0, 2).map((y) => signLine('Landlord', 29, y, 312)), ...rows.map((y) => signLine('Tenant', 320, y, 594))])]);
+    const { blanks, preset } = sendCandidates({ ...found, widgets: [] }, { items: [], formValues: {} }, EMPTY_PROFILE);
+    expect(blanks.map((b) => b.id).sort()).toEqual(found.fields.map((f) => f.id).sort());
+    // Sent to the landlord as it stands: his two lines and their dates, not the other tenants' to sign as well.
+    expect([...preset].sort()).toEqual(found.fields.filter((f) => f.rect.x < 316).map((f) => f.id).sort());
+  });
+
   it('still numbers the rows of such a stack, so what is left on a co-signer’s row keeps its name', () => {
     // Three authorized signers, each with a title to type: the titles are all steps, and say whose each is.
     const rows = [500, 530, 560];
@@ -207,6 +217,39 @@ describe('who signs or initials a line', () => {
     expect(stepsOf(found).map((f) => f.id)).toEqual([row[0].id]);
   });
 
+  it('leaves every blank after the first of a longer row to the other signers', () => {
+    // "Initialed by Tenants: ____, ____, ____".
+    const lead = word('Initialed by Tenants:', 0, 706, 9);
+    const words = [{ ...lead, x: 284 - lead.width }, word(',', 319, 706, 9), word(',', 355, 706, 9)];
+    const found = detectFields([pageOf(words, [rule(288, 316.8, 708), rule(324, 352.8, 708), rule(360, 388.8, 708)])]);
+    const row = onRow(found.fields, 706);
+    expect(row.map((f) => [f.kind, !!f.otherParty])).toEqual([
+      ['initials', false],
+      ['initials', true],
+      ['initials', true],
+    ]);
+    expect(stepsOf(found).map((f) => f.id)).toEqual([row[0].id]);
+  });
+
+  it('hands the next blank of such a row to the signer where the first is already initialed', () => {
+    const ending = (str: string, x2: number) => {
+      const w = word(str, 0, 706, 9);
+      return { ...w, x: x2 - w.width };
+    };
+    const words = [ending('Initialed for Identification by Tenants:', 284), word(',', 319, 706, 9), ending(', and Landlord:', 415), word(',', 449, 706, 9)];
+    const rules = [rule(288, 316.8, 708), rule(324, 352.8, 708), rule(417.6, 446.4, 708), rule(453.6, 482.4, 708)];
+    // The first tenant's initials, drawn across the first blank.
+    const found = detectFields([{ ...pageOf(words, rules), images: [{ x: 290, y: 694, w: 24, h: 16 }] }]);
+    const row = onRow(found.fields, 706);
+    expect(row.map((f) => [!!f.filled, !!f.otherParty])).toEqual([
+      [true, false],
+      [false, false],
+      [false, true],
+      [false, true],
+    ]);
+    expect(stepsOf(found).map((f) => f.id)).toEqual([row[1].id]);
+  });
+
   it('does the same where the landlord’s initials come first on the row', () => {
     const ending = (str: string, x2: number) => {
       const w = word(str, 0, 706, 9);
@@ -230,6 +273,137 @@ describe('who signs or initials a line', () => {
     expect(signatures).toHaveLength(2);
     expect(signatures.some((f) => f.otherParty)).toBe(false);
     expect(stepsOf(found).filter((f) => f.kind === 'signature')).toHaveLength(2);
+  });
+
+  it('leaves the second of two lines for one named role on a row, and its date, to the other signer', () => {
+    // An asset certification's foot: "Applicant/Tenant Signature  Date" twice on one row.
+    const found = detectFields([signPage([signLine('Applicant/Tenant Signature', 36, 500, 290), signLine('Applicant/Tenant Signature', 320, 500, 576)])]);
+    const row = onRow(found.fields, 500);
+    expect(row.map((f) => [f.kind, !!f.otherParty])).toEqual([
+      ['signature', false],
+      ['date', false],
+      ['signature', true],
+      ['date', true],
+    ]);
+    expect(stepsOf(found).map((f) => f.id)).toEqual(row.slice(0, 2).map((f) => f.id));
+  });
+
+  it('takes the first line still open as the signer’s where the one before it is already signed', () => {
+    // The same row once the first applicant has signed and sent it on.
+    const signed = { ...signPage([signLine('Applicant/Tenant Signature', 36, 500, 290), signLine('Applicant/Tenant Signature', 320, 500, 576)]), images: [{ x: 60, y: 480, w: 120, h: 24 }] };
+    const found = detectFields([signed]);
+    const [first, , second, date] = onRow(found.fields, 500);
+    expect(first).toMatchObject({ kind: 'signature', filled: true });
+    expect([second.kind, !!second.otherParty, date.kind, !!date.otherParty]).toEqual(['signature', false, 'date', false]);
+    const steps = stepsOf(found).map((f) => f.id);
+    expect(steps).toContain(second.id);
+    expect(steps).toContain(date.id);
+  });
+
+  it('leaves a line captioned only "Signature" set right under the signer’s own to the next signer', () => {
+    // An application's foot: "Date: ____  Signature: ____", and "Signature: ____" again on the row under it.
+    const found = detectFields([page([line('Date:', 36, 560, 230), line('Signature:', 270, 560, 566), line('Signature:', 270, 580, 566)])]);
+    const signatures = found.fields.filter((f) => f.kind === 'signature').sort((a, b) => a.baseline - b.baseline);
+    expect(signatures.map((f) => !!f.otherParty)).toEqual([false, true]);
+    expect(stepsOf(found).filter((f) => f.kind === 'signature').map((f) => f.id)).toEqual([signatures[0].id]);
+  });
+
+  it('leaves a co-signer’s date to them where "Date" is printed between the line and the date’s own rule', () => {
+    // "Signature ____ Date ____" for the applicant, and again on the row under it for the co-applicant.
+    const rows = [362, 386];
+    const found = detectFields([page(rows.flatMap((y) => [line('Signature', 66, y, 388), line('Date', 396, y, 566)]))]);
+    expect(rows.map((y) => onRow(found.fields, y).map((f) => [f.kind, !!f.otherParty]))).toEqual([
+      [
+        ['signature', false],
+        ['date', false],
+      ],
+      [
+        ['signature', true],
+        ['date', true],
+      ],
+    ]);
+    expect(stepsOf(found).map((f) => f.id)).toEqual(onRow(found.fields, rows[0]).map((f) => f.id));
+  });
+
+  it('asks for both signature lines of two parties set side by side under their own headings', () => {
+    // A contract's signature page: "UNIVERSITY:" and "VENDOR:", each over "Signature: / Name: / Title: / Date:".
+    const lines = ['Signature:', 'Name:', 'Title:', 'Date:'].flatMap((c, i) => [line(c, 90, 166 + i * 23, 270), line(c, 342, 166 + i * 23, 522)]);
+    const found = detectFields([page(lines, [word('UNIVERSITY:', 90, 143), word('VENDOR:', 342, 143)])]);
+    const signatures = onRow(found.fields, 166).filter((f) => f.kind === 'signature');
+    expect(signatures).toHaveLength(2);
+    expect(signatures.map((f) => !!f.otherParty)).toEqual([false, false]);
+    expect(stepsOf(found).filter((f) => f.kind === 'signature').map((f) => f.id)).toEqual(signatures.map((f) => f.id));
+  });
+
+  it('asks for both lines captioned only "Signature" on one row, and their dates', () => {
+    const found = detectFields([signPage([signLine('Signature', 36, 500, 290), signLine('Signature', 320, 500, 576)], [word('SELLER', 36, 470), word('BUYER', 320, 470)])]);
+    const row = onRow(found.fields, 500);
+    expect(row.map((f) => [f.kind, !!f.otherParty])).toEqual([
+      ['signature', false],
+      ['date', false],
+      ['signature', false],
+      ['date', false],
+    ]);
+    expect(stepsOf(found).map((f) => f.id)).toEqual(row.map((f) => f.id));
+  });
+
+  it('asks for both parties’ lines where one party’s block is printed under the other’s', () => {
+    const block = (who: string, y: number) => ({ head: word(who, 72, y), lines: [line('By:', 72, y + 14, 300), line('Name:', 72, y + 28, 300), line('Title:', 72, y + 42, 300)] });
+    const blocks = [block('COMPANY:', 400), block('CONTRACTOR:', 456)];
+    const found = detectFields([page(blocks.flatMap((b) => b.lines), blocks.map((b) => b.head))]);
+    const signatures = found.fields.filter((f) => f.kind === 'signature');
+    expect(signatures).toHaveLength(2);
+    expect(signatures.some((f) => f.otherParty)).toBe(false);
+    expect(stepsOf(found).filter((f) => f.kind === 'signature')).toHaveLength(2);
+  });
+
+  it('asks for the signature under each of two consents printed close together', () => {
+    // One applicant signs both: each line closes its own consent.
+    const lines = [300, 360].map((y) => signLine('Signature of Applicant', 36, y, 400));
+    const texts = [word('I authorize the release of my rental history.', 36, 280), word('I authorize a credit check.', 36, 340)];
+    const found = detectFields([signPage(lines, texts)]);
+    const blanks = found.fields.filter((f) => f.kind === 'signature' || f.kind === 'date');
+    expect(blanks.map((f) => f.kind).sort()).toEqual(['date', 'date', 'signature', 'signature']);
+    expect(blanks.some((f) => f.otherParty)).toBe(false);
+    expect(stepsOf(found).map((f) => f.id).sort()).toEqual(blanks.map((f) => f.id).sort());
+  });
+
+  it('asks for the initials under each of two statements set side by side', () => {
+    // A compliance form: two statements in two columns, each closed by "INITIALS: ____" on the same row.
+    const texts = [word('The application and its terms were given to me.', 36, 706, 8), word('I have read the rates in the schedule of fees.', 320, 706, 8)];
+    const found = detectFields([page([line('INITIALS:', 150, 730, 290, 8), line('INITIALS:', 430, 730, 566, 8)], texts)]);
+    const initials = found.fields.filter((f) => f.kind === 'initials');
+    expect(initials).toHaveLength(2);
+    expect(initials.some((f) => f.otherParty)).toBe(false);
+    expect(stepsOf(found).filter((f) => f.kind === 'initials')).toHaveLength(2);
+  });
+
+  it('asks for the initials after each clause of a column', () => {
+    const ys = [200, 240, 280, 320];
+    const texts = ys.map((y, i) => word(`${i + 1}. No smoking inside the building or on the balcony.`, 36, y - 14));
+    const found = detectFields([page(ys.map((y) => line('Initials:', 36, y, 140)), texts)]);
+    const initials = found.fields.filter((f) => f.kind === 'initials');
+    expect(initials).toHaveLength(4);
+    expect(initials.some((f) => f.otherParty)).toBe(false);
+    expect(stepsOf(found).filter((f) => f.kind === 'initials')).toHaveLength(4);
+  });
+
+  it('asks for the initials on each row of a list of statements', () => {
+    // "Initial: ____ I have received the handbook." row under row: one person initials them all.
+    const ys = [200, 224, 248];
+    const lines = ys.map((y) => line('Initial:', 36, y, 110));
+    const texts = ys.map((y, i) => word(['I have received the handbook.', 'I have read the attendance policy.', 'I agree to the dress code.'][i], 118, y));
+    const found = detectFields([page(lines, texts)]);
+    const initials = found.fields.filter((f) => f.kind === 'initials');
+    expect(initials).toHaveLength(3);
+    expect(initials.some((f) => f.otherParty)).toBe(false);
+    expect(stepsOf(found).filter((f) => f.kind === 'initials')).toHaveLength(3);
+  });
+
+  it('does not let a signature row set aside for the office rename the signer’s own row', () => {
+    const found = detectFields([signPage([signLine('Signature', 36, 300, 400), signLine('Signature', 36, 344, 400)], [word('FOR OFFICE USE ONLY', 36, 324)])]);
+    expect(titledOn(found.fields, 300)).toEqual(['Signature', 'Date']);
+    expect(stepsOf(found).map((f) => f.id)).toEqual(onRow(found.fields, 300).map((f) => f.id));
   });
 });
 

@@ -143,10 +143,13 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
   }
 
   // A line to sign or initial that goes on after the signer's own is printed for the next signer ("by
-  // Tenants: ____, ____"): not the signer's to fill, as the lines after that one are not either.
+  // Tenants: ____, ____"): not the signer's to fill, as the lines after that one are not either. Which one it
+  // goes on after is kept: where that one is already signed, parties.ts hands this one back.
   for (const [prev, s] of more) {
     const signed = s.out!.kind === 'signature' || s.out!.kind === 'initials';
-    if (signed && (prev.out!.confidence === 'auto' || prev.out!.coSigner)) s.out!.otherParty = s.out!.coSigner = true;
+    if (!signed) continue;
+    s.out!.joins = prev.out;
+    if (prev.out!.confidence === 'auto' || prev.out!.coSigner) s.out!.otherParty = s.out!.coSigner = true;
   }
 
   // A writing line right after a checkbox is the write-in choice of a list ("❑ Applicant ❑ ________"): a

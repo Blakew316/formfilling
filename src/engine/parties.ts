@@ -9,8 +9,11 @@
  * A blank after "If yes," answers the question above it ("Is Applicant represented by an agent?").
  *
  * Several lines for one role ("Tenant", "Tenant", "Tenant") are the signer's only once: the first stays the
- * signer's. The lines stacked with it, beside it or row under row, are the other signers'; one further down
- * the page is offered, as is the date beside any signature line that is not the signer's.
+ * signer's and the rest are offered. A signature line among them is another signer's outright where the page
+ * shows it: set right under the one before it, or beside it under a caption that names who signs, with
+ * nothing printed between the two but their captions. Where words come between or after them (a clause, a
+ * statement, another party's heading) each line closes its own text and stays offered: the same person may
+ * sign both. A line already signed counts for no one, so the first still open is the signer's.
  *
  * Some blanks are not the signer's to fill at all (otherParty): another party's signature line, the date
  * beside it and the rows of its block ("Or signed for Landlord …: By ____ Printed Name ____"), another
@@ -22,7 +25,7 @@ import { captionLabel } from './classify';
 import type { Candidate } from './detect';
 import { OWN_KINDS } from './naming';
 import type { Piece } from './rowText';
-import type { FieldKind, Rules } from './types';
+import type { FieldKind, Rect, Rules } from './types';
 
 /** Kinds the signer's saved details answer. */
 const PROFILE: FieldKind[] = [...OWN_KINDS, 'company', 'title'];
@@ -49,8 +52,12 @@ const SIGNED_FOR = /\b(?:sign(?:ed|s|ing)?\s+(?:for|on behalf of)|on behalf of)\
 const RECEIVED = /^\s*(?:date\s+)?received\b/i;
 /** A row that asks how someone is related to the applicant is about that someone. */
 const RELATION = /\brelationship\b/i;
-/** How far under one signature line the next line of its stack may sit, in points: the signers of one role sign row under row. */
+/** How far under one signature line the next signer's may sit, in points: the signers of one role sign row under row. */
 const STACK = 72;
+/** A caption that names who signs the line ("Tenant", "Applicant/Tenant Signature"), not only that someone does. */
+const NAMES_SIGNER = /\b(?:co-?)?(?:applicant|tenant|resident|occupant|lessee|renter|buyer|purchaser|borrower|guarantor|owner|seller|member|partner)s?\b/i;
+/** How far past the end of two lines their rows are read for words that are no blank's caption, in points. */
+const SPILL = 24;
 
 /** Who a group of rows is about, as far as the rows say. */
 export type Party = 'others' | 'self' | undefined;
@@ -164,6 +171,7 @@ function theirs(f: Candidate): void {
 export function markParties(fields: Candidate[], pieces: Piece[], lines: HLine[], width: number, carry: Party): Party {
   const rows = rowsOf(pieces);
   const read = fields.filter((f) => f.source === 'underscore' || f.source === 'label' || f.source === 'line');
+  handBack(read);
   let last: Party = carry;
   let lastAt = -Infinity;
   const groups = new Map<number, Candidate[]>();
@@ -178,7 +186,7 @@ export function markParties(fields: Candidate[], pieces: Piece[], lines: HLine[]
   // signed for Landlord …: By ____ Printed Name ____ Firm Name ____"), as is another party's own signature line.
   for (const group of groups.values()) if (group.some((f) => f.kind === 'signature' || f.kind === 'initials')) for (const f of group) f.otherParty = true;
   for (const f of read) if ((f.kind === 'signature' || f.kind === 'initials') && f.others && COUNTERPARTY.test(f.caption ?? '')) f.otherParty = true;
-  // One role's lines: the first is the signer's, the rest are the other signers'.
+  // One role's lines: the first is the signer's, the rest are offered at most.
   const roles = new Map<string, Candidate[]>();
   for (const f of read.filter((o) => (o.kind === 'signature' || o.kind === 'initials') && o.confidence === 'auto' && o.caption)) {
     const key = `${f.kind}|${f.caption!.toLowerCase()}`;
@@ -186,26 +194,76 @@ export function markParties(fields: Candidate[], pieces: Piece[], lines: HLine[]
   }
   for (const group of roles.values()) {
     group.sort((a, b) => a.baseline - b.baseline || a.rect.x - b.rect.x);
-    group.slice(1).forEach((f, i) => {
-      f.confidence = 'suggest';
-      // Set beside the line before it or on the row under it ("Tenant ____ / Tenant ____"), it is printed for
-      // another signer. One further down the page may be the signer's again (a second consent): only offered.
-      if (f.baseline - group[i].baseline <= STACK) f.otherParty = f.coSigner = true;
+    for (const f of group.slice(1)) f.confidence = 'suggest';
+  }
+  setAside(fields, rows, lines, width);
+  // Among a role's signature lines still open and no one else's already, one printed for the next signer
+  // after another ("Tenant ____ / Tenant ____") is that signer's to fill.
+  for (const group of roles.values()) {
+    const open = group.filter((f) => f.kind === 'signature' && !f.filled && !f.otherParty);
+    open.forEach((f, i) => {
+      if (open.slice(0, i).some((o) => nextSigner(o, f, fields, pieces))) f.otherParty = f.coSigner = true;
     });
   }
   // The date on a signature line goes with that signature.
   for (const d of read.filter((o) => o.kind === 'date')) {
-    const sig = read.find((s) => (s.kind === 'signature' || s.kind === 'initials') && Math.abs(s.baseline - d.baseline) < 1.5 && s.rect.x < d.rect.x && d.rect.x - (s.rect.x + s.rect.w) < 12);
+    const onLine = (s: Candidate) => (s.kind === 'signature' || s.kind === 'initials') && Math.abs(s.baseline - d.baseline) < 1.5 && s.rect.x < d.rect.x;
+    const sig = read.find((s) => onLine(s) && d.rect.x - (s.rect.x + s.rect.w) < 12);
     if (sig?.otherParty) d.otherParty = true;
     if (sig?.coSigner) d.coSigner = true;
     if (sig && d.confidence === 'auto' && sig.confidence !== 'auto') {
       d.confidence = 'suggest';
       if (sig.others) d.others = true;
     }
+    // Another signer's date set further along their row, after its own caption ("Signature ____ Date ____").
+    const between = (s: Candidate) => fields.some((o) => o !== s && o !== d && Math.abs(o.baseline - d.baseline) < 2.5 && o.rect.x > s.rect.x && o.rect.x < d.rect.x);
+    if (!sig && read.some((s) => s.coSigner && onLine(s) && !between(s) && onlyCaptions(s, d, fields, pieces))) d.otherParty = d.coSigner = true;
   }
-  setAside(fields, rows, lines, width);
   for (const f of fields) if (f.otherParty) theirs(f);
   return last;
+}
+
+/**
+ * "by Tenants: ____, ____" where the first is already initialed: the first one still open is the signer's to
+ * fill, and only the blanks after that one are the other signers'.
+ */
+function handBack(read: Candidate[]): void {
+  for (const f of read) {
+    if (!f.coSigner || !f.joins || f.filled) continue;
+    let before: Candidate | undefined = f.joins;
+    while (before?.filled) before = before.joins;
+    if (before) continue;
+    delete f.otherParty;
+    delete f.coSigner;
+  }
+}
+
+/**
+ * True when `f` is printed for the next signer after `o`, an earlier line of the same caption: set right
+ * under it in its column, or beside it where the caption names who signs. Two lines captioned only
+ * "Signature" on one row may be two parties' ("UNIVERSITY: … VENDOR: …"), so those stay offered.
+ */
+function nextSigner(o: Candidate, f: Candidate, fields: Candidate[], pieces: Piece[]): boolean {
+  const gap = f.baseline - o.baseline;
+  const shared = Math.min(o.rect.x + o.rect.w, f.rect.x + f.rect.w) - Math.max(o.rect.x, f.rect.x);
+  const under = gap >= 2.5 && gap <= STACK && shared >= 0.5 * Math.min(o.rect.w, f.rect.w);
+  const beside = Math.abs(gap) < 2.5 && NAMES_SIGNER.test(f.caption ?? '');
+  return (under || beside) && onlyCaptions(o, f, fields, pieces);
+}
+
+/**
+ * True when nothing is printed from one blank to the other, on their rows or between them, but the captions
+ * of the blanks on those rows. Read a little past where the blanks end, where a row names its party
+ * ("By: ____ (Seller)").
+ */
+function onlyCaptions(a: Candidate, b: Candidate, fields: Candidate[], pieces: Piece[]): boolean {
+  const top = Math.min(a.baseline, b.baseline) - 2.5;
+  const bottom = Math.max(a.baseline, b.baseline) + 2.5;
+  const left = Math.min(a.rect.x, b.rect.x, a.captionRect?.x ?? Infinity, b.captionRect?.x ?? Infinity);
+  const right = Math.max(a.rect.x + a.rect.w, b.rect.x + b.rect.w) + SPILL;
+  const captions = fields.filter((o) => Math.abs(o.baseline - a.baseline) < 2.5 || Math.abs(o.baseline - b.baseline) < 2.5).flatMap((o) => (o.captionRect ? [o.captionRect] : []));
+  const captioning = (p: Piece, c: Rect) => p.x0 < c.x + c.w + 1 && p.x1 > c.x - 1 && p.baseline > c.y - 1 && p.baseline < c.y + c.h + 1;
+  return !pieces.some((p) => p.baseline > top && p.baseline < bottom && p.x1 > left && p.x0 < right && !captions.some((c) => captioning(p, c)));
 }
 
 /**

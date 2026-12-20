@@ -57,12 +57,8 @@ export interface Candidate extends Field {
   others?: boolean;
   /** Where an underscore blank's caption was read, checked again once its place has settled its kind. */
   captionFrom?: RunCaption['from'];
-  /**
-   * Another signer's line in the signer's own stack ("Tenant", "Tenant"), or the date on it: someone else's to
-   * fill (otherParty), yet still one of the rows when repeated rows are numbered, so what is left to fill on
-   * its row keeps its name ("Title · Authorized Signature 2").
-   */
-  coSigner?: boolean;
+  /** The blank this one goes on after with only a comma between ("by Tenants: ____, ____"). */
+  joins?: Candidate;
 }
 
 const MIN_FREE_SPACE = 60;
@@ -361,7 +357,7 @@ export function detectFields(pages: PageText[]): Detection {
   tellApart(read);
   for (const put of toShown) put();
 
-  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, captionFrom: _f, coSigner: _s, ...field }) => {
+  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, captionFrom: _f, joins: _j, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);
     return dateHint ? { ...field, dateHint } : field;
   });

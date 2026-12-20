@@ -159,6 +159,13 @@ export interface Field {
    */
   otherParty?: boolean;
   /**
+   * Set with otherParty on another signer's line of the signer's own role ("Tenant", "Tenant") and on the date
+   * on it. Still one of the rows when repeated rows are numbered, so what is left to fill on its row keeps its
+   * name ("Title · Authorized Signature 2"), and no line of the other side of the agreement: offered to a
+   * signing partner, never picked for them.
+   */
+  coSigner?: boolean;
+  /**
    * The printed words that name the blank, whole ("Move-in Date", "Driver License No. and State"), for the
    * guide's title; absent when nothing printed names it. `label` stays the short name autofill and captions use.
    */
