@@ -18,6 +18,7 @@ import { buildBlocks, inferFromLayout, setKind, type Fact } from './layout';
 import { markParties, type Party } from './parties';
 import { tellApart, type TitlePage } from './titles';
 import { keepsCaption, underscoreBlanks, underscoreCaption, writtenOver, type RunCaption } from './underscores';
+import { joinTouching, stackedLines } from './underscoreRows';
 import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock } from './types';
 
 export interface PageText {
@@ -296,6 +297,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   // Where the PDF has its own form field over a printed blank, the form field is the place to write.
   const widgets = page.widgets ?? [];
   for (const f of open) if (!f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);
+  fields.splice(0, fields.length, ...joinTouching(fields, segments));
+  stackedLines(fields, segments);
   const written = writtenAnswers(page.rules, segments, fields);
   const printed = pieces.filter((p) => !written.has(p.seg));
   return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts, pieces, printed, lines };

@@ -12,7 +12,7 @@ import type { Confidence, FieldKind } from './types';
 
 /** Captions about someone other than the signer, or about things the profile cannot know. */
 export const NOT_SIGNER =
-  /work|landlord|supervisor|manager|emergency|reference|co-?applicant|spouse|guarantor|previous|prior|former|maiden|relationship|occupant|agent|referred|apartment|unit|rent\b|salary|income|employer|company|make|model|year|license|vehicle|pet|occupation|reason|birth|ssn|social|driver/i;
+  /work|landlord|supervisor|manager|emergency|reference|co-?applicant|spouse|guarantor|previous|prior|former|\bold\b|foreign|maiden|relationship|occupant|agent|referred|apartment|unit|rent\b|salary|income|employer|company|make|model|year|license|vehicle|pet|occupation|reason|birth|ssn|social|driver/i;
 
 /** Kinds the signer's saved details answer on a grid or drawn-line form. */
 export const OWN_KINDS: FieldKind[] = ['fullName', 'firstName', 'lastName', 'middleInitial', 'email', 'phone', 'street', 'city', 'state', 'zip', 'cityStateZip', 'address'];
