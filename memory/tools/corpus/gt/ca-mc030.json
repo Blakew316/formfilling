@@ -1,0 +1,463 @@
+{
+ "file": "ca-mc030",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/ca-mc030.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/ca-mc030/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.5,
+    "y": 46.3,
+    "w": 357,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "ATTORNEY OR PARTY WITHOUT ATTORNEY (Name, State Bar number, and address)",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText35",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.5,
+    "y": 59.5,
+    "w": 357,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "ATTORNEY OR PARTY WITHOUT ATTORNEY (Name, State Bar number, and address)",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText34",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.5,
+    "y": 73.6,
+    "w": 357,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "ATTORNEY OR PARTY WITHOUT ATTORNEY (Name, State Bar number, and address)",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText32",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.5,
+    "y": 86,
+    "w": 357,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "ATTORNEY OR PARTY WITHOUT ATTORNEY (Name, State Bar number, and address)",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText37",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.3,
+    "y": 104.4,
+    "w": 91.8,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "TELEPHONE NO.",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText31",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 278.5,
+    "y": 104.4,
+    "w": 124.1,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "FAX NO. (Optional)",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText30",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.3,
+    "y": 115.8,
+    "w": 277.2,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "E-MAIL ADDRESS (Optional)",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText36",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.3,
+    "y": 129.1,
+    "w": 277.2,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "ATTORNEY FOR (Name)",
+   "context": null,
+   "section": "ATTORNEY OR PARTY WITHOUT ATTORNEY",
+   "name": "FillText29",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 236.1,
+    "y": 144.3,
+    "w": 166.5,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "SUPERIOR COURT OF CALIFORNIA, COUNTY OF",
+   "context": null,
+   "section": null,
+   "name": "FillText27",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.3,
+    "y": 155.4,
+    "w": 277.2,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "STREET ADDRESS",
+   "context": null,
+   "section": "SUPERIOR COURT OF CALIFORNIA, COUNTY OF",
+   "name": "FillText26",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.3,
+    "y": 166.9,
+    "w": 277.2,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "MAILING ADDRESS",
+   "context": null,
+   "section": "SUPERIOR COURT OF CALIFORNIA, COUNTY OF",
+   "name": "FillText25",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.3,
+    "y": 178.5,
+    "w": 277.2,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "CITY AND ZIP CODE",
+   "context": null,
+   "section": "SUPERIOR COURT OF CALIFORNIA, COUNTY OF",
+   "name": "FillText24",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.3,
+    "y": 189.9,
+    "w": 277.2,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "BRANCH NAME",
+   "context": null,
+   "section": "SUPERIOR COURT OF CALIFORNIA, COUNTY OF",
+   "name": "FillText23",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 151.9,
+    "y": 207.6,
+    "w": 250.6,
+    "h": 16.5
+   },
+   "kind": "text",
+   "caption": "PLAINTIFF/PETITIONER",
+   "context": null,
+   "section": null,
+   "name": "FillText22",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 151.9,
+    "y": 224.1,
+    "w": 250.6,
+    "h": 16.5
+   },
+   "kind": "text",
+   "caption": "DEFENDANT/RESPONDENT",
+   "context": null,
+   "section": null,
+   "name": "FillText21",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 404.4,
+    "y": 257.6,
+    "w": 170.9,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "CASE NUMBER",
+   "context": null,
+   "section": null,
+   "name": "FillText15",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36.1,
+    "y": 279.1,
+    "w": 539.9,
+    "h": 330.4
+   },
+   "kind": "multiline",
+   "caption": "DECLARATION",
+   "context": null,
+   "section": null,
+   "name": "FillText19",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 74.7,
+    "y": 624.1,
+    "w": 120.3,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "Date",
+   "context": null,
+   "section": null,
+   "name": "FillText20",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "maxLength": 20
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 46.3,
+    "y": 662,
+    "w": 246.3,
+    "h": 16
+   },
+   "kind": "text",
+   "caption": "TYPE OR PRINT NAME",
+   "context": null,
+   "section": null,
+   "name": "FillText18",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 315.7,
+    "y": 698.3,
+    "w": 12.4,
+    "h": 9.9
+   },
+   "kind": "check",
+   "caption": "Attorney for",
+   "context": null,
+   "section": null,
+   "name": "CheckBox 2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 390.9,
+    "y": 698.3,
+    "w": 12.4,
+    "h": 9.9
+   },
+   "kind": "check",
+   "caption": "Plaintiff",
+   "context": null,
+   "section": null,
+   "name": "CheckBx 2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 447.1,
+    "y": 698.3,
+    "w": 12.4,
+    "h": 9.9
+   },
+   "kind": "check",
+   "caption": "Petitioner",
+   "context": null,
+   "section": null,
+   "name": "CheckBx 2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "2"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 515.7,
+    "y": 698.3,
+    "w": 12.4,
+    "h": 9.9
+   },
+   "kind": "check",
+   "caption": "Defendant",
+   "context": null,
+   "section": null,
+   "name": "CheckBx 2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "3"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 315.7,
+    "y": 713.2,
+    "w": 12.4,
+    "h": 9.9
+   },
+   "kind": "check",
+   "caption": "Respondent",
+   "context": null,
+   "section": null,
+   "name": "CheckBx 2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "4"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 390.9,
+    "y": 713.2,
+    "w": 12.4,
+    "h": 10.7
+   },
+   "kind": "check",
+   "caption": "Other (Specify)",
+   "context": null,
+   "section": null,
+   "name": "CheckBx 2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "5"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 407,
+    "y": 725.3,
+    "w": 171.5,
+    "h": 15.8
+   },
+   "kind": "text",
+   "caption": "Other (Specify)",
+   "context": null,
+   "section": null,
+   "name": "FillText1885",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 0,
+  "visualFixed": 2
+ }
+}

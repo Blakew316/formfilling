@@ -1,0 +1,534 @@
+{
+ "file": "sf95",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/sf95.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/sf95/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 91.4,
+    "w": 294.8,
+    "h": 48.7
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page1[0].SubmittoAgency[0]",
+   "tooltip": "1. Submit to Appropriate Federal Agency",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 322.6,
+    "y": 91.4,
+    "w": 266.1,
+    "h": 48.7
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page1[0].NameandAddress[0]",
+   "tooltip": "2. Name, address of claimant, and claimant's personal representative if any.(See instructions on reverse). Number, Street, City, State and Zip code.  ",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 146,
+    "y": 157.5,
+    "w": 68.2,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].DateofBirth[0]",
+   "tooltip": "4. Date of Birth. Enter 2 digit month, 2 digit day and 4 digit year.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 232.2,
+    "y": 157.5,
+    "w": 80.5,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].MaritalStatus[0]",
+   "tooltip": "5. MARITAL STATUS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 322.6,
+    "y": 157.5,
+    "w": 80.5,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].DateofAccident[0]",
+   "tooltip": "6. DATE OF ACCIDENT. Enter 2 digit month, 2 digit day and 4 digit year.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 422.2,
+    "y": 157.5,
+    "w": 58.5,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].DayofAccident[0]",
+   "tooltip": "6. DAY OF ACCIDENT",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 489,
+    "y": 157.5,
+    "w": 94.5,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].Time[0]",
+   "tooltip": "7. TIME (A.M. OR P.M.)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.5,
+    "y": 158.2,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page1[0].Military[0]",
+   "tooltip": "3. TYPE OF EMPLOYMENT. MILITARY",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 89.5,
+    "y": 158.2,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page1[0].Civilian[0]",
+   "tooltip": "3. TYPE OF EMPLOYMENT. CIVILIAN",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 203.1,
+    "w": 566.8,
+    "h": 67.5
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page1[0].BasisofClaim[0]",
+   "tooltip": "8. BASIS OF CLAIM (State in detail the known facts and circumstances attending the damage, injury, or death, identifying persons and property involved, the place of occurrence and the cause thereof. Use additional pages if necessary).  ",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 308.2,
+    "w": 565.3,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].OtherName[0]",
+   "tooltip": "9. PROPERTY DAMAGE. NAME AND ADDRESS OF OWNER, IF OTHER THAN CLAIMANT (Number, Street, City, State, and Zip Code).  ",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 345.7,
+    "w": 565.3,
+    "h": 24.3
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page1[0].Description[0]",
+   "tooltip": "BRIEFLY DESCRIBE THE PROPERTY, NATURE AND EXTENT OF THE DAMAGE AND THE LOCATION OF WHERE THE PROPERTY MAY BE INSPECTED. (See instructions on reverse side).  ",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 412.7,
+    "w": 565.3,
+    "h": 47.8
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page1[0].PersonalInjury[0]",
+   "tooltip": "10. PERSONAL INJURY/WRONGFUL DEATH. STATE THE NATURE AND EXTENT OF EACH INJURY OR CAUSE OF DEATH, WHICH FORMS THE BASIS OF THE CLAIM.  IF OTHER THAN CLAIMANT, STATE THE NAME OF THE INJURED PERSON OR DECEDENT.  ",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 500.3,
+    "w": 203.8,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].Name1[0]",
+   "tooltip": "11. WITNESSES. NAME. Line 1 of 3.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 234,
+    "y": 500.3,
+    "w": 354,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].Address1[0]",
+   "tooltip": "11. WITNESSES. ADDRESS (Number, Street, City, State, and Zip Code). Line 1 of 3.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 518.3,
+    "w": 203.8,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].Name2[0]",
+   "tooltip": "11. WITNESSES. NAME. Line 2 of 3.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 234,
+    "y": 518.3,
+    "w": 354,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].Address2[0]",
+   "tooltip": "11. WITNESSES. ADDRESS (Number, Street, City, State, and Zip Code). Line 2 of 3.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 536.4,
+    "w": 203.8,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].Name3[0]",
+   "tooltip": "11. WITNESSES. NAME. Line 3 of 3.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 233.8,
+    "y": 536.4,
+    "w": 354,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].Address20[0]",
+   "tooltip": "11. WITNESSES. ADDRESS (Number, Street, City, State, and Zip Code). Line 3 of 3.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 21.2,
+    "y": 598.5,
+    "w": 118,
+    "h": 10.9
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].PropertyDamage[0]",
+   "tooltip": "12a. PROPERTY DAMAGE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 146.1,
+    "y": 598.5,
+    "w": 140.7,
+    "h": 10.9
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].PersonalInjury1[0]",
+   "tooltip": "12b. PERSONAL INJURY",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 294,
+    "y": 598.5,
+    "w": 123.6,
+    "h": 10.9
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].WrongfulDeath[0]",
+   "tooltip": "12c. WRONGFUL DEATH",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 426.2,
+    "y": 598.5,
+    "w": 158,
+    "h": 10.9
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].TotalAmount[0]",
+   "tooltip": "12d. TOTAL (Failure to specify may cause\rforfeiture of your rights).  ",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 322.5,
+    "y": 655.5,
+    "w": 168,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].PhoneNumber[0]",
+   "tooltip": "13b. PHONE NUMBER OF PERSON SIGNING FORM",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 498.1,
+    "y": 655.5,
+    "w": 68.2,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].DateofSignature[0]",
+   "tooltip": "14. DATE OF SIGNATURE. Enter 2 digit month, 2 digit day and 4 digit year.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 240.3,
+    "y": 18,
+    "w": 354,
+    "h": 12.8
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page2[0].Address3[0]",
+   "tooltip": "11. WITNESSES. ADDRESS (Number, Street, City, State, and Zip Code). Line 3 of 3.",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 149,
+    "y": 56.2,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page2[0].Yes[0]",
+   "tooltip": "15. Do you carry accident Insurance? Yes. If yes, give name and address of insurance company (Number, Street, City, State, and Zip Code) and policy number.  ",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 551.8,
+    "y": 56.2,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page2[0].No[0]",
+   "tooltip": "15. Do you carry accident Insurance? No",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 23,
+    "y": 75.7,
+    "w": 565.3,
+    "h": 42
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page2[0].AutoInsurance[0]",
+   "tooltip": "15. Do you carry accident Insurance? If yes, give name and address of insurance company (Number, Street, City, State, and Zip Code) and policy number.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 383.8,
+    "y": 120.8,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page2[0].Yes1[0]",
+   "tooltip": "16. Have you filed a claim with your insurance carrier in this instance, and if so, is it full coverage or deductible? Yes    ",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 420.6,
+    "y": 120.8,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page2[0].No1[0]",
+   "tooltip": "16. Have you filed a claim with your insurance carrier in this instance, and if so, is it full coverage or deductible? No    ",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 23,
+    "y": 138,
+    "w": 422.8,
+    "h": 28.5
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page2[0].FullCoverage[0]",
+   "tooltip": "16. Specify if vehicle is full coverage or deductible",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 456.1,
+    "y": 155.6,
+    "w": 123.6,
+    "h": 10.9
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page2[0].DeductibleAmount[0]",
+   "tooltip": "17. If deductible, state amount.  ",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 23,
+    "y": 180.9,
+    "w": 565.3,
+    "h": 50.8
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page2[0].Action[0]",
+   "tooltip": "18. If a claim has been filed with your carrier, what action has your insurer taken or proposed to take with reference to your claim? (It is necessary that you ascertain these facts).   ",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 227,
+    "y": 235.5,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page2[0].Yes2[0]",
+   "tooltip": "19. Do you carry public liability and property damage insurance? Yes",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 563.8,
+    "y": 235.5,
+    "w": 10,
+    "h": 10
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page2[0].No2[0]",
+   "tooltip": "19. Do you carry public liability and property damage insurance? No",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 23,
+    "y": 255,
+    "w": 565.3,
+    "h": 42
+   },
+   "kind": "multiline",
+   "name": "topmostSubform[0].Page2[0].AddressofCarrier[0]",
+   "tooltip": "19. Do you carry public liability and property damage insurance? If yes, give name and address of insurance carrier (Number, Street, City, State, and Zip Code).",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ]
+}

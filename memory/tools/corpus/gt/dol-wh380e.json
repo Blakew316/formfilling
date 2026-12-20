@@ -1,0 +1,1120 @@
+{
+ "file": "dol-wh380e",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/dol-wh380e.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/dol-wh380e/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 270.9,
+    "y": 287,
+    "w": 120.3,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "Employee name Middle",
+   "tooltip": "Employee name Middle",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 406.9,
+    "y": 287.4,
+    "w": 181.4,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "Employee name Last",
+   "tooltip": "Employee name Last",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 108.1,
+    "y": 287.5,
+    "w": 153.6,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "Employee name First",
+   "tooltip": "Employee name First",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 107.2,
+    "y": 325.2,
+    "w": 304,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "Employer name",
+   "tooltip": "Employer name",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 443.5,
+    "y": 325.2,
+    "w": 96.7,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "Date",
+   "tooltip": "Date (mm/dd/yyyy) List date certification requested",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 220.2,
+    "y": 361,
+    "w": 317.4,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "The medical certification must be returned by",
+   "tooltip": "The medical certification must be returned by (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 118.3,
+    "y": 397.4,
+    "w": 294,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "4 Employees job title",
+   "tooltip": "Employee's job title",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 479.5,
+    "y": 411.7,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Job description",
+   "tooltip": "",
+   "visual": "check",
+   "who": "employer",
+   "option": "is"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 513.2,
+    "y": 411.7,
+    "w": 10.4,
+    "h": 10.6
+   },
+   "kind": "check",
+   "name": "Job description",
+   "tooltip": "",
+   "visual": "check",
+   "who": "employer",
+   "option": "is not attached"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 180,
+    "y": 426.1,
+    "w": 411.5,
+    "h": 23.8
+   },
+   "kind": "text",
+   "name": "Employees regular work schedule",
+   "tooltip": "Employee\u2019s regular work schedule",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 20.5,
+    "y": 475.7,
+    "w": 571,
+    "h": 45.9
+   },
+   "kind": "text",
+   "name": "Statement of the employee\u2019s essential job functions",
+   "tooltip": "Statement of the employee\u2019s essential job functions",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 98.8,
+    "y": 26.8,
+    "w": 492.7,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "Employee Name",
+   "tooltip": "",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 193.6,
+    "y": 61.9,
+    "w": 397.9,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "Health Care Providers name Print",
+   "tooltip": "Health Care Provider\u2019s name: (Print)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 193.6,
+    "y": 88.7,
+    "w": 397.9,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "Health Care Providers business address",
+   "tooltip": "Health Care Provider\u2019s business address",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 193.6,
+    "y": 115.4,
+    "w": 397.9,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "Type of practice  Medical specialty",
+   "tooltip": "Type of practice / Medical specialty",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 71.8,
+    "y": 142.1,
+    "w": 105.7,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "Telephone",
+   "tooltip": "Telephone",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 215.6,
+    "y": 142.1,
+    "w": 96.8,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "Fax",
+   "tooltip": "Fax",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 359.6,
+    "y": 142.1,
+    "w": 231.8,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "Email",
+   "tooltip": "E-mail",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 279.2,
+    "y": 265.7,
+    "w": 231.4,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "1 State the approximate date the condition started or will start",
+   "tooltip": "State the approximate date the condition started or will start (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 319.1,
+    "y": 293.4,
+    "w": 272.4,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "2 Provide your best estimate of how long the condition lasted or will last",
+   "tooltip": "Provide your best estimate of how long the condition lasted or will last",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 34.4,
+    "y": 342,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "3Inpatient Care",
+   "tooltip": "Inpatient Care",
+   "visual": "check",
+   "who": "provider",
+   "option": "On"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 169,
+    "y": 342,
+    "w": 10.6,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "The patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "has been"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 232,
+    "y": 342,
+    "w": 10.6,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "The patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "is expected to be"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 323.9,
+    "y": 352.4,
+    "w": 267.6,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "admitted for an overnight stay in a hospital, hospice, or residential medical care facility on the following date(s):",
+   "tooltip": "admitted for an overnight stay in a hospital, hospice, or residential medical care facility on the following date(s):",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 34.4,
+    "y": 374.3,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Incapacity plus Treatment",
+   "tooltip": "Incapacity plus Treatment",
+   "visual": "check",
+   "who": "provider",
+   "option": "On"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 189.8,
+    "y": 392.3,
+    "w": 10.4,
+    "h": 10.6
+   },
+   "kind": "check",
+   "name": "Due to the condition, the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "has been"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 252.8,
+    "y": 392.3,
+    "w": 10.4,
+    "h": 10.6
+   },
+   "kind": "check",
+   "name": "Due to the condition, the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "is expected to be"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 204.8,
+    "y": 403,
+    "w": 74,
+    "h": 13.8
+   },
+   "kind": "text",
+   "name": "consecutive full calendar days from",
+   "tooltip": "consecutive, full calendar days from (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 349.6,
+    "y": 403,
+    "w": 76.9,
+    "h": 13.8
+   },
+   "kind": "text",
+   "name": "mmddyyyy to_2",
+   "tooltip": "to (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 322.9,
+    "y": 420.7,
+    "w": 268.6,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "will be seen on the following dates",
+   "tooltip": "will be seen on the following dates",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 106.9,
+    "y": 424.7,
+    "w": 10.4,
+    "h": 10.6
+   },
+   "kind": "check",
+   "name": "The patient2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "was"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 150.1,
+    "y": 424.7,
+    "w": 10.4,
+    "h": 10.6
+   },
+   "kind": "check",
+   "name": "The patient2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "will be"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 52.9,
+    "y": 436.4,
+    "w": 538.6,
+    "h": 12.2
+   },
+   "kind": "text",
+   "name": "will be seen on the following dates2",
+   "tooltip": "will be seen on the following dates",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 115.9,
+    "y": 455.3,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "The condition",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "has"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 159.1,
+    "y": 455.3,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "The condition",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "has not"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 355.9,
+    "y": 478.3,
+    "w": 87.6,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "List the expected delivery date",
+   "tooltip": "List the expected delivery date (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 34.7,
+    "y": 484,
+    "w": 9.9,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Pregnancy The condition is pregnancy",
+   "tooltip": "Pregnancy: The condition is pregnancy",
+   "visual": "check",
+   "who": "provider",
+   "option": "On"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 34.4,
+    "y": 505.9,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Chronic Conditions: (e. asthma, migraine headaches) Due to the condition, it is medically necessary for the patient to have treatment visits at least twice per year. asthma, migraine headaches) Due to the condition, it is medically necessary for the patient to have treatment visits at least twice per year",
+   "tooltip": "Chronic Conditions: (e.g. asthma, migraine headaches) Due to the condition, it is medically necessary for the patient to have treatment visits at least twice per year",
+   "visual": "check",
+   "who": "provider",
+   "option": "On"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 34.4,
+    "y": 532.8,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Permanent or Long Term Conditions: (e. Alzheimer\u2019s, terminal stages of cancer) Due to the condition, incapacity is permanent or long term and requires the continuing supervision of a health care provider (even if active treatment is not being provided). Alzheimer\u2019s, terminal stages of cancer) Due to the condition, incapacity is permanent or long term and requires the continuing supervision of a health care provider (even if active treatment is not being provided)",
+   "tooltip": "Permanent or Long Term Conditions: (e.g. Alzheimer\u2019s, terminal stages of cancer) Due to the condition, incapacity is permanent or long term and requires the continuing supervision of a health care provider (even if active treatment is not being provided).",
+   "visual": "check",
+   "who": "provider",
+   "option": "On"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 34.4,
+    "y": 559.7,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Conditions requiring Multiple Treatments: (e. chemotherapy treatments, restorative surgery) Due to the condition, it is medically necessary for the patient to receive multiple treatments. chemotherapy treatments, restorative surgery) Due to the condition, it is medically necessary for the patient to receive multiple treatments",
+   "tooltip": "Conditions requiring Multiple Treatments: (e.g. chemotherapy treatments, restorative surgery) Due to the condition, it is medically necessary for the patient to receive multiple treatments.",
+   "visual": "check",
+   "who": "provider",
+   "option": "On"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 34.4,
+    "y": 586.6,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "None of the above: If none of the above condition(s) were checked, (i.e. Go to page 4 to sign and date the form. Go to page 4 to sign and date the form",
+   "tooltip": "None of the above: If none of the above condition(s) were checked, (i.e., inpatient care, pregnancy) no additional information is needed. Go to page 4 to sign and date the form.",
+   "visual": "check",
+   "who": "provider",
+   "option": "On"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 98.8,
+    "y": 26.6,
+    "w": 492.7,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "Employee Name",
+   "tooltip": "",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 21.4,
+    "y": 78.1,
+    "w": 572,
+    "h": 44.2
+   },
+   "kind": "text",
+   "name": "If needed, briefly describe other appropriate medical facts related to the condition(s) for which the employee seeks FMLA leave. (e., use of nebulizer, dialysis)., use of nebulizer, dialysis)",
+   "tooltip": "If needed, briefly describe other appropriate medical facts related to the condition(s) for which the employee seeks FMLA leave. (e.g., use of nebulizer, dialysis)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 170.2,
+    "y": 220.2,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Due to the condition the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "had"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 213.8,
+    "y": 220.2,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "Due to the condition the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "will have"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 301.3,
+    "y": 230.5,
+    "w": 290.2,
+    "h": 15.1
+   },
+   "kind": "text",
+   "name": "planned medical treatment(s) (scheduled medical visits)1",
+   "tooltip": "planned medical treatment(s) (scheduled medical visits)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 20.5,
+    "y": 246.2,
+    "w": 571,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "planned medical treatment(s) (scheduled medical visits)2",
+   "tooltip": "planned medical treatment(s) (scheduled medical visits)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 170.2,
+    "y": 273.7,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "6Due to the condition the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "was"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 213.8,
+    "y": 273.8,
+    "w": 10,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "6Due to the condition the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "will have"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 310.3,
+    "y": 287.6,
+    "w": 281.2,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "State the nature of such treatments eg cardiologist physical therapy",
+   "tooltip": "State the nature of such treatments: (e.g. cardiologist, physical therapy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 217.8,
+    "y": 303.5,
+    "w": 85.7,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "Provide your best estimate of the beginning date",
+   "tooltip": "Provide your best estimate of the beginning date (mm/dd/yyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 417.2,
+    "y": 303.5,
+    "w": 84.4,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "end date (mm/dd/yyyy)",
+   "tooltip": "end date (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 20.4,
+    "y": 360.6,
+    "w": 570.2,
+    "h": 31.5
+   },
+   "kind": "text",
+   "name": "Provide your best estimate of the duration of the treatment(s), including any period(s) of recovery (e. 3 days/week). 3 days/week)",
+   "tooltip": "Provide your best estimate of the duration of the treatment(s), including any period(s) of recovery (e.g. 3 days/week)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 378.1,
+    "y": 417.5,
+    "w": 87.5,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "Provide your best estimate of the reduced schedule the employee is able to work From",
+   "tooltip": "Provide your best estimate of the reduced schedule the employee is able to work. From (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 35.6,
+    "y": 434.5,
+    "w": 87.8,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "to (mm/dd/yyyy)",
+   "tooltip": "to (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 20.5,
+    "y": 453.1,
+    "w": 571,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "Enter when the employee is able to work eg 5 hoursday up to 25 hours a week",
+   "tooltip": "Enter when the employee is able to work (e.g., 5 hours/day, up to 25 hours a week)",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 170.2,
+    "y": 474.8,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "8Due to the condition the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "was"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 213.4,
+    "y": 474.8,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "8Due to the condition the patient",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "will be"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 217.8,
+    "y": 506.8,
+    "w": 85.7,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "Provide your best estimate of the beginning date_2",
+   "tooltip": "Provide your best estimate of the beginning date  (mm/dd/yyyy) ",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 417.2,
+    "y": 506.8,
+    "w": 84.4,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "mmddyyyy and end date_2",
+   "tooltip": "end date (mm/dd/yyyy) ",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 129.5,
+    "y": 546.4,
+    "w": 10.6,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "9Due to the condition, it",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "was"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 173.5,
+    "y": 546.4,
+    "w": 9.7,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "9Due to the condition, it",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "is"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 206.8,
+    "y": 546.4,
+    "w": 10.6,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "9Due to the condition, it",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "will be"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 306,
+    "y": 587.2,
+    "w": 231.5,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "Over the next 6 months episodes of incapacity are estimated to occur",
+   "tooltip": "Over the next 6 months, episodes of incapacity are estimated to occur",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 310,
+    "y": 605.4,
+    "w": 130.1,
+    "h": 15.2
+   },
+   "kind": "text",
+   "name": "are likely to last approximately",
+   "tooltip": "are likely to last approximately",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 27.8,
+    "y": 609.2,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "times per",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "day"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 67.4,
+    "y": 609.2,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "times per",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "week"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 114.4,
+    "y": 609.2,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "times per",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "month"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 452.5,
+    "y": 609.2,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "per episode",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "hours"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 497.5,
+    "y": 609.2,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "per episode",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "days"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 98.8,
+    "y": 28.8,
+    "w": 492.7,
+    "h": 13.1
+   },
+   "kind": "text",
+   "name": "Employee Name",
+   "tooltip": "",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 188.3,
+    "y": 128.8,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "10 Due to the condition the employee",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "was not able"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 263.5,
+    "y": 128.8,
+    "w": 10.4,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "10 Due to the condition the employee",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "is not able"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 329.7,
+    "y": 128.8,
+    "w": 10.9,
+    "h": 10.4
+   },
+   "kind": "check",
+   "name": "10 Due to the condition the employee",
+   "tooltip": "",
+   "visual": "check",
+   "who": "provider",
+   "option": "will not be able"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 21.1,
+    "y": 169.3,
+    "w": 571,
+    "h": 41.5
+   },
+   "kind": "text",
+   "name": "Identify at least one essential job function the employee is not able to perform:",
+   "tooltip": "Identify at least one essential job function the employee is not able to perform:",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 161.8,
+    "y": 232.7,
+    "w": 249.8,
+    "h": 13.1
+   },
+   "kind": "signature",
+   "name": "Signature of Health Care Provider",
+   "tooltip": "Signature of Health Care Provider",
+   "visual": "line",
+   "who": "provider"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 444,
+    "y": 232.7,
+    "w": 96.7,
+    "h": 13.1
+   },
+   "kind": "text",
+   "name": "Date_2",
+   "tooltip": "Date (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "provider"
+  }
+ ]
+}

@@ -1,0 +1,1233 @@
+{
+ "file": "vendor-kennesaw",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/vendor-kennesaw.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/vendor-kennesaw/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 42.1,
+    "y": 168.6,
+    "w": 170.4,
+    "h": 21.8
+   },
+   "kind": "select",
+   "caption": "USG Institution to which you are providing goods or services",
+   "context": null,
+   "section": "Section 1: Requesting Institution Information",
+   "name": "usgInstitution",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 42.1,
+    "y": 214.7,
+    "w": 247.3,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "USG Contact Person",
+   "context": null,
+   "section": "Section 1: Requesting Institution Information",
+   "name": "usgContact",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 295.8,
+    "y": 214.7,
+    "w": 247.3,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "USG Phone Number",
+   "context": null,
+   "section": "Section 1: Requesting Institution Information",
+   "name": "usgPhoneNumber",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.2,
+    "y": 316.3,
+    "w": 247.3,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "Legal Name (name used on tax filing & W9)",
+   "context": null,
+   "section": "Section 2: Supplier Information",
+   "name": "legalName",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 298,
+    "y": 316.3,
+    "w": 247.3,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "Additional Name or DBA",
+   "context": null,
+   "section": "Section 2: Supplier Information",
+   "name": "additionalName",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.2,
+    "y": 366.4,
+    "w": 247.3,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "Contact Name",
+   "context": null,
+   "section": "Section 2: Supplier Information",
+   "name": "contactName",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 298.6,
+    "y": 366.4,
+    "w": 247.3,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "Phone Number",
+   "context": null,
+   "section": "Section 2: Supplier Information",
+   "name": "phoneNumber[full]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.2,
+    "y": 468.1,
+    "w": 110,
+    "h": 22.5
+   },
+   "kind": "select",
+   "caption": "Are you primarily a supplier of services, goods, or both?",
+   "context": null,
+   "section": "Section 3: Supplier Business Type Information",
+   "name": "1Are26",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.2,
+    "y": 536.2,
+    "w": 392.6,
+    "h": 21.2
+   },
+   "kind": "select",
+   "caption": "Do you expect to receive payment for any of the following from USG?",
+   "context": null,
+   "section": "Section 3: Supplier Business Type Information",
+   "name": "2Do27",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 420.7,
+    "y": 627.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "10 or less",
+   "context": "Number of Employees",
+   "section": "Additional Reporting Elements",
+   "name": "numberOf33[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "10:plus:or:plus:less"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 55.4,
+    "y": 628.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "8(a) Contract Award",
+   "context": "Small Disadvantage",
+   "section": "Additional Reporting Elements",
+   "name": "smallDisadvantage31[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "8:percentage:28a:percentage:29:plus:Contract:plus:Award"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 420.7,
+    "y": 643,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "11-100",
+   "context": "Number of Employees",
+   "section": "Additional Reporting Elements",
+   "name": "numberOf33[1]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "11-100"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 55.4,
+    "y": 644.1,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "8(a) with HUBZone Priority SDB Set-Aside",
+   "context": "Small Disadvantage",
+   "section": "Additional Reporting Elements",
+   "name": "smallDisadvantage31[1]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "8:percentage:28a:percentage:29:plus:with:plus:HUBZone:plus:Priority:plus:SDB:plus:Set-Aside"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 420.7,
+    "y": 658.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "101-300",
+   "context": "Number of Employees",
+   "section": "Additional Reporting Elements",
+   "name": "numberOf33[2]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "101-300"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 55.7,
+    "y": 659.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "SDB Price Evaluation Analyst",
+   "context": "Small Disadvantage",
+   "section": "Additional Reporting Elements",
+   "name": "smallDisadvantage31[2]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "SDB:plus:Price:plus:Evaluation:plus:Analyst"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 55.9,
+    "y": 675,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "SDB Participating Program Not Applicable",
+   "context": "Small Disadvantage",
+   "section": "Additional Reporting Elements",
+   "name": "smallDisadvantage31[3]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "SDB:plus:Participating:plus:Program:plus:Not:plus:Applicable"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 420.7,
+    "y": 675.2,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "301-1000",
+   "context": "Number of Employees",
+   "section": "Additional Reporting Elements",
+   "name": "numberOf33[3]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "301-1000"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 420.7,
+    "y": 691.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "1001 or more",
+   "context": "Number of Employees",
+   "section": "Additional Reporting Elements",
+   "name": "numberOf1001",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 81,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Buy Indian",
+   "context": "Other Preference Programs",
+   "section": "Additional Reporting Elements",
+   "name": "otherPreference32[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Buy:plus:Indian"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 84.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "African American",
+   "context": "Ethnic Minority (51% or More)",
+   "section": "Additional Reporting Elements",
+   "name": "ethnicMinority35[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "African:plus:American"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 96.9,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Directed to JWOD Nonprofit",
+   "context": "Other Preference Programs",
+   "section": "Additional Reporting Elements",
+   "name": "otherPreference32[1]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Directed:plus:to:plus:JWOD:plus:Nonprofit"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 100.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Asian American",
+   "context": "Ethnic Minority (51% or More)",
+   "section": "Additional Reporting Elements",
+   "name": "ethnicMinority35[1]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Asian:plus:American"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 112.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "No Preference/Not Listed",
+   "context": "Other Preference Programs",
+   "section": "Additional Reporting Elements",
+   "name": "otherPreference32[2]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No:plus:Preference:percentage:2FNot:plus:Listed"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 116.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Hispanic/Latino",
+   "context": "Ethnic Minority (51% or More)",
+   "section": "Additional Reporting Elements",
+   "name": "ethnicMinority35[2]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Hispanic:percentage:2FLatino"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 128.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Small Business Set-Aside",
+   "context": "Other Preference Programs",
+   "section": "Additional Reporting Elements",
+   "name": "otherPreference32[3]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Small:plus:Business:plus:Set-Aside"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 132,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Native American",
+   "context": "Ethnic Minority (51% or More)",
+   "section": "Additional Reporting Elements",
+   "name": "ethnicMinority35[3]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Native:plus:American"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 144.5,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Very Small Business Set-Aside",
+   "context": "Other Preference Programs",
+   "section": "Additional Reporting Elements",
+   "name": "otherPreference32[4]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Very:plus:Small:plus:Business:plus:Set-Aside"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 147.9,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Pacific Islander",
+   "context": "Ethnic Minority (51% or More)",
+   "section": "Additional Reporting Elements",
+   "name": "ethnicMinority35[4]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Pacific:plus:Islander"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 188.9,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Not Veteran Owned Small Business",
+   "context": "Veteran Owned Business",
+   "section": "Additional Reporting Elements",
+   "name": "veteranOwned34[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Not:plus:Veteran:plus:Owned:plus:Small:plus:Business"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 204.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Service Disabled VOSB",
+   "context": "Veteran Owned Business",
+   "section": "Additional Reporting Elements",
+   "name": "veteranOwned34[1]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Service:plus:Disabled:plus:VOSB"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 205.9,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Small Business",
+   "context": "Other Business Classification",
+   "section": "Additional Reporting Elements",
+   "name": "otherBusiness36[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Small:plus:Business:percentage:2A"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 220.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Georgia Resident Business",
+   "context": "Other Business Classification",
+   "section": "Additional Reporting Elements",
+   "name": "otherBusiness36[1]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Georgia:plus:Resident:plus:Business:percentage:2A:percentage:2A"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 40.4,
+    "y": 220.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Veteran Owned Business",
+   "context": "Veteran Owned Business",
+   "section": "Additional Reporting Elements",
+   "name": "veteranOwned34[2]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Veteran:plus:Owned:plus:Business"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 236.2,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Women Owned Business",
+   "context": "Other Business Classification",
+   "section": "Additional Reporting Elements",
+   "name": "otherBusiness36[2]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Women:plus:Owned:plus:Business"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 252,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Minority Owned Business",
+   "context": "Other Business Classification",
+   "section": "Additional Reporting Elements",
+   "name": "otherBusiness36[3]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Minority:plus:Owned:plus:Business"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 408.3,
+    "y": 267.9,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "caption": "Not Applicable",
+   "context": "Other Business Classification",
+   "section": "Additional Reporting Elements",
+   "name": "otherBusiness36[4]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Not:plus:Applicable"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 410.7,
+    "y": 431.5,
+    "w": 15.4,
+    "h": 15.4
+   },
+   "kind": "check",
+   "caption": "Same as listed on the W9",
+   "context": null,
+   "section": "Purchase Order Address",
+   "name": "Check Box3",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 80.3,
+    "y": 468.3,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Address",
+   "context": "Old/Prior Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text18",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 320.1,
+    "y": 468.3,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Address",
+   "context": "New Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text42",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 80.3,
+    "y": 497.7,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "City",
+   "context": "Old/Prior Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text39",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 320.1,
+    "y": 497.7,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "City",
+   "context": "New Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text43",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 80.3,
+    "y": 526.2,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": "Old/Prior Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text40",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 320.1,
+    "y": 526.2,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": "New Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text44",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 80.3,
+    "y": 555.3,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Zip Code",
+   "context": "Old/Prior Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text41",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 320.1,
+    "y": 555.3,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Zip Code",
+   "context": "New Address Information",
+   "section": "Purchase Order Address",
+   "name": "Text45",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 410.7,
+    "y": 590.6,
+    "w": 15.4,
+    "h": 15.4
+   },
+   "kind": "check",
+   "caption": "Same as listed on the W9",
+   "context": null,
+   "section": "Payment (Remittance) Address",
+   "name": "Check Box4",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 83,
+    "y": 630.1,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Address",
+   "context": "Old/Prior Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text7",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 322.1,
+    "y": 630.1,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Address",
+   "context": "New Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text11",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 83,
+    "y": 660,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "City",
+   "context": "Old/Prior Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text8",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 322.4,
+    "y": 660,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "City",
+   "context": "New Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text12",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 83,
+    "y": 689.4,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": "Old/Prior Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text9",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 322.4,
+    "y": 689.4,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": "New Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text13",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 83,
+    "y": 718.1,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Zip Code",
+   "context": "Old/Prior Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text10",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 322.4,
+    "y": 718.1,
+    "w": 236.9,
+    "h": 27.3
+   },
+   "kind": "text",
+   "caption": "Zip Code",
+   "context": "New Address Information",
+   "section": "Payment (Remittance) Address",
+   "name": "Text14",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 212.3,
+    "y": 382.6,
+    "w": 113.2,
+    "h": 23.3
+   },
+   "kind": "select",
+   "caption": "Transaction Type",
+   "context": null,
+   "section": "Section 5: Payment Information",
+   "name": "transactionType76",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 404.8,
+    "y": 382.6,
+    "w": 90.3,
+    "h": 23.3
+   },
+   "kind": "select",
+   "caption": "Account Type",
+   "context": null,
+   "section": "Section 5: Payment Information",
+   "name": "accountType73",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 128,
+    "y": 438.7,
+    "w": 205.2,
+    "h": 21.1
+   },
+   "kind": "text",
+   "caption": "Name on Account",
+   "context": "Old/Prior Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "OldPriorName on Account",
+   "tooltip": "Old/Prior_Name on Account",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 335,
+    "y": 438.7,
+    "w": 228.6,
+    "h": 21.1
+   },
+   "kind": "text",
+   "caption": "Name on Account",
+   "context": "New Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "NewName on Account",
+   "tooltip": "New_Name on Account",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 128,
+    "y": 461,
+    "w": 205.2,
+    "h": 21.4
+   },
+   "kind": "text",
+   "caption": "Bank Name",
+   "context": "Old/Prior Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "OldPriorBank Name",
+   "tooltip": "Old/Prior_Bank Name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 335,
+    "y": 461,
+    "w": 228.6,
+    "h": 21.4
+   },
+   "kind": "text",
+   "caption": "Bank Name",
+   "context": "New Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "NewBank Name",
+   "tooltip": "New_Bank Name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 128,
+    "y": 483.6,
+    "w": 205.2,
+    "h": 21.5
+   },
+   "kind": "text",
+   "caption": "Routing Number",
+   "context": "Old/Prior Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "OldPriorRouting Number",
+   "tooltip": "Old/Prior_Routing Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 335,
+    "y": 483.6,
+    "w": 228.6,
+    "h": 21.5
+   },
+   "kind": "text",
+   "caption": "Routing Number",
+   "context": "New Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "NewRouting Number",
+   "tooltip": "New_Routing Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 128,
+    "y": 506.3,
+    "w": 205.2,
+    "h": 21.5
+   },
+   "kind": "text",
+   "caption": "Account Number",
+   "context": "Old/Prior Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "OldPriorAccount Number",
+   "tooltip": "Old/Prior_Account Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 335,
+    "y": 506.3,
+    "w": 228.6,
+    "h": 21.5
+   },
+   "kind": "text",
+   "caption": "Account Number",
+   "context": "New Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "NewAccount Number",
+   "tooltip": "New_Account Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 128,
+    "y": 528.9,
+    "w": 205.2,
+    "h": 20.6
+   },
+   "kind": "text",
+   "caption": "Re-enter Account Number",
+   "context": "Old/Prior Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "OldPriorReenter Account Number",
+   "tooltip": "Old/Prior_Re-enter Account Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 335,
+    "y": 528.9,
+    "w": 228.6,
+    "h": 20.6
+   },
+   "kind": "text",
+   "caption": "Re-enter Account Number",
+   "context": "New Banking Information",
+   "section": "Section 5: Payment Information",
+   "name": "NewReenter Account Number",
+   "tooltip": "New_Re-enter Account Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 28.8,
+    "y": 610.6,
+    "w": 271.7,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "ACH Contact Name",
+   "context": null,
+   "section": "Authorized Signature",
+   "name": "achContact90",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 312.2,
+    "y": 610.6,
+    "w": 259.2,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "Email for ACH Confirmation",
+   "context": null,
+   "section": "Authorized Signature",
+   "name": "emailFor91",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 28.8,
+    "y": 651.5,
+    "w": 271.7,
+    "h": 25.2
+   },
+   "kind": "signature",
+   "caption": "Signature of Authorized Individual",
+   "context": null,
+   "section": "Authorized Signature",
+   "name": "Signature1",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 312.2,
+    "y": 651.5,
+    "w": 259.2,
+    "h": 25.2
+   },
+   "kind": "text",
+   "caption": "Date",
+   "context": "Signature of Authorized Individual",
+   "section": "Authorized Signature",
+   "name": "date98",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 0,
+  "visualFixed": 0
+ }
+}

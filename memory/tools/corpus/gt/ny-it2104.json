@@ -1,0 +1,458 @@
+{
+ "file": "ny-it2104",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/ny-it2104.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/ny-it2104/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 40,
+    "y": 96,
+    "w": 213.1,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "First name and middle initial",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 40
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 257.6,
+    "y": 96,
+    "w": 172.9,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "Last name",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 30
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 432,
+    "y": 96,
+    "w": 143.5,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "Your SSN",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 9
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 516.6,
+    "y": 110.5,
+    "w": 8.9,
+    "h": 8.9
+   },
+   "kind": "check",
+   "name": "Status",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Single/HOH"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 564.6,
+    "y": 110.5,
+    "w": 8.9,
+    "h": 8.9
+   },
+   "kind": "check",
+   "name": "Status",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Married"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 40,
+    "y": 120,
+    "w": 285.3,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "Permanent mailing address",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 55
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 330,
+    "y": 120,
+    "w": 100.3,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "Apartment number",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 10
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 564.6,
+    "y": 122.6,
+    "w": 8.9,
+    "h": 8.9
+   },
+   "kind": "check",
+   "name": "Status",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Higher Rate"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 40,
+    "y": 143,
+    "w": 226.9,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "City, village or post office",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 40
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 273.5,
+    "y": 143,
+    "w": 84.3,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "State",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant",
+   "maxLength": 2
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 360.5,
+    "y": 143,
+    "w": 69.9,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "ZIP code",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 10
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 523,
+    "y": 158.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "name": "Resident",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 563,
+    "y": 158.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "check",
+   "name": "Resident",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 523,
+    "y": 170.5,
+    "w": 9,
+    "h": 8.9
+   },
+   "kind": "check",
+   "name": "Resident of Yonkers",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 563,
+    "y": 170.5,
+    "w": 9,
+    "h": 8.9
+   },
+   "kind": "check",
+   "name": "Resident of Yonkers",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 510.6,
+    "y": 192.3,
+    "w": 64.8,
+    "h": 11.7
+   },
+   "kind": "text",
+   "name": "line 1",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 2
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 510.6,
+    "y": 204.2,
+    "w": 64.8,
+    "h": 11.6
+   },
+   "kind": "text",
+   "name": "line 2",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 2
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 510.6,
+    "y": 240.3,
+    "w": 64.8,
+    "h": 11.5
+   },
+   "kind": "text",
+   "name": "line 3",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 8
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 510.6,
+    "y": 252.2,
+    "w": 64.8,
+    "h": 11.7
+   },
+   "kind": "text",
+   "name": "line 4",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 8
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 510.6,
+    "y": 264.4,
+    "w": 64.8,
+    "h": 11.6
+   },
+   "kind": "text",
+   "name": "line 5",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 8
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 414.6,
+    "y": 334.3,
+    "w": 160.7,
+    "h": 14.5
+   },
+   "kind": "text",
+   "name": "Date",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 10
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 394.4,
+    "y": 456.4,
+    "w": 11.2,
+    "h": 10.8
+   },
+   "kind": "check",
+   "name": "employee claims more than 14 exemption",
+   "tooltip": "",
+   "visual": "check",
+   "who": "employer",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 183.6,
+    "y": 474.6,
+    "w": 10.9,
+    "h": 11.3
+   },
+   "kind": "check",
+   "name": "employee is a new hire",
+   "tooltip": "",
+   "visual": "check",
+   "who": "employer",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 491.8,
+    "y": 475.1,
+    "w": 83.6,
+    "h": 11.4
+   },
+   "kind": "text",
+   "name": "service date",
+   "tooltip": "",
+   "visual": "box",
+   "who": "employer",
+   "maxLength": 10
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 388.9,
+    "y": 537.5,
+    "w": 11.1,
+    "h": 11.1
+   },
+   "kind": "check",
+   "name": "insurance benefits",
+   "tooltip": "",
+   "visual": "check",
+   "who": "employer",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 451.2,
+    "y": 537.5,
+    "w": 11.1,
+    "h": 11.1
+   },
+   "kind": "check",
+   "name": "insurance benefits",
+   "tooltip": "",
+   "visual": "check",
+   "who": "employer",
+   "option": "No"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 301.8,
+    "y": 556,
+    "w": 94.6,
+    "h": 11.4
+   },
+   "kind": "text",
+   "name": "empl qualify date",
+   "tooltip": "",
+   "visual": "box",
+   "who": "employer",
+   "maxLength": 10
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 593.1,
+    "w": 414,
+    "h": 14.3
+   },
+   "kind": "text",
+   "name": "Employer's name and address",
+   "tooltip": "",
+   "visual": "box",
+   "who": "employer",
+   "maxLength": 75
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 450,
+    "y": 607.3,
+    "w": 125.5,
+    "h": 14.6
+   },
+   "kind": "text",
+   "name": "EIN",
+   "tooltip": "",
+   "visual": "box",
+   "who": "employer",
+   "maxLength": 9
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 607.7,
+    "w": 414,
+    "h": 14.3
+   },
+   "kind": "text",
+   "name": "Employer's name and address-2",
+   "tooltip": "",
+   "visual": "box",
+   "who": "employer",
+   "maxLength": 75
+  }
+ ]
+}

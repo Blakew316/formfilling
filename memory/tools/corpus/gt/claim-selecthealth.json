@@ -1,0 +1,1064 @@
+{
+ "file": "claim-selecthealth",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/claim-selecthealth.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/claim-selecthealth/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 290.6,
+    "y": 183.7,
+    "w": 279.5,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Subscriber ID  found on your Select Health ID card",
+   "tooltip": "Subscriber ID # (found on your Select Health ID card",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 115.1,
+    "y": 199.6,
+    "w": 265.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients name",
+   "tooltip": "Patient\u2019s name",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 486.1,
+    "y": 199.6,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients DOB (Month)",
+   "tooltip": "Patient\u2019s date of birth",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 513.5,
+    "y": 199.6,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients DOB (Day)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 540.8,
+    "y": 199.6,
+    "w": 29.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients DOB (Year)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 162.6,
+    "y": 222.5,
+    "w": 34.9,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients Zip Code",
+   "tooltip": "Patient\u2019s phone number",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 205.2,
+    "y": 222.5,
+    "w": 66.7,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients Phone Number",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 408.6,
+    "y": 229,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "A. Relationship to Subscriber",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Self"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 448,
+    "y": 229,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "A. Relationship to Subscriber",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Spouse"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 504.6,
+    "y": 229,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "A. Relationship to Subscriber",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Dependent"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 83,
+    "y": 238.8,
+    "w": 486.8,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patient\u2019s Address",
+   "tooltip": "Address",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 62.9,
+    "y": 255.1,
+    "w": 255.7,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients City",
+   "tooltip": "City",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 350.6,
+    "y": 255.1,
+    "w": 131.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients State",
+   "tooltip": "State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 503.4,
+    "y": 255.1,
+    "w": 66.7,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "A. Patients Zip",
+   "tooltip": "Zip",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 339.9,
+    "y": 311.5,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "B. Does the patient have other insurance besides Select Health?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 376.1,
+    "y": 311.5,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "B. Does the patient have other insurance besides Select Health?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 137.5,
+    "y": 343.6,
+    "w": 171.1,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "B. Insurance company",
+   "tooltip": "Insurance company",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 504.3,
+    "y": 349.7,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "B. Is this the patient\u2019s primary insurance?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 542.1,
+    "y": 349.7,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "B. Is this the patient\u2019s primary insurance?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 247.2,
+    "y": 359.9,
+    "w": 322.9,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "B. Other insurance company policy ID number",
+   "tooltip": "Other insurance company policy ID number",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 139.1,
+    "y": 376.2,
+    "w": 281.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "B. Policyholders name",
+   "tooltip": "Policyholder\u2019s name",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 486.2,
+    "y": 376.2,
+    "w": 19.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "B. DOB (Month)",
+   "tooltip": "Date of birth",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 513.5,
+    "y": 376.2,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "B. DOB (Day)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 540.8,
+    "y": 376.2,
+    "w": 29.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "B. DOB (Year)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 215.2,
+    "y": 399.1,
+    "w": 354.4,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "B. Policyholders relationship to patient",
+   "tooltip": "Policyholder\u2019s relationship to patient",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 128.9,
+    "y": 447.8,
+    "w": 211.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Provider or facility",
+   "tooltip": "Provider or facility",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.5,
+    "y": 447.8,
+    "w": 107.8,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Provider or facility tax ID",
+   "tooltip": "Provider or facility tax ID",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.7,
+    "y": 470.6,
+    "w": 34.9,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Provider (Area Code)",
+   "tooltip": "Provider phone number",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 503.4,
+    "y": 470.6,
+    "w": 66.7,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Provider Phone Number",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 163.6,
+    "y": 471.1,
+    "w": 175.9,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. National provider ID NPI",
+   "tooltip": "National provider ID (NPI",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 169.1,
+    "y": 493.4,
+    "w": 400.9,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Provider or facility address",
+   "tooltip": "Provider or facility address",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 62.9,
+    "y": 509.9,
+    "w": 255.7,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. City",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 350.6,
+    "y": 509.9,
+    "w": 131.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. State",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 503.4,
+    "y": 509.9,
+    "w": 66.7,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Zip",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 176.5,
+    "y": 526.2,
+    "w": 392.9,
+    "h": 12.4
+   },
+   "kind": "text",
+   "name": "C. Mailing address if different",
+   "tooltip": "Mailing address (if different",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 350.6,
+    "y": 540.1,
+    "w": 131.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Mailing address if different State",
+   "tooltip": "State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 503.4,
+    "y": 540.1,
+    "w": 66.7,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Mailing address if different Zip",
+   "tooltip": "Zip",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 62.9,
+    "y": 541.2,
+    "w": 255.7,
+    "h": 12.6
+   },
+   "kind": "text",
+   "name": "C. Mailing address if different City",
+   "tooltip": "City",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 125.9,
+    "y": 557.2,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service (Month)",
+   "tooltip": "Date(s) of service",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 153.2,
+    "y": 557.2,
+    "w": 20,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service (Day)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 180.6,
+    "y": 557.2,
+    "w": 29.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service (Year)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 231.7,
+    "y": 557.2,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service2 (Month)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 259.1,
+    "y": 557.2,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service2 (Day)",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 286.4,
+    "y": 557.2,
+    "w": 29.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service2 (Year)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 332.8,
+    "y": 557.2,
+    "w": 19.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service3 (Month)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 360,
+    "y": 557.2,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service3 (Day)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 387.4,
+    "y": 557.2,
+    "w": 29.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service3 (Year)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 436.1,
+    "y": 557.2,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service4 (Month)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 463.4,
+    "y": 557.2,
+    "w": 19.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service4 (Day)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 490.8,
+    "y": 557.2,
+    "w": 29.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Dates of service4 (Year)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 118.1,
+    "y": 582,
+    "w": 452.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Billed amount",
+   "tooltip": "Billed amount",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 151.1,
+    "y": 598.3,
+    "w": 419,
+    "h": 10.7
+   },
+   "kind": "text",
+   "name": "C. Description of services",
+   "tooltip": "Description of services",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 130.1,
+    "y": 611.6,
+    "w": 148.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Procedure codes",
+   "tooltip": "Procedure code(s",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 423,
+    "y": 611.6,
+    "w": 147.1,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "C. Diagnosis code medical only",
+   "tooltip": "Diagnosis code (medical only",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 245.5,
+    "y": 666.7,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "D. Were the services related to an accident?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 283.5,
+    "y": 666.7,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "D. Were the services related to an accident?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 121.8,
+    "y": 676.8,
+    "w": 19.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "D. Date of accident (Month)",
+   "tooltip": "Date of accident",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 149.2,
+    "y": 676.8,
+    "w": 19.2,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "D. Date of accident (Day)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 176.4,
+    "y": 676.8,
+    "w": 29.3,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "D. Date of accident (Year)",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 195.1,
+    "y": 705.8,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "D. Where did the accident occur?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Work"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 241.7,
+    "y": 705.8,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "D. Where did the accident occur?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Auto"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 286,
+    "y": 705.8,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "D. Where did the accident occur?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "School"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 339.8,
+    "y": 705.8,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "D. Where did the accident occur?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 156,
+    "y": 715.9,
+    "w": 414.1,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "D. Description of the injury",
+   "tooltip": "Description of the injury",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 256.7,
+    "y": 748.7,
+    "w": 313,
+    "h": 13.7
+   },
+   "kind": "text",
+   "name": "D. Tooth number and surface letter dental only",
+   "tooltip": "Tooth number and surface letter (dental only",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 80.1,
+    "y": 77.8,
+    "w": 7.4,
+    "h": 7.7
+   },
+   "kind": "radio",
+   "name": "E. Were the services rendered outside of the United States",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 42.4,
+    "y": 78,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "E. Were the services rendered outside of the United States",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 260,
+    "y": 110.7,
+    "w": 7.4,
+    "h": 7.7
+   },
+   "kind": "radio",
+   "name": "E. Is there a travelers insurance policy?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 222.3,
+    "y": 110.9,
+    "w": 7.4,
+    "h": 7.4
+   },
+   "kind": "radio",
+   "name": "E. Is there a travelers insurance policy?",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 160,
+    "y": 120.8,
+    "w": 410.2,
+    "h": 13.4
+   },
+   "kind": "text",
+   "name": "E. Traveler insurance name",
+   "tooltip": "Traveler insurance name",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 212,
+    "y": 134.9,
+    "w": 358.1,
+    "h": 13.4
+   },
+   "kind": "text",
+   "name": "E. Traveler insurance policy ID number",
+   "tooltip": "Traveler insurance policy ID number",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 42.1,
+    "y": 205.8,
+    "w": 7.9,
+    "h": 7.9
+   },
+   "kind": "check",
+   "name": "F. Credit card statement",
+   "tooltip": "Credit card statement ",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Credit card statement"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 165.8,
+    "y": 205.8,
+    "w": 8,
+    "h": 7.9
+   },
+   "kind": "check",
+   "name": "F. Bank statement",
+   "tooltip": "Bank statement ",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Bank statement"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 262.1,
+    "y": 205.8,
+    "w": 8,
+    "h": 7.9
+   },
+   "kind": "check",
+   "name": "F. Paid invoice statement",
+   "tooltip": "Paid invoice statement",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Paid invoice statement"
+  }
+ ]
+}

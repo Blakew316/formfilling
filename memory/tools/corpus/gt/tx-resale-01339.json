@@ -1,0 +1,345 @@
+{
+ "file": "tx-resale-01339",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/tx-resale-01339.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/tx-resale-01339/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.3,
+    "y": 93.8,
+    "w": 356.2,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Purchaser",
+   "tooltip": "Name of purchaser, firm or agency as shown on permit",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 401.5,
+    "y": 93.8,
+    "w": 182.8,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Purchaser phone",
+   "tooltip": "Phone (Area code and number)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.3,
+    "y": 117.8,
+    "w": 538.8,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Purchaser address",
+   "tooltip": "Address (Street & number, P.O. Box or Route number)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.3,
+    "y": 141.8,
+    "w": 539.1,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Purchaser city, state, ZIP",
+   "tooltip": "City, State, ZIP code",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 47.5,
+    "y": 171.8,
+    "w": 158.6,
+    "h": 15
+   },
+   "kind": "comb",
+   "name": "Permit number",
+   "tooltip": "Texas Sales and Use Tax Permit Number (must contain 11 digits)",
+   "visual": "comb",
+   "who": "applicant",
+   "maxLength": 11
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 47.5,
+    "y": 208.5,
+    "w": 158.6,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "RFCnumber",
+   "tooltip": "Out-of-state retailer's registration number or Federal Taxpayers Registry (RFC) number for retailers based in Mexico",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 73.5,
+    "y": 286.8,
+    "w": 496,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Seller",
+   "tooltip": "Seller",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 112.5,
+    "y": 315.8,
+    "w": 456,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Seller street",
+   "tooltip": "Street Address",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 133.5,
+    "y": 343.8,
+    "w": 435,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Seller city, state, ZIP",
+   "tooltip": "City, State, ZIP code",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 43.9,
+    "y": 390.7,
+    "w": 517.1,
+    "h": 55.2
+   },
+   "kind": "multiline",
+   "name": "Items description",
+   "tooltip": "Description of items to be purchased on the attached order or invoice",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 45.4,
+    "y": 479.5,
+    "w": 516.2,
+    "h": 49
+   },
+   "kind": "multiline",
+   "name": "Business activity",
+   "tooltip": "Description of the type of business activity generally engaged in or type of items normally sold by the purchaser",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 279.5,
+    "y": 693.8,
+    "w": 194,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Purchaser title",
+   "tooltip": "Title",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 474.5,
+    "y": 693.8,
+    "w": 108,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Purchaser sig date",
+   "tooltip": "Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 43.3,
+    "y": 107.8,
+    "w": 539.2,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Exemption purchaser",
+   "tooltip": "Name of purchaser, firm or agency",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 43.3,
+    "y": 131.8,
+    "w": 353,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Exemption purchaser street",
+   "tooltip": "Address (Street & number, P.O. Box or Route number)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 396.5,
+    "y": 131.8,
+    "w": 185,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Exemption purchaser phone",
+   "tooltip": "Phone (Area code and number)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 43.3,
+    "y": 155.8,
+    "w": 539.2,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Exemption purchaser city",
+   "tooltip": "City, State, ZIP code",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 71.9,
+    "y": 242.8,
+    "w": 495.7,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Exempt seller",
+   "tooltip": "Seller",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 417.5,
+    "y": 270.8,
+    "w": 148,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Exempt seller city",
+   "tooltip": "City, State, ZIP code",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 107.5,
+    "y": 271.8,
+    "w": 222,
+    "h": 15
+   },
+   "kind": "text",
+   "name": "Exempt seller street",
+   "tooltip": "Street address",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 43.3,
+    "y": 322.5,
+    "w": 522.2,
+    "h": 81
+   },
+   "kind": "multiline",
+   "name": "Exempt item description",
+   "tooltip": "Description of items to be purchased or on the attached order or invoice",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 43.2,
+    "y": 445.2,
+    "w": 521.4,
+    "h": 83.3
+   },
+   "kind": "multiline",
+   "name": "Exemption reason",
+   "tooltip": "Purchaser claims this exemption for the following reason",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 278.5,
+    "y": 647.8,
+    "w": 194,
+    "h": 23
+   },
+   "kind": "text",
+   "name": "Exempt purchaser title",
+   "tooltip": "Title",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 472.5,
+    "y": 647.8,
+    "w": 109,
+    "h": 23
+   },
+   "kind": "text",
+   "name": "Exempt purchaser sig date",
+   "tooltip": "Date",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ]
+}

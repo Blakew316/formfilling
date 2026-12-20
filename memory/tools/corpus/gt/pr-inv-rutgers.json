@@ -1,0 +1,786 @@
+{
+ "file": "pr-inv-rutgers",
+ "family": "printed",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/pr-inv-rutgers/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Ceiling/walls",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 142.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Ceiling/walls",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 142.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Ext. Windows/Doors",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 169.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Ext. Windows/Doors",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 169.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Floors/Tiles",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 196.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Floors/Tiles",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 196.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Interior Windows/Doors",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 224.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Interior Windows/Doors",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 224.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Electric/Heat",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 251.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Electric/Heat",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 251.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Water Pressure",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 278.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Water Pressure",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 278.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Hot Water",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 306.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Hot Water",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 306.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Leaks/Drains/Sink",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 333.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Leaks/Drains/Sink",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 333.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Toilet/Shower",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 360.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Toilet/Shower",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 360.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Bugs",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 388.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Bugs",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 388.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Light Fixtures",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 415.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Light Fixtures",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 415.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Bathroom Conditions",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 442.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Bathroom Conditions",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 442.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "Exterior Door Secure",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 470.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "Exterior Door Secure",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 470.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 134.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "OTHER ITEMS",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 72.5,
+    "y": 522.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 107.5,
+    "x2": 192.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 522.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 522.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "OTHER ITEMS",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 72.5,
+    "y": 549.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 107.5,
+    "x2": 192.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 549.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 549.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "OTHER ITEMS",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 72.5,
+    "y": 577.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 107.5,
+    "x2": 192.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 577.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 577.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "OTHER ITEMS",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 72.5,
+    "y": 604.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 107.5,
+    "x2": 192.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 604.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 604.5,
+    "w": 156.0,
+    "h": 27.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "OTHER ITEMS",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 72.5,
+    "y": 631.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 107.5,
+    "x2": 192.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-IN CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 228.5,
+    "y": 631.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 241.8,
+    "x2": 370.2,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MOVE-OUT CONDITION",
+   "context": "OTHER ITEMS",
+   "section": null,
+   "rect": {
+    "x": 384.5,
+    "y": 631.5,
+    "w": 156.0,
+    "h": 28.0
+   },
+   "captionAt": {
+    "x1": 391.5,
+    "x2": 532.5,
+    "baseline": 514.7
+   },
+   "who": "applicant"
+  }
+ ]
+}

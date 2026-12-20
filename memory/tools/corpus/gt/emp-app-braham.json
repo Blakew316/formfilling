@@ -1,0 +1,1576 @@
+{
+ "file": "emp-app-braham",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/emp-app-braham.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/emp-app-braham/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 468.3,
+    "y": 84,
+    "w": 85.8,
+    "h": 23.1
+   },
+   "kind": "select",
+   "name": "Yes or No 3",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 94.1,
+    "y": 490.6,
+    "w": 458.2,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Name",
+   "tooltip": "Name:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 130.2,
+    "y": 526.4,
+    "w": 422,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Street Address",
+   "tooltip": "Street Address",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 127.8,
+    "y": 562.2,
+    "w": 424.4,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "City State Zip",
+   "tooltip": "City, State, Zip",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 133.3,
+    "y": 598,
+    "w": 231.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Phone Number",
+   "tooltip": "Phone Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 446.3,
+    "y": 598,
+    "w": 106,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Alternate Phone",
+   "tooltip": "Alternate Phone",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 88.4,
+    "y": 633.8,
+    "w": 463.8,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Email",
+   "tooltip": "Email",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 203,
+    "y": 663.8,
+    "w": 350.5,
+    "h": 16.8
+   },
+   "kind": "text",
+   "name": "Title of position applying for",
+   "tooltip": "Title of position applying for:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 468.3,
+    "y": 694.4,
+    "w": 85.4,
+    "h": 31.9
+   },
+   "kind": "select",
+   "name": "Yes or No",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 468.2,
+    "y": 57,
+    "w": 85.7,
+    "h": 23.1
+   },
+   "kind": "select",
+   "name": "Yes or No 2",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 58.6,
+    "y": 65.8,
+    "w": 409.3,
+    "h": 14.5
+   },
+   "kind": "text",
+   "name": "Will your continued employment require employer sponsorship",
+   "tooltip": "Will your continued employment require employer sponsorship?\"",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 468.3,
+    "y": 84,
+    "w": 85.8,
+    "h": 23.1
+   },
+   "kind": "select",
+   "name": "Yes or No 3",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 58.6,
+    "y": 92.2,
+    "w": 409.3,
+    "h": 14.5
+   },
+   "kind": "text",
+   "name": "Are you at least 18 years old",
+   "tooltip": "Are you at least 18 years old?*",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 181.4,
+    "y": 211.1,
+    "w": 100,
+    "h": 50.8
+   },
+   "kind": "select",
+   "name": "Yes/No 4",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 418.3,
+    "y": 212.2,
+    "w": 100,
+    "h": 50.8
+   },
+   "kind": "select",
+   "name": "Yes/No 6",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 299.3,
+    "y": 213.4,
+    "w": 100,
+    "h": 50.8
+   },
+   "kind": "select",
+   "name": "Yes/No 5",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 197.4,
+    "y": 295,
+    "w": 108.8,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "AddressHigh School",
+   "tooltip": "Address_High School:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 308.5,
+    "y": 295,
+    "w": 106.9,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Course of studyHigh School",
+   "tooltip": "Course of study_High School:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 417.7,
+    "y": 295,
+    "w": 106.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "DegreeHigh School",
+   "tooltip": "Degree_High School:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 57.4,
+    "y": 302.3,
+    "w": 137.7,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "High School",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 197.4,
+    "y": 324.7,
+    "w": 108.8,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "AddressCollege",
+   "tooltip": "Address_College:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 308.5,
+    "y": 324.7,
+    "w": 106.9,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Course of studyCollege",
+   "tooltip": "Course of study_College:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 417.7,
+    "y": 324.7,
+    "w": 106.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "DegreeCollege",
+   "tooltip": "Degree_College:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 57.4,
+    "y": 332.4,
+    "w": 138.4,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "College",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 197.4,
+    "y": 354.5,
+    "w": 108.8,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "AddressGraduate School",
+   "tooltip": "Address_Graduate School:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 308.5,
+    "y": 354.5,
+    "w": 106.9,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "Course of studyGraduate School",
+   "tooltip": "Course of study_Graduate School:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 417.7,
+    "y": 354.5,
+    "w": 106.7,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "DegreeGraduate School",
+   "tooltip": "Degree_Graduate School:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 57,
+    "y": 362.8,
+    "w": 138.4,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Grad School",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 197.4,
+    "y": 384.4,
+    "w": 108.8,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "AddressTechnicalVocational",
+   "tooltip": "Address_Technical/Vocational:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 308.5,
+    "y": 384.4,
+    "w": 106.9,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Course of studyTechnicalVocational",
+   "tooltip": "Course of study_Technical/Vocational:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 417.7,
+    "y": 384.4,
+    "w": 106.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "DegreeTechnicalVocational",
+   "tooltip": "Degree_Technical/Vocational:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 57.4,
+    "y": 392.9,
+    "w": 137.3,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Tech/Vocational",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 197.4,
+    "y": 414.1,
+    "w": 108.8,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "AddressOther",
+   "tooltip": "Address_Other:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 308.5,
+    "y": 414.1,
+    "w": 106.9,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "Course of studyOther",
+   "tooltip": "Course of study_Other:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 417.7,
+    "y": 414.1,
+    "w": 106.7,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "DegreeOther",
+   "tooltip": "Degree_Other:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 57.4,
+    "y": 421.4,
+    "w": 136.9,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Other School",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 197.4,
+    "y": 444,
+    "w": 108.8,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "AddressOther_2",
+   "tooltip": "Address_Other:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 308.5,
+    "y": 444,
+    "w": 106.9,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "Course of studyOther_2",
+   "tooltip": "Course of study_Other:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 417.7,
+    "y": 444,
+    "w": 106.7,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "DegreeOther_2",
+   "tooltip": "Degree_Other:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 58.5,
+    "y": 450.6,
+    "w": 135,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Other School-Training",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 58.5,
+    "y": 517.3,
+    "w": 498,
+    "h": 78.2
+   },
+   "kind": "multiline",
+   "name": "Seminar or Training",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 58.5,
+    "y": 637.8,
+    "w": 488.4,
+    "h": 67
+   },
+   "kind": "multiline",
+   "name": "Licenses, certificates, etc",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 153.8,
+    "w": 183,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Company",
+   "tooltip": "Company",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 243,
+    "y": 153.8,
+    "w": 147,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Supervisors Name of",
+   "tooltip": "Supervisor\u2019s Name of",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 391.6,
+    "y": 153.8,
+    "w": 147,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "HrsWeek",
+   "tooltip": "Hrs./Week",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 183.6,
+    "w": 183,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Address",
+   "tooltip": "Address",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 243,
+    "y": 183.6,
+    "w": 295.6,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Start Date",
+   "tooltip": "Start Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 213.4,
+    "w": 183,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "City State Zip_2",
+   "tooltip": "City, State, Zip",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 243,
+    "y": 213.4,
+    "w": 295.6,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "End Date",
+   "tooltip": "End Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 243.2,
+    "w": 183,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Phone Number_2",
+   "tooltip": "Phone Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 243,
+    "y": 243.2,
+    "w": 295.6,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Last job title",
+   "tooltip": "Last job title",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 273,
+    "w": 480.1,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Reason for leaving be specific",
+   "tooltip": "Reason for leaving (be specific):",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 59,
+    "y": 303.4,
+    "w": 478.9,
+    "h": 76
+   },
+   "kind": "multiline",
+   "name": "Describe your work in this job",
+   "tooltip": "Describe your work in this job:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 292.8,
+    "y": 380.5,
+    "w": 245.8,
+    "h": 15.4
+   },
+   "kind": "text",
+   "name": "May we contact this employer Yes No",
+   "tooltip": "May we contact this employer? Yes No",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 424.3,
+    "w": 193.7,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "Company_2",
+   "tooltip": "Company",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 253.7,
+    "y": 424.3,
+    "w": 136.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "Supervisors name",
+   "tooltip": "Supervisor\u2019s name:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 391.6,
+    "y": 424.3,
+    "w": 147,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "HrsWeek_2",
+   "tooltip": "Hrs./Week",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 454.2,
+    "w": 193.7,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Address_2",
+   "tooltip": "Address",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 253.7,
+    "y": 454.2,
+    "w": 284.9,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Start Date_2",
+   "tooltip": "Start Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 484,
+    "w": 193.7,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "City State Zip_3",
+   "tooltip": "City, State, Zip",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 253.7,
+    "y": 484,
+    "w": 284.9,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "End Date_2",
+   "tooltip": "End Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 513.7,
+    "w": 193.7,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "Phone Number_3",
+   "tooltip": "Phone Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 253.7,
+    "y": 513.7,
+    "w": 284.9,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "Last job title_2",
+   "tooltip": "Last job title",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 543.6,
+    "w": 480.1,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Reason for leaving be specific_2",
+   "tooltip": "Reason for leaving (be specific):",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 59,
+    "y": 574,
+    "w": 478.9,
+    "h": 61.2
+   },
+   "kind": "multiline",
+   "name": "Describe your work in this job_2",
+   "tooltip": "Describe your work in this job:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 292.8,
+    "y": 636.4,
+    "w": 245.8,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "May we contact this employer Yes No_2",
+   "tooltip": "May we contact this employer? Yes No",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 678.8,
+    "w": 193.7,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Company_3",
+   "tooltip": "Company",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 253.7,
+    "y": 678.8,
+    "w": 136.3,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Supervisors Name",
+   "tooltip": "Supervisor\u2019s Name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 391.6,
+    "y": 678.8,
+    "w": 147,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "HrsWeek_3",
+   "tooltip": "Hrs./Week",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.4,
+    "y": 708.6,
+    "w": 193.7,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Address_3",
+   "tooltip": "Address",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 253.7,
+    "y": 708.6,
+    "w": 284.9,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Start Date_3",
+   "tooltip": "Start Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 132.8,
+    "y": 55,
+    "w": 118.9,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "City State Zip_4",
+   "tooltip": "City, State, Zip",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 302.5,
+    "y": 55,
+    "w": 235.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "End Date_3",
+   "tooltip": "End Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 136.8,
+    "y": 84.8,
+    "w": 115,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Phone Number_4",
+   "tooltip": "Phone Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 318.2,
+    "y": 84.8,
+    "w": 220,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Last job title_3",
+   "tooltip": "Last job title",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 217.2,
+    "y": 114.6,
+    "w": 321,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Reason for leaving be specific_3",
+   "tooltip": "Reason for leaving (be specific):",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 211.3,
+    "y": 145.2,
+    "w": 326.6,
+    "h": 57.2
+   },
+   "kind": "multiline",
+   "name": "Describe your work in this job_3",
+   "tooltip": "Describe your work in this job:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 292.8,
+    "y": 203.6,
+    "w": 245.8,
+    "h": 15.4
+   },
+   "kind": "text",
+   "name": "May we contact this employer Yes No_3",
+   "tooltip": "May we contact this employer? Yes No",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 109.1,
+    "y": 235.2,
+    "w": 142.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Company_4",
+   "tooltip": "Company",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 448.1,
+    "y": 235.2,
+    "w": 90.1,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "HrsWeek_4",
+   "tooltip": "Hrs./Week",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 253.7,
+    "y": 246.1,
+    "w": 136.3,
+    "h": 17.9
+   },
+   "kind": "text",
+   "name": "Name of last supervisor",
+   "tooltip": "Name of last supervisor",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 102.1,
+    "y": 265,
+    "w": 149.6,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Address_4",
+   "tooltip": "Address",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 307.6,
+    "y": 265,
+    "w": 230.6,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Start Date_4",
+   "tooltip": "Start Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 132.8,
+    "y": 294.7,
+    "w": 118.9,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "City State Zip_5",
+   "tooltip": "City, State, Zip",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 302.5,
+    "y": 294.7,
+    "w": 235.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "End Date_4",
+   "tooltip": "End Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 136.8,
+    "y": 324.6,
+    "w": 115,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Phone Number_5",
+   "tooltip": "Phone Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 318.2,
+    "y": 324.6,
+    "w": 220,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Last job title_4",
+   "tooltip": "Last job title",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 217.2,
+    "y": 354.4,
+    "w": 321,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Reason for leaving be specific_4",
+   "tooltip": "Reason for leaving (be specific):",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 211.3,
+    "y": 385,
+    "w": 326.6,
+    "h": 86.8
+   },
+   "kind": "multiline",
+   "name": "Describe your work in this job_4",
+   "tooltip": "Describe your work in this job:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 292.8,
+    "y": 472.9,
+    "w": 245.8,
+    "h": 15.4
+   },
+   "kind": "text",
+   "name": "May we contact this employer Yes No_4",
+   "tooltip": "May we contact this employer? Yes No",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 59.3,
+    "y": 560.9,
+    "w": 493.7,
+    "h": 35.3
+   },
+   "kind": "multiline",
+   "name": "Describe any unpaid or volunteer experience relevant to the position for which you are applying you may exclude if you wish information which would reveal race sex religion age disability or other protected status",
+   "tooltip": "Describe any unpaid or volunteer experience relevant to the position for which you are applying (you may exclude, if you wish, information which would reveal race, sex, religion, age, disability, or other protected status).",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 309.2,
+    "y": 626.9,
+    "w": 244.4,
+    "h": 14.2
+   },
+   "kind": "text",
+   "name": "Did you serve in the US Armed Forces Yes No",
+   "tooltip": "Did you serve in the U.S. Armed Forces? Yes No",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 160.3,
+    "y": 642.1,
+    "w": 392.9,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Describe your duties",
+   "tooltip": "Describe your duties:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 372.2,
+    "y": 672,
+    "w": 181.4,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "Do you wish to apply for Veterans Preference points Yes No",
+   "tooltip": "Do you wish to apply for Veterans\u2019 Preference points: Yes No",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 57.6,
+    "y": 424.9,
+    "w": 180.1,
+    "h": 28.8
+   },
+   "kind": "signature",
+   "name": "Applicants Signature",
+   "tooltip": "Applicant\u2019s Signature",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 273.6,
+    "y": 424.9,
+    "w": 108.2,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Date",
+   "tooltip": "Date",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 465.7,
+    "y": 656.5,
+    "w": 87.2,
+    "h": 42.6
+   },
+   "kind": "multiline",
+   "name": "Position For Which You Applied Closing Date",
+   "tooltip": "Position For Which You Applied Closing Date:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 59,
+    "y": 670.3,
+    "w": 246.8,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Name_2",
+   "tooltip": "Name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 59,
+    "y": 714.8,
+    "w": 246.8,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Address_5",
+   "tooltip": "Address",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 308.2,
+    "y": 714.8,
+    "w": 103.7,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "Phone Number_6",
+   "tooltip": "Phone Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 413.8,
+    "y": 725.6,
+    "w": 139.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "Are you a US Citizen or Resident Alien",
+   "tooltip": "Are you a US Citizen or Resident Alien?",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 267.1,
+    "y": 106.2,
+    "w": 65.8,
+    "h": 16.4
+   },
+   "kind": "text",
+   "name": "Are you an honorably discharged veteran",
+   "tooltip": "Are you an honorably discharged veteran",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 307.1,
+    "y": 189.2,
+    "w": 53.9,
+    "h": 16.4
+   },
+   "kind": "text",
+   "name": "Are you a disabled honorably discharged veteran",
+   "tooltip": "Are you a disabled, honorably discharged veteran",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 252.8,
+    "y": 207,
+    "w": 47.8,
+    "h": 13.3
+   },
+   "kind": "text",
+   "name": "What is your percentage of disability",
+   "tooltip": "What is your percentage of disability",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 269.9,
+    "y": 313.7,
+    "w": 71.9,
+    "h": 16.4
+   },
+   "kind": "text",
+   "name": "Are you the spouse of a deceased veteran",
+   "tooltip": "Are you the spouse of a deceased veteran",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 177,
+    "y": 343,
+    "w": 47.9,
+    "h": 16.4
+   },
+   "kind": "text",
+   "name": "Date of Spouses Death",
+   "tooltip": "Date of Spouse\u2019s Death",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 343,
+    "y": 343,
+    "w": 83.8,
+    "h": 16.4
+   },
+   "kind": "text",
+   "name": "Have you remarried",
+   "tooltip": "Have you remarried",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 56.2,
+    "y": 473.2,
+    "w": 499.9,
+    "h": 16.4
+   },
+   "kind": "text",
+   "name": "specific",
+   "tooltip": "specific",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 57.6,
+    "y": 604.4,
+    "w": 268.8,
+    "h": 16.4
+   },
+   "kind": "signature",
+   "name": "Signature",
+   "tooltip": "Signature",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 7,
+   "rect": {
+    "x": 345.7,
+    "y": 604.4,
+    "w": 161.3,
+    "h": 16.4
+   },
+   "kind": "text",
+   "name": "Date_2",
+   "tooltip": "Date",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 9,
+   "rect": {
+    "x": 58.4,
+    "y": 188.5,
+    "w": 495.4,
+    "h": 10.8
+   },
+   "kind": "text",
+   "name": "Positions for which you are applying",
+   "tooltip": "Position(s) for which you are applying:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 9,
+   "rect": {
+    "x": 58.4,
+    "y": 215,
+    "w": 495.4,
+    "h": 10.8
+   },
+   "kind": "text",
+   "name": "Gender",
+   "tooltip": "Gender:",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ]
+}

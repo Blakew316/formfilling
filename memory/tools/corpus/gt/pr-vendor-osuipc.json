@@ -1,0 +1,1090 @@
+{
+ "file": "pr-vendor-osuipc",
+ "family": "printed",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/pr-vendor-osuipc/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "OSU Employee",
+   "section": "General Information",
+   "rect": {
+    "x": 98.2,
+    "y": 181.5,
+    "w": 12.4,
+    "h": 12.4
+   },
+   "captionAt": {
+    "x1": 114.9,
+    "x2": 130.3,
+    "baseline": 190.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "OSU Employee",
+   "section": "General Information",
+   "rect": {
+    "x": 135.9,
+    "y": 181.5,
+    "w": 12.4,
+    "h": 12.4
+   },
+   "captionAt": {
+    "x1": 155.3,
+    "x2": 166.8,
+    "baseline": 190.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Individual Name",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 27.0,
+    "y": 200.1,
+    "w": 11.3,
+    "h": 10.5
+   },
+   "captionAt": {
+    "x1": 41.8,
+    "x2": 106.3,
+    "baseline": 207.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "First",
+   "context": "Individual Name",
+   "section": "General Information",
+   "rect": {
+    "x": 140.4,
+    "y": 197.1,
+    "w": 128.6,
+    "h": 17.9
+   },
+   "captionAt": {
+    "x1": 119.9,
+    "x2": 137.4,
+    "baseline": 207.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Middle",
+   "context": "Individual Name",
+   "section": "General Information",
+   "rect": {
+    "x": 300.5,
+    "y": 197.1,
+    "w": 131.7,
+    "h": 17.9
+   },
+   "captionAt": {
+    "x1": 271.0,
+    "x2": 297.5,
+    "baseline": 207.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Last",
+   "context": "Individual Name",
+   "section": "General Information",
+   "rect": {
+    "x": 454.2,
+    "y": 197.1,
+    "w": 135.0,
+    "h": 17.9
+   },
+   "captionAt": {
+    "x1": 434.2,
+    "x2": 451.2,
+    "baseline": 207.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Legal Business Name",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 27.0,
+    "y": 222.1,
+    "w": 11.3,
+    "h": 10.5
+   },
+   "captionAt": {
+    "x1": 41.4,
+    "x2": 128.9,
+    "baseline": 227.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Legal Business Name",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 141.0,
+    "y": 215.0,
+    "w": 166.9,
+    "h": 20.7
+   },
+   "captionAt": {
+    "x1": 41.4,
+    "x2": 128.9,
+    "baseline": 227.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "DBA Business Name or Disregarded Entity Name",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 413.4,
+    "y": 215.0,
+    "w": 175.8,
+    "h": 20.7
+   },
+   "captionAt": {
+    "x1": 309.9,
+    "x2": 404.6,
+    "baseline": 222.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Address Line 1",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 93.6,
+    "y": 236.7,
+    "w": 495.6,
+    "h": 21.8
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 90.6,
+    "baseline": 250.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Address Line 2",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 93.6,
+    "y": 259.5,
+    "w": 495.6,
+    "h": 21.8
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 90.6,
+    "baseline": 268.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 46.4,
+    "y": 282.3,
+    "w": 124.8,
+    "h": 21.8
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 43.4,
+    "baseline": 290.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 197.7,
+    "y": 282.3,
+    "w": 111.3,
+    "h": 21.8
+   },
+   "captionAt": {
+    "x1": 173.7,
+    "x2": 194.7,
+    "baseline": 290.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "County",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 343.0,
+    "y": 282.3,
+    "w": 103.4,
+    "h": 21.8
+   },
+   "captionAt": {
+    "x1": 311.5,
+    "x2": 340.0,
+    "baseline": 290.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "ZIP code",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 488.0,
+    "y": 282.3,
+    "w": 101.2,
+    "h": 11.7
+   },
+   "captionAt": {
+    "x1": 448.9,
+    "x2": 485.0,
+    "baseline": 290.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "+4",
+   "context": "ZIP code",
+   "section": "General Information",
+   "rect": {
+    "x": 467.1,
+    "y": 294.0,
+    "w": 122.1,
+    "h": 10.1
+   },
+   "captionAt": {
+    "x1": 453.9,
+    "x2": 464.1,
+    "baseline": 301.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Phone",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 56.9,
+    "y": 305.1,
+    "w": 114.3,
+    "h": 21.8
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 53.9,
+    "baseline": 313.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "FAX",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 194.2,
+    "y": 305.1,
+    "w": 114.9,
+    "h": 21.8
+   },
+   "captionAt": {
+    "x1": 173.7,
+    "x2": 191.2,
+    "baseline": 313.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "email",
+   "caption": "Purchase Order Email",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 310.1,
+    "y": 315.0,
+    "w": 156.3,
+    "h": 11.9
+   },
+   "captionAt": {
+    "x1": 311.6,
+    "x2": 400.0,
+    "baseline": 313.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "email",
+   "caption": "Remittance Email",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 467.4,
+    "y": 316.2,
+    "w": 121.8,
+    "h": 10.7
+   },
+   "captionAt": {
+    "x1": 468.9,
+    "x2": 539.4,
+    "baseline": 314.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Remit To Address",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 178.7,
+    "y": 327.9,
+    "w": 410.5,
+    "h": 22.1
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 99.9,
+    "baseline": 336.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": "Remit To Address",
+   "section": "General Information",
+   "rect": {
+    "x": 46.4,
+    "y": 350.5,
+    "w": 170.8,
+    "h": 21.5
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 43.4,
+    "baseline": 358.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": "Remit To Address",
+   "section": "General Information",
+   "rect": {
+    "x": 243.7,
+    "y": 350.5,
+    "w": 157.2,
+    "h": 21.5
+   },
+   "captionAt": {
+    "x1": 219.7,
+    "x2": 240.7,
+    "baseline": 358.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "ZIP code",
+   "context": "Remit To Address",
+   "section": "General Information",
+   "rect": {
+    "x": 442.4,
+    "y": 350.0,
+    "w": 146.8,
+    "h": 11.5
+   },
+   "captionAt": {
+    "x1": 403.4,
+    "x2": 439.4,
+    "baseline": 358.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "+4",
+   "context": "Remit To Address",
+   "section": "General Information",
+   "rect": {
+    "x": 416.6,
+    "y": 361.5,
+    "w": 172.6,
+    "h": 10.5
+   },
+   "captionAt": {
+    "x1": 403.4,
+    "x2": 413.6,
+    "baseline": 369.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Foreign Address",
+   "context": null,
+   "section": "General Information",
+   "rect": {
+    "x": 205.5,
+    "y": 373.0,
+    "w": 383.7,
+    "h": 22.1
+   },
+   "captionAt": {
+    "x1": 28.0,
+    "x2": 94.0,
+    "baseline": 381.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": "Foreign Address",
+   "section": "General Information",
+   "rect": {
+    "x": 46.5,
+    "y": 395.6,
+    "w": 170.7,
+    "h": 21.7
+   },
+   "captionAt": {
+    "x1": 28.0,
+    "x2": 43.5,
+    "baseline": 403.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State/Province/Region",
+   "context": "Foreign Address",
+   "section": "General Information",
+   "rect": {
+    "x": 283.8,
+    "y": 395.1,
+    "w": 117.5,
+    "h": 22.2
+   },
+   "captionAt": {
+    "x1": 219.7,
+    "x2": 280.8,
+    "baseline": 403.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "Postal Code/Country",
+   "context": "Foreign Address",
+   "section": "General Information",
+   "rect": {
+    "x": 457.8,
+    "y": 395.1,
+    "w": 131.4,
+    "h": 22.2
+   },
+   "captionAt": {
+    "x1": 403.3,
+    "x2": 454.8,
+    "baseline": 403.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Individual",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 26.7,
+    "y": 442.2,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 48.0,
+    "x2": 89.6,
+    "baseline": 450.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date of Birth",
+   "context": "Individual",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 283.2,
+    "y": 448.0,
+    "w": 128.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 173.7,
+    "x2": 223.7,
+    "baseline": 450.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "US Citizen",
+   "context": "Select type",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 101.1,
+    "y": 471.5,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 120.0,
+    "x2": 162.6,
+    "baseline": 483.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Resident Alien",
+   "context": "Select type",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 186.0,
+    "y": 471.5,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 206.3,
+    "x2": 268.0,
+    "baseline": 483.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Non-resident Alien",
+   "context": "Select type",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 318.6,
+    "y": 471.5,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 342.9,
+    "x2": 423.6,
+    "baseline": 483.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Country of Citizenship",
+   "context": "Non-resident Alien",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 519.1,
+    "y": 470.4,
+    "w": 64.9,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 426.1,
+    "x2": 516.6,
+    "baseline": 483.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Sole Proprietor/Single Member LLC (Disregarded)",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 25.9,
+    "y": 501.9,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 48.3,
+    "x2": 247.8,
+    "baseline": 513.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date of Birth",
+   "context": "Sole Proprietor/Single Member LLC (Disregarded)",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 429.4,
+    "y": 505.3,
+    "w": 128.3,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 306.7,
+    "x2": 356.7,
+    "baseline": 510.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "C Corporation",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 25.9,
+    "y": 525.0,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 48.1,
+    "x2": 104.1,
+    "baseline": 536.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "S Corporation",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 172.8,
+    "y": 525.0,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 193.8,
+    "x2": 249.1,
+    "baseline": 536.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Partnership",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 311.1,
+    "y": 525.0,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 331.6,
+    "x2": 377.5,
+    "baseline": 536.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Trust/Estate",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 448.2,
+    "y": 525.0,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 469.3,
+    "x2": 517.8,
+    "baseline": 536.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "LLC= C Corporation",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 25.9,
+    "y": 547.4,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 47.9,
+    "x2": 128.1,
+    "baseline": 558.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "LLC= S Corporation",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 172.4,
+    "y": 547.4,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 193.7,
+    "x2": 273.5,
+    "baseline": 558.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "LLC= Partnership",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 310.7,
+    "y": 547.4,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 331.5,
+    "x2": 401.8,
+    "baseline": 558.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Other",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 447.8,
+    "y": 547.4,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 469.3,
+    "x2": 491.7,
+    "baseline": 554.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "List type",
+   "context": "Other",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 493.9,
+    "y": 550.6,
+    "w": 50.3,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 468.0,
+    "x2": 493.9,
+    "baseline": 563.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Government/Tax exempt agency",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 25.9,
+    "y": 569.8,
+    "w": 18.0,
+    "h": 18.0
+   },
+   "captionAt": {
+    "x1": 47.1,
+    "x2": 177.5,
+    "baseline": 581.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Reporting code",
+   "context": "Exemption from FATCA",
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 252.8,
+    "y": 576.3,
+    "w": 147.3,
+    "h": 12.0
+   },
+   "captionAt": {
+    "x1": 304.8,
+    "x2": 365.9,
+    "baseline": 574.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Exempt payee code",
+   "context": null,
+   "section": "Federal Tax Classification",
+   "rect": {
+    "x": 401.1,
+    "y": 576.3,
+    "w": 187.8,
+    "h": 12.0
+   },
+   "captionAt": {
+    "x1": 405.9,
+    "x2": 485.6,
+    "baseline": 574.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Federal Employer Identification Number (FEIN)",
+   "context": null,
+   "section": "Taxpayer Identification Number",
+   "rect": {
+    "x": 29.8,
+    "y": 615.3,
+    "w": 10.9,
+    "h": 10.9
+   },
+   "captionAt": {
+    "x1": 48.0,
+    "x2": 235.4,
+    "baseline": 624.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "US Social Security Number",
+   "context": null,
+   "section": "Taxpayer Identification Number",
+   "rect": {
+    "x": 29.8,
+    "y": 636.2,
+    "w": 10.9,
+    "h": 10.9
+   },
+   "captionAt": {
+    "x1": 48.0,
+    "x2": 156.9,
+    "baseline": 645.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Taxpayer Identification Number",
+   "context": null,
+   "section": "Taxpayer Identification Number",
+   "rect": {
+    "x": 311.7,
+    "y": 621.8,
+    "w": 151.6,
+    "h": 19.2
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 192.3,
+    "baseline": 599.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "I certify that I have read and understand The Ohio State University Wexner Medical Center's Vendor Interaction Policy, and will abide by it",
+   "context": null,
+   "section": "Certification",
+   "rect": {
+    "x": 28.5,
+    "y": 685.6,
+    "w": 11.7,
+    "h": 11.7
+   },
+   "captionAt": {
+    "x1": 45.7,
+    "x2": 534.9,
+    "baseline": 695.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Print Name",
+   "context": null,
+   "section": "Certification",
+   "rect": {
+    "x": 75.8,
+    "y": 699.4,
+    "w": 229.8,
+    "h": 23.4
+   },
+   "captionAt": {
+    "x1": 27.8,
+    "x2": 72.8,
+    "baseline": 707.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date",
+   "context": null,
+   "section": "Certification",
+   "rect": {
+    "x": 333.5,
+    "y": 699.4,
+    "w": 255.7,
+    "h": 23.4
+   },
+   "captionAt": {
+    "x1": 311.5,
+    "x2": 330.5,
+    "baseline": 707.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "signature",
+   "caption": "Signature",
+   "context": null,
+   "section": "Certification",
+   "rect": {
+    "x": 128.3,
+    "y": 723.8,
+    "w": 177.3,
+    "h": 23.5
+   },
+   "captionAt": {
+    "x1": 28.0,
+    "x2": 125.3,
+    "baseline": 732.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Title",
+   "context": null,
+   "section": "Certification",
+   "rect": {
+    "x": 331.4,
+    "y": 723.8,
+    "w": 257.8,
+    "h": 23.5
+   },
+   "captionAt": {
+    "x1": 311.5,
+    "x2": 328.4,
+    "baseline": 732.1
+   },
+   "who": "applicant"
+  }
+ ]
+}

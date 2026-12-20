@@ -1,0 +1,1584 @@
+{
+ "file": "pr-med-baycare",
+ "family": "printed",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/pr-med-baycare/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Name",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 64.1,
+    "y": 131.5,
+    "w": 269.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 60.0,
+    "baseline": 144.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Preferred first name",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 420.1,
+    "y": 131.5,
+    "w": 157.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 337.0,
+    "x2": 416.8,
+    "baseline": 144.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "DOB",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 60.1,
+    "y": 153.1,
+    "w": 201.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 56.9,
+    "baseline": 165.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Female",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 272.1,
+    "y": 157.1,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 283.3,
+    "x2": 312.0,
+    "baseline": 165.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Male",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 316.8,
+    "y": 157.1,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 328.0,
+    "x2": 347.9,
+    "baseline": 165.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "ssn",
+   "caption": "SSN",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 376.1,
+    "y": 153.1,
+    "w": 201.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 357.0,
+    "x2": 373.8,
+    "baseline": 165.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Primary phone",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 100.1,
+    "y": 174.7,
+    "w": 129.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 96.5,
+    "baseline": 187.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Home",
+   "context": "Primary phone Type",
+   "section": "Patient Information",
+   "rect": {
+    "x": 258.0,
+    "y": 178.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 269.7,
+    "x2": 294.5,
+    "baseline": 187.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Cell",
+   "context": "Primary phone Type",
+   "section": "Patient Information",
+   "rect": {
+    "x": 299.2,
+    "y": 178.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 311.0,
+    "x2": 327.1,
+    "baseline": 187.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Work",
+   "context": "Primary phone Type",
+   "section": "Patient Information",
+   "rect": {
+    "x": 331.8,
+    "y": 178.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 343.6,
+    "x2": 365.9,
+    "baseline": 187.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Marital status",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 436.1,
+    "y": 174.7,
+    "w": 141.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 377.2,
+    "x2": 431.8,
+    "baseline": 187.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Hispanic or Latino",
+   "context": "Ethnicity",
+   "section": "Patient Information",
+   "rect": {
+    "x": 79.9,
+    "y": 200.3,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 92.2,
+    "x2": 167.2,
+    "baseline": 208.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Not Hispanic or Latino",
+   "context": "Ethnicity",
+   "section": "Patient Information",
+   "rect": {
+    "x": 172.0,
+    "y": 200.3,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 184.2,
+    "x2": 276.7,
+    "baseline": 208.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "American Indian or Alaska Native",
+   "context": "Race",
+   "section": "Patient Information",
+   "rect": {
+    "x": 62.4,
+    "y": 221.9,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 74.6,
+    "x2": 211.4,
+    "baseline": 230.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Asian",
+   "context": "Race",
+   "section": "Patient Information",
+   "rect": {
+    "x": 216.1,
+    "y": 221.9,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 228.3,
+    "x2": 251.2,
+    "baseline": 230.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Black or African American",
+   "context": "Race",
+   "section": "Patient Information",
+   "rect": {
+    "x": 256.0,
+    "y": 221.9,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 268.3,
+    "x2": 375.9,
+    "baseline": 230.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Native Hawaiian or Other Pacific Islander",
+   "context": "Race",
+   "section": "Patient Information",
+   "rect": {
+    "x": 62.4,
+    "y": 242.5,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 74.6,
+    "x2": 241.1,
+    "baseline": 251.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "White",
+   "context": "Race",
+   "section": "Patient Information",
+   "rect": {
+    "x": 245.8,
+    "y": 242.5,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 258.0,
+    "x2": 282.8,
+    "baseline": 251.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Other",
+   "context": "Race",
+   "section": "Patient Information",
+   "rect": {
+    "x": 287.5,
+    "y": 242.5,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 299.8,
+    "x2": 323.7,
+    "baseline": 251.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Primary language",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 112.1,
+    "y": 256.7,
+    "w": 137.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 106.8,
+    "baseline": 269.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Primary address",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 108.1,
+    "y": 278.3,
+    "w": 469.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 101.5,
+    "baseline": 290.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": "Primary address",
+   "section": "Patient Information",
+   "rect": {
+    "x": 56.1,
+    "y": 299.9,
+    "w": 289.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 53.0,
+    "baseline": 312.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": "Primary address",
+   "section": "Patient Information",
+   "rect": {
+    "x": 372.1,
+    "y": 299.9,
+    "w": 93.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 347.6,
+    "x2": 366.8,
+    "baseline": 312.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "Zip",
+   "context": "Primary address",
+   "section": "Patient Information",
+   "rect": {
+    "x": 484.1,
+    "y": 299.9,
+    "w": 93.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 465.8,
+    "x2": 479.8,
+    "baseline": 312.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Secondary address",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 116.1,
+    "y": 321.5,
+    "w": 461.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 110.5,
+    "baseline": 334.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": "Secondary address",
+   "section": "Patient Information",
+   "rect": {
+    "x": 56.1,
+    "y": 343.1,
+    "w": 289.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 53.0,
+    "baseline": 355.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": "Secondary address",
+   "section": "Patient Information",
+   "rect": {
+    "x": 372.1,
+    "y": 343.1,
+    "w": 93.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 347.7,
+    "x2": 366.8,
+    "baseline": 355.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "Zip",
+   "context": "Secondary address",
+   "section": "Patient Information",
+   "rect": {
+    "x": 484.1,
+    "y": 343.1,
+    "w": 93.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 465.8,
+    "x2": 479.8,
+    "baseline": 355.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Alternative phone",
+   "context": null,
+   "section": "Patient Information",
+   "rect": {
+    "x": 112.1,
+    "y": 364.7,
+    "w": 325.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 37.3,
+    "x2": 109.3,
+    "baseline": 377.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Home",
+   "context": "Alternative phone Type",
+   "section": "Patient Information",
+   "rect": {
+    "x": 472.7,
+    "y": 368.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 484.4,
+    "x2": 509.2,
+    "baseline": 377.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Cell",
+   "context": "Alternative phone Type",
+   "section": "Patient Information",
+   "rect": {
+    "x": 511.7,
+    "y": 368.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 523.4,
+    "x2": 539.5,
+    "baseline": 377.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Work",
+   "context": "Alternative phone Type",
+   "section": "Patient Information",
+   "rect": {
+    "x": 542.0,
+    "y": 368.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 553.7,
+    "x2": 576.1,
+    "baseline": 377.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Employment status",
+   "context": null,
+   "section": "Employment Information",
+   "rect": {
+    "x": 121.2,
+    "y": 416.3,
+    "w": 184.9,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 113.0,
+    "baseline": 428.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Employer",
+   "context": null,
+   "section": "Employment Information",
+   "rect": {
+    "x": 356.1,
+    "y": 416.3,
+    "w": 219.9,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 310.8,
+    "x2": 349.6,
+    "baseline": 428.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Employer address",
+   "context": null,
+   "section": "Employment Information",
+   "rect": {
+    "x": 112.1,
+    "y": 437.9,
+    "w": 465.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 107.2,
+    "baseline": 450.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": "Employer address",
+   "section": "Employment Information",
+   "rect": {
+    "x": 56.1,
+    "y": 459.5,
+    "w": 289.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 53.0,
+    "baseline": 472.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": "Employer address",
+   "section": "Employment Information",
+   "rect": {
+    "x": 372.1,
+    "y": 459.5,
+    "w": 93.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 347.6,
+    "x2": 366.8,
+    "baseline": 472.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "Zip",
+   "context": "Employer address",
+   "section": "Employment Information",
+   "rect": {
+    "x": 484.1,
+    "y": 459.5,
+    "w": 93.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 465.8,
+    "x2": 479.8,
+    "baseline": 472.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Phone",
+   "context": null,
+   "section": "Employment Information",
+   "rect": {
+    "x": 66.2,
+    "y": 481.1,
+    "w": 365.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 61.7,
+    "baseline": 493.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Ext",
+   "context": null,
+   "section": "Employment Information",
+   "rect": {
+    "x": 451.1,
+    "y": 481.1,
+    "w": 125.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 433.4,
+    "x2": 446.8,
+    "baseline": 493.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "email",
+   "caption": "Personal email",
+   "context": null,
+   "section": "Employment Information",
+   "rect": {
+    "x": 104.1,
+    "y": 502.7,
+    "w": 257.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 94.7,
+    "baseline": 515.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Phone",
+   "context": "Preferred method of notification",
+   "section": "Employment Information",
+   "rect": {
+    "x": 497.8,
+    "y": 506.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 510.1,
+    "x2": 535.7,
+    "baseline": 515.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Email",
+   "context": "Preferred method of notification",
+   "section": "Employment Information",
+   "rect": {
+    "x": 540.4,
+    "y": 506.7,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 552.7,
+    "x2": 576.1,
+    "baseline": 515.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Primary care physician",
+   "context": null,
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 132.1,
+    "y": 567.3,
+    "w": 445.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 128.0,
+    "baseline": 579.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Person financially responsible",
+   "context": null,
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 160.1,
+    "y": 588.9,
+    "w": 181.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 154.8,
+    "baseline": 601.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Relationship",
+   "context": "Person financially responsible",
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 396.1,
+    "y": 588.9,
+    "w": 180.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 340.7,
+    "x2": 390.8,
+    "baseline": 601.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Emergency contact",
+   "context": "Emergency contact 1",
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 116.1,
+    "y": 610.5,
+    "w": 197.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 112.7,
+    "baseline": 623.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Emergency contact",
+   "context": "Emergency contact 2",
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 396.1,
+    "y": 610.5,
+    "w": 181.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 314.2,
+    "x2": 390.8,
+    "baseline": 623.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Relationship to contact",
+   "context": "Emergency contact 1",
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 132.1,
+    "y": 632.1,
+    "w": 165.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 128.2,
+    "baseline": 644.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Relationship to contact",
+   "context": "Emergency contact 2",
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 396.1,
+    "y": 632.1,
+    "w": 181.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 298.7,
+    "x2": 390.8,
+    "baseline": 644.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Contact phone",
+   "context": "Emergency contact 1",
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 100.1,
+    "y": 653.7,
+    "w": 229.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 95.4,
+    "baseline": 666.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Contact phone",
+   "context": "Emergency contact 2",
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 396.1,
+    "y": 653.7,
+    "w": 181.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 331.5,
+    "x2": 390.8,
+    "baseline": 666.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Referring physician (if different from primary care)",
+   "context": null,
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 244.1,
+    "y": 675.3,
+    "w": 129.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 240.8,
+    "baseline": 687.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "How did you hear about us?",
+   "context": null,
+   "section": "Additional Patient Information",
+   "rect": {
+    "x": 148.1,
+    "y": 696.9,
+    "w": 225.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 147.8,
+    "baseline": 709.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Primary",
+   "context": null,
+   "section": "Insurance Information",
+   "rect": {
+    "x": 72.1,
+    "y": 145.4,
+    "w": 217.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 69.1,
+    "baseline": 157.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Secondary",
+   "context": null,
+   "section": "Insurance Information",
+   "rect": {
+    "x": 340.1,
+    "y": 145.4,
+    "w": 233.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 294.9,
+    "x2": 336.9,
+    "baseline": 157.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Policy holder ID",
+   "context": "Primary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 108.1,
+    "y": 168.0,
+    "w": 181.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 102.0,
+    "baseline": 180.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Policy holder ID",
+   "context": "Secondary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 364.1,
+    "y": 168.0,
+    "w": 209.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 294.9,
+    "x2": 360.8,
+    "baseline": 180.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Policy holder name",
+   "context": "Primary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 116.1,
+    "y": 190.6,
+    "w": 173.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 113.4,
+    "baseline": 203.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Policy holder name",
+   "context": "Secondary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 376.1,
+    "y": 190.6,
+    "w": 197.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 294.9,
+    "x2": 372.2,
+    "baseline": 203.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Policy holder DOB",
+   "context": "Primary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 116.1,
+    "y": 213.2,
+    "w": 173.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 112.0,
+    "baseline": 225.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Policy holder DOB",
+   "context": "Secondary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 376.1,
+    "y": 213.2,
+    "w": 197.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 294.9,
+    "x2": 370.8,
+    "baseline": 225.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Patient relationship to policy holder",
+   "context": "Primary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 184.1,
+    "y": 235.8,
+    "w": 105.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 179.3,
+    "baseline": 248.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Patient relationship to policy holder",
+   "context": "Secondary",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 444.1,
+    "y": 235.8,
+    "w": 129.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 294.9,
+    "x2": 438.1,
+    "baseline": 248.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Female",
+   "context": "Policy holder sex (Primary)",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 108.7,
+    "y": 262.4,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 121.0,
+    "x2": 149.7,
+    "baseline": 270.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Male",
+   "context": "Policy holder sex (Primary)",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 154.5,
+    "y": 262.4,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 166.7,
+    "x2": 186.7,
+    "baseline": 270.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Female",
+   "context": "Policy holder sex (Secondary)",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 367.5,
+    "y": 262.4,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 379.8,
+    "x2": 408.5,
+    "baseline": 270.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Male",
+   "context": "Policy holder sex (Secondary)",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 413.3,
+    "y": 262.4,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 425.6,
+    "x2": 445.5,
+    "baseline": 270.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Co-pay amount",
+   "context": null,
+   "section": "Insurance Information",
+   "rect": {
+    "x": 104.1,
+    "y": 281.0,
+    "w": 185.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 99.0,
+    "baseline": 293.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Pharmacy",
+   "context": null,
+   "section": "Insurance Information",
+   "rect": {
+    "x": 81.2,
+    "y": 303.6,
+    "w": 269.9,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 76.7,
+    "baseline": 316.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Location",
+   "context": "Pharmacy",
+   "section": "Insurance Information",
+   "rect": {
+    "x": 396.1,
+    "y": 303.6,
+    "w": 181.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 355.4,
+    "x2": 390.8,
+    "baseline": 316.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Pharmacy phone",
+   "context": null,
+   "section": "Insurance Information",
+   "rect": {
+    "x": 108.1,
+    "y": 326.2,
+    "w": 469.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 104.0,
+    "baseline": 338.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Do you have a visual impairment that will prevent you from reading written material from your doctor?",
+   "section": "Extended Information",
+   "rect": {
+    "x": 453.8,
+    "y": 384.8,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 465.5,
+    "x2": 478.6,
+    "baseline": 393.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "No",
+   "context": "Do you have a visual impairment that will prevent you from reading written material from your doctor?",
+   "section": "Extended Information",
+   "rect": {
+    "x": 483.3,
+    "y": 384.8,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 495.1,
+    "x2": 507.3,
+    "baseline": 393.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Do you have a hearing impairment that will complicate spoken communication with your doctor?",
+   "section": "Extended Information",
+   "rect": {
+    "x": 430.7,
+    "y": 407.4,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 442.4,
+    "x2": 455.4,
+    "baseline": 415.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "No",
+   "context": "Do you have a hearing impairment that will complicate spoken communication with your doctor?",
+   "section": "Extended Information",
+   "rect": {
+    "x": 460.2,
+    "y": 407.4,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 471.9,
+    "x2": 484.2,
+    "baseline": 415.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Have you seen a specialist since your last visit with your primary care doctor?",
+   "section": "Extended Information",
+   "rect": {
+    "x": 348.8,
+    "y": 430.0,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 360.6,
+    "x2": 373.6,
+    "baseline": 438.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "No",
+   "context": "Have you seen a specialist since your last visit with your primary care doctor?",
+   "section": "Extended Information",
+   "rect": {
+    "x": 378.3,
+    "y": 430.0,
+    "w": 8.4,
+    "h": 8.4
+   },
+   "captionAt": {
+    "x1": 390.1,
+    "x2": 402.3,
+    "baseline": 438.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Provider",
+   "context": null,
+   "section": "Extended Information",
+   "rect": {
+    "x": 76.1,
+    "y": 471.2,
+    "w": 497.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 70.7,
+    "baseline": 483.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Provider",
+   "context": null,
+   "section": "Extended Information",
+   "rect": {
+    "x": 76.1,
+    "y": 493.8,
+    "w": 497.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 70.7,
+    "baseline": 506.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "signature",
+   "caption": "Patient signature",
+   "context": null,
+   "section": "Extended Information",
+   "rect": {
+    "x": 108.1,
+    "y": 516.4,
+    "w": 377.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 103.1,
+    "baseline": 528.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Date",
+   "context": null,
+   "section": "Extended Information",
+   "rect": {
+    "x": 508.7,
+    "y": 516.4,
+    "w": 63.4,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 485.3,
+    "x2": 504.2,
+    "baseline": 528.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Printed name",
+   "context": null,
+   "section": "Extended Information",
+   "rect": {
+    "x": 96.1,
+    "y": 539.0,
+    "w": 301.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.1,
+    "x2": 90.3,
+    "baseline": 551.5
+   },
+   "who": "applicant"
+  }
+ ]
+}

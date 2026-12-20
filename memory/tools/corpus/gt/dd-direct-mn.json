@@ -1,0 +1,889 @@
+{
+ "file": "dd-direct-mn",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/dd-direct-mn.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/dd-direct-mn/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 191.9,
+    "y": 202.4,
+    "w": 336.9,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Employee Name (First, MI, Last)",
+   "context": null,
+   "section": null,
+   "name": "Employee Name (First, MI, Last)",
+   "tooltip": "Employee Name (First, MI, Last)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 348.1,
+    "y": 230.2,
+    "w": 180.4,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Last 4 of SSN",
+   "context": null,
+   "section": null,
+   "name": "Last 4 of SSN",
+   "tooltip": "Last 4 of SSN",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 96.1,
+    "y": 230.3,
+    "w": 162.1,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Employee ID",
+   "context": null,
+   "section": null,
+   "name": "Employee ID",
+   "tooltip": "Employee ID",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 107.9,
+    "y": 258,
+    "w": 420.5,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Home Address",
+   "context": null,
+   "section": null,
+   "name": "Home Address",
+   "tooltip": "Home Address",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 347,
+    "y": 286.1,
+    "w": 181,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Work Phone",
+   "context": null,
+   "section": null,
+   "name": "Work Phone",
+   "tooltip": "Work Phone",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 89.6,
+    "y": 286.2,
+    "w": 162,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Work Email",
+   "context": null,
+   "section": null,
+   "name": "Work Email",
+   "tooltip": "Work Email",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 137.8,
+    "y": 314.1,
+    "w": 390.2,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Agency/Department",
+   "context": null,
+   "section": null,
+   "name": "Agency/Department",
+   "tooltip": "Agency/Department",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 29.5,
+    "y": 373.9,
+    "w": 17.1,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "New - add new accounts",
+   "context": "Action Requested (check one)",
+   "section": null,
+   "name": "New -add new accounts",
+   "tooltip": "New -add new accounts",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 174,
+    "y": 373.9,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Change Existing - update order/amounts",
+   "context": "Action Requested (check one)",
+   "section": null,
+   "name": "Change Existing -update order/amounts",
+   "tooltip": "Change Existing -update order/amounts",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 398.3,
+    "y": 373.9,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Delete - remove existing accounts",
+   "context": "Action Requested (check one)",
+   "section": null,
+   "name": "Delete -remove existing accounts",
+   "tooltip": "Delete -remove existing accounts",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 239.5,
+    "y": 433,
+    "w": 301.2,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Bank/Credit Union Name and State",
+   "context": null,
+   "section": "Balance Account 999",
+   "name": "Bank/Credit Union Name and State -1",
+   "tooltip": "Bank/Credit Union Name and State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 191.8,
+    "y": 456.3,
+    "w": 240.5,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Routing Number (9 digits)",
+   "context": null,
+   "section": "Balance Account 999",
+   "name": "Routing Number (9 digits) -1",
+   "tooltip": "Routing Number (9 digits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 227.8,
+    "y": 478.9,
+    "w": 204.5,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Account Number (up to 17 digits)",
+   "context": null,
+   "section": "Balance Account 999",
+   "name": "Account Number (up to 17 digits) -1",
+   "tooltip": "Account Number (up to 17 digits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.3,
+    "y": 504.9,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Checking",
+   "context": "Account Type",
+   "section": "Balance Account 999",
+   "name": "Account Type: Checking -1",
+   "tooltip": "Account Type: Checking",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 207.3,
+    "y": 504.9,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Savings",
+   "context": "Account Type",
+   "section": "Balance Account 999",
+   "name": "Account Type Savings -1",
+   "tooltip": "Account Type: Savings",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 134.8,
+    "y": 527.6,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Remaining Balance/Whole Net Pay",
+   "context": "Deposit Option",
+   "section": "Balance Account 999",
+   "name": "Deposit Option Remaining Balance/Whole Net Pay  -1",
+   "tooltip": "Deposit Option: Remaining Balance/Whole Net Pay",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 238.9,
+    "y": 591.8,
+    "w": 306.2,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Bank/Credit Union Name and State",
+   "context": null,
+   "section": "Priority Order 1",
+   "name": "Bank/Credit Union Name and State -2",
+   "tooltip": "Bank/Credit Union Name and State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 190.2,
+    "y": 615,
+    "w": 246.5,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Routing Number (9 digits)",
+   "context": null,
+   "section": "Priority Order 1",
+   "name": "Routing Number (9 digits) -2",
+   "tooltip": "Routing Number (9 digits) ",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 229,
+    "y": 638.3,
+    "w": 207.9,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Account Number (up to 17 digits)",
+   "context": null,
+   "section": "Priority Order 1",
+   "name": "Account Number (up to 17 digits) -2",
+   "tooltip": "Account Number (up to 17 digits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.1,
+    "y": 664.3,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Checking",
+   "context": "Account Type",
+   "section": "Priority Order 1",
+   "name": "Account Type: Checking -2",
+   "tooltip": "Account Type: Checking",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 203.6,
+    "y": 664.3,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Savings",
+   "context": "Account Type",
+   "section": "Priority Order 1",
+   "name": "Account Type: Savings -2",
+   "tooltip": "Account Type Savings",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 118.7,
+    "y": 711.7,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Fixed amount",
+   "context": "Deposit Option",
+   "section": "Priority Order 1",
+   "name": "Deposit Option: Fixed amount -2",
+   "tooltip": "Deposit Option: Fixed amount in dollars",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 314.2,
+    "y": 712.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Percentage of net pay",
+   "context": "Deposit Option",
+   "section": "Priority Order 1",
+   "name": "Deposit Option: Percentage of net pay -2",
+   "tooltip": "Deposit Option: Percentage of net pay",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 239,
+    "y": 66.3,
+    "w": 305.8,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Bank/Credit Union Name and State",
+   "context": null,
+   "section": "Priority Order 2",
+   "name": "Bank/Credit Union Name and State -3",
+   "tooltip": "Bank/Credit Union Name and State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 192.5,
+    "y": 87.3,
+    "w": 246,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Routing Number (9 digits)",
+   "context": null,
+   "section": "Priority Order 2",
+   "name": "Routing Number (9 digits) -3",
+   "tooltip": "Routing Number (9 digits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 228.8,
+    "y": 108,
+    "w": 209.8,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Account Number (up to 17 digits)",
+   "context": null,
+   "section": "Priority Order 2",
+   "name": "Account Number (up to 17 digits) -3",
+   "tooltip": "Account Number (up to 17 digits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 133.5,
+    "y": 132.2,
+    "w": 18,
+    "h": 17.6
+   },
+   "kind": "check",
+   "caption": "Checking",
+   "context": "Account Type",
+   "section": "Priority Order 2",
+   "name": "Account Type: Checking -3",
+   "tooltip": "Account Type: Checking",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 203.4,
+    "y": 132.2,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Savings",
+   "context": "Account Type",
+   "section": "Priority Order 2",
+   "name": "Account Type: Savings -3",
+   "tooltip": "Account Type: Savings",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 117.4,
+    "y": 178.9,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Fixed amount",
+   "context": "Deposit Option",
+   "section": "Priority Order 2",
+   "name": "Deposit Option: Fixed amount -3",
+   "tooltip": "Deposit Option: Fixed amount in dollars",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 315.9,
+    "y": 178.9,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Percentage of net pay",
+   "context": "Deposit Option",
+   "section": "Priority Order 2",
+   "name": "Deposit Option: Percentage of net pay -31",
+   "tooltip": "Deposit Option: Percentage of net pay",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 239.6,
+    "y": 248.1,
+    "w": 305.8,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Bank/Credit Union Name and State",
+   "context": null,
+   "section": "Priority Order 3",
+   "name": "Bank/Credit Union Name and State -4",
+   "tooltip": "Bank/Credit Union Name and State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 190.7,
+    "y": 268.9,
+    "w": 247.1,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Routing Number (9 digits)",
+   "context": null,
+   "section": "Priority Order 3",
+   "name": "Routing Number (9 digits) -4",
+   "tooltip": "Routing Number (9 digits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 228.5,
+    "y": 290.3,
+    "w": 209.7,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Account Number (up to 17 digits)",
+   "context": null,
+   "section": "Priority Order 3",
+   "name": "Account Number (up to 17 digits) -4",
+   "tooltip": "Account Number (up to 17 digits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 132.5,
+    "y": 314.6,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Checking",
+   "context": "Account Type",
+   "section": "Priority Order 3",
+   "name": "Account Type: Checking -4",
+   "tooltip": "Account Type: Checking",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 204.1,
+    "y": 314.6,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Savings",
+   "context": "Account Type",
+   "section": "Priority Order 3",
+   "name": "Account Type: Savings -4",
+   "tooltip": "Account Type: Savings",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 313.7,
+    "y": 360,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Percentage of net pay",
+   "context": "Deposit Option",
+   "section": "Priority Order 3",
+   "name": "Deposit Option: Percentage of net pay -4",
+   "tooltip": "Deposit Option: Percentage of net pay",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 117.4,
+    "y": 360.4,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Fixed amount",
+   "context": "Deposit Option",
+   "section": "Priority Order 3",
+   "name": "Deposit Option: Fixed amount -4",
+   "tooltip": "Deposit Option: Fixed amount in dollars",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 437,
+    "y": 570,
+    "w": 72.1,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Date",
+   "context": "Employee Signature",
+   "section": null,
+   "name": "Date 1_af_date",
+   "tooltip": "Date: mm/dd/yyyy",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 144.3,
+    "y": 570.1,
+    "w": 251.8,
+    "h": 18
+   },
+   "kind": "signature",
+   "caption": "Employee Signature",
+   "context": null,
+   "section": null,
+   "name": "Signature 1",
+   "tooltip": "Signature",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 27.1,
+    "y": 613.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Check this box if you will be transferring any of your pay to a financial institution outside of the USA",
+   "context": null,
+   "section": null,
+   "name": "Check box if transferring any pay to a financial institution outside of the USA",
+   "tooltip": "Check box if transferring any pay to a financial institution outside of the USA",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 431.7,
+    "y": 68.6,
+    "w": 72.5,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Date",
+   "context": "Entered in payroll system by",
+   "section": "For Agency Payroll Use Only",
+   "name": "Date 2_af_date",
+   "tooltip": "Date: mm/dd/yyyy",
+   "visual": "line",
+   "who": "office"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 192.1,
+    "y": 68.7,
+    "w": 204.3,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Entered in payroll system by",
+   "context": null,
+   "section": "For Agency Payroll Use Only",
+   "name": "Entered in payroll system by:",
+   "tooltip": "Entered in payroll system by:",
+   "visual": "line",
+   "who": "office"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 150.5,
+    "y": 94.7,
+    "w": 63.3,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Effective Pay Period",
+   "context": "pay period end date",
+   "section": "For Agency Payroll Use Only",
+   "name": "Date 3_af_date",
+   "tooltip": "Effective Pay Period End Date: mm/dd/yyyy",
+   "visual": "line",
+   "who": "office"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 239.3,
+    "y": 125.1,
+    "w": 18.5,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Verified documentation received",
+   "section": "For Agency Payroll Use Only",
+   "name": "Verified documentation received: Yes",
+   "tooltip": "Verified documentation received: Yes",
+   "visual": "check",
+   "who": "office",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 287.2,
+    "y": 125.5,
+    "w": 18.5,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "No",
+   "context": "Verified documentation received",
+   "section": "For Agency Payroll Use Only",
+   "name": "Verified documentation received: No",
+   "tooltip": "Verified documentation received: No",
+   "visual": "check",
+   "who": "office",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 35.1,
+    "y": 173.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "In-person",
+   "context": "Contacted employee via",
+   "section": "For Agency Payroll Use Only",
+   "name": "Contacted employee in-person",
+   "tooltip": "Contacted employee in-person",
+   "visual": "check",
+   "who": "office",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 107,
+    "y": 173.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Phone call to verified number",
+   "context": "Contacted employee via",
+   "section": "For Agency Payroll Use Only",
+   "name": "Contacted employee by phone call to verified number",
+   "tooltip": "Contacted employee by phone call to verified number",
+   "visual": "check",
+   "who": "office",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 279.2,
+    "y": 173.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Teams video chat",
+   "context": "Contacted employee via",
+   "section": "For Agency Payroll Use Only",
+   "name": "Contacted employee via Teams chat video",
+   "tooltip": "Contacted employee via Teams chat video",
+   "visual": "check",
+   "who": "office",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 388.7,
+    "y": 173.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "caption": "Did not contact",
+   "context": "Contacted employee via",
+   "section": "For Agency Payroll Use Only",
+   "name": "Did not contact employee",
+   "tooltip": "Did not contact employee",
+   "visual": "check",
+   "who": "office",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 80.8,
+    "y": 196.5,
+    "w": 462.1,
+    "h": 18
+   },
+   "kind": "text",
+   "caption": "Notes",
+   "context": null,
+   "section": "For Agency Payroll Use Only",
+   "name": "Notes: enter any notes here",
+   "tooltip": "Notes: enter any notes here",
+   "visual": "line",
+   "who": "office"
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 0,
+  "visualFixed": 0
+ }
+}

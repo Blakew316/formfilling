@@ -1,0 +1,3939 @@
+{
+ "file": "TXR-v26",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "date",
+   "context": "Received on",
+   "section": null,
+   "line": {
+    "x1": 397.0,
+    "x2": 462.0,
+    "y": 44.4
+   },
+   "captionAt": {
+    "x1": 467.4,
+    "x2": 485.0,
+    "baseline": 44.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "time",
+   "context": "Received on",
+   "section": null,
+   "line": {
+    "x1": 500.5,
+    "x2": 550.5,
+    "y": 44.4
+   },
+   "captionAt": {
+    "x1": 556.1,
+    "x2": 573.1,
+    "baseline": 44.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Property Address",
+   "context": null,
+   "section": null,
+   "line": {
+    "x1": 135,
+    "x2": 576,
+    "y": 161.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 128.4,
+    "baseline": 160.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Move-in Date",
+   "context": "Anticipated",
+   "section": null,
+   "line": {
+    "x1": 170.5,
+    "x2": 252,
+    "y": 174.5
+   },
+   "captionAt": {
+    "x1": 99.0,
+    "x2": 164.5,
+    "baseline": 172.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "money",
+   "caption": "Monthly Rent",
+   "context": "Anticipated",
+   "section": null,
+   "line": {
+    "x1": 332.2,
+    "x2": 414.4,
+    "y": 174.5
+   },
+   "captionAt": {
+    "x1": 255.1,
+    "x2": 320.0,
+    "baseline": 172.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "money",
+   "caption": "Security Deposit",
+   "context": "Anticipated",
+   "section": null,
+   "line": {
+    "x1": 509.8,
+    "x2": 576,
+    "y": 174.5
+   },
+   "captionAt": {
+    "x1": 417.5,
+    "x2": 497.6,
+    "baseline": 172.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Initial Lease Term Requested",
+   "context": null,
+   "section": null,
+   "line": {
+    "x1": 185.8,
+    "x2": 258.1,
+    "y": 187.1
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 179.8,
+    "baseline": 185.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Applicant’s name",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 257.2,
+    "x2": 576,
+    "y": 234.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 127.2,
+    "baseline": 232.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Applicant’s former last name",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 266.4,
+    "x2": 576,
+    "y": 247
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 210.8,
+    "baseline": 245.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "email",
+   "caption": "E-mail",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 70.2,
+    "x2": 360,
+    "y": 259.6
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 67.3,
+    "baseline": 258
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Mobile Ph.",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 415.1,
+    "x2": 576,
+    "y": 259.6
+   },
+   "captionAt": {
+    "x1": 360.0,
+    "x2": 412.0,
+    "baseline": 258
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Work Ph.",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 84.2,
+    "x2": 288,
+    "y": 272.2
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 81.3,
+    "baseline": 270.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Home Ph.",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 343.1,
+    "x2": 576,
+    "y": 272.2
+   },
+   "captionAt": {
+    "x1": 291.1,
+    "x2": 340.1,
+    "baseline": 270.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "yes",
+   "context": "Do you consent to receiving text messages?",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 255.8,
+    "x2": 263.8,
+    "y": 283.2
+   },
+   "captionAt": {
+    "x1": 267.8,
+    "x2": 284.9,
+    "baseline": 283.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "no",
+   "context": "Do you consent to receiving text messages?",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 291.8,
+    "x2": 299.8,
+    "y": 283.2
+   },
+   "captionAt": {
+    "x1": 304.0,
+    "x2": 316.2,
+    "baseline": 283.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "ssn",
+   "caption": "Soc. Sec. No.",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 401.6,
+    "x2": 576,
+    "y": 284.9
+   },
+   "captionAt": {
+    "x1": 331.5,
+    "x2": 398.7,
+    "baseline": 283.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "license",
+   "caption": "Driver License/ID No.",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 143.6,
+    "x2": 288,
+    "y": 297.5
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 140.6,
+    "baseline": 295.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "state",
+   "context": "Driver License/ID No.",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 302.6,
+    "x2": 366.8,
+    "y": 297.5
+   },
+   "captionAt": {
+    "x1": 366.8,
+    "x2": 386.4,
+    "baseline": 295.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date of Birth",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 454.1,
+    "x2": 576,
+    "y": 297.5
+   },
+   "captionAt": {
+    "x1": 390.0,
+    "x2": 451.2,
+    "baseline": 295.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Height",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 70.8,
+    "x2": 144,
+    "y": 310.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 67.7,
+    "baseline": 308.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Weight",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 181.3,
+    "x2": 288,
+    "y": 310.3
+   },
+   "captionAt": {
+    "x1": 144.0,
+    "x2": 178.3,
+    "baseline": 308.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Eye Color",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 342.4,
+    "x2": 432,
+    "y": 310.3
+   },
+   "captionAt": {
+    "x1": 291.1,
+    "x2": 339.4,
+    "baseline": 308.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Hair Color",
+   "context": null,
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 484.6,
+    "x2": 576,
+    "y": 310.3
+   },
+   "captionAt": {
+    "x1": 432.0,
+    "x2": 481.5,
+    "baseline": 308.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "yes",
+   "context": "Are there co-applicants?",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 159.1,
+    "x2": 167.0,
+    "y": 346.3
+   },
+   "captionAt": {
+    "x1": 171.2,
+    "x2": 188.4,
+    "baseline": 346.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "no",
+   "context": "Are there co-applicants?",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 195.4,
+    "x2": 203.3,
+    "y": 346.3
+   },
+   "captionAt": {
+    "x1": 207.4,
+    "x2": 219.6,
+    "baseline": 346.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Co-applicant’s name",
+   "context": "Co-applicant 1",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 136.4,
+    "x2": 393.2,
+    "y": 359.2
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 136.4,
+    "baseline": 359.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "relationship",
+   "context": "Co-applicant 1",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 449.4,
+    "x2": 571.7,
+    "y": 359.2
+   },
+   "captionAt": {
+    "x1": 393.2,
+    "x2": 449.4,
+    "baseline": 359.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Co-applicant’s name",
+   "context": "Co-applicant 2",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 136.4,
+    "x2": 393.2,
+    "y": 371.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 136.4,
+    "baseline": 371.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "relationship",
+   "context": "Co-applicant 2",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 449.4,
+    "x2": 571.7,
+    "y": 371.9
+   },
+   "captionAt": {
+    "x1": 393.2,
+    "x2": 449.4,
+    "baseline": 371.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Co-applicant’s name",
+   "context": "Co-applicant 3",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 136.4,
+    "x2": 393.2,
+    "y": 384.5
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 136.4,
+    "baseline": 384.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "relationship",
+   "context": "Co-applicant 3",
+   "section": "A. Applicant Identification",
+   "line": {
+    "x1": 449.3,
+    "x2": 571.7,
+    "y": 384.5
+   },
+   "captionAt": {
+    "x1": 393.2,
+    "x2": 449.4,
+    "baseline": 384.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "has",
+   "context": "Applicant has / has not viewed the Property in-person",
+   "section": "B. Property Condition",
+   "line": {
+    "x1": 85.2,
+    "x2": 93.1,
+    "y": 432.7
+   },
+   "captionAt": {
+    "x1": 97.3,
+    "x2": 115.1,
+    "baseline": 432.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "has not",
+   "context": "Applicant has / has not viewed the Property in-person",
+   "section": "B. Property Condition",
+   "line": {
+    "x1": 119.0,
+    "x2": 127.0,
+    "y": 432.7
+   },
+   "captionAt": {
+    "x1": 130.9,
+    "x2": 166.9,
+    "baseline": 432.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "repairs or treatments",
+   "context": "line 1",
+   "section": "B. Property Condition",
+   "line": {
+    "x1": 487.9,
+    "x2": 576,
+    "y": 497.7
+   },
+   "captionAt": {
+    "x1": 144.8,
+    "x2": 246.4,
+    "baseline": 496.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "repairs or treatments",
+   "context": "line 2",
+   "section": "B. Property Condition",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 510.3
+   },
+   "captionAt": {
+    "x1": 144.8,
+    "x2": 246.4,
+    "baseline": 496.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "repairs or treatments",
+   "context": "line 3",
+   "section": "B. Property Condition",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 522.9
+   },
+   "captionAt": {
+    "x1": 144.8,
+    "x2": 246.4,
+    "baseline": 496.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "repairs or treatments",
+   "context": "line 4",
+   "section": "B. Property Condition",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 535.6
+   },
+   "captionAt": {
+    "x1": 144.8,
+    "x2": 246.4,
+    "baseline": 496.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "yes",
+   "context": "Is Applicant represented by a REALTOR® or other agent?",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 323.3,
+    "x2": 331.2,
+    "y": 583.4
+   },
+   "captionAt": {
+    "x1": 335.3,
+    "x2": 352.4,
+    "baseline": 583.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "no",
+   "context": "Is Applicant represented by a REALTOR® or other agent?",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 359.3,
+    "x2": 367.2,
+    "y": 583.4
+   },
+   "captionAt": {
+    "x1": 371.4,
+    "x2": 383.7,
+    "baseline": 583.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Name",
+   "context": "Applicant’s agent",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 103.9,
+    "x2": 574.8,
+    "y": 596
+   },
+   "captionAt": {
+    "x1": 68.5,
+    "x2": 98.0,
+    "baseline": 596
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Company",
+   "context": "Applicant’s agent",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 86.3,
+    "x2": 575.5,
+    "y": 608.8
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 83.2,
+    "baseline": 608.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "email",
+   "caption": "E-mail",
+   "context": "Applicant’s agent",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 73.5,
+    "x2": 354.6,
+    "y": 621.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 67.3,
+    "baseline": 621.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Phone Number",
+   "context": "Applicant’s agent",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 434.8,
+    "x2": 575.4,
+    "y": 621.4
+   },
+   "captionAt": {
+    "x1": 354.6,
+    "x2": 428.7,
+    "baseline": 621.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Sign",
+   "context": "Applicant was made aware of Property via",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 40.1,
+    "x2": 48.0,
+    "y": 659.0
+   },
+   "captionAt": {
+    "x1": 52.1,
+    "x2": 74.1,
+    "baseline": 659.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Internet",
+   "context": "Applicant was made aware of Property via",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 78.0,
+    "x2": 85.9,
+    "y": 659.0
+   },
+   "captionAt": {
+    "x1": 89.9,
+    "x2": 127.3,
+    "baseline": 659.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Other",
+   "context": "Applicant was made aware of Property via",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 134.2,
+    "x2": 142.1,
+    "y": 659.0
+   },
+   "captionAt": {
+    "x1": 146.2,
+    "x2": 173.6,
+    "baseline": 659.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Other",
+   "context": "Applicant was made aware of Property via",
+   "section": "C. Representation and Marketing",
+   "line": {
+    "x1": 176.6,
+    "x2": 576,
+    "y": 660.9
+   },
+   "captionAt": {
+    "x1": 146.2,
+    "x2": 173.6,
+    "baseline": 659.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "Residential Lease Application concerning",
+   "context": null,
+   "section": null,
+   "line": {
+    "x1": 200.8,
+    "x2": 556.6,
+    "y": 45.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 200.7,
+    "baseline": 45.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "Applicant’s Current Address",
+   "context": null,
+   "section": "Housing",
+   "line": {
+    "x1": 188.2,
+    "x2": 468,
+    "y": 106.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 185.2,
+    "baseline": 104.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Apt. No.",
+   "context": "Applicant’s Current Address",
+   "section": "Housing",
+   "line": {
+    "x1": 510.8,
+    "x2": 576,
+    "y": 106.4
+   },
+   "captionAt": {
+    "x1": 471.1,
+    "x2": 510.9,
+    "baseline": 104.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "city",
+   "caption": "city, state, zip",
+   "context": "Applicant’s Current Address",
+   "section": "Housing",
+   "line": {
+    "x1": 180,
+    "x2": 514,
+    "y": 119
+   },
+   "captionAt": {
+    "x1": 517.6,
+    "x2": 572.1,
+    "baseline": 117.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Landlord or Property Manager’s Name",
+   "context": "Current Landlord",
+   "section": "Housing",
+   "line": {
+    "x1": 229.3,
+    "x2": 576,
+    "y": 131.7
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 223.3,
+    "baseline": 130.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "email",
+   "caption": "Email",
+   "context": "Current Landlord",
+   "section": "Housing",
+   "line": {
+    "x1": 66.6,
+    "x2": 576,
+    "y": 144.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 63.5,
+    "baseline": 142.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Phone",
+   "context": "Current Landlord",
+   "section": "Housing",
+   "line": {
+    "x1": 70.9,
+    "x2": 576,
+    "y": 157
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 67.8,
+    "baseline": 155.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Move In Date",
+   "context": "Applicant’s Current Address",
+   "section": "Housing",
+   "line": {
+    "x1": 104.5,
+    "x2": 216,
+    "y": 169.6
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 101.5,
+    "baseline": 168
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Move Out Date",
+   "context": "Applicant’s Current Address",
+   "section": "Housing",
+   "line": {
+    "x1": 299.2,
+    "x2": 399.1,
+    "y": 169.6
+   },
+   "captionAt": {
+    "x1": 219.1,
+    "x2": 293.2,
+    "baseline": 168
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Rent",
+   "context": "Applicant’s Current Address",
+   "section": "Housing",
+   "line": {
+    "x1": 434.5,
+    "x2": 576,
+    "y": 169.6
+   },
+   "captionAt": {
+    "x1": 399.2,
+    "x2": 422.4,
+    "baseline": 168
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Reason for move",
+   "context": "Applicant’s Current Address",
+   "section": "Housing",
+   "line": {
+    "x1": 125.9,
+    "x2": 576,
+    "y": 182.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 119.9,
+    "baseline": 180.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "Applicant’s Previous Address",
+   "context": null,
+   "section": "Housing",
+   "line": {
+    "x1": 194.9,
+    "x2": 468,
+    "y": 207.5
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 191.9,
+    "baseline": 205.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Apt. No.",
+   "context": "Applicant’s Previous Address",
+   "section": "Housing",
+   "line": {
+    "x1": 510.8,
+    "x2": 576,
+    "y": 207.5
+   },
+   "captionAt": {
+    "x1": 471.1,
+    "x2": 510.9,
+    "baseline": 205.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "city",
+   "caption": "city, state, zip",
+   "context": "Applicant’s Previous Address",
+   "section": "Housing",
+   "line": {
+    "x1": 189.8,
+    "x2": 514,
+    "y": 220.3
+   },
+   "captionAt": {
+    "x1": 517.6,
+    "x2": 572.1,
+    "baseline": 218.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Landlord or Property Manager’s Name",
+   "context": "Previous Landlord",
+   "section": "Housing",
+   "line": {
+    "x1": 229.3,
+    "x2": 576,
+    "y": 232.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 223.3,
+    "baseline": 231.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "email",
+   "caption": "Email",
+   "context": "Previous Landlord",
+   "section": "Housing",
+   "line": {
+    "x1": 66.6,
+    "x2": 576,
+    "y": 245.6
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 63.5,
+    "baseline": 244
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Phone",
+   "context": "Previous Landlord",
+   "section": "Housing",
+   "line": {
+    "x1": 70.9,
+    "x2": 572.4,
+    "y": 256.6
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 67.8,
+    "baseline": 256.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Move In Date",
+   "context": "Applicant’s Previous Address",
+   "section": "Housing",
+   "line": {
+    "x1": 104.3,
+    "x2": 216,
+    "y": 270.8
+   },
+   "captionAt": {
+    "x1": 35.8,
+    "x2": 101.3,
+    "baseline": 269.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Move Out Date",
+   "context": "Applicant’s Previous Address",
+   "section": "Housing",
+   "line": {
+    "x1": 296,
+    "x2": 399.1,
+    "y": 270.8
+   },
+   "captionAt": {
+    "x1": 219.1,
+    "x2": 293.2,
+    "baseline": 269.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Rent",
+   "context": "Applicant’s Previous Address",
+   "section": "Housing",
+   "line": {
+    "x1": 434.5,
+    "x2": 576,
+    "y": 270.8
+   },
+   "captionAt": {
+    "x1": 399.2,
+    "x2": 422.4,
+    "baseline": 269.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Reason for move",
+   "context": "Applicant’s Previous Address",
+   "section": "Housing",
+   "line": {
+    "x1": 125.9,
+    "x2": 576,
+    "y": 283.5
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 119.9,
+    "baseline": 281.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Applicant’s Current Employer",
+   "context": null,
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 195,
+    "x2": 576,
+    "y": 334
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 191.4,
+    "baseline": 332.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "street, city, state, zip",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 82.4,
+    "x2": 484.1,
+    "y": 346.7
+   },
+   "captionAt": {
+    "x1": 487.7,
+    "x2": 569.9,
+    "baseline": 345.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Employment Verification Contact",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 195.5,
+    "x2": 382.2,
+    "y": 359.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 195.5,
+    "baseline": 357.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Phone",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 423.1,
+    "x2": 575.9,
+    "y": 357.7
+   },
+   "captionAt": {
+    "x1": 385.3,
+    "x2": 417.0,
+    "baseline": 357.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Fax",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 57.4,
+    "x2": 175.2,
+    "y": 372.1
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 54.4,
+    "baseline": 370.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "email",
+   "caption": "E-mail",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 216,
+    "x2": 576,
+    "y": 372.1
+   },
+   "captionAt": {
+    "x1": 180.0,
+    "x2": 211.3,
+    "baseline": 370.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Start Date",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 91.7,
+    "x2": 189.2,
+    "y": 384.7
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 85.7,
+    "baseline": 383
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Gross Monthly Income",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 314.5,
+    "x2": 396,
+    "y": 384.7
+   },
+   "captionAt": {
+    "x1": 192.2,
+    "x2": 302.4,
+    "baseline": 383
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Position",
+   "context": "Applicant’s Current Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 444.4,
+    "x2": 576,
+    "y": 384.7
+   },
+   "captionAt": {
+    "x1": 399.1,
+    "x2": 438.3,
+    "baseline": 383
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Applicant’s Previous Employer",
+   "context": null,
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 201,
+    "x2": 576,
+    "y": 432.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 198.1,
+    "baseline": 431.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "street, city, state, zip",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 82.4,
+    "x2": 484.7,
+    "y": 445.6
+   },
+   "captionAt": {
+    "x1": 484.7,
+    "x2": 566.7,
+    "baseline": 444
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Employment Verification Contact",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 195.5,
+    "x2": 382.2,
+    "y": 458.2
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 195.5,
+    "baseline": 456.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Phone",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 423.1,
+    "x2": 575.9,
+    "y": 456.6
+   },
+   "captionAt": {
+    "x1": 385.3,
+    "x2": 417.0,
+    "baseline": 456.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Fax",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 57.4,
+    "x2": 175.2,
+    "y": 470.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 54.4,
+    "baseline": 469.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "email",
+   "caption": "E-mail",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 216,
+    "x2": 576,
+    "y": 470.9
+   },
+   "captionAt": {
+    "x1": 180.0,
+    "x2": 211.3,
+    "baseline": 469.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Employed from",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 113,
+    "x2": 180,
+    "y": 483.5
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 110.0,
+    "baseline": 481.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "to",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 189.1,
+    "x2": 240.5,
+    "y": 483.5
+   },
+   "captionAt": {
+    "x1": 180.0,
+    "x2": 189.3,
+    "baseline": 481.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Gross Monthly Income",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 365.8,
+    "x2": 432,
+    "y": 483.5
+   },
+   "captionAt": {
+    "x1": 243.6,
+    "x2": 353.6,
+    "baseline": 481.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Position",
+   "context": "Applicant’s Previous Employer",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 480.4,
+    "x2": 576,
+    "y": 483.5
+   },
+   "captionAt": {
+    "x1": 435.1,
+    "x2": 474.3,
+    "baseline": 481.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Describe other income Applicant wants considered",
+   "context": "line 1",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 289.2,
+    "x2": 576,
+    "y": 507.7
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 283.1,
+    "baseline": 506
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Describe other income Applicant wants considered",
+   "context": "line 2",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 520.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 283.1,
+    "baseline": 506
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Describe other income Applicant wants considered",
+   "context": "line 3",
+   "section": "Employment and Other Income",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 533
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 283.1,
+    "baseline": 506
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name and Relationship",
+   "context": "Emergency Contact",
+   "section": "Emergency Contact",
+   "line": {
+    "x1": 189.4,
+    "x2": 576,
+    "y": 583.6
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 186.4,
+    "baseline": 582
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "Address",
+   "context": "Emergency Contact",
+   "section": "Emergency Contact",
+   "line": {
+    "x1": 118.4,
+    "x2": 576,
+    "y": 596.2
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 112.4,
+    "baseline": 594.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "city",
+   "caption": "City",
+   "context": "Emergency Contact",
+   "section": "Emergency Contact",
+   "line": {
+    "x1": 94,
+    "x2": 252,
+    "y": 608.9
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 91.0,
+    "baseline": 607.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "state",
+   "caption": "State",
+   "context": "Emergency Contact",
+   "section": "Emergency Contact",
+   "line": {
+    "x1": 283.8,
+    "x2": 396,
+    "y": 608.9
+   },
+   "captionAt": {
+    "x1": 255.1,
+    "x2": 281.0,
+    "baseline": 607.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "zip",
+   "caption": "Zip Code",
+   "context": "Emergency Contact",
+   "section": "Emergency Contact",
+   "line": {
+    "x1": 446.8,
+    "x2": 576,
+    "y": 608.9
+   },
+   "captionAt": {
+    "x1": 399.1,
+    "x2": 443.8,
+    "baseline": 607.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Phone",
+   "context": "Emergency Contact",
+   "section": "Emergency Contact",
+   "line": {
+    "x1": 106.9,
+    "x2": 288,
+    "y": 621.5
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 103.8,
+    "baseline": 619.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "email",
+   "caption": "E-mail",
+   "context": "Emergency Contact",
+   "section": "Emergency Contact",
+   "line": {
+    "x1": 322.2,
+    "x2": 576,
+    "y": 621.5
+   },
+   "captionAt": {
+    "x1": 288.0,
+    "x2": 319.3,
+    "baseline": 619.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name",
+   "context": "Occupant 1",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 68.4,
+    "x2": 324,
+    "y": 696.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 65.4,
+    "baseline": 694.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Relationship",
+   "context": "Occupant 1",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 387.6,
+    "x2": 468,
+    "y": 696.3
+   },
+   "captionAt": {
+    "x1": 324.0,
+    "x2": 384.5,
+    "baseline": 694.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "DOB",
+   "context": "Occupant 1",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 494.9,
+    "x2": 576,
+    "y": 696.3
+   },
+   "captionAt": {
+    "x1": 468.0,
+    "x2": 491.9,
+    "baseline": 694.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name",
+   "context": "Occupant 2",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 68.4,
+    "x2": 324,
+    "y": 708.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 65.4,
+    "baseline": 707.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Relationship",
+   "context": "Occupant 2",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 387.6,
+    "x2": 468,
+    "y": 708.9
+   },
+   "captionAt": {
+    "x1": 324.0,
+    "x2": 384.5,
+    "baseline": 707.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "DOB",
+   "context": "Occupant 2",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 494.9,
+    "x2": 576,
+    "y": 708.9
+   },
+   "captionAt": {
+    "x1": 468.0,
+    "x2": 491.9,
+    "baseline": 707.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name",
+   "context": "Occupant 3",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 68.4,
+    "x2": 324,
+    "y": 721.6
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 65.4,
+    "baseline": 720
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Relationship",
+   "context": "Occupant 3",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 387.6,
+    "x2": 468,
+    "y": 721.6
+   },
+   "captionAt": {
+    "x1": 324.0,
+    "x2": 384.5,
+    "baseline": 720
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "DOB",
+   "context": "Occupant 3",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 494.9,
+    "x2": 576,
+    "y": 721.6
+   },
+   "captionAt": {
+    "x1": 468.0,
+    "x2": 491.9,
+    "baseline": 720
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name",
+   "context": "Occupant 4",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 68.4,
+    "x2": 324,
+    "y": 734.2
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 65.4,
+    "baseline": 732.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Relationship",
+   "context": "Occupant 4",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 387.6,
+    "x2": 468,
+    "y": 734.2
+   },
+   "captionAt": {
+    "x1": 324.0,
+    "x2": 384.5,
+    "baseline": 732.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "DOB",
+   "context": "Occupant 4",
+   "section": "E. Occupant Information",
+   "line": {
+    "x1": 494.9,
+    "x2": 576,
+    "y": 734.2
+   },
+   "captionAt": {
+    "x1": 468.0,
+    "x2": 491.9,
+    "baseline": 732.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "address",
+   "caption": "Residential Lease Application concerning",
+   "context": null,
+   "section": null,
+   "line": {
+    "x1": 200.8,
+    "x2": 556.6,
+    "y": 45.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 200.7,
+    "baseline": 45.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type, Year, Make, Model, License Plate No./State, Mo. Payment",
+   "context": "Vehicle 1",
+   "section": "F. Vehicle Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 107.7
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 557.1,
+    "baseline": 93.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type, Year, Make, Model, License Plate No./State, Mo. Payment",
+   "context": "Vehicle 2",
+   "section": "F. Vehicle Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 120.4
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 557.1,
+    "baseline": 93.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type, Year, Make, Model, License Plate No./State, Mo. Payment",
+   "context": "Vehicle 3",
+   "section": "F. Vehicle Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 133
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 557.1,
+    "baseline": 93.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type, Year, Make, Model, License Plate No./State, Mo. Payment",
+   "context": "Vehicle 4",
+   "section": "F. Vehicle Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 145.7
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 557.1,
+    "baseline": 93.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type, Year, Make, Model, License Plate No./State, Mo. Payment",
+   "context": "Vehicle 5",
+   "section": "F. Vehicle Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 158.3
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 557.1,
+    "baseline": 93.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type, Year, Make, Model, License Plate No./State, Mo. Payment",
+   "context": "Vehicle 6",
+   "section": "F. Vehicle Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 170.9
+   },
+   "captionAt": {
+    "x1": 72.0,
+    "x2": 557.1,
+    "baseline": 93.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "yes",
+   "context": "Will any animals be kept on the Property?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 40.1,
+    "x2": 48.0,
+    "y": 253.2
+   },
+   "captionAt": {
+    "x1": 60.0,
+    "x2": 77.1,
+    "baseline": 253.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "no",
+   "context": "Will any animals be kept on the Property?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 87.1,
+    "x2": 95.0,
+    "y": 253.2
+   },
+   "captionAt": {
+    "x1": 108.3,
+    "x2": 120.5,
+    "baseline": 253.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type & Breed, Name, Color, Weight, Age in Yrs., Gender",
+   "context": "Animal 1",
+   "section": "G. Animals",
+   "line": {
+    "x1": 36,
+    "x2": 355.6,
+    "y": 312.5
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 341.9,
+    "baseline": 299.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 1: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 360.7,
+    "x2": 368.2,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 371.6,
+    "x2": 378.3,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 1: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 381.8,
+    "x2": 389.0,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 392.8,
+    "x2": 400.0,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 1: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 415.9,
+    "x2": 423.1,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 426.7,
+    "x2": 433.4,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 1: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 436.8,
+    "x2": 444.2,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 447.9,
+    "x2": 455.1,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 1: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 467.0,
+    "x2": 474.5,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 478.0,
+    "x2": 484.6,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 1: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 488.2,
+    "x2": 495.4,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 499.1,
+    "x2": 506.3,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 1: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 524.2,
+    "x2": 531.4,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 535.0,
+    "x2": 541.6,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 1: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 545.0,
+    "x2": 552.5,
+    "y": 310.8
+   },
+   "captionAt": {
+    "x1": 556.1,
+    "x2": 563.3,
+    "baseline": 310.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type & Breed, Name, Color, Weight, Age in Yrs., Gender",
+   "context": "Animal 2",
+   "section": "G. Animals",
+   "line": {
+    "x1": 36,
+    "x2": 355.6,
+    "y": 324.1
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 341.9,
+    "baseline": 299.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 2: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 360.7,
+    "x2": 368.2,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 371.6,
+    "x2": 378.3,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 2: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 381.8,
+    "x2": 389.0,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 392.8,
+    "x2": 400.0,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 2: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 415.9,
+    "x2": 423.1,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 426.7,
+    "x2": 433.4,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 2: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 436.8,
+    "x2": 444.2,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 447.9,
+    "x2": 455.1,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 2: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 467.0,
+    "x2": 474.5,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 478.0,
+    "x2": 484.6,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 2: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 488.2,
+    "x2": 495.4,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 499.1,
+    "x2": 506.3,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 2: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 524.2,
+    "x2": 531.4,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 535.0,
+    "x2": 541.6,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 2: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 545.0,
+    "x2": 552.5,
+    "y": 322.3
+   },
+   "captionAt": {
+    "x1": 556.1,
+    "x2": 563.3,
+    "baseline": 322.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type & Breed, Name, Color, Weight, Age in Yrs., Gender",
+   "context": "Animal 3",
+   "section": "G. Animals",
+   "line": {
+    "x1": 36,
+    "x2": 355.6,
+    "y": 335.6
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 341.9,
+    "baseline": 299.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 3: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 360.7,
+    "x2": 368.2,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 371.6,
+    "x2": 378.3,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 3: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 381.8,
+    "x2": 389.0,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 392.8,
+    "x2": 400.0,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 3: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 415.9,
+    "x2": 423.1,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 426.7,
+    "x2": 433.4,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 3: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 436.8,
+    "x2": 444.2,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 447.9,
+    "x2": 455.1,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 3: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 467.0,
+    "x2": 474.5,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 478.0,
+    "x2": 484.6,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 3: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 488.2,
+    "x2": 495.4,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 499.1,
+    "x2": 506.3,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 3: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 524.2,
+    "x2": 531.4,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 535.0,
+    "x2": 541.6,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 3: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 545.0,
+    "x2": 552.5,
+    "y": 333.8
+   },
+   "captionAt": {
+    "x1": 556.1,
+    "x2": 563.3,
+    "baseline": 334
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "text",
+   "caption": "Type & Breed, Name, Color, Weight, Age in Yrs., Gender",
+   "context": "Animal 4",
+   "section": "G. Animals",
+   "line": {
+    "x1": 36,
+    "x2": 355.6,
+    "y": 347.1
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 341.9,
+    "baseline": 299.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 4: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 361.7,
+    "x2": 368.9,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 372.5,
+    "x2": 379.1,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 4: Neutered?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 382.6,
+    "x2": 390.0,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 393.6,
+    "x2": 400.8,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 4: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 415.9,
+    "x2": 423.1,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 426.7,
+    "x2": 433.4,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 4: Bite History?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 436.8,
+    "x2": 444.2,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 447.9,
+    "x2": 455.1,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 4: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 467.0,
+    "x2": 474.5,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 478.0,
+    "x2": 484.6,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 4: Rabies Shots Current?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 488.2,
+    "x2": 495.4,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 499.1,
+    "x2": 506.3,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Y",
+   "context": "Animal 4: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 524.2,
+    "x2": 531.4,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 535.0,
+    "x2": 541.6,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "N",
+   "context": "Animal 4: Assistance Animal?",
+   "section": "G. Animals",
+   "line": {
+    "x1": 545.0,
+    "x2": 552.5,
+    "y": 345.4
+   },
+   "captionAt": {
+    "x1": 556.1,
+    "x2": 563.3,
+    "baseline": 345.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Will any waterbeds or water-filled furniture be on the Property?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 37.0,
+    "x2": 44.9,
+    "y": 437.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Will any waterbeds or water-filled furniture be on the Property?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 437.3
+   },
+   "captionAt": {
+    "x1": 73.1,
+    "x2": 84.6,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Does anyone who will occupy the Property smoke or vape?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 37.0,
+    "x2": 44.9,
+    "y": 449.8
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Does anyone who will occupy the Property smoke or vape?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 449.8
+   },
+   "captionAt": {
+    "x1": 73.1,
+    "x2": 84.6,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Will Applicant maintain renter’s insurance?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 462.5
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Will Applicant maintain renter’s insurance?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 462.5
+   },
+   "captionAt": {
+    "x1": 73.1,
+    "x2": 84.6,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Is Applicant or Applicant’s spouse, even if separated, in military?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 475.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Is Applicant or Applicant’s spouse, even if separated, in military?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 475.0
+   },
+   "captionAt": {
+    "x1": 73.1,
+    "x2": 84.6,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "If yes, is the military person serving under orders limiting the military person’s stay to one year or less?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 487.7
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "If yes, is the military person serving under orders limiting the military person’s stay to one year or less?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 487.7
+   },
+   "captionAt": {
+    "x1": 73.1,
+    "x2": 84.6,
+    "baseline": 425
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Has Applicant ever been evicted?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 37.0,
+    "x2": 44.9,
+    "y": 535.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Has Applicant ever been evicted?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 535.0
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Has Applicant ever been asked to move out by a landlord?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 547.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Has Applicant ever been asked to move out by a landlord?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 547.4
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Has Applicant ever breached a lease or rental agreement?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 560.2
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Has Applicant ever breached a lease or rental agreement?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 560.2
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Has Applicant ever filed for bankruptcy?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 572.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Has Applicant ever filed for bankruptcy?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 572.9
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Has Applicant ever lost property in a foreclosure?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 585.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Has Applicant ever lost property in a foreclosure?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.7,
+    "x2": 81.6,
+    "y": 585.4
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Has Applicant ever been convicted of a crime?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 598.1
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Has Applicant ever been convicted of a crime?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.7,
+    "x2": 81.6,
+    "y": 598.1
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Is any occupant a registered sex offender?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.5,
+    "x2": 44.4,
+    "y": 623.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Is any occupant a registered sex offender?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.7,
+    "x2": 81.6,
+    "y": 623.3
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Has applicant had any credit problems, slow-pays or delinquencies?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.0,
+    "x2": 43.9,
+    "y": 648.7
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Has applicant had any credit problems, slow-pays or delinquencies?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 72.7,
+    "x2": 80.6,
+    "y": 648.7
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Is there additional information Applicant wants considered?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36.7,
+    "x2": 44.6,
+    "y": 673.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 51.5,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "check",
+   "caption": "No",
+   "context": "Is there additional information Applicant wants considered?",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 73.9,
+    "x2": 81.8,
+    "y": 673.9
+   },
+   "captionAt": {
+    "x1": 74.2,
+    "x2": 85.6,
+    "baseline": 522.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "multiline",
+   "caption": "Additional comments",
+   "context": "line 1",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 141.1,
+    "x2": 576,
+    "y": 695.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 138.2,
+    "baseline": 693.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "multiline",
+   "caption": "Additional comments",
+   "context": "line 2",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 707.9
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 138.2,
+    "baseline": 693.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "multiline",
+   "caption": "Additional comments",
+   "context": "line 3",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 720.7
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 138.2,
+    "baseline": 693.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "kind": "multiline",
+   "caption": "Additional comments",
+   "context": "line 4",
+   "section": "H. Additional Information",
+   "line": {
+    "x1": 36,
+    "x2": 576,
+    "y": 733.3
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 138.2,
+    "baseline": 693.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "kind": "address",
+   "caption": "Residential Lease Application concerning",
+   "context": null,
+   "section": null,
+   "line": {
+    "x1": 200.8,
+    "x2": 556.6,
+    "y": 45.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 200.7,
+    "baseline": 45.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "kind": "money",
+   "caption": "non-refundable fee",
+   "context": "Fees",
+   "section": "I. Authorization",
+   "line": {
+    "x1": 285.4,
+    "x2": 330,
+    "y": 252.1
+   },
+   "captionAt": {
+    "x1": 171.6,
+    "x2": 264.0,
+    "baseline": 250.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "name",
+   "caption": "entity or individual",
+   "context": "Fees",
+   "section": "I. Authorization",
+   "line": {
+    "x1": 350.3,
+    "x2": 442.0,
+    "y": 250.4
+   },
+   "captionAt": {
+    "x1": 453.7,
+    "x2": 551.5,
+    "baseline": 250.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "submits",
+   "context": "Applicant submits / will not submit an application deposit",
+   "section": "I. Authorization",
+   "line": {
+    "x1": 85.2,
+    "x2": 93.1,
+    "y": 288.2
+   },
+   "captionAt": {
+    "x1": 94.2,
+    "x2": 132.1,
+    "baseline": 288.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "will not submit",
+   "context": "Applicant submits / will not submit an application deposit",
+   "section": "I. Authorization",
+   "line": {
+    "x1": 145.2,
+    "x2": 153.1,
+    "y": 288.2
+   },
+   "captionAt": {
+    "x1": 154.2,
+    "x2": 223.3,
+    "baseline": 288.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "kind": "money",
+   "caption": "application deposit",
+   "context": null,
+   "section": "I. Authorization",
+   "line": {
+    "x1": 354.1,
+    "x2": 435,
+    "y": 290
+   },
+   "captionAt": {
+    "x1": 241.7,
+    "x2": 332.8,
+    "baseline": 288.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "kind": "signature",
+   "caption": "Applicant’s Signature",
+   "context": null,
+   "section": "Acknowledgement & Representation",
+   "line": {
+    "x1": 36,
+    "x2": 370.0,
+    "y": 548.1
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 139.4,
+    "baseline": 559.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "kind": "date",
+   "caption": "Date",
+   "context": "Applicant’s Signature",
+   "section": "Acknowledgement & Representation",
+   "line": {
+    "x1": 374.0,
+    "x2": 415.1,
+    "y": 548.1
+   },
+   "captionAt": {
+    "x1": 378.0,
+    "x2": 401.3,
+    "baseline": 559.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "kind": "date",
+   "caption": "On",
+   "context": "date Applicant was notified",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 50.5,
+    "x2": 198.5,
+    "y": 633.1
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 48.0,
+    "baseline": 631.8
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "name",
+   "caption": "name/initials",
+   "context": "who notified Applicant",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 203.5,
+    "x2": 435.2,
+    "y": 633.1
+   },
+   "captionAt": {
+    "x1": 440.8,
+    "x2": 490.7,
+    "baseline": 631.8
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "Applicant",
+   "context": "notified",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 529.4,
+    "x2": 537.4,
+    "y": 631.7
+   },
+   "captionAt": {
+    "x1": 539.2,
+    "x2": 576.1,
+    "baseline": 631.8
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "",
+   "context": "notified (other person, named on the line)",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 37.2,
+    "x2": 45.1,
+    "y": 647.3
+   },
+   "captionAt": null,
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "name",
+   "caption": "",
+   "context": "notified (other person)",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 46.6,
+    "x2": 262.7,
+    "y": 648.7
+   },
+   "captionAt": null,
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "phone",
+   "context": "notified by",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 287.3,
+    "x2": 295.2,
+    "y": 647.3
+   },
+   "captionAt": {
+    "x1": 297.1,
+    "x2": 322.2,
+    "baseline": 647.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "mail",
+   "context": "notified by",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 329.0,
+    "x2": 337.0,
+    "y": 647.3
+   },
+   "captionAt": {
+    "x1": 338.9,
+    "x2": 355.4,
+    "baseline": 647.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "e-mail",
+   "context": "notified by",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 359.5,
+    "x2": 367.4,
+    "y": 647.3
+   },
+   "captionAt": {
+    "x1": 369.2,
+    "x2": 393.7,
+    "baseline": 647.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "in person",
+   "context": "notified by",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 400.6,
+    "x2": 408.5,
+    "y": 647.3
+   },
+   "captionAt": {
+    "x1": 410.4,
+    "x2": 447.9,
+    "baseline": 647.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "approved",
+   "context": "Applicant was",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 528.7,
+    "x2": 536.6,
+    "y": 647.3
+   },
+   "captionAt": {
+    "x1": 538.6,
+    "x2": 576.1,
+    "baseline": 647.4
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "check",
+   "caption": "not approved",
+   "context": "Applicant was",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 37.2,
+    "x2": 45.1,
+    "y": 662.9
+   },
+   "captionAt": {
+    "x1": 46.6,
+    "x2": 99.2,
+    "baseline": 662.9
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "multiline",
+   "caption": "Reason for disapproval",
+   "context": "line 1",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 201.7,
+    "x2": 576,
+    "y": 664.1
+   },
+   "captionAt": {
+    "x1": 106.7,
+    "x2": 199.3,
+    "baseline": 662.9
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 4,
+   "kind": "multiline",
+   "caption": "Reason for disapproval",
+   "context": "line 2",
+   "section": "For Landlord’s Use",
+   "line": {
+    "x1": 36,
+    "x2": 537.6,
+    "y": 679.9
+   },
+   "captionAt": {
+    "x1": 106.7,
+    "x2": 199.3,
+    "baseline": 662.9
+   },
+   "who": "landlord"
+  },
+  {
+   "page": 5,
+   "kind": "address",
+   "caption": "Residential Lease Application concerning",
+   "context": null,
+   "section": null,
+   "line": {
+    "x1": 200.8,
+    "x2": 556.6,
+    "y": 45.4
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 200.7,
+    "baseline": 45.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "kind": "name",
+   "caption": "Applicant",
+   "context": null,
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 45.1,
+    "x2": 367,
+    "y": 179.1
+   },
+   "captionAt": {
+    "x1": 373.7,
+    "x2": 418.9,
+    "baseline": 177.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "kind": "address",
+   "caption": "property located at",
+   "context": null,
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 180.8,
+    "x2": 576,
+    "y": 198.1
+   },
+   "captionAt": {
+    "x1": 86.9,
+    "x2": 177.9,
+    "baseline": 196.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "kind": "address",
+   "caption": "address, city, state, zip",
+   "context": "property located at",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 36,
+    "x2": 435,
+    "y": 217
+   },
+   "captionAt": {
+    "x1": 441.7,
+    "x2": 553.5,
+    "baseline": 215.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "kind": "name",
+   "caption": "name",
+   "context": "landlord, broker, or landlord’s representative",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 90.1,
+    "x2": 432.1,
+    "y": 269.3
+   },
+   "captionAt": {
+    "x1": 438.9,
+    "x2": 466.4,
+    "baseline": 267.7
+   },
+   "who": "agent"
+  },
+  {
+   "page": 5,
+   "kind": "address",
+   "caption": "address",
+   "context": "landlord, broker, or landlord’s representative",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 90.1,
+    "x2": 432.1,
+    "y": 288.4
+   },
+   "captionAt": {
+    "x1": 438.9,
+    "x2": 478.0,
+    "baseline": 286.8
+   },
+   "who": "agent"
+  },
+  {
+   "page": 5,
+   "kind": "city",
+   "caption": "city, state, zip",
+   "context": "landlord, broker, or landlord’s representative",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 90.1,
+    "x2": 432.1,
+    "y": 307.4
+   },
+   "captionAt": {
+    "x1": 438.9,
+    "x2": 505.5,
+    "baseline": 305.8
+   },
+   "who": "agent"
+  },
+  {
+   "page": 5,
+   "kind": "phone",
+   "caption": "phone",
+   "context": "landlord, broker, or landlord’s representative",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 90.1,
+    "x2": 235.8,
+    "y": 326.3
+   },
+   "captionAt": {
+    "x1": 239.5,
+    "x2": 270.1,
+    "baseline": 324.7
+   },
+   "who": "agent"
+  },
+  {
+   "page": 5,
+   "kind": "phone",
+   "caption": "fax",
+   "context": "landlord, broker, or landlord’s representative",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 276.7,
+    "x2": 432.1,
+    "y": 326.3
+   },
+   "captionAt": {
+    "x1": 438.8,
+    "x2": 453.5,
+    "baseline": 324.7
+   },
+   "who": "agent"
+  },
+  {
+   "page": 5,
+   "kind": "email",
+   "caption": "e-mail",
+   "context": "landlord, broker, or landlord’s representative",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 90.1,
+    "x2": 432.1,
+    "y": 345.3
+   },
+   "captionAt": {
+    "x1": 438.9,
+    "x2": 468.8,
+    "baseline": 343.7
+   },
+   "who": "agent"
+  },
+  {
+   "page": 5,
+   "kind": "signature",
+   "caption": "Applicant’s Signature",
+   "context": null,
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 36,
+    "x2": 352.8,
+    "y": 644.2
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 139.4,
+    "baseline": 655.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "kind": "date",
+   "caption": "Date",
+   "context": "Applicant’s Signature",
+   "section": "AUTHORIZATION TO RELEASE INFORMATION RELATED TO A RESIDENTIAL LEASE APPLICANT",
+   "line": {
+    "x1": 356.8,
+    "x2": 395.2,
+    "y": 644.2
+   },
+   "captionAt": {
+    "x1": 360.8,
+    "x2": 384.1,
+    "baseline": 655.3
+   },
+   "who": "applicant"
+  }
+ ]
+}

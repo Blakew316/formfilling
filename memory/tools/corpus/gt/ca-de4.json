@@ -1,0 +1,716 @@
+{
+ "file": "ca-de4",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/ca-de4.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/ca-de4/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 40.3,
+    "y": 138.8,
+    "w": 261,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "Name 1",
+   "tooltip": "First, Middle, Last Name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 310.3,
+    "y": 138.8,
+    "w": 261,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "Social Security Number 1",
+   "tooltip": "Social Security Number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 40.3,
+    "y": 169.6,
+    "w": 261,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "Address 1",
+   "tooltip": "Address",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 310.3,
+    "y": 174,
+    "w": 9.4,
+    "h": 9.4
+   },
+   "kind": "check",
+   "name": "Filing Status 1",
+   "tooltip": "Filing Status (Required): Single or Married (with two or more incomes)",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 310.4,
+    "y": 186.2,
+    "w": 9,
+    "h": 9.4
+   },
+   "kind": "check",
+   "name": "Filing Status 2",
+   "tooltip": "Filing Status (Required): Married (one income)",
+   "visual": "check",
+   "who": "applicant",
+   "option": "2"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 40.3,
+    "y": 197.1,
+    "w": 170,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "City",
+   "tooltip": "City",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 220.2,
+    "y": 197.1,
+    "w": 22,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "State",
+   "tooltip": "Enter State as a two-letter abbreviation",
+   "visual": "line",
+   "who": "applicant",
+   "maxLength": 2
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 252.3,
+    "y": 197.1,
+    "w": 46.5,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "ZIP Code",
+   "tooltip": "ZIP Code",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 5
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 310.4,
+    "y": 198.2,
+    "w": 9,
+    "h": 9.4
+   },
+   "kind": "check",
+   "name": "Filing Status 3",
+   "tooltip": "Filing Status (Required): Head of Household",
+   "visual": "check",
+   "who": "applicant",
+   "option": "3"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 445,
+    "y": 231.1,
+    "w": 32.8,
+    "h": 11
+   },
+   "kind": "text",
+   "name": "1a",
+   "tooltip": "Number of Regular Withholding Allowances (Worksheet A)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 445,
+    "y": 243.3,
+    "w": 32.8,
+    "h": 11
+   },
+   "kind": "text",
+   "name": "1b",
+   "tooltip": "Number of allowances from the Estimated Deductions (Worksheet B)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 445,
+    "y": 255.3,
+    "w": 32.8,
+    "h": 11
+   },
+   "kind": "text",
+   "name": "1c",
+   "tooltip": "Total Number of Allowances you are claiming.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 445,
+    "y": 267.3,
+    "w": 32.8,
+    "h": 11
+   },
+   "kind": "text",
+   "name": "2",
+   "tooltip": "Additional amount, if any, you want withheld each pay period (if employer agrees), (Worksheet C)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 567.4,
+    "y": 306.7,
+    "w": 9.4,
+    "h": 9.4
+   },
+   "kind": "check",
+   "name": "WHexempt",
+   "tooltip": "Exemption from Withholding: I claim exemption from withholding for 2026, and I certify I meet both conditions for exemption.",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 567.4,
+    "y": 354.7,
+    "w": 9.4,
+    "h": 9.4
+   },
+   "kind": "check",
+   "name": "notsubj2WH",
+   "tooltip": "Exemption from Withholding: I certify under penalty of perjury that I am not subject to California withholding. I meet the conditions set forth under the Service Member Civil Relief Act, as amended by the Military Spouses Residency Relief Act and the Veterans Benefits and Transition Act of 2018.",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 457.3,
+    "y": 406.1,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "Date Employee Signed",
+   "tooltip": "Enter the date as a two-digit month / two-digit day / four-digit year.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 40.3,
+    "y": 446.3,
+    "w": 261,
+    "h": 44.1
+   },
+   "kind": "multiline",
+   "name": "Employer's Name and Address",
+   "tooltip": "Employer's Name and Address",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 310.3,
+    "y": 453.8,
+    "w": 261,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "California Employer Payroll Tax Account Number",
+   "tooltip": "California Employer Payroll Tax Account Number",
+   "visual": "box",
+   "who": "employer",
+   "maxLength": 10
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 251.3,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetA_A",
+   "tooltip": "Allowance for yourself - enter 1",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 267.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetA_B",
+   "tooltip": "Allowance for your spouse (if not separately claimed by your spouse) \u2014 enter 1",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 284.3,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetA_C",
+   "tooltip": "Allowance for blindness \u2014 yourself \u2014 enter 1",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 500.6,
+    "y": 300.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetA_D",
+   "tooltip": "Allowance for blindness \u2014 your spouse (if not separately claimed by your spouse) \u2014 enter 1",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 317.3,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetA_E",
+   "tooltip": "Allowance(s) for dependent(s) \u2014 do not include yourself or your spouse.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 333.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetA_F",
+   "tooltip": "Total \u2014 add lines (A) through (E) above and enter on line 1a of the DE 4.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 487.4,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_1",
+   "tooltip": "Enter an estimate of your itemized deductions for California taxes for this tax year as listed in the schedules in the FTB Form 540.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 515.9,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_2",
+   "tooltip": "Enter $11,412 if married filing joint with two or more allowances, unmarried head of household, or qualifying widow(er) with dependent(s) or $5,706 if single or married filing separately, dual income married, or married with multiple employers.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 532.4,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_3",
+   "tooltip": "Subtract line 2 from line 1, enter difference.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 548.9,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_4",
+   "tooltip": "Enter an estimate of your adjustments to income (alimony payments, IRA deposits)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 565.4,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_5",
+   "tooltip": "Add line 4 to line 3, enter sum.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 581.9,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_6",
+   "tooltip": "Enter an estimate of your nonwage income (dividends, interest income, alimony receipts)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 610.4,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_7",
+   "tooltip": "If line 5 is greater than line 6 (if less, see below [go to line 9]);Subtract line 6 from line 5, enter difference.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 626.9,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_8",
+   "tooltip": "Divide the amount on line 7 by $1,000, round any fraction to the nearest whole number enter this number on line 1b of the DE 4. Complete Worksheet C, if needed, otherwise stop here.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501.9,
+    "y": 666.3,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_9",
+   "tooltip": "If line 6 is greater than line 5; Enter amount from line 6 (nonwage income)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 681.9,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_10",
+   "tooltip": "Enter amount from line 5 (deductions)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 501,
+    "y": 698.4,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetB_11",
+   "tooltip": "Subtract line 10 from line 9, enter difference. Then, complete Worksheet C.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 46.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_1",
+   "tooltip": "Enter estimate of total wages for tax year 2026.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 65.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_2",
+   "tooltip": "Enter estimate of nonwage income (line 6 of Worksheet B).",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 84.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_3",
+   "tooltip": "Add line 1 and line 2. Enter sum.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 102.9,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_4",
+   "tooltip": "Enter itemized deductions or standard deduction (line 1 or 2 of Worksheet B, whichever is largest).",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 122.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_5",
+   "tooltip": "Enter adjustments to income (line 4 of Worksheet B).",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 141.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_6",
+   "tooltip": "Add line 4 and line 5. Enter sum.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 160.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_7",
+   "tooltip": "Subtract line 6 from line 3. Enter difference.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 179.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_8",
+   "tooltip": "Figure your tax liability for the amount on line 7 by using the 2026 tax rate schedules below.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 198.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_9",
+   "tooltip": "Enter personal exemptions (line F of Worksheet A x $168.30).",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 217.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_10",
+   "tooltip": "Subtract line 9 from line 8. Enter difference.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 237.7,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_11",
+   "tooltip": "Enter any tax credits. (See FTB Form 540).",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 256.2,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_12",
+   "tooltip": "Subtract line 11 from line 10. Enter difference. This is your total tax liability.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 304.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_13",
+   "tooltip": "Calculate the tax withheld and estimated to be withheld during 2026. Contact your employer to request the amount that will be withheld on your wages based on the marital status and number of withholding allowances you will claim for 2026. Multiply the estimated amount to be withheld by the number of pay periods left in the year. Add the total to the amount already withheld for 2026.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 332.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_14",
+   "tooltip": "Subtract line 13 from line 12. Enter difference. If this is less than zero, you do not need to have additional taxes withheld.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 501,
+    "y": 351.8,
+    "w": 72,
+    "h": 13.5
+   },
+   "kind": "text",
+   "name": "WKsheetC_15",
+   "tooltip": "Divide line 14 by the number of pay periods remaining in the year. Enter this figure on line 2 of the DE 4.",
+   "visual": "line",
+   "who": "applicant"
+  }
+ ]
+}

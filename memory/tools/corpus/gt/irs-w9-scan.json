@@ -1,0 +1,420 @@
+{
+ "file": "irs-w9-scan",
+ "family": "scan",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/scan/irs-w9.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/irs-w9/form.pdf",
+ "flat": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/irs-w9.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 58.6,
+    "y": 118,
+    "w": 517.4,
+    "h": 14
+   },
+   "kind": "text",
+   "caption": "Name of entity/individual",
+   "context": null,
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].f1_01[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 58.6,
+    "y": 142,
+    "w": 517.4,
+    "h": 14
+   },
+   "kind": "text",
+   "caption": "Business name/disregarded entity name, if different from above",
+   "context": null,
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].f1_02[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 73,
+    "y": 180.2,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "Individual/sole proprietor",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 180,
+    "y": 180.2,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "C corporation",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[1]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "2"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 252,
+    "y": 180.2,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "S corporation",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[2]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "3"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 324,
+    "y": 180.2,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "Partnership",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[3]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "4"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 388.8,
+    "y": 180.2,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "Trust/estate",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[4]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "5"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 417.6,
+    "y": 192,
+    "w": 28.8,
+    "h": 11
+   },
+   "kind": "text",
+   "caption": "Enter the tax classification (C = C corporation, S = S corporation, P = Partnership)",
+   "context": "LLC",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].f1_03[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant",
+   "maxLength": 1
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 543.6,
+    "y": 192,
+    "w": 32.4,
+    "h": 12
+   },
+   "kind": "text",
+   "caption": "Exempt payee code (if any)",
+   "context": "Exemptions (codes apply only to certain entities, not individuals; see instructions on page 3)",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].f1_05[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 73,
+    "y": 193.5,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "LLC",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[5]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "6"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 162.4,
+    "y": 228,
+    "w": 284,
+    "h": 12
+   },
+   "kind": "text",
+   "caption": "Other (see instructions)",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].f1_04[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 500.6,
+    "y": 228,
+    "w": 75.4,
+    "h": 12
+   },
+   "kind": "text",
+   "caption": "Exemption from Foreign Account Tax Compliance Act (FATCA) reporting code (if any)",
+   "context": "Exemptions (codes apply only to certain entities, not individuals; see instructions on page 3)",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].f1_06[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 73,
+    "y": 230,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "Other (see instructions)",
+   "context": "Check the appropriate box for federal tax classification of the entity/individual whose name is entered on line 1",
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[6]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "7"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 440.6,
+    "y": 263,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "caption": "If on line 3a you checked \"Partnership\" or \"Trust/estate,\" or checked \"LLC\" and entered \"P\" as its tax classification, and you are providing this form to a partnership, trust, or estate in which you have an ownership interest, check this box if you have any foreign partners, owners, or beneficiaries",
+   "context": null,
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_2[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 58.6,
+    "y": 286,
+    "w": 329.5,
+    "h": 14
+   },
+   "kind": "text",
+   "caption": "Address (number, street, and apt. or suite no.)",
+   "context": null,
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_07[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 389.8,
+    "y": 286,
+    "w": 186.2,
+    "h": 38
+   },
+   "kind": "multiline",
+   "caption": "Requester's name and address (optional)",
+   "context": null,
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].f1_09[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "requester"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 58.6,
+    "y": 310,
+    "w": 329.5,
+    "h": 14
+   },
+   "kind": "text",
+   "caption": "City, state, and ZIP code",
+   "context": null,
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_08[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 58.6,
+    "y": 334,
+    "w": 517.4,
+    "h": 14
+   },
+   "kind": "text",
+   "caption": "List account number(s) here (optional)",
+   "context": null,
+   "section": null,
+   "name": "topmostSubform[0].Page1[0].f1_10[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 417.6,
+    "y": 372,
+    "w": 43.2,
+    "h": 24
+   },
+   "kind": "comb",
+   "caption": "Social security number",
+   "context": null,
+   "section": "Part I Taxpayer Identification Number (TIN)",
+   "name": "topmostSubform[0].Page1[0].f1_11[0]",
+   "tooltip": "",
+   "visual": "comb",
+   "who": "applicant",
+   "maxLength": 3
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 475.2,
+    "y": 372,
+    "w": 28.8,
+    "h": 24
+   },
+   "kind": "comb",
+   "caption": "Social security number",
+   "context": null,
+   "section": "Part I Taxpayer Identification Number (TIN)",
+   "name": "topmostSubform[0].Page1[0].f1_12[0]",
+   "tooltip": "",
+   "visual": "comb",
+   "who": "applicant",
+   "maxLength": 2
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 518.4,
+    "y": 372,
+    "w": 57.6,
+    "h": 24
+   },
+   "kind": "comb",
+   "caption": "Social security number",
+   "context": null,
+   "section": "Part I Taxpayer Identification Number (TIN)",
+   "name": "topmostSubform[0].Page1[0].f1_13[0]",
+   "tooltip": "",
+   "visual": "comb",
+   "who": "applicant",
+   "maxLength": 4
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 417.6,
+    "y": 420,
+    "w": 28.8,
+    "h": 24
+   },
+   "kind": "comb",
+   "caption": "Employer identification number",
+   "context": null,
+   "section": "Part I Taxpayer Identification Number (TIN)",
+   "name": "topmostSubform[0].Page1[0].f1_14[0]",
+   "tooltip": "",
+   "visual": "comb",
+   "who": "applicant",
+   "maxLength": 2
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.8,
+    "y": 420,
+    "w": 100.8,
+    "h": 24
+   },
+   "kind": "comb",
+   "caption": "Employer identification number",
+   "context": null,
+   "section": "Part I Taxpayer Identification Number (TIN)",
+   "name": "topmostSubform[0].Page1[0].f1_15[0]",
+   "tooltip": "",
+   "visual": "comb",
+   "who": "applicant",
+   "maxLength": 7
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 0,
+  "visualFixed": 1
+ }
+}

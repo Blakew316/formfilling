@@ -1,0 +1,1894 @@
+{
+ "file": "lic-ca-chiro",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/lic-ca-chiro.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/lic-ca-chiro/form.pdf",
+ "blanks": [
+  {
+   "page": 2,
+   "rect": {
+    "x": 107.5,
+    "y": 348.3,
+    "w": 141.6,
+    "h": 18.4
+   },
+   "kind": "text",
+   "caption": "Last",
+   "context": "NAME",
+   "section": "PERSONAL INFORMATION",
+   "name": "Last Name",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 250.6,
+    "y": 348.3,
+    "w": 153.4,
+    "h": 18.4
+   },
+   "kind": "text",
+   "caption": "First",
+   "context": "NAME",
+   "section": "PERSONAL INFORMATION",
+   "name": "First Name",
+   "tooltip": "First Name",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 405.6,
+    "y": 348.3,
+    "w": 134,
+    "h": 18.4
+   },
+   "kind": "text",
+   "caption": "Middle",
+   "context": "NAME",
+   "section": "PERSONAL INFORMATION",
+   "name": "Middle Name",
+   "tooltip": "Middle Name",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 69.4,
+    "y": 378.5,
+    "w": 470.1,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "Other names you have used (include maiden name)",
+   "context": null,
+   "section": "PERSONAL INFORMATION",
+   "name": "Other Names",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 69.4,
+    "y": 416.4,
+    "w": 470.1,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "OFFICIAL MAILING/PUBLIC ADDRESS OF RECORD (Street Address, PO Box #, etc.)",
+   "context": null,
+   "section": "PERSONAL INFORMATION",
+   "name": "Mailing Address",
+   "tooltip": "OFFICIAL MAILING/PUBLIC ADDRESS OF RECORD (Street Address, PO Box #, etc.): (Will be released to the public once you are licensed)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 70.2,
+    "y": 443.9,
+    "w": 181.5,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "City",
+   "context": "OFFICIAL MAILING/PUBLIC ADDRESS OF RECORD",
+   "section": "PERSONAL INFORMATION",
+   "name": "City",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 253.8,
+    "y": 443.9,
+    "w": 141.6,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": "OFFICIAL MAILING/PUBLIC ADDRESS OF RECORD",
+   "section": "PERSONAL INFORMATION",
+   "name": "State",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 398,
+    "y": 443.9,
+    "w": 141.6,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "Zip Code",
+   "context": "OFFICIAL MAILING/PUBLIC ADDRESS OF RECORD",
+   "section": "PERSONAL INFORMATION",
+   "name": "Zip Code",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 69.4,
+    "y": 472.8,
+    "w": 470.1,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "PRACTICE ADDRESS: Number and Street (if different from above)",
+   "context": null,
+   "section": "PERSONAL INFORMATION",
+   "name": "Practice Address",
+   "tooltip": "PRACTICE ADDRESS: Number and Street (if different from above)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 70.2,
+    "y": 500,
+    "w": 181.5,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "City",
+   "context": "PRACTICE ADDRESS",
+   "section": "PERSONAL INFORMATION",
+   "name": "City2",
+   "tooltip": "City",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 253.8,
+    "y": 500,
+    "w": 141.6,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": "PRACTICE ADDRESS",
+   "section": "PERSONAL INFORMATION",
+   "name": "State2",
+   "tooltip": "State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 398,
+    "y": 500,
+    "w": 141.6,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "Zip Code",
+   "context": "PRACTICE ADDRESS",
+   "section": "PERSONAL INFORMATION",
+   "name": "Zip Code2",
+   "tooltip": "Zipe code",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 103.7,
+    "y": 527.7,
+    "w": 148,
+    "h": 12.6
+   },
+   "kind": "text",
+   "caption": "Home",
+   "context": "Telephone Number (include area code)",
+   "section": "PERSONAL INFORMATION",
+   "name": "Home Phone",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 262.2,
+    "y": 527.9,
+    "w": 96,
+    "h": 13
+   },
+   "kind": "text",
+   "caption": "Driver's License Number",
+   "context": null,
+   "section": "PERSONAL INFORMATION",
+   "name": "DL Number",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 359.9,
+    "y": 527.9,
+    "w": 60.3,
+    "h": 13
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": "Driver's License Number / State",
+   "section": "PERSONAL INFORMATION",
+   "name": "DL State",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 103.7,
+    "y": 541.5,
+    "w": 148,
+    "h": 12.6
+   },
+   "kind": "text",
+   "caption": "Work",
+   "context": "Telephone Number (include area code)",
+   "section": "PERSONAL INFORMATION",
+   "name": "Work Phone",
+   "tooltip": "Work phone",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 325.5,
+    "y": 542.1,
+    "w": 94.7,
+    "h": 11.5
+   },
+   "kind": "text",
+   "caption": "Expiration Date",
+   "context": "Driver's License Number / State",
+   "section": "PERSONAL INFORMATION",
+   "name": "DL Exp Date",
+   "tooltip": "DL Exp Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 70.2,
+    "y": 574.1,
+    "w": 181.5,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "Date of Birth",
+   "context": null,
+   "section": "PERSONAL INFORMATION",
+   "name": "Date of Birth",
+   "tooltip": "Date of Birth:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 258,
+    "y": 574.1,
+    "w": 161.8,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "Social Security Number or Taxpayer Identification Number",
+   "context": null,
+   "section": "PERSONAL INFORMATION",
+   "name": "SSN or TIN",
+   "tooltip": "Social Security Number or Taxpayer Identification Number:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 258,
+    "y": 605,
+    "w": 161.8,
+    "h": 16.7
+   },
+   "kind": "text",
+   "caption": "E-mail (optional)",
+   "context": null,
+   "section": "PERSONAL INFORMATION",
+   "name": "Email",
+   "tooltip": "E-mail (optional)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 68.6,
+    "y": 611.1,
+    "w": 10,
+    "h": 10.3
+   },
+   "kind": "radio",
+   "caption": "Female",
+   "context": "Gender",
+   "section": "PERSONAL INFORMATION",
+   "name": "Gender",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Female"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 145.2,
+    "y": 611.1,
+    "w": 10,
+    "h": 10.3
+   },
+   "kind": "radio",
+   "caption": "Male",
+   "context": "Gender",
+   "section": "PERSONAL INFORMATION",
+   "name": "Gender",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Male"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 68.5,
+    "y": 724.6,
+    "w": 10.9,
+    "h": 10.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever served in the United States military?",
+   "section": "PERSONAL INFORMATION",
+   "name": "A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 153.7,
+    "y": 724.6,
+    "w": 10.9,
+    "h": 10.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever served in the United States military?",
+   "section": "PERSONAL INFORMATION",
+   "name": "A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 261.1,
+    "y": 724.6,
+    "w": 10.8,
+    "h": 10.3
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Are you a spouse, domestic partner or in a legal union with an active duty member of the U.S. Armed Forces stationed in California?",
+   "section": "PERSONAL INFORMATION",
+   "name": "B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_2"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 343.6,
+    "y": 724.6,
+    "w": 10.8,
+    "h": 10.3
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Are you a spouse, domestic partner or in a legal union with an active duty member of the U.S. Armed Forces stationed in California?",
+   "section": "PERSONAL INFORMATION",
+   "name": "B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_2"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 438.5,
+    "y": 78,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Were you admitted to the United States as a refugee pursuant to section 1157 of title 8 of the United States Code?",
+   "section": "PERSONAL INFORMATION",
+   "name": "C",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_5"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 471.3,
+    "y": 78,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Were you admitted to the United States as a refugee pursuant to section 1157 of title 8 of the United States Code?",
+   "section": "PERSONAL INFORMATION",
+   "name": "C",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_5"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 438.6,
+    "y": 117,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Were you granted asylum by the Secretary of Homeland Security or the United States Attorney General pursuant to section 1158 of title 8 of the United States Code?",
+   "section": "PERSONAL INFORMATION",
+   "name": "D",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_5"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 471.4,
+    "y": 117,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Were you granted asylum by the Secretary of Homeland Security or the United States Attorney General pursuant to section 1158 of title 8 of the United States Code?",
+   "section": "PERSONAL INFORMATION",
+   "name": "D",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_5"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 438.4,
+    "y": 165.7,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Do you have a special immigrant visa that has been granted a status under section 1244 of Public Law 110-181, Public Law 109-163, or section 602(b) of title VI of division F of Public Law 111-8, relating to Iraqi and Afghan translators/interpreters or those who worked for or on behalf of the United States government?",
+   "section": "PERSONAL INFORMATION",
+   "name": "E",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_5"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 471.3,
+    "y": 165.7,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Do you have a special immigrant visa that has been granted a status under section 1244 of Public Law 110-181, Public Law 109-163, or section 602(b) of title VI of division F of Public Law 111-8, relating to Iraqi and Afghan translators/interpreters or those who worked for or on behalf of the United States government?",
+   "section": "PERSONAL INFORMATION",
+   "name": "E",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_5"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 438.4,
+    "y": 224.4,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Do you request expediting of your application under this authority?",
+   "section": "PERSONAL INFORMATION",
+   "name": "F",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_6"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 471.3,
+    "y": 224.4,
+    "w": 10.1,
+    "h": 10
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Do you request expediting of your application under this authority?",
+   "section": "PERSONAL INFORMATION",
+   "name": "F",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_6"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 71,
+    "y": 305,
+    "w": 227.6,
+    "h": 26.3
+   },
+   "kind": "text",
+   "caption": "Name of High School",
+   "context": null,
+   "section": "EDUCATIONAL BACKGROUND",
+   "name": "Name of High School",
+   "tooltip": "Name of High School",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 301,
+    "y": 305,
+    "w": 138,
+    "h": 26.3
+   },
+   "kind": "text",
+   "caption": "Location (City, State)",
+   "context": null,
+   "section": "EDUCATIONAL BACKGROUND",
+   "name": "Location City State",
+   "tooltip": "Location (City, State)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 441.2,
+    "y": 305,
+    "w": 144.7,
+    "h": 26.3
+   },
+   "kind": "text",
+   "caption": "Date of Graduation or GED earned",
+   "context": null,
+   "section": "EDUCATIONAL BACKGROUND",
+   "name": "Date of Graduation or GED earned",
+   "tooltip": "Date of Graduation or GED earned",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 70.8,
+    "y": 383.2,
+    "w": 47.4,
+    "h": 20
+   },
+   "kind": "text",
+   "caption": "From",
+   "context": "Dates Attended",
+   "section": "List all undergraduate schools attended",
+   "name": "Dates Attended From ToRow1",
+   "tooltip": "Dates Attended From To_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 120,
+    "y": 383.2,
+    "w": 61.2,
+    "h": 20
+   },
+   "kind": "text",
+   "caption": "To",
+   "context": "Dates Attended",
+   "section": "List all undergraduate schools attended",
+   "name": "Dates Attended From ToRow1_2",
+   "tooltip": "Dates Attended From To_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 183,
+    "y": 383.2,
+    "w": 227.4,
+    "h": 20
+   },
+   "kind": "text",
+   "caption": "Name of college or university (no abbreviations or acronyms)",
+   "context": null,
+   "section": "List all undergraduate schools attended",
+   "name": "Name of college or university no abbreviations or acronymsRow1",
+   "tooltip": "Name of college or university (no abbreviations or acronyms)_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 412.2,
+    "y": 383.2,
+    "w": 82.8,
+    "h": 20
+   },
+   "kind": "text",
+   "caption": "Location",
+   "context": null,
+   "section": "List all undergraduate schools attended",
+   "name": "LocationRow1",
+   "tooltip": "Location_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 496.8,
+    "y": 383.2,
+    "w": 89.4,
+    "h": 20
+   },
+   "kind": "text",
+   "caption": "Date and Degree Earned",
+   "context": null,
+   "section": "List all undergraduate schools attended",
+   "name": "Date and Degree EarnedRow1",
+   "tooltip": "Date and Degree Earned_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 70.8,
+    "y": 404.5,
+    "w": 47.4,
+    "h": 19.2
+   },
+   "kind": "text",
+   "caption": "From",
+   "context": "Dates Attended",
+   "section": "List all undergraduate schools attended",
+   "name": "Dates Attended From ToRow2",
+   "tooltip": "Dates Attended From To_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 120,
+    "y": 404.5,
+    "w": 61.2,
+    "h": 19.2
+   },
+   "kind": "text",
+   "caption": "To",
+   "context": "Dates Attended",
+   "section": "List all undergraduate schools attended",
+   "name": "Dates Attended From ToRow2_2",
+   "tooltip": "Dates Attended From To_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 183,
+    "y": 404.5,
+    "w": 227.4,
+    "h": 19.2
+   },
+   "kind": "text",
+   "caption": "Name of college or university (no abbreviations or acronyms)",
+   "context": null,
+   "section": "List all undergraduate schools attended",
+   "name": "Name of college or university no abbreviations or acronymsRow2",
+   "tooltip": "Name of college or university (no abbreviations or acronyms)_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 412.2,
+    "y": 404.5,
+    "w": 82.8,
+    "h": 19.2
+   },
+   "kind": "text",
+   "caption": "Location",
+   "context": null,
+   "section": "List all undergraduate schools attended",
+   "name": "LocationRow2",
+   "tooltip": "Location_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 496.8,
+    "y": 404.5,
+    "w": 89.4,
+    "h": 19.2
+   },
+   "kind": "text",
+   "caption": "Date and Degree Earned",
+   "context": null,
+   "section": "List all undergraduate schools attended",
+   "name": "Date and Degree EarnedRow2",
+   "tooltip": "Date and Degree Earned_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 70.9,
+    "y": 476.3,
+    "w": 47.2,
+    "h": 22.7
+   },
+   "kind": "text",
+   "caption": "From",
+   "context": "Dates Attended",
+   "section": "Chiropractic college(s) attended",
+   "name": "Dates Attended From ToRow1_3",
+   "tooltip": "Dates Attended From To_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 120.1,
+    "y": 476.3,
+    "w": 61,
+    "h": 22.7
+   },
+   "kind": "text",
+   "caption": "To",
+   "context": "Dates Attended",
+   "section": "Chiropractic college(s) attended",
+   "name": "Dates Attended From ToRow1_4",
+   "tooltip": "Dates Attended From To_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 183.1,
+    "y": 476.3,
+    "w": 227.2,
+    "h": 22.7
+   },
+   "kind": "text",
+   "caption": "Name of Chiropractic College",
+   "context": null,
+   "section": "Chiropractic college(s) attended",
+   "name": "Name of Chiropractic CollegeRow1",
+   "tooltip": "Name of Chiropractic College_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 412.3,
+    "y": 476.3,
+    "w": 82.6,
+    "h": 22.7
+   },
+   "kind": "text",
+   "caption": "Location",
+   "context": null,
+   "section": "Chiropractic college(s) attended",
+   "name": "LocationRow1_2",
+   "tooltip": "Location_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 496.9,
+    "y": 476.3,
+    "w": 89.2,
+    "h": 22.7
+   },
+   "kind": "text",
+   "caption": "Date and Degree Earned",
+   "context": null,
+   "section": "Chiropractic college(s) attended",
+   "name": "Date and Degree EarnedRow1_2",
+   "tooltip": "Date and Degree Earned_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 70.8,
+    "y": 500.3,
+    "w": 47.4,
+    "h": 19.6
+   },
+   "kind": "text",
+   "caption": "From",
+   "context": "Dates Attended",
+   "section": "Chiropractic college(s) attended",
+   "name": "Dates Attended From ToRow2_3",
+   "tooltip": "Dates Attended From To_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 120,
+    "y": 500.3,
+    "w": 61.2,
+    "h": 19.6
+   },
+   "kind": "text",
+   "caption": "To",
+   "context": "Dates Attended",
+   "section": "Chiropractic college(s) attended",
+   "name": "Dates Attended From ToRow2_4",
+   "tooltip": "Dates Attended From To_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 183,
+    "y": 500.3,
+    "w": 227.4,
+    "h": 19.6
+   },
+   "kind": "text",
+   "caption": "Name of Chiropractic College",
+   "context": null,
+   "section": "Chiropractic college(s) attended",
+   "name": "Name of Chiropractic CollegeRow2",
+   "tooltip": "Name of Chiropractic College_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 412.2,
+    "y": 500.3,
+    "w": 82.8,
+    "h": 19.6
+   },
+   "kind": "text",
+   "caption": "Location",
+   "context": null,
+   "section": "Chiropractic college(s) attended",
+   "name": "LocationRow2_2",
+   "tooltip": "Location_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 496.8,
+    "y": 500.3,
+    "w": 89.4,
+    "h": 19.6
+   },
+   "kind": "text",
+   "caption": "Date and Degree Earned",
+   "context": null,
+   "section": "Chiropractic college(s) attended",
+   "name": "Date and Degree EarnedRow2_2",
+   "tooltip": "Date and Degree Earned_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 491.7,
+    "y": 567.2,
+    "w": 12.1,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever filed an application for chiropractic examination or licensure in California?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "1",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_7"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 457.1,
+    "y": 567.3,
+    "w": 12.1,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever filed an application for chiropractic examination or licensure in California?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "1",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_7"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 457.4,
+    "y": 622.2,
+    "w": 12.1,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever been licensed to practice chiropractic in any U.S. state or federal territory, or another country?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "2",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_8"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 491.7,
+    "y": 622.2,
+    "w": 12.1,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever been licensed to practice chiropractic in any U.S. state or federal territory, or another country?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "2",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_8"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 70.8,
+    "y": 666.6,
+    "w": 211.1,
+    "h": 18.7
+   },
+   "kind": "text",
+   "caption": "Jurisdiction",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "JurisdictionRow1",
+   "tooltip": "Jurisdiction_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 283.7,
+    "y": 666.6,
+    "w": 85.4,
+    "h": 18.7
+   },
+   "kind": "text",
+   "caption": "License Number",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "License NumberRow1",
+   "tooltip": "License Number_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 370.9,
+    "y": 666.6,
+    "w": 103.2,
+    "h": 18.7
+   },
+   "kind": "text",
+   "caption": "Date of Issuance",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "Date of IssuanceRow1",
+   "tooltip": "Date of Issuance_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 475.9,
+    "y": 666.6,
+    "w": 110.3,
+    "h": 18.7
+   },
+   "kind": "text",
+   "caption": "Dates of Practice",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "Dates of PracticeRow1",
+   "tooltip": "Dates of Practice_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 70.8,
+    "y": 686.6,
+    "w": 211.1,
+    "h": 19.3
+   },
+   "kind": "text",
+   "caption": "Jurisdiction",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "JurisdictionRow2",
+   "tooltip": "Jurisdiction_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 283.7,
+    "y": 686.6,
+    "w": 85.4,
+    "h": 19.3
+   },
+   "kind": "text",
+   "caption": "License Number",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "License NumberRow2",
+   "tooltip": "License Number_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 370.9,
+    "y": 686.6,
+    "w": 103.2,
+    "h": 19.3
+   },
+   "kind": "text",
+   "caption": "Date of Issuance",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "Date of IssuanceRow2",
+   "tooltip": "Date of Issuance_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 475.9,
+    "y": 686.6,
+    "w": 110.3,
+    "h": 19.3
+   },
+   "kind": "text",
+   "caption": "Dates of Practice",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "Dates of PracticeRow2",
+   "tooltip": "Dates of Practice_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 458.2,
+    "y": 73.1,
+    "w": 12.4,
+    "h": 11.9
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Do you hold or have you ever held any other professional license in any U.S. state or federal territory or another country?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "3",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_9"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.4,
+    "y": 73.1,
+    "w": 12.4,
+    "h": 11.9
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Do you hold or have you ever held any other professional license in any U.S. state or federal territory or another country?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "3",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_9"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 70.7,
+    "y": 112.7,
+    "w": 170.6,
+    "h": 19.8
+   },
+   "kind": "text",
+   "caption": "Profession",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "ProfessionRow1",
+   "tooltip": "Profession:_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 243.1,
+    "y": 112.7,
+    "w": 170.5,
+    "h": 19.8
+   },
+   "kind": "text",
+   "caption": "Issuing Agency",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "Issuing AgencyRow1",
+   "tooltip": "Issuing Agency:_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 415.4,
+    "y": 112.7,
+    "w": 170.8,
+    "h": 19.8
+   },
+   "kind": "text",
+   "caption": "License No.",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "License NoRow1",
+   "tooltip": "License No.:_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 70.7,
+    "y": 133.8,
+    "w": 170.6,
+    "h": 19.8
+   },
+   "kind": "text",
+   "caption": "Profession",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "ProfessionRow2",
+   "tooltip": "Profession:_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 243.1,
+    "y": 133.8,
+    "w": 170.5,
+    "h": 19.8
+   },
+   "kind": "text",
+   "caption": "Issuing Agency",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "Issuing AgencyRow2",
+   "tooltip": "Issuing Agency:_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 415.4,
+    "y": 133.8,
+    "w": 170.8,
+    "h": 19.8
+   },
+   "kind": "text",
+   "caption": "License No.",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "License NoRow2",
+   "tooltip": "License No.:_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 70.7,
+    "y": 154.9,
+    "w": 170.6,
+    "h": 19.9
+   },
+   "kind": "text",
+   "caption": "Profession",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "ProfessionRow3",
+   "tooltip": "Profession:_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 243.1,
+    "y": 154.9,
+    "w": 170.5,
+    "h": 19.9
+   },
+   "kind": "text",
+   "caption": "Issuing Agency",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "Issuing AgencyRow3",
+   "tooltip": "Issuing Agency:_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 415.4,
+    "y": 154.9,
+    "w": 170.8,
+    "h": 19.9
+   },
+   "kind": "text",
+   "caption": "License No.",
+   "context": null,
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "License NoRow3",
+   "tooltip": "License No.:_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 458.4,
+    "y": 228.4,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "If you answered \u201cYes\u201d to Question Nos. 2 or 3, has this license ever been revoked, suspended or otherwise subjected to discipline?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "3A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_10"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.4,
+    "y": 228.4,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "If you answered \u201cYes\u201d to Question Nos. 2 or 3, has this license ever been revoked, suspended or otherwise subjected to discipline?",
+   "section": "PROFESSIONAL LICENSE INFORMATION",
+   "name": "3A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_10"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461.1,
+    "y": 368,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever been charged with, or been found to have committed unprofessional conduct, professional misconduct, professional incompetence, gross negligence, or repeated negligent acts or malpractice by this or any other licensing agency or hospital?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "4A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.4,
+    "y": 368,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever been charged with, or been found to have committed unprofessional conduct, professional misconduct, professional incompetence, gross negligence, or repeated negligent acts or malpractice by this or any other licensing agency or hospital?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "4A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461.2,
+    "y": 391,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "4B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.5,
+    "y": 391,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "4B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 462.3,
+    "y": 423.7,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever withdrawn an application for licensure to practice chiropractic in lieu of denial or disciplinary action by this or another licensing agency?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "5",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 496.6,
+    "y": 423.7,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever withdrawn an application for licensure to practice chiropractic in lieu of denial or disciplinary action by this or another licensing agency?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "5",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461.1,
+    "y": 497.9,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever been denied permission to take an examination for a license to practice chiropractic or other professional license by this or another licensing agency?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "6A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.5,
+    "y": 497.9,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever been denied permission to take an examination for a license to practice chiropractic or other professional license by this or another licensing agency?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "6A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461,
+    "y": 532.4,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "6B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.3,
+    "y": 532.4,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "6B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461.8,
+    "y": 567.2,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever voluntarily surrendered a license to practice chiropractic or any other professional license?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "7A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 496.1,
+    "y": 567.2,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever voluntarily surrendered a license to practice chiropractic or any other professional license?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "7A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461.1,
+    "y": 601.8,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "7B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.4,
+    "y": 601.8,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "7B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 460,
+    "y": 631.7,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you ever been denied a license to practice chiropractic or any other profession by this or any other licensing agency?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "8A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 497,
+    "y": 631.8,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you ever been denied a license to practice chiropractic or any other profession by this or any other licensing agency?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "8A",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461.1,
+    "y": 666.2,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "8B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.4,
+    "y": 666.2,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "If you answered \u201cNo\u201d to the above question, is any such action pending?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "8B",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_13"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 461.1,
+    "y": 714.2,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Has a claim or action for damages ever been filed against you in the course of the practice of chiropractic or any other healing art which resulted in malpractice settlement, judgment, or arbitration award of over $3,000.00?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "9",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_20"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 495.4,
+    "y": 714.2,
+    "w": 11.9,
+    "h": 12.6
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Has a claim or action for damages ever been filed against you in the course of the practice of chiropractic or any other healing art which resulted in malpractice settlement, judgment, or arbitration award of over $3,000.00?",
+   "section": "DISCIPLINARY HISTORY",
+   "name": "9",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_20"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 473.1,
+    "y": 124.3,
+    "w": 11.6,
+    "h": 12.7
+   },
+   "kind": "radio",
+   "caption": "Yes",
+   "context": "Have you been adjudicated by a court to be mentally incompetent or are you currently under a conservatorship?",
+   "section": "PRACTICE IMPAIRMENT OR LIMITATIONS",
+   "name": "10",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "Yes_21"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 507.2,
+    "y": 124.3,
+    "w": 11.6,
+    "h": 12.7
+   },
+   "kind": "radio",
+   "caption": "No",
+   "context": "Have you been adjudicated by a court to be mentally incompetent or are you currently under a conservatorship?",
+   "section": "PRACTICE IMPAIRMENT OR LIMITATIONS",
+   "name": "10",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant",
+   "option": "No_21"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 221.2,
+    "y": 274.9,
+    "w": 307.2,
+    "h": 22.7
+   },
+   "kind": "signature",
+   "caption": "Signature of Applicant",
+   "context": null,
+   "section": "Application Declaration / Signature",
+   "name": "Signature1",
+   "tooltip": "Signature",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 176.4,
+    "y": 325.8,
+    "w": 73.3,
+    "h": 21.4
+   },
+   "kind": "text",
+   "caption": "Signed on this",
+   "context": "day",
+   "section": "Application Declaration / Signature",
+   "name": "Date Signed",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 286,
+    "y": 325.8,
+    "w": 128.5,
+    "h": 21.4
+   },
+   "kind": "signature",
+   "caption": "MONTH",
+   "context": "Signed on this day of",
+   "section": "Application Declaration / Signature",
+   "name": "Month Signed",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 417,
+    "y": 325.8,
+    "w": 114,
+    "h": 21.4
+   },
+   "kind": "signature",
+   "caption": "YEAR",
+   "context": "Signed on this day of",
+   "section": "Application Declaration / Signature",
+   "name": "Year Signed",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 6,
+  "visualFixed": 2
+ }
+}
