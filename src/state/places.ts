@@ -28,7 +28,7 @@ function namedIds(content: Content): string[] {
  * `skipped`. An id that names none of `fields` keeps the place the content already has for it, if any, so
  * stamping with only some of the blanks (a signed copy's, see src/sign/useSends.ts) loses nothing; a form
  * field's id gets none. Set even when there is nothing to place: it also says the content was stored by an
- * editor that keeps places, so reopening shows it exactly as stored (src/ui/relayout.ts).
+ * editor that keeps places, which writes none of the shapes reopening mends (src/ui/relayout.ts).
  */
 export function withPlaces(content: Content, fields: readonly Field[]): Content {
   const byId = new Map(fields.map((f) => [f.id, f]));

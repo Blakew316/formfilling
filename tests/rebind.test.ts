@@ -221,9 +221,20 @@ describe('reopening shows a stored document exactly as it was stored', () => {
     expect(open.items.map((it) => it.id)).toEqual(stored.items.map((it) => it.id));
   });
 
-  it('still lays out again what was stored before places were kept', () => {
+  it('shows what was stored before places were kept as it was stored too, where every blank is now found a little off', () => {
+    // Each box a point and a quarter left and a point lower, as a later reading of the same rules may find it.
+    const after = form({ top: true }).map((f) => ({ ...f, rect: { ...f.rect, x: f.rect.x - 1.25, y: f.rect.y + 1.2 }, baseline: f.baseline + 1.2 }));
+    const { fieldId: _none, ...note } = textsForField(byLabel(before, 'Email'), 'see page 2')[0];
+    const own: Content = { ...legacy, items: [...legacy.items, { ...note, id: 'note' }] };
+    const open = relayout(own, after);
+    expect(drawn(open.items)).toEqual(drawn(own.items));
+    expect(shown(open, after)).toEqual(expected);
+    // Text typed loose stays loose, wherever it sits.
+    expect(open.items.find((it) => it.id === 'note')).not.toHaveProperty('fieldId');
+  });
+
+  it('leaves an answer stored before places were kept at the size it was written, even where the rules now write it larger', () => {
     const own = { ...legacy, items: legacy.items.map((it) => (it.id === 'name' ? { ...(it as TextItem), fontSize: 9 } : it)) };
-    const open = relayout(own, before);
-    expect((open.items.find((it) => it.id === 'name') as TextItem).fontSize).toBe(10);
+    expect(relayout(own, before)).toBe(own);
   });
 });

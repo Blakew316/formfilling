@@ -16,8 +16,8 @@ export interface Content {
    * Where each blank this content names (by an item's fieldId or in `skipped`) was when it was stored, by id.
    * Blank ids count blanks in the order detection finds them, so an update to detection can give an id to
    * another blank; reopening finds each blank again by its place (src/ui/rebind.ts). Written with every save
-   * (withPlaces) and left out of the editor's own content. Content stored with it is shown exactly as it was
-   * stored; content stored before places were kept is laid out again by the current rules (src/ui/relayout.ts).
+   * (withPlaces) and left out of the editor's own content. Either way reopening shows content as it was stored;
+   * in content stored without it, two shapes only older editors wrote are mended (src/ui/relayout.ts).
    */
   places?: Record<string, BlankPlace>;
 }
