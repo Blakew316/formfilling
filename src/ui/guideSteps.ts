@@ -114,6 +114,16 @@ export function stepLabel(field: Pick<Field, 'kind' | 'label'>): string {
   return blankLabel(field);
 }
 
+/**
+ * The title a step shows: the printed caption whole, else the short label or the kind of blank. When another
+ * blank has the same title, the section each sits under tells them apart ("Name · Co-Applicant").
+ */
+export function stepTitle(field: Field, fields: readonly Field[]): string {
+  const name = (f: Field) => f.caption?.trim() || stepLabel(f);
+  const own = name(field);
+  return field.section && fields.some((o) => o !== field && name(o) === own) ? `${own} · ${field.section}` : own;
+}
+
 /** The answer already on a blank, if one is typed there. */
 export function answerOn(field: Pick<Field, 'id'>, items: readonly Item[]): TextItem | undefined {
   return items.find((it): it is TextItem => it.type === 'text' && it.fieldId === field.id);

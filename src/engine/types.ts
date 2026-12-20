@@ -138,6 +138,15 @@ export interface Field {
    * answer), but nothing writes into it on its own and it is not listed as empty.
    */
   filled?: boolean;
+  /**
+   * The printed words that name the blank, whole ("Move-in Date", "Driver License No. and State"), for the
+   * guide's title; absent when nothing printed names it. `label` stays the short name autofill and captions use.
+   */
+  caption?: string;
+  /** Where those printed words sit on the page, in the units of `rect`, so the guide can show them with the blank. */
+  captionRect?: Rect;
+  /** The heading or row the blank sits under ("Co-Applicant", "Previous Address"), told when its caption repeats. */
+  section?: string;
 }
 
 export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select';
