@@ -13,7 +13,9 @@ import { loadDoc, watchLibrary } from '../state/library';
 import { baseOf, canonical, mergeDocs, type SyncDoc } from '../state/sync';
 import type { OpenDocument } from './context';
 import { openDocument } from './openDocument';
+import { rebind } from './rebind';
 import { alignSaved } from './relayout';
+import { baselineRatio } from './textMetrics';
 
 /**
  * The editor's content after the stored copy is taken in. `before` is what this window had saved when it
@@ -98,9 +100,10 @@ export function useOtherWindow(o: Options): void {
           live.current.setDoc(doc);
           setTimeout(() => void old.proxy.loadingTask.destroy(), 4000);
         } else if (record.name !== doc.name) live.current.setDoc({ ...doc, name: record.name });
-        // The stored copy on the pages as shown here (a copy saved before pages were turned in the view, or by a window
-        // that shows them another way, says so in Content.turns). This window's own content is on them already.
-        const stored = alignSaved(record.content, doc.pages);
+        // The stored copy as the editor holds content: on the pages as shown here (a copy saved before pages were turned
+        // in the view, or by a window that shows them another way, says so in Content.turns), then bound to the blanks
+        // open here, without the places stored with it (src/ui/rebind.ts). This window's own content is so already.
+        const stored = rebind(alignSaved(record.content, doc.pages), doc.fields, baselineRatio);
         const here = (c: Content) => canonical(withTurns(c, doc.pages));
         if (!moved && canonical(stored) === here(before)) return;
         const mine = live.current.present;

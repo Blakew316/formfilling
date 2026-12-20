@@ -19,6 +19,27 @@ export interface Content {
    * page shown turned another way now.
    */
   turns?: Turn[];
+  /**
+   * Where each blank this content names (by an item's fieldId or in `skipped`) was when it was stored, by id.
+   * Blank ids count blanks in the order detection finds them, so an update to detection can give an id to
+   * another blank; reopening finds each blank again by its place (src/ui/rebind.ts). Written with every save
+   * (withPlaces) and left out of the editor's own content. Either way reopening shows content as it was stored;
+   * in content stored without it, two shapes only older editors wrote are mended (src/ui/relayout.ts).
+   */
+  places?: Record<string, BlankPlace>;
+}
+
+/**
+ * A blank's page and box (page units, on the page as it was shown then: see `turns`) when the content naming it
+ * was stored; `check` marks a checkbox.
+ */
+export interface BlankPlace {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  check?: true;
 }
 
 export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;

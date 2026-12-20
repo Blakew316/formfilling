@@ -210,6 +210,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
         stopped: () => stop.current,
         onCreated: (id) => ids.push(id),
         pdf: tpl.pdf,
+        fields: tpl.pdf.fields,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Couldn’t save every document.');

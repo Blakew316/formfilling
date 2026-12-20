@@ -15,6 +15,7 @@ import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
 import { writeZip, type ZipEntry } from '../state/backup';
 import type { Content } from '../state/editor';
 import { createDoc, loadDoc, shareFile } from '../state/library';
+import { withPlaces } from '../state/places';
 import { emptyAfter, readSeal } from '../pdf/seal';
 import { formatContext, textsForField } from './fill';
 import { evenLines, isLong } from './fit';
@@ -205,6 +206,8 @@ export async function createBatch(job: {
   onCreated?: (id: string) => void;
   /** The template as opened: whether it is signed, and its own fields, so each copy's tile counts those left empty. */
   pdf?: Pick<BatchPdf, 'sealed' | 'widgets'>;
+  /** Every blank of the template, so each document is stored with the places of the blanks it names (src/state/places.ts). */
+  fields?: readonly Field[];
 }): Promise<string[]> {
   const { template, rows, plan, nameColumn, pdf } = job;
   // One copy of the PDF for the whole batch, and one reading of its signatures (the opened template's, when given).
@@ -221,7 +224,7 @@ export async function createBatch(job: {
   const ids: string[] = [];
   for (let i = 0; i < rows.length; i++) {
     if (job.stopped?.()) break;
-    const content = rowContent(plan, rows[i]);
+    const content = withPlaces(rowContent(plan, rows[i]), job.fields ?? plan.targets.flatMap((t) => t.fields));
     const name = uniqueName(batchName(template.name, cellText(rows[i][nameColumn]), i), names);
     const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared, sealed, fields: fields(content) });
     ids.push(id);
@@ -342,7 +345,8 @@ export function createPreviewer(report: { shot: (shot: PreviewShot) => void; fai
 export async function openPreview(template: { bytes: Uint8Array }, pdf: BatchPdf, content: Content, width = 900): Promise<PreviewDoc> {
   // Loaded here: the renderer needs a browser page, and the rest of this file runs in tests.
   const { pdfjs, renderThumb } = await import('../pdf/pdfjs');
-  const bytes = await finishedPdf(template.bytes, pdf.pages, relayout(content, pdf.fields), { password: pdf.password, widgets: pdf.widgets, fields: pdf.fields });
+  // Drawn as the document will be stored and opened: with its blanks' places, so exactly as it is (src/ui/relayout.ts).
+  const bytes = await finishedPdf(template.bytes, pdf.pages, relayout(withPlaces(content, pdf.fields), pdf.fields), { password: pdf.password, widgets: pdf.widgets, fields: pdf.fields });
   // The export is written unencrypted, so no password is needed to draw it.
   const assets = new URL('./pdfjs/', document.baseURI).href;
   const task = pdfjs.getDocument({ data: bytes, cMapUrl: `${assets}cmaps/`, standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/` });

@@ -14,6 +14,7 @@ import { remapSkipped } from '../engine/blanks';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState } from '../state/editor';
 import { replaceFile } from '../state/library';
+import { withPlaces } from '../state/places';
 import type { Saved, SavedInk } from '../state/storage';
 import { readSeal } from '../pdf/seal';
 import type { OpenDocument } from './context';
@@ -134,7 +135,8 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
 
   /**
    * Opens `bytes` as the document and, in the same render, applies `commit` to the editor; then stores
-   * the file and the content `commit` returns, recording how the new file's pages are shown (Content.turns).
+   * the file and the content `commit` returns, recording how the new file's pages are shown (Content.turns)
+   * and where the blanks it names are on them (Content.places).
    * `commit` is given the new document and returns null when the edit no longer applies.
    */
   const swap = useCallback(
@@ -152,7 +154,7 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
       if (!content) return release(next);
       setDoc(next);
       release(old);
-      await replaceFile(old.id, bytes, withTurns(content, next.pages), next.pages.length, thumb, next.sealed);
+      await replaceFile(old.id, bytes, withPlaces(withTurns(content, next.pages), next.fields), next.pages.length, thumb, next.sealed);
     },
     [release, setDoc],
   );
