@@ -14,7 +14,7 @@
  * "Birth Date") goes to that blank; one that names a kind of detail ("Company", "Contact", "Zip",
  * a profile key such as "fullName") goes to every blank of that kind.
  */
-import { classifyLabel, kindLabel } from './classify';
+import { classifyLabel, isTodayDate, kindLabel } from './classify';
 import { EMPTY_PROFILE, valueFor } from './profile';
 import type { Field, FieldKind, FormWidget } from './types';
 
@@ -79,14 +79,24 @@ const HEADER_WORDS: [RegExp, FieldKind][] = [
   [/^(effective date|agreement date|contract date|start date|execution date|signed date|signature date)$/, 'date'],
 ];
 
+/** Kinds no saved detail answers: a header naming one ("SSN", "Monthly Rent") names a blank's own caption. */
+const OWN_ANSWER: ReadonlySet<FieldKind> = new Set<FieldKind>(['ssn', 'license', 'money', 'number']);
+
 /** The kind of detail a column header names; 'unknown' when it names something else. */
 export function headerKind(header: string): FieldKind {
   const text = norm(header);
   if (!text) return 'unknown';
   for (const [re, kind] of HEADER_WORDS) if (re.test(text)) return kind;
   const kind = classifyLabel(text);
+  if (OWN_ANSWER.has(kind) || (kind === 'date' && !isTodayDate(text))) return 'unknown';
   return UNFILLABLE.has(kind) ? 'unknown' : kind;
 }
+
+/**
+ * The kind a blank is grouped under: a blank no saved detail answers (a landlord's phone, a birth date) is
+ * a place of its own, matched by its caption, not one of every blank of its kind.
+ */
+const kindOf = (f: Field): FieldKind => (f.confidence === 'none' && f.kind !== 'check' ? 'unknown' : f.kind);
 
 function pageSpan(fields: Field[]): string {
   const pages = fields.map((f) => f.page + 1);
@@ -102,12 +112,13 @@ const isTextWidget = (w: FormWidget) => w.type === 'text' && !w.readOnly;
  * offers only its kind-wide target, which is that blank.
  */
 export function batchTargets(fields: Field[], widgets: FormWidget[]): Target[] {
-  const fillable = fields.filter((f) => !UNFILLABLE.has(f.kind));
+  // A blank printed for someone else to fill in (a "For Landlord's Use" block) is not the signer's to answer.
+  const fillable = fields.filter((f) => !UNFILLABLE.has(f.kind) && !f.otherParty);
   // One blank and its copies on other pages (a running header) are a single place.
   const places: Field[][] = [];
   const byRepeat = new Map<string, Field[]>();
   for (const f of fillable) {
-    const key = f.repeatKey ? `${f.repeatKey}|${f.kind}` : undefined;
+    const key = f.repeatKey ? `${f.repeatKey}|${kindOf(f)}` : undefined;
     const group = key ? byRepeat.get(key) : undefined;
     if (group) group.push(f);
     else {
@@ -121,11 +132,11 @@ export function batchTargets(fields: Field[], widgets: FormWidget[]): Target[] {
   const textWidgets = [...named.values()];
 
   const kinds: FieldKind[] = [];
-  for (const k of [...places.map((p) => p[0].kind), ...textWidgets.map((w) => w.kind)]) if (k !== 'unknown' && !kinds.includes(k)) kinds.push(k);
+  for (const k of [...places.map((p) => kindOf(p[0])), ...textWidgets.map((w) => w.kind)]) if (k !== 'unknown' && !kinds.includes(k)) kinds.push(k);
 
   const out: Target[] = [];
   for (const kind of kinds) {
-    const own = places.filter((p) => p[0].kind === kind);
+    const own = places.filter((p) => kindOf(p[0]) === kind);
     const forms = textWidgets.filter((w) => w.kind === kind);
     // Counted by place: a running header on every page is one place.
     const count = own.length + forms.length;
@@ -142,13 +153,14 @@ export function batchTargets(fields: Field[], widgets: FormWidget[]): Target[] {
   }
   for (const place of places) {
     const f = place[0];
+    const kind = kindOf(f);
     // The only place of its kind is already offered as the kind-wide target.
-    if (f.kind !== 'unknown' && places.filter((p) => p[0].kind === f.kind).length + textWidgets.filter((w) => w.kind === f.kind).length === 1) continue;
-    const label = f.label || kindLabel(f.kind) || 'Blank';
-    out.push({ key: `one:${f.id}`, type: 'one', kind: f.kind, label, text: `${label} · ${pageSpan(place)}`, fields: place, widgets: [] });
+    if (kind !== 'unknown' && places.filter((p) => kindOf(p[0]) === kind).length + textWidgets.filter((w) => w.kind === kind).length === 1) continue;
+    const label = f.label || kindLabel(kind) || 'Blank';
+    out.push({ key: `one:${f.id}`, type: 'one', kind, label, text: `${label} · ${pageSpan(place)}`, fields: place, widgets: [] });
   }
   for (const w of textWidgets) {
-    if (w.kind !== 'unknown' && places.filter((p) => p[0].kind === w.kind).length + textWidgets.filter((o) => o.kind === w.kind).length === 1) continue;
+    if (w.kind !== 'unknown' && places.filter((p) => kindOf(p[0]) === w.kind).length + textWidgets.filter((o) => o.kind === w.kind).length === 1) continue;
     const label = w.label || w.name;
     out.push({ key: `form:${w.name}`, type: 'one', kind: w.kind, label, text: `${label} · form`, fields: [], widgets: [w] });
   }

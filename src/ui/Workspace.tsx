@@ -451,7 +451,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       // Only the signer's own answers describe the signer: the other party's are never learned or spread.
       const owner = ownerOf(field, doc.blocks, sv.profile);
       const key = profileKeyFor(field.kind);
-      const learn = owner === 'me' && key && !sv.profile[key];
+      // A blank marked as no saved detail's (a landlord's phone, a previous address) teaches the profile nothing.
+      const learn = owner === 'me' && field.confidence !== 'none' && key && !sv.profile[key];
       if (learn) updateSaved({ profile: { ...sv.profile, [key]: text } });
       const taken = new Set(s.present.items.map((it) => it.fieldId));
       const matches = doc.fields.filter(

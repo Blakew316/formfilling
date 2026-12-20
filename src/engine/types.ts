@@ -69,6 +69,14 @@ export type FieldKind =
   | 'signature'
   | 'initials'
   | 'check'
+  /** A Social Security number. */
+  | 'ssn'
+  /** A driver license or ID number. */
+  | 'license'
+  /** An amount of money, often printed after a "$". */
+  | 'money'
+  /** A count or measure: an age, a weight, a number of months. */
+  | 'number'
   | 'unknown';
 
 /** `auto` is filled by Auto-fill, `suggest` is a guess the person accepts with one click, `none` has no guess. */
@@ -138,6 +146,12 @@ export interface Field {
    * answer), but nothing writes into it on its own and it is not listed as empty.
    */
   filled?: boolean;
+  /**
+   * Printed for someone else to fill in: a block set aside "For Landlord's Use", a "Received on" stamp,
+   * another party's signature line and the lines of its block. Shown and tappable like any blank, but
+   * left out of Step by step, Auto-fill, the batch sheet and the check before export.
+   */
+  otherParty?: boolean;
   /**
    * The printed words that name the blank, whole ("Move-in Date", "Driver License No. and State"), for the
    * guide's title; absent when nothing printed names it. `label` stays the short name autofill and captions use.

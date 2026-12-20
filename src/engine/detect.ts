@@ -7,11 +7,18 @@
  * Input comes from src/pdf/extract.ts; results feed autofill.ts and the UI.
  */
 import { dateHintIn } from './dateHint';
-import { classifyBlank, classifyLabel, inSection, kindLabel, type Classification } from './classify';
+import { captionLabel, classifyBlank, classifyLabel, inSection, type Classification } from './classify';
 import { buildSegments, type Segment } from './textModel';
-import { detectGridFields, mergeH } from './grid';
-import { underscoreCombs } from './template';
-import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock, Slot } from './types';
+import { detectGridFields, mergeH, writtenAnswers } from './grid';
+import { ruleBlanks } from './ruleBlanks';
+import { runOn } from './runOn';
+import { rowPieces, tidyCaption, type Piece } from './rowText';
+import { glyphChecks, nameChecks } from './checkboxes';
+import { buildBlocks, inferFromLayout, setKind, type Fact } from './layout';
+import { markParties, type Party } from './parties';
+import { tellApart, type TitlePage } from './titles';
+import { keepsCaption, underscoreBlanks, underscoreCaption, writtenOver, type RunCaption } from './underscores';
+import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock } from './types';
 
 export interface PageText {
   width: number;
@@ -50,13 +57,6 @@ function unskew(fields: Candidate[], page: PageText): void {
   }
 }
 
-interface Fact {
-  kind: FieldKind;
-  value: string;
-  column: number;
-  baseline: number;
-}
-
 /** A detected blank plus the working notes detection needs; the notes are stripped before results leave this module. */
 export interface Candidate extends Field {
   column: number;
@@ -67,51 +67,22 @@ export interface Candidate extends Field {
   fromRow: boolean;
   /** True when the blank asks about someone else (a landlord, an emergency contact); layout rules leave it alone. */
   others?: boolean;
+  /** Where an underscore blank's caption was read, checked again once its place has settled its kind. */
+  captionFrom?: RunCaption['from'];
 }
 
 const MIN_FREE_SPACE = 60;
-const BLOCK_KINDS: FieldKind[] = ['signature', 'fullName', 'title', 'date', 'email', 'company'];
-
-interface Blank {
-  start: number;
-  end: number;
-  slots?: Slot[];
-  marks?: string;
-}
 
 /**
- * The blanks written with underscores in one segment. Runs joined only by printed separators,
- * such as "(____) ____-______" or "___/___/____", are one blank whose runs are its slots;
- * single underscores with spaces between ("_ _ _ - _ _") are comb boxes, one character each.
+ * The kind an underscore blank's caption gives when its label gave none: a bracketed hint after it
+ * ("____ (date)"), or the part it sits under ("Phone: Day: ____ Nt: ____"). Typed by hand ('none'), since
+ * these words say what to write, not whose it is.
  */
-function underscoreBlanks(seg: Segment): Blank[] {
-  const blanks: Blank[] = [];
-  // Pairs count too, as parts of a template: "__/__/____", "___-__-____", "$______.__".
-  for (const run of seg.text.matchAll(/_{2,}/g)) {
-    const start = run.index;
-    const end = start + run[0].length;
-    const slot: Slot = { x: seg.x0[start], w: seg.x1[end - 1] - seg.x0[start] };
-    const last = blanks[blanks.length - 1];
-    const between = last ? seg.text.slice(last.end, start) : '';
-    if (last && between.length <= 5 && /^[ ()\-/.]*[()\-/.][ ()\-/.]*$/.test(between)) {
-      last.end = end;
-      last.slots!.push(slot);
-      last.marks += between.replace(/ /g, '');
-      continue;
-    }
-    const opener = /\(\s*$/.test(seg.text.slice(0, start)) ? '(' : '';
-    blanks.push({ start, end, slots: [slot], marks: opener });
-  }
-  for (const b of blanks) {
-    if (b.slots!.length < 2) {
-      delete b.slots;
-      delete b.marks;
-    }
-  }
-  // A pair of underscores on its own is too short to be a blank.
-  const kept = blanks.filter((b) => b.slots || b.end - b.start >= 3);
-  kept.push(...underscoreCombs(seg));
-  return kept.sort((a, b) => a.start - b.start);
+function kindFromCaption(named: RunCaption): { kind: FieldKind; confidence: 'none' } | Record<string, never> {
+  const hinted = named.from === 'hint' ? classifyLabel(named.caption) : 'unknown';
+  const under = named.section ? classifyLabel(named.section) : 'unknown';
+  const kind = hinted !== 'unknown' && hinted !== 'signature' && hinted !== 'initials' ? hinted : under === 'phone' || under === 'email' ? under : 'unknown';
+  return kind === 'unknown' ? {} : { kind, confidence: 'none' };
 }
 
 /** The heading a form row sits under: the nearest line above it that reads as a title (capitals or larger type), not as a row. */
@@ -127,27 +98,15 @@ function headingAbove(segments: Segment[], seg: Segment): string {
   return best?.text ?? '';
 }
 
+function overlapping(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
 function overlapsWidget(r: Rect, widgets: Rect[]): boolean {
   return widgets.some((w) => {
     const dx = Math.min(r.x + r.w, w.x + w.w) - Math.max(r.x, w.x);
     const dy = Math.min(r.y + r.h, w.y + w.h) - Math.max(r.y, w.y);
     return dy > 0 && dx > 0.4 * Math.min(r.w, w.w);
-  });
-}
-
-/** True when other text sits on the underscores from `start` to `end` of `seg`: the blank was filled in before. */
-function writtenOver(seg: Segment, start: number, end: number, segments: Segment[]): boolean {
-  const x0 = seg.x0[start];
-  const x1 = seg.x1[end - 1];
-  return segments.some((s) => {
-    // Typed answers sit on the line or a little above it, never a whole line away.
-    if (s.right < x0 || s.left > x1 || s.baseline < seg.baseline - seg.fontSize * 0.9 || s.baseline > seg.baseline + seg.fontSize * 0.3) return false;
-    for (let i = 0; i < s.text.length; i++) {
-      if ((s === seg && i >= start && i < end) || s.text[i] === ' ' || s.text[i] === '_') continue;
-      const mid = (s.x0[i] + s.x1[i]) / 2;
-      if (mid > x0 + 1 && mid < x1 - 1) return true;
-    }
-    return false;
   });
 }
 
@@ -183,33 +142,7 @@ function drawnLine(seg: Segment, lines: Rules['h'], limit: number): Rules['h'][n
     .sort((a, b) => a.y - b.y)[0];
 }
 
-/**
- * Widens a short printed line into the empty space after it, so a name or title written at the size
- * of the text around it is not refused or shrunk. It stops before the next text, blank, border or
- * picture on the row, and the blank never grows past 180pt.
- */
-function runOn(f: Candidate, textRight: number, segments: Segment[], fields: Candidate[], rules: Rules | undefined, rects: Rect[]): void {
-  const right = f.rect.x + f.rect.w;
-  const top = f.rect.y;
-  const bottom = f.rect.y + f.rect.h;
-  const across = (y1: number, y2: number) => y1 < bottom - 1.5 && y2 > top + 1.5;
-  let end = textRight - 10;
-  for (const s of segments) if (s.left > right - 1 && across(s.baseline - s.fontSize * 0.8, s.baseline + s.fontSize * 0.2)) end = Math.min(end, s.left - 10);
-  for (const o of fields) if (o !== f && o.rect.x > right - 1 && across(o.rect.y, o.rect.y + o.rect.h)) end = Math.min(end, o.rect.x - 6);
-  // A box hugging the printed line itself, edge to edge and no taller than its text, is a highlight
-  // on the blank (its edges come through as lines), not a border after it.
-  const v = rules?.v ?? [];
-  const ownBox = (l: Rules['v'][number]) =>
-    Math.abs(l.x - right) < 2 &&
-    l.y2 - l.y1 < f.fontSize * 2 &&
-    v.some((o) => Math.abs(o.x - f.rect.x) < 2 && Math.abs(o.y1 - l.y1) < 1 && Math.abs(o.y2 - l.y2) < 1);
-  for (const l of v) if (l.x > right && across(l.y1, l.y2) && !ownBox(l)) end = Math.min(end, l.x - 4);
-  for (const r of rects) if (r.x > right - 1 && across(r.y, r.y + r.h)) end = Math.min(end, r.x - 4);
-  const w = Math.min(Math.max(f.rect.w, 180), end - f.rect.x);
-  if (w > f.rect.w) f.rect = { ...f.rect, w };
-}
-
-function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; facts: Fact[] } {
+function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; facts: Fact[]; pieces: Piece[]; printed: Piece[]; lines: Rules['h'] } {
   const segments = buildSegments(page.items, page.charWidth);
   // Form-style rows under a heading about someone else (previous residence, emergency contact) are not the signer's.
   const judged = (c: Classification, seg: Segment) => (c.prose || c.kind === 'unknown' ? c : inSection(c, headingAbove(segments, seg)));
@@ -232,6 +165,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
     const lineBelow = !rightNeighbour && next && next.baseline - seg.baseline < seg.fontSize * 2 ? next.text : '';
 
     const runs = underscoreBlanks(seg);
+    let priorCaption: RunCaption | undefined;
     runs.forEach((run, r) => {
       const { start, end } = run;
       const labelStart = r > 0 ? runs[r - 1].end : 0;
@@ -242,10 +176,16 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       const own = before.trim();
       const fromRow = !own && labelStart === 0 && !!leftNeighbour;
       if (fromRow) before = leftNeighbour!.text;
-      else if (labelStart === 0) before = `${lineAbove} ${before}`;
+      // A label carried over from the line above, unless the blank's own text already holds a whole
+      // "Label:" ("Phone:____" under "Email:", "Phone:Day:") or the line above is a row of blanks itself.
+      else if (labelStart === 0 && !own.includes(':') && !lineAbove.includes('__')) before = `${lineAbove} ${before}`;
+      const found = underscoreCaption(seg, labelStart, start, end, afterEnd, fromRow ? leftNeighbour : lineAbove ? prev : undefined, priorCaption);
+      priorCaption = found;
       let after = seg.text.slice(end, afterEnd);
       if (afterEnd === seg.text.length && !after.trim()) after = lineBelow;
       let c = judged(classifyBlank(before, after), seg);
+      const named: RunCaption = keepsCaption(found, c.kind, !!c.prose) ? found : { caption: '' };
+      if (c.kind === 'unknown' && !c.prose) c = { ...c, ...kindFromCaption(named) };
       // "day of ________, ________": the blank after the month, with only a comma between, is the year.
       const prior = fields[fields.length - 1];
       if (c.kind === 'unknown' && r > 0 && /^,?$/.test(own) && prior?.dateHint === 'MMMM' && prior.baseline === seg.baseline) {
@@ -262,7 +202,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
         baseline: seg.baseline,
         fontSize: seg.fontSize,
         kind: c.kind,
-        label: c.label,
+        // A blank of no known kind is called by its printed caption, not "Blank".
+        label: c.label || (named.caption ? captionLabel(named.caption) : ''),
         confidence: c.confidence,
         source: 'underscore',
         column: seg.left,
@@ -276,6 +217,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
         ...(c.kind === 'state' && /^st\.?:?$/i.test(own) ? { shortState: true } : {}),
         ...(c.shared ? { shared: true } : {}),
         ...(run.slots ? { slots: run.slots, marks: run.marks } : {}),
+        ...(named.caption ? { caption: named.caption, captionFrom: named.from, ...(named.captionRect ? { captionRect: named.captionRect } : {}) } : {}),
+        ...(named.section ? { section: named.section } : {}),
       };
       fields.push(field);
       // Nothing written after the line on its row: the answer may run on past its end.
@@ -328,106 +271,34 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
       before: trailing[1],
       fromRow: false,
       others: c.others,
+      caption: tidyCaption(trailing[1]).text,
+      captionRect: { x: seg.x0[seg.text.length - tail.length + tail.indexOf(trailing[1])], y: seg.baseline - seg.fontSize * 0.8, w: seg.right - seg.x0[seg.text.length - tail.length + tail.indexOf(trailing[1])], h: seg.fontSize },
     });
   });
 
+  // Blanks drawn as rules, named by the words on their row. A label's blank found there again is named
+  // better from the rule, so the rule's stays.
+  const { pieces, glyphs } = rowPieces(segments);
+  const rules = page.rules;
+  const { blanks: drawn, merged } = ruleBlanks({ lines, vs: rules?.v ?? [], boxes: [...(rules?.boxes ?? []), ...(rules?.cells ?? [])], pieces, glyphs, segments, taken: fields, pageIndex, startId: 0, width: page.width });
+  // An underscore run inside another blank on its row (stray underscores typed on a ruled line) is that blank.
+  const inside = (f: Candidate) =>
+    f.source === 'underscore' &&
+    [...fields, ...drawn].some((o) => o !== f && !merged.has(o) && Math.abs(o.baseline - f.baseline) < 3 && o.rect.w > f.rect.w && o.rect.x <= f.rect.x + 1 && o.rect.x + o.rect.w >= f.rect.x + f.rect.w - 1);
+  const kept = fields.filter((f) => !merged.has(f) && !inside(f) && (f.source !== 'label' || !drawn.some((d) => overlapping(d.rect, f.rect))));
+  for (const f of open) if (!kept.includes(f)) open.delete(f);
+  fields.splice(0, fields.length, ...kept, ...drawn);
+  fields.push(...glyphChecks(glyphs, fields, pageIndex));
   fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
+  nameChecks(fields, pieces);
   const images = page.images ?? [];
   for (const f of fields) if (images.length && inked(f, images, page)) f.filled = true;
   // Where the PDF has its own form field over a printed blank, the form field is the place to write.
   const widgets = page.widgets ?? [];
   for (const f of open) if (!f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);
-  return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts };
-}
-
-function setKind(f: Candidate, kind: FieldKind, confidence: Candidate['confidence']): void {
-  f.kind = kind;
-  f.label = kindLabel(kind);
-  f.confidence = confidence;
-}
-
-/** Names the unlabelled blanks whose meaning comes from their position: party headers and address stacks. */
-function inferFromLayout(fields: Candidate[]): void {
-  const unknown = fields.filter((f) => f.kind === 'unknown' && !f.others);
-  for (const f of unknown) {
-    const sigBelow = fields.some(
-      (s) =>
-        s.kind === 'signature' &&
-        Math.abs(s.column - f.rect.x) < 20 &&
-        s.baseline > f.baseline &&
-        s.baseline - f.baseline < 48,
-    );
-    if (sigBelow) setKind(f, 'company', 'auto');
-  }
-  // A labelled row followed by bare blanks directly beneath it is a postal address block.
-  for (const first of fields) {
-    if (!first.fromRow || first.source !== 'underscore' || first.prose || first.others) continue;
-    const stack = [first];
-    for (;;) {
-      const last = stack[stack.length - 1];
-      const below = fields.find(
-        (f) =>
-          f.kind === 'unknown' &&
-          !f.before &&
-          Math.abs(f.rect.x - last.rect.x) < 3 &&
-          f.baseline > last.baseline &&
-          f.baseline - last.baseline < last.fontSize * 2,
-      );
-      if (!below) break;
-      stack.push(below);
-    }
-    const plan: FieldKind[] | undefined =
-      stack.length === 3 ? ['company', 'street', 'cityStateZip'] : stack.length === 2 ? ['company', 'address'] : undefined;
-    plan?.forEach((kind, i) => setKind(stack[i], kind, 'auto'));
-  }
-  // An address line with its own city, state or ZIP blank beside it or on the next row asks for the street only.
-  const PARTS: FieldKind[] = ['city', 'state', 'zip', 'cityStateZip'];
-  for (const f of fields) {
-    if (f.kind !== 'address' || f.others) continue;
-    const under = (p: Candidate) => p.baseline > f.baseline + 2 && p.rect.x < f.rect.x + f.rect.w && p.rect.x + p.rect.w > f.rect.x - 80;
-    const next = Math.min(...fields.filter(under).map((p) => p.baseline));
-    const parted = fields.some(
-      (p) =>
-        PARTS.includes(p.kind) &&
-        (Math.abs(p.baseline - f.baseline) < 2 ? p.rect.x > f.rect.x : under(p) && p.baseline - next < 2 && next - f.baseline < f.fontSize * 4.5),
-    );
-    if (parted) setKind(f, 'street', f.confidence);
-  }
-}
-
-/** Groups form-style rows under each signature line and records what is already printed there. */
-function buildBlocks(fields: Candidate[], facts: Fact[], pageIndex: number): SignatureBlock[] {
-  const blocks: SignatureBlock[] = [];
-  const rows = fields.filter((f) => !f.prose && BLOCK_KINDS.includes(f.kind));
-  // A witness's or co-signer's line (only suggested) is someone else's and heads no block of the signer's.
-  const signatures = rows.filter((f) => f.kind === 'signature' && f.confidence === 'auto').sort((a, b) => a.baseline - b.baseline);
-  signatures.forEach((sig, i) => {
-    const sameColumn = (column: number) => Math.abs(column - sig.column) < 24;
-    const nextSig = signatures.find((s, j) => j > i && sameColumn(s.column));
-    const bottom = Math.min(nextSig ? nextSig.baseline - 30 : Infinity, sig.baseline + 200);
-    const inBlock = (baseline: number) => baseline > sig.baseline - 48 && baseline < bottom;
-    const id = `p${pageIndex}-b${i}`;
-    // A line already signed belongs to whoever signed it; the rest of that block is not the signer's to fill.
-    const block: SignatureBlock = { id, page: pageIndex, facts: sig.filled ? { signed: true } : {} };
-    for (const row of rows) {
-      const column = row.source === 'underscore' && !row.before ? row.rect.x : row.column;
-      if (sameColumn(column) && inBlock(row.baseline) && !row.blockId) row.blockId = id;
-    }
-    // Answers in one block are written at one size: the size most of its lines are printed at.
-    const members = rows.filter((r) => r.blockId === id && r.kind !== 'signature');
-    const counts = new Map<number, number>();
-    for (const r of members) counts.set(r.fontSize, (counts.get(r.fontSize) ?? 0) + 1);
-    const common = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0];
-    if (common) for (const r of members) if (Math.abs(r.fontSize - common) <= 2) r.fontSize = common;
-    for (const fact of facts) {
-      if (!sameColumn(fact.column) || !inBlock(fact.baseline)) continue;
-      if (fact.kind === 'fullName') block.facts.name = fact.value;
-      if (fact.kind === 'email') block.facts.email = fact.value;
-      if (fact.kind === 'title') block.facts.title = fact.value;
-    }
-    blocks.push(block);
-  });
-  return blocks;
+  const written = writtenAnswers(page.rules, segments, fields);
+  const printed = pieces.filter((p) => !written.has(p.seg));
+  return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts, pieces, printed, lines };
 }
 
 /**
@@ -438,12 +309,17 @@ function buildBlocks(fields: Candidate[], facts: Fact[], pageIndex: number): Sig
 export function detectFields(pages: PageText[]): Detection {
   const all: Candidate[] = [];
   const blocks: SignatureBlock[] = [];
+  const read: TitlePage[] = [];
+  // Who the rows at the foot of the page before were about: a section running over a page break.
+  let carry: Party;
   pages.forEach((page, pageIndex) => {
-    const { fields, facts } = detectPage(page, pageIndex);
+    const { fields, facts, pieces, printed, lines } = detectPage(page, pageIndex);
     inferFromLayout(fields);
+    carry = markParties(fields, pieces, lines, page.width, carry);
     blocks.push(...buildBlocks(fields, facts, pageIndex));
     unskew(fields, page);
     all.push(...fields);
+    read.push({ fields, pieces: printed });
   });
 
   const parties = new Set(all.map((f) => f.partyTerm).filter(Boolean));
@@ -472,7 +348,19 @@ export function detectFields(pages: PageText[]): Detection {
     if (f.kind === 'initials' && f.confidence === 'auto' && !f.repeatKey && signedPages.has(f.page)) f.confidence = 'suggest';
   }
 
-  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, ...field }) => {
+  // A blank whose place gave its kind (the company over a signature line, an address stack) is named by that
+  // kind, not by the words beside it, which there are the other party's printed name.
+  for (const f of all) {
+    if (!f.captionFrom || keepsCaption({ caption: f.caption ?? '', from: f.captionFrom }, f.kind, f.prose)) continue;
+    delete f.caption;
+    delete f.captionRect;
+    delete f.section;
+  }
+
+  // Blanks whose captions repeat are told apart by their row's number, their column or their heading.
+  tellApart(read);
+
+  const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, captionFrom: _f, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);
     return dateHint ? { ...field, dateHint } : field;
   });

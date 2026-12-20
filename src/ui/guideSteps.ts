@@ -10,6 +10,8 @@
  */
 import { blankValueFor } from '../engine/autofill';
 import { blankLabel, covered, coverBoxes, filledIds } from '../engine/blanks';
+import { calmCaps } from '../engine/classify';
+import { upperFirst } from '../engine/rowText';
 import type { Profile } from '../engine/profile';
 import type { Field, Item, Rect, TextItem } from '../engine/types';
 import { textsForField } from './fill';
@@ -46,11 +48,11 @@ export function guideSteps({ fields, items, skipped, isOthers, only }: StepInput
     .sort((a, b) => readingOrder(a, b));
 }
 
-/** "yes" or "no" for a checkbox printed beside that word; null for any other. */
+/** "yes" or "no" for a checkbox printed beside that word (or its letter, Y or N); null for any other. */
 export function answerWord(field: Pick<Field, 'kind' | 'label'>): 'yes' | 'no' | null {
   if (field.kind !== 'check') return null;
   const word = field.label.trim().toLowerCase();
-  return word === 'yes' ? 'yes' : word === 'no' ? 'no' : null;
+  return word === 'yes' || word === 'y' ? 'yes' : word === 'no' || word === 'n' ? 'no' : null;
 }
 
 /** How far apart, in points, the two boxes of a Yes / No pair can be along their line. */
@@ -115,13 +117,50 @@ export function stepLabel(field: Pick<Field, 'kind' | 'label'>): string {
 }
 
 /**
- * The title a step shows: the printed caption whole, else the short label or the kind of blank. When another
- * blank has the same title, the section each sits under tells them apart ("Name · Co-Applicant").
+ * The title a step shows: the printed caption whole, else the short label, else the words it answers (its
+ * section: "Notified" for a write-in choice), and only then the kind of blank, so a blank named by printed
+ * words never reads "Blank". When another blank has the same title, the section each sits under tells them
+ * apart ("Name · Co-applicant 2", "If yes, explain · line 2"); a blank captioned only "to" or "on" always
+ * says what it goes on from ("To · Employed from"), and a Yes or No box reads as the question it answers
+ * ("Pet 1 · Neutered? · Yes"). Words printed in capitals read in sentence case, a caption printed as a
+ * short form ("Attn") is spelled out, and "Signed/Applicant" reads "Applicant signature".
  */
 export function stepTitle(field: Field, fields: readonly Field[]): string {
-  const name = (f: Field) => f.caption?.trim() || stepLabel(f);
+  const bare = (f: Field) => !f.label.trim() && f.kind !== 'signature' && f.kind !== 'initials';
+  const name = (f: Field) => spelled(calmCaps(upperFirst(f.caption?.trim() || (bare(f) && f.section?.trim()) || stepLabel(f))));
   const own = name(field);
-  return field.section && fields.some((o) => o !== field && name(o) === own) ? `${own} · ${field.section}` : own;
+  const section = field.section?.trim() && calmSection(field.section.trim());
+  if (!section || own.toLowerCase() === section.toLowerCase()) return own;
+  const word = answerWord(field);
+  if (word) return `${upperFirst(section)} · ${word === 'yes' ? 'Yes' : 'No'}`;
+  return JOINER.test(own) || fields.some((o) => o !== field && name(o) === own) ? `${own} · ${section}` : own;
+}
+
+/**
+ * A section built of parts ("Pet 1 · Neutered? · PET AUTHORIZATION"), each part in sentence case on its own,
+ * so one part printed in capitals does not shout beside the others.
+ */
+export function calmSection(section: string): string {
+  return section
+    .split(' · ')
+    .map((part) => calmCaps(part.trim()))
+    .join(' · ');
+}
+
+/** Captions that only join a blank to the one before it ("from ___ to ___"). */
+const JOINER = /^(?:to|on|at|from|through|thru|until|and)$/i;
+
+/** Short forms a caption may be printed as, spelled out for the title. */
+const SPELLED: Record<string, string> = { attn: 'Attention', tel: 'Telephone' };
+
+/**
+ * A caption that is only a short form ("Attn:"), spelled out; a signing word paired with whose hand it is
+ * ("Signed/Applicant") read as one ("Applicant signature"); any other as printed.
+ */
+function spelled(caption: string): string {
+  const who = /^(?:signed|signature|sign)\s*\/\s*([A-Za-z' -]+)$|^([A-Za-z' -]+?)\s*\/\s*(?:signed|signature|sign)$/i.exec(caption);
+  if (who) return `${upperFirst((who[1] ?? who[2]).trim())} signature`;
+  return SPELLED[caption.toLowerCase().replace(/[.:]+$/, '')] ?? caption;
 }
 
 /** The answer already on a blank, if one is typed there. */
@@ -172,15 +211,19 @@ const WORDS = new Set<Field['kind']>(['fullName', 'firstName', 'lastName', 'comp
  * The keyboard a blank wants on a phone. Detected kinds decide it; a blank of no known kind goes by its
  * caption ("Work Phone", "Monthly Rent", "ZIP") and by a printed phone template, with autofill off.
  */
-export function keyboardFor(field: Pick<Field, 'kind' | 'label' | 'marks' | 'slots'>): Keyboard {
+export function keyboardFor(field: Pick<Field, 'kind' | 'label' | 'marks' | 'slots'> & Partial<Pick<Field, 'confidence'>>): Keyboard {
   const kind = field.kind;
-  const auto = AUTOCOMPLETE[kind] ?? 'off';
+  // A landlord's phone or a previous address is not the person's: the browser's autofill stays off.
+  const auto = field.confidence === 'none' ? 'off' : (AUTOCOMPLETE[kind] ?? 'off');
   if (kind === 'email') return { inputMode: 'email', autoComplete: auto, autoCapitalize: 'none', autoCorrect: 'off' };
   if (kind === 'phone') return { inputMode: 'tel', autoComplete: auto, autoCapitalize: 'none', autoCorrect: 'off' };
   if (kind === 'zip') return { inputMode: 'numeric', autoComplete: auto, autoCapitalize: 'none', autoCorrect: 'off' };
   // Typed as digits only when a printed template ("/   /") takes them; otherwise slashes or a month name are needed.
   if (kind === 'date') return { inputMode: field.slots?.length ? 'numeric' : 'text', autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' };
   if (kind === 'middleInitial') return { inputMode: 'text', autoComplete: auto, autoCapitalize: 'characters', autoCorrect: 'off' };
+  if (kind === 'ssn' || kind === 'number') return { inputMode: 'numeric', autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' };
+  if (kind === 'money') return { inputMode: 'decimal', autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' };
+  if (kind === 'license') return { inputMode: 'text', autoComplete: 'off', autoCapitalize: 'characters', autoCorrect: 'off' };
   if (kind !== 'unknown') return { inputMode: 'text', autoComplete: auto, autoCapitalize: WORDS.has(kind) ? 'words' : 'sentences', autoCorrect: 'off' };
   const label = field.label.toLowerCase();
   const plain = (inputMode: Keyboard['inputMode']): Keyboard => ({ inputMode, autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' });
