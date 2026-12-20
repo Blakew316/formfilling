@@ -2,6 +2,11 @@
  * Brings saved fill-ins up to the current layout rules when a document is reopened or exported
  * from the library, so improvements to placement reach documents filled before them.
  *
+ * First every saved answer is bound to the blank it sits on now (src/ui/rebind.ts), since an update to
+ * detection can give a blank's id to another blank. Content stored with its blanks' places (every save
+ * since places were kept, src/state/places.ts) is then shown exactly as it was stored: nothing is moved,
+ * resized or reworded, and only a text box left empty goes. Content stored before that is laid out again:
+ *
  * - Text still sitting in its field is placed again (alignment, printed templates such as phone
  *   brackets and comb boxes, font fit).
  * - Loose text typed inside an empty field's cell is attached to that field and placed the same way.
@@ -14,6 +19,8 @@ import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
 import { formatContext, inkForField, textsForField } from './fill';
 import { evenLines } from './fit';
+import { hasPlaces } from '../state/places';
+import { rebind } from './rebind';
 import { splitPhone } from './template';
 import { baselineRatio } from './textMetrics';
 
@@ -38,44 +45,15 @@ function inkOnLine(item: ImageItem, field: Field): boolean {
   return item.page === field.page && Math.abs(item.x - (field.rect.x + 2)) < 12 && bottom > field.baseline - 6 && bottom < field.baseline + 14;
 }
 
-/** True when a saved item sits on this blank, judged by where it is rather than by the id it carries. */
-function sitsIn(it: Item, field: Field): boolean {
-  if (it.page !== field.page) return false;
-  if (it.type === 'text') return textInCell(it, field);
-  if (it.type === 'image') return inkOnLine(it, field);
-  if (it.type === 'check') {
-    const cx = it.x + it.size / 2;
-    const cy = it.y + it.size / 2;
-    const r = field.rect;
-    return cx >= r.x - 2 && cx <= r.x + r.w + 2 && cy >= r.y - 2 && cy <= r.y + r.h + 2;
-  }
-  return false;
-}
-
-/**
- * Blank ids number blanks in reading order, so a change in how blanks are read (a template now read
- * as one blank, say) renumbers the blanks after it. An answer saved under an id that now names
- * another blank, or none, is tied to the blank it sits in; one off every blank keeps its id.
- */
-function retag(items: Item[], fields: Field[], byId: Map<string, Field>): Item[] {
-  let changed = false;
-  const out = items.map((it) => {
-    if (!it.fieldId) return it;
-    const own = byId.get(it.fieldId);
-    // Moved or sized by hand, it may sit anywhere: its id is trusted while it still names a blank.
-    if (own && (('placed' in it && it.placed === 'user') || sitsIn(it, own))) return it;
-    const there = fields.find((f) => f !== own && sitsIn(it, f));
-    if (!there) return it;
-    changed = true;
-    return { ...it, fieldId: there.id };
-  });
-  return changed ? out : items;
-}
-
+/** Stored content as the editor, the library's download and Batch take it, given the blanks detected now. */
 export function relayout(saved: Content, fields: Field[]): Content {
+  const content = rebind(saved, fields, baselineRatio);
+  // Stored with places: as it was stored, without the places themselves (written again at every save).
+  if (hasPlaces(saved)) {
+    const kept = content.items.filter((it) => it.type !== 'text' || it.text.trim());
+    return kept.length === content.items.length ? content : { ...content, items: kept };
+  }
   const byId = new Map(fields.map((f) => [f.id, f]));
-  const retagged = retag(saved.items, fields, byId);
-  const content = retagged === saved.items ? saved : { ...saved, items: retagged };
   const used = new Set<string>();
   const out: Item[] = [];
   let changed = content !== saved;

@@ -8,6 +8,7 @@ import type { Profile } from '../engine/profile';
 import { isNative, nativeShareLink } from '../native/bridge';
 import type { Content } from '../state/editor';
 import { listDocs } from '../state/library';
+import { withPlaces } from '../state/places';
 import type { OpenDocument } from '../ui/context';
 import { Icon } from '../ui/Icons';
 import { displayName } from '../ui/Landing';
@@ -90,7 +91,8 @@ export default function SendDialog({ doc, content, profile, onClose }: Props) {
           docId: doc.id,
           name: doc.name,
           bytes: doc.bytes,
-          content,
+          // Kept for the signed copy with the places of its blanks, so it opens as it was sent (src/state/places.ts).
+          content: withPlaces(content, doc.fields),
           pages: doc.pages.length,
           locked: saved?.locked,
           thumb: saved?.thumb,

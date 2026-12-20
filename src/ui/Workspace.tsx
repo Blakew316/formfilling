@@ -13,6 +13,7 @@ import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
 import { saveContent, setLeft } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
+import { withPlaces } from '../state/places';
 import type { FormatContext } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
@@ -310,11 +311,14 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const [saveState, setSaveState] = useState<SaveState>('saved');
   // Read straight after a flush, before the state above has rendered.
   const saveNow = useRef<SaveState>('saved');
-  // Page edits replace the file, so a save always writes the file currently open, not the one opened first.
+  // Page edits replace the file, so a save always writes the file currently open, not the one opened first,
+  // with the places of the blanks it was filled on (src/state/places.ts).
   const bytes = useRef(doc.bytes);
   bytes.current = doc.bytes;
+  const fieldsNow = useRef(doc.fields);
+  fieldsNow.current = doc.fields;
   const [autosave] = useState(() =>
-    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: (s) => setSaveState((saveNow.current = s)) }),
+    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, withPlaces(c, fieldsNow.current), bytes.current), delay: 400, onState: (s) => setSaveState((saveNow.current = s)) }),
   );
   const flush = useCallback(() => autosave.flush(), [autosave]);
   // An empty text box only exists while it is being typed into; it is never stored.

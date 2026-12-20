@@ -12,6 +12,8 @@ import { loadDoc, watchLibrary } from '../state/library';
 import { baseOf, canonical, mergeDocs, type SyncDoc } from '../state/sync';
 import type { OpenDocument } from './context';
 import { openDocument } from './openDocument';
+import { rebind } from './rebind';
+import { baselineRatio } from './textMetrics';
 
 /**
  * The editor's content after the stored copy is taken in. `before` is what this window had saved when it
@@ -96,9 +98,11 @@ export function useOtherWindow(o: Options): void {
           live.current.setDoc(doc);
           setTimeout(() => void old.proxy.loadingTask.destroy(), 4000);
         } else if (record.name !== doc.name) live.current.setDoc({ ...doc, name: record.name });
-        if (!moved && canonical(record.content) === canonical(before)) return;
+        // As the editor holds content: bound to the blanks open here, without the places stored with it (src/ui/rebind.ts).
+        const stored = rebind(record.content, doc.fields, baselineRatio);
+        if (!moved && canonical(stored) === canonical(before)) return;
         const mine = live.current.present;
-        const merged = takeStored(before, mine, record.content);
+        const merged = takeStored(before, mine, stored);
         // Saved once more as usual; that save also replaces one still waiting from before the merge, which
         // lacks the other window's changes. The other window finds nothing new in it and saves nothing.
         if (canonical(merged) !== canonical(mine)) live.current.dispatch({ type: 'edit', update: () => merged, select: null });

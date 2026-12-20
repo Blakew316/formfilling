@@ -29,6 +29,7 @@
 import type { Item } from '../engine/types';
 import type { Content } from './editor';
 import { summarize, type LibraryChange, type SavedDoc, type SavedDocMeta } from './library';
+import { mergedPlaces } from './places';
 import { emptyEntry, isBlank, normalizeStore, type ProfileStore, type SignerProfile } from './profiles';
 
 /** A document as iCloud stores it (Sync/docs/<id>.json): everything but the PDF itself. */
@@ -321,7 +322,11 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
 
   const name = pick(base?.name, local.name, remote.name, localLater) === 'local' ? local.name : remote.name;
   const source = file === 'local' ? local : remote;
-  const content: Content = skipped.length ? { items, formValues, skipped } : { items, formValues };
+  const merged: Content = skipped.length ? { items, formValues, skipped } : { items, formValues };
+  // Each blank keeps the place stored by the copy its answer or skip came from (src/state/places.ts).
+  const fromLocal = new Set(picked.flatMap(({ item, side }) => (side === 'local' && item.fieldId ? [item.fieldId] : [])));
+  const places = mergedPlaces(merged, local.content, remote.content, (id) => fromLocal.has(id) || (ls.has(id) && !rs.has(id)));
+  const content: Content = places ? { ...merged, places } : merged;
   const out: SyncDoc = {
     id: remote.id,
     name,

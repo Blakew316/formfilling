@@ -13,6 +13,7 @@ import type { LibraryMatch, Verdict } from './engine/verify';
 import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
+import { withPlaces } from './state/places';
 import { relayout } from './ui/relayout';
 import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, untouchedCopy, type SavedDoc, type SavedDocMeta } from './state/library';
 import { forgetScan } from './state/scanCache';
@@ -271,7 +272,8 @@ export function App() {
         pdf.proxy.loadingTask.destroy();
         if (mode === 'mine') {
           const { fields, blocks } = detectFields(pdf.texts);
-          content = carryOver(relayout(record.content, fields), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile);
+          // Stored, and opened, with the places of the blanks it was carried onto (src/state/places.ts).
+          content = withPlaces(carryOver(relayout(record.content, fields), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile), fields);
         }
         const name = copyName(record.name, (await listDocs()).map((d) => d.name));
         const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content });

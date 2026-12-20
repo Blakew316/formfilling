@@ -14,6 +14,7 @@ import { remapSkipped } from '../engine/blanks';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState } from '../state/editor';
 import { replaceFile } from '../state/library';
+import { withPlaces } from '../state/places';
 import type { Saved, SavedInk } from '../state/storage';
 import { hasSignatureSeal } from '../pdf/extract';
 import type { OpenDocument } from './context';
@@ -151,7 +152,7 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
       if (!content) return release(next);
       setDoc(next);
       release(old);
-      await replaceFile(old.id, bytes, content, next.pages.length, thumb);
+      await replaceFile(old.id, bytes, withPlaces(content, next.fields), next.pages.length, thumb);
     },
     [release, setDoc],
   );
