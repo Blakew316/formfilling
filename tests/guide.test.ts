@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
 import { EMPTY_PROFILE } from '../src/engine/profile';
 import type { Field, FieldKind, Item, SignatureBlock } from '../src/engine/types';
-import { MAX_CROP_SCALE, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, stepLabel } from '../src/ui/guide';
+import { MAX_CHECK_SCALE, MAX_CROP_SCALE, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel } from '../src/ui/guide';
 
 function field(id: string, page: number, y: number, kind: FieldKind = 'unknown', extra: Partial<Field> = {}): Field {
   return { id, page, rect: { x: 72, y, w: 160, h: 14 }, baseline: y + 12, fontSize: 11, kind, label: '', confidence: 'auto', source: 'underscore', ...extra };
@@ -80,6 +80,13 @@ describe('guide steps', () => {
     // Skipped earlier, so in the document's skipped list; c has been answered since.
     const steps = guideSteps({ fields, items: [text('c', 'x')], skipped: ['a', 'c'], isOthers: nobody, only });
     expect(ids(steps)).toEqual(['a']);
+  });
+
+  it('comes back to blanks skipped before, but not to a checkbox left empty', () => {
+    const fields = [field('a', 0, 100), field('box', 0, 120, 'check'), field('b', 0, 140), field('c', 0, 180)];
+    const input = { fields, items: [text('b', 'done')], skipped: ['a', 'box', 'b'], isOthers: nobody };
+    expect(ids(guideSteps(input))).toEqual(['c']);
+    expect(ids(skippedSteps(input))).toEqual(['a']);
   });
 
   it('drops a blank once an answer is copied into it', () => {
@@ -185,6 +192,14 @@ describe('guide close-up', () => {
     expect(inside(region, f.rect)).toBe(true);
     expect(region.w * scale).toBeCloseTo(358);
     expect(region.h * scale).toBeCloseTo(168);
+  });
+
+  it('magnifies a checkbox less, so the question beside it shows', () => {
+    const f = field('a', 0, 300, 'check', { rect: { x: 160, y: 300, w: 5, h: 5 }, source: 'box', fontSize: 5.3 });
+    const { region, scale } = cropRegion(f, page, { w: 358, h: 168 });
+    expect(scale).toBe(MAX_CHECK_SCALE);
+    expect(region.w).toBeGreaterThan(140);
+    expect(inside(region, f.rect)).toBe(true);
   });
 
   it('keeps room to the left of a line for the caption printed before it', () => {

@@ -35,6 +35,14 @@ export function guideSteps({ fields, items, skipped, isOthers, only }: StepInput
   return out.sort((a, b) => readingOrder(a, b));
 }
 
+/**
+ * The blanks skipped before (here or in the check before export) and still empty, for a guide opened
+ * when nothing else is left. Not checkboxes: leaving one empty is an answer.
+ */
+export function skippedSteps({ fields, items, skipped, isOthers }: Omit<StepInput, 'only'>): Field[] {
+  return guideSteps({ fields, items, isOthers, only: new Set(skipped) }).filter((f) => f.kind !== 'check');
+}
+
 /** Blanks that take typed text; ticks, signatures and initials are answered with a button. */
 export const isTyped = (kind: Field['kind']) => kind !== 'check' && kind !== 'signature' && kind !== 'initials';
 
@@ -131,17 +139,20 @@ export function keyboardFor(field: Pick<Field, 'kind' | 'label' | 'marks' | 'slo
 const PAD = { top: 16, right: 14, bottom: 8, left: 14, leftOfLine: 72 };
 /** Most a close-up magnifies, in CSS pixels per point. */
 export const MAX_CROP_SCALE = 4;
+/** A checkbox's close-up magnifies less, so the question printed beside it shows too. */
+export const MAX_CHECK_SCALE = 2.5;
 /** Printed text in a close-up shows at least this tall, in CSS pixels, even when the blank is too wide to show whole. */
 const READABLE_PX = 14;
 
 /**
  * The part of the page a step's close-up shows, and its scale in CSS pixels per point, for a box `box`
- * CSS pixels in size: the blank with room for its caption, as large as fits (up to MAX_CROP_SCALE).
+ * CSS pixels in size: the blank with room for its caption, as large as fits (up to MAX_CROP_SCALE, or
+ * MAX_CHECK_SCALE for a checkbox).
  * A blank too wide to show whole at a readable size shows from its left, where its caption is and
  * typing starts. Kept on the page.
  */
 export function cropRegion(
-  field: Pick<Field, 'rect' | 'source' | 'fontSize'>,
+  field: Pick<Field, 'kind' | 'rect' | 'source' | 'fontSize'>,
   page: { width: number; height: number },
   box: { w: number; h: number },
 ): { region: Rect; scale: number } {
@@ -152,7 +163,7 @@ export function cropRegion(
   const need = { x: x0, y: y0, w: Math.min(page.width, r.x + r.w + PAD.right) - x0, h: Math.min(page.height, r.y + r.h + PAD.bottom) - y0 };
   const fit = Math.min(box.w / Math.max(1, need.w), box.h / Math.max(1, need.h));
   const floor = READABLE_PX / Math.max(6, field.fontSize || 10);
-  const scale = Math.min(MAX_CROP_SCALE, Math.max(fit, floor));
+  const scale = Math.min(field.kind === 'check' ? MAX_CHECK_SCALE : MAX_CROP_SCALE, Math.max(fit, floor));
   const w = Math.min(page.width, box.w / scale);
   const h = Math.min(page.height, box.h / scale);
   // Centred on what it needs to show; from the left (and top) when that is wider (or taller) than the box.
