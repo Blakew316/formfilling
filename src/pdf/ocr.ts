@@ -148,3 +148,13 @@ export async function readScans(
   }
   return out;
 }
+
+/**
+ * Lists pages already read under another file: the same document rewritten with those pages turned
+ * to show upright (src/pdf/pdfjs.ts), so opening that file later needs no drawing or recognition.
+ * Stored under the file's own page names, since the pages as drawn there were never fingerprinted.
+ */
+export async function keepScans(bytes: Uint8Array, pages: Map<number, ScanPage>): Promise<void> {
+  const fileKey = await scanKey(bytes);
+  for (const [index, page] of pages) await storePage(fileKey, index, `${fileKey}:${index}`, page);
+}

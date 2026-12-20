@@ -6,6 +6,8 @@ import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { extractDocument, type ExtractedDocument } from './extract';
+import type { PageSource, Turn } from '../engine/pages';
+import type { ScanPage } from './scan';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -28,6 +30,8 @@ export interface OpenedPdf extends ExtractedDocument {
    * '' when it opens without one (only editing or printing is restricted).
    */
   password?: string;
+  /** Set when pages were turned to show upright (OpenOptions scan.upright): the file to keep in place of the one given. */
+  bytes?: Uint8Array;
 }
 
 export interface OpenOptions {
@@ -39,7 +43,15 @@ export interface OpenOptions {
    * Read pages that are only a picture with text recognition (src/pdf/ocr.ts), so detection works on
    * them; without it they are left without text. Gets the pages done and the total as it goes.
    */
-  scan?: { onProgress?: (done: number, total: number) => void };
+  scan?: {
+    onProgress?: (done: number, total: number) => void;
+    /**
+     * Turns scanned pages whose content sits sideways or upside down so they show upright, rewriting
+     * the file (the result's `bytes`). Only for a file just brought in, since answers placed on a saved
+     * document sit on its pages as they are shown; never for a protected or signed file.
+     */
+    upright?: boolean;
+  };
 }
 
 /** Thrown when the person closes the password prompt; callers stop quietly. */
@@ -94,19 +106,47 @@ export async function openPdf(bytes: Uint8Array, opts: OpenOptions = {}): Promis
     throw new Error(name === 'PasswordException' || (asked && !opts.askPassword) ? 'This PDF needs a password.' : 'Not a readable PDF.', { cause });
   }
   if (!asked) password = (await isEncrypted(proxy)) ? (opts.password ?? '') : undefined;
-  const extracted = await extractDocument(pdfjs, proxy, bytes);
+  let extracted = await extractDocument(pdfjs, proxy, bytes);
+  let turned: Uint8Array | undefined;
   if (opts.scan && extracted.scanPages.length) {
     try {
       // Loaded only here, so text PDFs never fetch the recogniser.
-      const { readScans } = await import('./ocr');
+      const { readScans, keepScans } = await import('./ocr');
       const read = await readScans(proxy, extracted.scanPages, bytes, opts.scan.onProgress);
-      for (const [i, page] of read) extracted.texts[i] = { ...extracted.texts[i], items: page.items, rules: page.rules, skew: page.skew };
+      if (opts.scan.upright && password === undefined && !extracted.hasDigitalSignature && [...read.values()].some((p) => p.turn)) {
+        const upright = await showUpright(bytes, read, extracted.pages.length).catch(() => null);
+        if (upright) {
+          await proxy.loadingTask.destroy();
+          ({ proxy, extracted } = upright);
+          turned = upright.bytes;
+          for (const [i, page] of read) if (page.turn) read.set(i, { items: page.items, rules: page.rules, skew: page.skew });
+          void keepScans(turned, read);
+        }
+      }
+      for (const [i, page] of read) extracted.texts[i] = { ...extracted.texts[i], items: page.items, rules: page.rules, skew: page.skew, turn: page.turn };
     } catch (cause) {
       // The document still opens and can be filled by hand; only the found blanks are missing.
       console.warn('Scanned pages could not be read.', cause);
     }
   }
-  return { ...extracted, proxy, password };
+  return { ...extracted, proxy, password, ...(turned && { bytes: turned }) };
+}
+
+/**
+ * The file with every page whose content was read turned (src/pdf/scan.ts) turned back so it shows
+ * upright, as the page strip's turn buttons would, opened again.
+ */
+async function showUpright(bytes: Uint8Array, read: Map<number, ScanPage>, count: number) {
+  const { applyPagePlan } = await import('../engine/pageEdit');
+  const plan: PageSource[] = Array.from({ length: count }, (_, index) => ({ from: 'doc', index, turn: ((360 - (read.get(index)?.turn ?? 0)) % 360) as Turn }));
+  const turned = await applyPagePlan(bytes, plan);
+  const proxy = await pdfjs.getDocument({ data: turned.slice(), ...assetOptions() }).promise;
+  try {
+    return { bytes: turned, proxy, extracted: await extractDocument(pdfjs, proxy, turned) };
+  } catch (cause) {
+    await proxy.loadingTask.destroy();
+    throw cause;
+  }
 }
 
 async function isEncrypted(proxy: PDFDocumentProxy): Promise<boolean> {

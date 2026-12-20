@@ -16,7 +16,7 @@ const DB = 'suitup-scan';
 const FILES = 'files';
 const PAGES = 'pages';
 /** Raise when the scan reader changes what it produces, so earlier results are read again. */
-const VERSION = 1;
+const VERSION = 2;
 /** Files kept; those read longest ago beyond this are dropped, with pages no kept file lists. */
 const KEEP = 30;
 

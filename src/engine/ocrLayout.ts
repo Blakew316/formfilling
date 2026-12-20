@@ -78,6 +78,22 @@ function riseOf(w: OcrWord, ink: Raster | undefined): { body: number; full: numb
 }
 
 /**
+ * Lines of words set down the page rather than across it, such as a margin note turned on its side:
+ * the line's words together are much taller than wide. The PDF reader skips text that is not upright
+ * on the page (src/pdf/extract.ts), and nobody types along such a line, so these are left out.
+ */
+function sidewaysLines(words: OcrWord[]): Set<number> {
+  const lines = new Map<number, { x0: number; y0: number; x1: number; y1: number; chars: number }>();
+  for (const w of words) {
+    const chars = w.text.replace(/\s/g, '').length;
+    const b = lines.get(w.line);
+    if (!b) lines.set(w.line, { x0: w.x0, y0: w.y0, x1: w.x1, y1: w.y1, chars });
+    else (b.x0 = Math.min(b.x0, w.x0)), (b.y0 = Math.min(b.y0, w.y0)), (b.x1 = Math.max(b.x1, w.x1)), (b.y1 = Math.max(b.y1, w.y1)), (b.chars += chars);
+  }
+  return new Set([...lines].filter(([, b]) => b.chars >= 3 && b.y1 - b.y0 > 2 * (b.x1 - b.x0)).map(([line]) => line));
+}
+
+/**
  * Font size per recognised line, from how far its letters rise above the baseline.
  * The lower median, since the errors that remain (a merged mark, a smudge) only ever add height.
  *
@@ -156,6 +172,8 @@ export function composeScanPage(
   pageWidth: number,
   ink?: Raster,
 ): { items: RawTextItem[]; rules: Rules } {
+  const sideways = sidewaysLines(ocr);
+  if (sideways.size) ocr = ocr.filter((w) => !sideways.has(w.line));
   const sizes = lineSizes(ocr, ink);
   const fallbackEm = median([...sizes.values()]) || 10 * scale;
   const words: Word[] = ocr
@@ -227,5 +245,7 @@ export function composeScanPage(
   }
   for (const v of lines.v) rules.v.push({ x: v.at / scale, y1: v.from / scale, y2: v.to / scale });
   for (const b of lines.boxes) rules.boxes.push({ x: b.x / scale, y: b.y / scale, w: b.w / scale, h: b.h / scale });
+  // Comb cells, as the PDF reader reports small rectangles of a drawing.
+  if (lines.cells?.length) rules.cells = lines.cells.map((b) => ({ x: b.x / scale, y: b.y / scale, w: b.w / scale, h: b.h / scale }));
   return { items, rules };
 }
