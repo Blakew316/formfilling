@@ -358,6 +358,8 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   font-family: var(--hud); font-size: 16px; font-weight: 700; color: var(--reactor-ink); font-variant-numeric: tabular-nums;
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
+/* The page box's label (PageStrip.tsx) is exactly the box: a flex box, so no line height adds to it. */
+.pagenav-box { display: flex; }
 .pagenav-input:hover { border-color: var(--hair-strong); }
 .pagenav-input:focus { background: var(--panel); border-color: var(--reactor); box-shadow: 0 0 0 3px var(--reactor-soft); }
 .pagenav-count { font-family: var(--hud); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--steel); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -567,13 +569,11 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .blanks-left { margin-top: 14px; color: var(--ink-2); }
 /* Shorter when the empty blanks follow, so both lists show. */
 .blanks-list-long.is-capped { max-height: min(24vh, 180px); }
-.is-native .scrim-sheet { padding-top: calc(var(--native-top, 0px) + 16px); padding-bottom: calc(var(--native-bottom, 0px) + 16px); }
+/* In the app, sheets and dialogs also clear its top and bottom controls (native.css). */
 @media (max-width: 600px) {
   /* Phones: sheets rise from the bottom edge. */
   .scrim-sheet { place-items: end stretch; padding: 0; }
   .scrim-sheet .dialog { max-width: none; padding-bottom: calc(20px + env(safe-area-inset-bottom)); border-radius: var(--r-l) var(--r-l) 0 0; }
-  .is-native .scrim-sheet { padding: calc(var(--native-top, 0px) + 8px) 0 0; }
-  .is-native .scrim-sheet .dialog { padding-bottom: calc(20px + var(--native-bottom, env(safe-area-inset-bottom))); }
 }
 
 /* Redaction: solid black with a faint reactor rim on screen; the export is pure black. */

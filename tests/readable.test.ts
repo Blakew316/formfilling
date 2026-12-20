@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPTION_MAX_PX, CAPTION_MIN_PX, captionPx, MAX_TYPING_ZOOM, revealScroll, TYPING_PX, typingRoom, typingZoom } from '../src/ui/readable';
+import { CAPTION_MAX_PX, CAPTION_MIN_PX, captionPx, MAX_TYPING_ZOOM, PHONE_CAPTION_PX, revealScroll, TYPING_PX, typingRoom, typingZoom } from '../src/ui/readable';
 
 // Rental application page 1: 576 points wide, one-line blanks 10.7 points tall, the "List names" rows 18.4.
 const PHONE = 374 / 576; // fit width on a 390-point iPhone (8-point gutters)
@@ -42,6 +42,29 @@ describe('captionPx', () => {
     }
     // At fit width on a phone both are hidden: the tall rows no longer shout over the rest of the form.
     expect(captionPx(18.4, PHONE)).toBeNull();
+  });
+
+  it('on a phone draws a caption at 13px or not at all', () => {
+    for (const h of [5, 8, 10.7, 13.2, 15, 18.4, 30, 60]) {
+      for (let z = 0.3; z <= 3; z += 0.05) {
+        const px = captionPx(h, z, true);
+        if (px !== null) expect(px).toBe(PHONE_CAPTION_PX);
+      }
+    }
+    expect(captionPx(10.7, PHONE, true)).toBeNull();
+    // Zoomed in to type an 8.8-point answer (183%), a one-line blank's caption shows; the desktop's 9 to 10px never does.
+    expect(captionPx(10.7, 1.83, true)).toBe(PHONE_CAPTION_PX);
+    expect(captionPx(10.7, 1.6, true)).toBeNull();
+    expect(captionPx(10.7, 1.6)).toBe(CAPTION_MAX_PX);
+  });
+
+  it('keeps a phone caption within its share of the blank, as on a desktop', () => {
+    for (const h of [5, 8, 10.7, 13.2, 18.4]) {
+      for (let z = 0.3; z <= 3; z += 0.05) {
+        const px = captionPx(h, z, true);
+        if (px !== null) expect(px).toBeLessThanOrEqual(h * z * 0.7 + 1e-9);
+      }
+    }
   });
 });
 

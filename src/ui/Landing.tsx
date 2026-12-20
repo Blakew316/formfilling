@@ -16,6 +16,7 @@ import { Icon } from './Icons';
 import { RecordToggle } from './RecordToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { TileMenu } from './TileMenu';
+import { useNarrow } from './useNarrow';
 
 export type FillAgainMode = 'blank' | 'mine';
 
@@ -87,19 +88,6 @@ function edited(ms: number): string {
   const now = new Date();
   if (d.toDateString() === now.toDateString()) return `Edited ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
   return `Edited ${d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}`;
-}
-
-/** True on phone-width screens, where the hero mark is drawn smaller. */
-function useNarrow(): boolean {
-  const query = '(max-width: 900px)';
-  const [narrow, setNarrow] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const m = matchMedia(query);
-    const on = () => setNarrow(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return narrow;
 }
 
 /** Readable title from a file name: no extension, separators as spaces. The file itself keeps its name. */
@@ -200,6 +188,7 @@ export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, o
   const choose = () => input.current?.click();
   const signed = docs.filter(isSigned).length;
   const inProgress = docs.filter((d) => !isSigned(d) && d.filled).length;
+  // Phone-width: the hero mark is drawn smaller.
   const compact = useNarrow();
   const counts: Record<Filter, number> = { all: docs.length, signed, unsigned: docs.length - signed };
   const menuDoc = menu && docs.find((d) => d.id === menu.id);

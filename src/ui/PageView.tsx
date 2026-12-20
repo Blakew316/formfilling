@@ -21,6 +21,7 @@ import { isTap } from './markup';
 import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
 import { captionPx } from './readable';
+import { useNarrow } from './useNarrow';
 import { boxChecked, boxValue, widgetFontSize, widgetLook } from './widgetLook';
 
 /** Touch screens get larger targets on small blanks. Read once: a device rarely changes how it points. */
@@ -178,6 +179,8 @@ export function PageView({ page }: { page: PageInfo }) {
   const widgets = doc.widgets.filter((w) => w.page === page.index);
   const hasWidgets = widgets.length > 0;
   const draw = useMarkupDraw(page, frame);
+  // Captions follow a phone's type sizes (src/ui/readable.ts).
+  const phone = useNarrow();
 
   useEffect(() => {
     const el = frame.current!;
@@ -297,7 +300,7 @@ export function PageView({ page }: { page: PageInfo }) {
           // clear of the printed marks, and no wider than that space unless nothing closes it on the right.
           const space = field.slots?.reduce((a, s) => (s.w > a.w ? s : a));
           // Too small to read at this zoom (a phone at fit width): no caption, only the tinted blank and its line.
-          const caption = field.kind !== 'check' && !field.filled ? captionPx(field.rect.h, zoom) : null;
+          const caption = field.kind !== 'check' && !field.filled ? captionPx(field.rect.h, zoom, phone) : null;
           return (
             <button
               key={field.id}

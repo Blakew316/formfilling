@@ -29,21 +29,24 @@ function PageNav({ pages }: { pages: Pages }) {
   };
   return (
     <form className="pagenav" onSubmit={submit}>
-      <input
-        ref={input}
-        className="pagenav-input"
-        inputMode="numeric"
-        aria-label={`Page number, 1 to ${pages.count}`}
-        title="Go to page"
-        value={draft ?? String(pages.current + 1)}
-        onFocus={(e) => {
-          setDraft(String(pages.current + 1));
-          requestAnimationFrame(() => e.target.select());
-        }}
-        onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 5))}
-        onBlur={() => setDraft(null)}
-        onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()}
-      />
+      {/* The label is the box's size; on a touch screen it takes taps round the box too (touch.css). */}
+      <label className="pagenav-box">
+        <input
+          ref={input}
+          className="pagenav-input"
+          inputMode="numeric"
+          aria-label={`Page number, 1 to ${pages.count}`}
+          title="Go to page"
+          value={draft ?? String(pages.current + 1)}
+          onFocus={(e) => {
+            setDraft(String(pages.current + 1));
+            requestAnimationFrame(() => e.target.select());
+          }}
+          onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 5))}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()}
+        />
+      </label>
       <span className="pagenav-count">/ {pages.count}</span>
     </form>
   );

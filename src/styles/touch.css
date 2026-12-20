@@ -1,0 +1,97 @@
+/*
+ * Touch screens and phones: fingertip targets, and small labels raised to 13 pixels on a phone. Loaded after glass.css.
+ *
+ * A small control keeps its look and takes taps further out, to 44 pixels where there is room, through an empty
+ * ::after (a ::before too for the Remove button) laid over its surroundings. Where two controls are close, each
+ * takes half the gap and no more, so a tap goes to the nearer one. Lengths below are measured from app.css.
+ */
+@media (pointer: coarse) {
+  /* Dialog titles' Close (34 pixels): room all round, inside the dialog's padding. */
+  .dialog-head .icon-button { position: relative; }
+  .dialog-head .icon-button::after { content: ''; position: absolute; inset: -5px; }
+
+  /* The panel's round buttons (34 pixels) on rows 10 apart: Undo and Redo sit 2 apart, then the zoom, whose
+     three parts touch; the panel's 14-pixel padding takes the outer reach. The zoom itself (50 by 30) grows only up and down. */
+  .side-row .icon-button, .zoom-value { position: relative; }
+  .side-row .icon-button::after, .zoom-value::after { content: ''; position: absolute; inset: -5px; }
+  .side-row > .icon-button:first-child::after { left: -9px; right: -1px; }
+  .side-row > .icon-button + .icon-button::after { left: -1px; right: -9px; }
+  .zoom .icon-button:first-child::after { left: -10px; right: 0; }
+  .zoom .icon-button:last-child::after { left: 0; right: -10px; }
+  .zoom-value::after { inset: -7px 0; }
+
+  /* Blank check's Skip (32 pixels) at the end of each row: its row's height, out to the list's edge, and half the
+     2-pixel gap to the row. The list moves its right edge 12 pixels out into the dialog's padding and pads it back,
+     so the rows stay where they were and the list's scrolling does not cut the target off. */
+  .blanks-list { margin-right: -20px; padding-right: 12px; }
+  .blanks-list li { position: relative; }
+  .blanks-skip::after { content: ''; position: absolute; top: 0; bottom: 0; right: -12px; width: 45px; }
+  .blanks-list li + li .blanks-skip::after { top: -1px; }
+
+  /* Signature colours (24 pixels, 10 apart, with the pad 28 above and the dialog's padding below): 44 square, the
+     gap between them split. Clear sits in the pad's corner: out to the pad's edges and down over it as far as 44 needs. */
+  .swatches button { position: relative; }
+  .swatches button::after { content: ''; position: absolute; inset: -10px -5px; }
+  .swatches button:first-child::after { left: -15px; }
+  .swatches button:last-child::after { right: -15px; }
+  .pad-clear::after { content: ''; position: absolute; top: -10px; right: -10px; left: 0; height: 44px; }
+
+  /* Step by step's Back (40 tall): 2 more above and below; Close over it is 12 away. */
+  .guide-back { position: relative; }
+  .guide-back::after { content: ''; position: absolute; inset: -2px 0; }
+
+  /* The text bar keeps its size and its one row (38 tall). A− and A+ (30 by 28) and Next and Done (32 tall) reach
+     44, 3 pixels past the bar's top and bottom; buttons 3 apart split that. The ink dots (16 pixels, 25 apart) reach
+     as tall and across to halfway to what is beside them; the bar's end gives an end dot more room. press.ts takes
+     a press anywhere on these. */
+  .item-bar-step, .item-bar-inks button { position: relative; }
+  .item-bar-step::after, .item-bar-inks button::after { content: ''; position: absolute; }
+  .item-bar-step::after { inset: -8px -7px; }
+  .item-bar .item-bar-word::after { top: -6px; bottom: -6px; }
+  .item-bar-step:has(+ .item-bar-step)::after { right: -1.5px; }
+  .item-bar-step + .item-bar-step::after { left: -1.5px; }
+  .item-bar-inks button::after { inset: -14px -4.5px -14px -10px; }
+  .item-bar-inks button + button::after { left: -4.5px; right: -10px; }
+  .item-bar-inks:first-child button:first-child::after { left: -14px; }
+  .item-bar-inks:last-child button:last-child::after { right: -14px; }
+
+  /* A selected item's Remove button (22 pixels) over its top right corner: margins sized in src/ui/ItemView.tsx,
+     laid out round the corner, above the item and to its right, never over the item, where a press moves or edits
+     it. Beside a line it stands clear of the line, and the margin is one box. */
+  .item-remove::before, .item-remove::after { content: ''; position: absolute; top: calc(-1 * var(--hit-t, 0px)); right: calc(-1 * var(--hit-r, 0px)); }
+  .item-remove::before { left: calc(-1 * var(--hit-l, 0px)); bottom: 7px; }
+  .item-remove::after { left: 7px; bottom: calc(-1 * var(--hit-b, 0px)); }
+  .item-line > .item-remove::before { bottom: calc(-1 * var(--hit-b, 0px)); }
+  .item-line > .item-remove::after { display: none; }
+}
+
+/* Phones: the page navigator, a capsule 42 tall with its 34-pixel buttons and the 40 by 30 page box 2 apart. Each
+   reaches 44 tall, a pixel past the capsule, and across to halfway to its neighbour; the ends reach past its rim. */
+@media (pointer: coarse) and (max-width: 900px) {
+  .pagebar-head .icon-button, .pagenav-box { position: relative; }
+  .pagebar-head .icon-button::after, .pagenav-box::after { content: ''; position: absolute; }
+  .pagebar-toggle::after { inset: -5px -1px -5px -9px; }
+  .pagebar-step::after { inset: -5px -1px; }
+  .pagebar-step:last-child::after { inset: -5px; }
+  .pagenav-box::after { inset: -7px -3px -7px -1px; }
+  /* Open, as a drawer: the screen's edge is 8 pixels left of Pages, and the title beside it takes no taps. */
+  .pagebar.is-open .pagebar-toggle::after { inset: -5px -2px -5px -8px; }
+  .pagebar.is-open .pagenav-box::after { inset: -7px -2px; }
+}
+/* Wider touch screens: the same controls stacked 4 apart down the 58-pixel rail. */
+@media (pointer: coarse) and (min-width: 901px) {
+  .pagebar-head .icon-button, .pagenav-box { position: relative; }
+  .pagebar-head .icon-button::after, .pagenav-box::after { content: ''; position: absolute; inset: -2px -5px; }
+  .pagebar-toggle::after { top: -5px; }
+  .pagebar-step:last-child::after { bottom: -5px; }
+  .pagenav-box::after { inset: -2px -9px; }
+  .pagebar.is-open .pagebar-toggle::after { inset: -5px -2px -5px -8px; }
+  .pagebar.is-open .pagenav-box::after { inset: -7px -2px; }
+}
+
+/* Phones: these labels were 11 and 12 pixels; 13 is the least a phone shows them at, captions too (src/ui/readable.ts).
+   The tool labels still fit their tiles at 360 pixels wide, and the filters still share a row with the sort at 375
+   with two-digit counts. */
+@media (max-width: 900px) {
+  .pagebar-where, .tool, .chip-count, .panel-foot { font-size: 13px; }
+}

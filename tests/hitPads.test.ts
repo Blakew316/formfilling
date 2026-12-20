@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hitPads } from '../src/ui/hitPads';
+import { hitPads, padsAmong } from '../src/ui/hitPads';
 
 describe('hitPads', () => {
   it('grows a lone small box to the target size', () => {
@@ -77,5 +77,16 @@ describe('hitPads', () => {
     );
     expect(a.r).toBe(0);
     expect(b.l).toBe(0);
+  });
+
+  it('sizes one control among others by the same rule, without moving theirs', () => {
+    // A selected item's 22-pixel Remove button with a blank 6 pixels to its right and one 30 pixels below.
+    const others = [
+      { x: 128, y: 100, w: 60, h: 10 },
+      { x: 90, y: 152, w: 60, h: 10 },
+    ];
+    expect(padsAmong({ x: 100, y: 100, w: 22, h: 22 }, others, 44)).toEqual({ t: 11, r: 3, b: 11, l: 11 });
+    expect(padsAmong({ x: 100, y: 100, w: 22, h: 22 }, [], 44)).toEqual({ t: 11, r: 11, b: 11, l: 11 });
+    expect(padsAmong({ x: 100, y: 100, w: 22, h: 22 }, others, 44)).toEqual(hitPads([{ x: 100, y: 100, w: 22, h: 22 }, ...others], 44)[0]);
   });
 });
