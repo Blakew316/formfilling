@@ -428,7 +428,7 @@ export function Guide({ ref, answer, onClose, onDownload }: Props) {
     <div ref={root} className="guide">
       <div
         ref={sheet}
-        className={`guide-sheet${field ? '' : ' is-done'}`}
+        className="guide-sheet"
         role="dialog"
         aria-modal="true"
         aria-label="Step by step"
