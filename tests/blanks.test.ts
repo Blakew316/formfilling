@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
-import { blankLabel, filledIds, openBlanks, remapSkipped } from '../src/engine/blanks';
+import { blankLabel, emptyWidgets, filledIds, openBlanks, remapSkipped } from '../src/engine/blanks';
 import { EMPTY_PROFILE } from '../src/engine/profile';
-import type { Field, FieldKind, Item, SignatureBlock } from '../src/engine/types';
+import type { Field, FieldKind, FormWidget, Item, SignatureBlock } from '../src/engine/types';
 
 function field(id: string, page: number, y: number, kind: FieldKind = 'unknown', extra: Partial<Field> = {}): Field {
   return { id, page, rect: { x: 72, y, w: 160, h: 14 }, baseline: y + 12, fontSize: 11, kind, label: '', confidence: 'auto', source: 'underscore', ...extra };
@@ -112,5 +112,38 @@ describe('skipped blanks after a page edit', () => {
     expect(remapSkipped(['p0-f3', 'p1-f0', 'p2-g1', 'p9-f0'], plan)).toEqual(['p2-f3', 'p0-g1']);
     expect(remapSkipped([], plan)).toEqual([]);
     expect(remapSkipped(undefined, plan)).toBeUndefined();
+  });
+});
+
+describe('the PDF’s own fields still empty', () => {
+  const widget = (name: string, extra: Partial<FormWidget> = {}): FormWidget => ({
+    id: `w-${name}-${extra.page ?? 0}`,
+    page: 0,
+    rect: { x: 72, y: 100, w: 160, h: 18 },
+    name,
+    type: 'text',
+    kind: 'unknown',
+    label: name,
+    value: '',
+    ...extra,
+  });
+
+  it('counts each empty text or choice field once, answers given here included', () => {
+    const widgets = [
+      widget('Name'),
+      widget('Name', { page: 1 }),
+      widget('City', { value: 'Austin' }),
+      widget('State', { type: 'select', options: [{ value: 'TX', label: 'Texas' }] }),
+      widget('Note', { value: '   ' }),
+    ];
+    expect(emptyWidgets(widgets, {})).toBe(3);
+    expect(emptyWidgets(widgets, { Name: 'Avery Stone', State: 'TX' })).toBe(1);
+    // Clearing a field the file had filled empties it.
+    expect(emptyWidgets(widgets, { Name: 'Avery Stone', State: 'TX', Note: 'ok', City: '' })).toBe(1);
+  });
+
+  it('leaves out read-only fields and boxes (an unticked box is an answer too)', () => {
+    const widgets = [widget('Ref', { readOnly: true }), widget('Agree', { type: 'checkbox' }), widget('Plan', { type: 'radio' })];
+    expect(emptyWidgets(widgets, {})).toBe(0);
   });
 });

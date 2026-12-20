@@ -168,9 +168,37 @@ describe('library saves', () => {
     fake.stores.get('docs')!.set('old', old);
     fake.stores.get('docData')!.set('old', { bytes: sealedPdf, content: { items: [], formValues: {} } });
     expect((await lib.listDocs()).find((d) => d.id === 'old')).not.toHaveProperty('sealed');
-    expect(await lib.checkSeals(['old', a1, 'gone'])).toEqual({ old: true });
+    expect(await lib.checkSeals(['old', a1, 'gone'])).toEqual({ old: { sealed: true, sealCheck: lib.SEAL_CHECK } });
     expect(meta('old')).toMatchObject({ sealed: true, updatedAt: old.updatedAt });
     expect(await lib.checkSeals(['old'])).toEqual({});
+  });
+
+  it('looks again at a PDF the earlier scan called signed, so a Reader-extended form is not called signed', async () => {
+    const { buildSealed } = await import('./fixtures/sealedPdf');
+    const w9 = await buildSealed({ usageRights: true, text: [{ name: 'Name' }] });
+    const docusign = await buildSealed({ signatures: ['signed'], text: [{ name: 'Name' }, { name: 'Date', value: '1/2/2026' }] });
+    // Stored now: decided from the signatures, and a signed copy with a field left empty is counted.
+    const fresh = await lib.createDoc('fw9.pdf', w9, 1);
+    expect(meta(fresh)).toMatchObject({ sealed: false, sealCheck: lib.SEAL_CHECK });
+    expect(meta(fresh)).not.toHaveProperty('widgetsLeft');
+    const signed = await lib.createDoc('G-1.pdf', docusign, 1);
+    expect(meta(signed)).toMatchObject({ sealed: true, sealCheck: lib.SEAL_CHECK, widgetsLeft: 1 });
+    // Stored by the earlier scan, which called both signed.
+    for (const [id, pdf] of [['w9', w9], ['g1', docusign]] as const) {
+      const before = { ...meta(fresh), id, sealed: true };
+      delete before.sealCheck;
+      fake.stores.get('docs')!.set(id, before);
+      fake.stores.get('docData')!.set(id, { bytes: pdf, content: { items: [], formValues: { Name: 'Avery Stone' } } });
+    }
+    expect(lib.needsSealCheck({ sealed: true })).toBe(true);
+    expect(lib.needsSealCheck({ sealed: false })).toBe(false);
+    expect(lib.needsSealCheck({ sealed: true, sealCheck: lib.SEAL_CHECK })).toBe(false);
+    expect(await lib.checkSeals(['w9', 'g1', fresh])).toEqual({
+      w9: { sealed: false, sealCheck: lib.SEAL_CHECK },
+      g1: { sealed: true, sealCheck: lib.SEAL_CHECK, widgetsLeft: 0 },
+    });
+    expect(meta('w9')).toMatchObject({ sealed: false, sealCheck: lib.SEAL_CHECK });
+    expect(await lib.checkSeals(['w9', 'g1'])).toEqual({});
   });
 
   it('finds the copy of the same PDF that nothing was done to, so opening the file again opens it', async () => {

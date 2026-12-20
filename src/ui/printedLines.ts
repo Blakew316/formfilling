@@ -29,14 +29,18 @@ export function linesNow(proxy: PDFDocumentProxy, page: number): TextLine[] | un
   return stores.get(proxy)?.lines.get(page);
 }
 
-/** Reads the page's lines, unless they are read or being read already. A page that cannot be read has none. */
-export function loadLines(proxy: PDFDocumentProxy, page: number): Promise<TextLine[]> {
+/**
+ * Reads the page's lines, unless they are read or being read already. A page that cannot be read has none.
+ * `turn` is the page's turn in the view (PageInfo.turn), fixed for an open file, so lines and fields share one
+ * set of points.
+ */
+export function loadLines(proxy: PDFDocumentProxy, page: number, turn?: number): Promise<TextLine[]> {
   const store = storeOf(proxy);
   const have = store.lines.get(page);
   if (have) return Promise.resolve(have);
   let reading = store.reading.get(page);
   if (!reading) {
-    reading = pageLines(proxy, page)
+    reading = pageLines(proxy, page, turn)
       .catch((): TextLine[] => [])
       .then((lines) => {
         store.reading.delete(page);
@@ -56,13 +60,16 @@ export function onLines(proxy: PDFDocumentProxy, listener: () => void): () => vo
   return () => void store.listeners.delete(listener);
 }
 
-/** The page's lines, asked for if need be; undefined until they are read (the component renders again then) or for no page. */
-export function usePageLines(proxy: PDFDocumentProxy, page: number | null | undefined): TextLine[] | undefined {
+/**
+ * The page's lines, asked for if need be; undefined until they are read (the component renders again then) or
+ * for no page. `turn` is the page's turn in the view, as for loadLines.
+ */
+export function usePageLines(proxy: PDFDocumentProxy, page: number | null | undefined, turn?: number): TextLine[] | undefined {
   const subscribe = useCallback((listener: () => void) => onLines(proxy, listener), [proxy]);
   const read = useCallback(() => (page == null ? undefined : linesNow(proxy, page)), [proxy, page]);
   const lines = useSyncExternalStore(subscribe, read, read);
   useEffect(() => {
-    if (page != null && !lines) void loadLines(proxy, page);
-  }, [proxy, page, lines]);
+    if (page != null && !lines) void loadLines(proxy, page, turn);
+  }, [proxy, page, lines, turn]);
   return lines;
 }

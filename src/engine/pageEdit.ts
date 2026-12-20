@@ -25,7 +25,7 @@ import {
   type PDFContext,
   type PDFObject,
 } from '@cantoo/pdf-lib';
-import type { PageSource } from './pages';
+import { formatTurned, parseTurned, TURNED_KEY, type PageSource } from './pages';
 
 const TYPE = PDFName.of('Type');
 const PAGE = PDFName.of('Page');
@@ -197,6 +197,12 @@ function collectGarbage(context: PDFContext, keepPages: Set<string>, rootPages: 
   for (const [ref] of context.enumerateIndirectObjects()) if (!reached.has(ref.toString())) context.delete(ref);
 }
 
+/** Pages (0-based) the file lists as turned by hand (TURNED_KEY in its document information). */
+function turnedByHand(doc: PDFDocument): Set<number> {
+  const info = doc.context.lookup(doc.context.trailerInfo.Info);
+  return parseTurned(info instanceof PDFDict ? decodeName(info.lookup(PDFName.of(TURNED_KEY))) : undefined);
+}
+
 /** Number of pages in a PDF about to be inserted. Throws an Error fit to show when it cannot be read. */
 export async function countPages(bytes: Uint8Array): Promise<number> {
   return (await load(bytes, 'insert')).getPageCount();
@@ -260,7 +266,16 @@ export async function applyPagePlan(bytes: Uint8Array, plan: PageSource[], inser
   const form = context.lookupMaybe(doc.catalog.get(ACROFORM), PDFDict);
   if (form) pruneFields(context, form, new Set(leaves.flatMap((p) => annotRefs(context, p.node).map(String))));
 
+  // Pages turned by hand keep that mark wherever they move, inserted ones included, so none is turned back to its text.
+  const before = turnedByHand(doc);
+  const theirs = donor ? turnedByHand(donor) : new Set<number>();
+  const turned = plan.flatMap((p, k) => ((p.from === 'doc' && (p.byHand || before.has(p.index))) || (p.from === 'insert' && theirs.has(p.index)) ? [k] : []));
+
   collectGarbage(context, new Set(leaves.map((p) => p.ref.toString())), rootRef);
+  // Also makes sure the document information exists.
   doc.setModificationDate(new Date());
+  const info = context.lookup(context.trailerInfo.Info, PDFDict);
+  if (turned.length) info.set(PDFName.of(TURNED_KEY), PDFString.of(formatTurned(turned)));
+  else info.delete(PDFName.of(TURNED_KEY));
   return doc.save({ updateFieldAppearances: false, addDefaultPage: false });
 }

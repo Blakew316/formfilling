@@ -15,6 +15,7 @@ import { ownerOf } from '../engine/autofill';
 import { fitCells } from '../engine/template';
 import { joinChoice, splitChoice } from '../engine/choice';
 import type { FormWidget, PageInfo } from '../engine/types';
+import { viewportOf } from '../pdf/orient';
 import { pdfjs } from '../pdf/pdfjs';
 import { isMarkupTool } from '../state/editor';
 import { useWorkspace } from './context';
@@ -239,7 +240,7 @@ export function PageView({ page }: { page: PageInfo }) {
       if (cancelled) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 3);
       const scale = Math.min(zoom * ratio, Math.sqrt(MAX_PIXELS / (page.width * page.height)));
-      const viewport = proxy.getViewport({ scale });
+      const viewport = viewportOf(proxy, scale, page.turn);
       canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);

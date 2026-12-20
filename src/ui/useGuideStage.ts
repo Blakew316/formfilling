@@ -412,7 +412,7 @@ export function useGuideStage({ scroller, open, focus, stage, fields, pages, pro
   // The first page with a blank is read as the document opens, so the guide's first step frames on its caption from the start.
   useEffect(() => {
     const first = Math.min(...now.current.fields.map((f) => f.page));
-    if (Number.isFinite(first)) void loadLines(proxy, first);
+    if (Number.isFinite(first)) void loadLines(proxy, first, now.current.pages[first]?.turn);
   }, [proxy]);
 
   // The keyboard coming or going, or the phone turning, moves the stage: the blank follows it.

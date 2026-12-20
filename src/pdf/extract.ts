@@ -10,7 +10,10 @@ import { classifyBlank } from '../engine/classify';
 import type { PageText } from '../engine/detect';
 import { joinChoice, toExportValue } from '../engine/choice';
 import { applyMatrix, multiply } from '../engine/geometry';
+import { parseTurned, TURNED_KEY } from '../engine/pages';
 import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rect, Rules } from '../engine/types';
+import { chooseTurn, turnCounts, viewportOf } from './orient';
+import { readSeal } from './seal';
 
 type PdfJs = typeof import('pdfjs-dist');
 
@@ -18,14 +21,20 @@ export interface ExtractedDocument {
   pages: PageInfo[];
   texts: PageText[];
   widgets: FormWidget[];
-  /** True when the file carries a cryptographic signature (for example a DocuSign seal). */
+  /** True when the file is digitally signed (a DocuSign seal, a certified document): editing voids it (src/pdf/seal.ts). */
   hasDigitalSignature: boolean;
+  /** Adobe usage rights (every IRS form): not a signature, and shown nowhere. */
+  usageRights: boolean;
+  /** An XFA-only form: its fields live in Adobe's XFA data, which cannot be read here, and its pages say "Please wait...". */
+  xfaOnly: boolean;
   /** Pages that are only a picture (scanned or photographed), with no text to read; src/pdf/ocr.ts reads them. */
   scanPages: number[];
 }
 
 /** A page with fewer readable characters than this, mostly covered by a picture, is treated as a scan. */
 const SCAN_MAX_CHARS = 200;
+/** Share of the page a picture must cover for it to count as a scan. */
+const SCAN_MIN_COVER = 0.5;
 
 /**
  * Where pictures are drawn on the page, in page units: scanned pages, logos, and ink such as a
@@ -195,11 +204,12 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
   return rules;
 }
 
-async function extractText(pdfjs: PdfJs, page: PDFPageProxy, transform: Matrix): Promise<RawTextItem[]> {
-  const content = await page.getTextContent();
+/** The page's text runs in page units, keeping only text upright on the page as shown. */
+function extractText(pdfjs: PdfJs, runs: readonly unknown[], transform: Matrix): RawTextItem[] {
   const items: RawTextItem[] = [];
-  for (const it of content.items) {
-    if (!('str' in it) || !it.str) continue;
+  for (const raw of runs) {
+    const it = raw as { str?: string; transform: number[]; width: number; fontName: string };
+    if (!it.str) continue;
     const m = pdfjs.Util.transform(transform, it.transform) as number[];
     // Text that is not upright on the displayed page cannot be a blank someone types on. Slanted
     // (faux-italic) text still counts: its baseline runs level and only its strokes lean, so its size
@@ -283,24 +293,42 @@ function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: numbe
   };
 }
 
-/** True when the raw file contains a signature dictionary, which is how DocuSign and similar tools seal a PDF. */
-export function hasSignatureSeal(bytes: Uint8Array): boolean {
-  const needle = [0x2f, 0x42, 0x79, 0x74, 0x65, 0x52, 0x61, 0x6e, 0x67, 0x65]; // "/ByteRange"
-  outer: for (let i = bytes.length - needle.length; i >= 0; i--) {
-    for (let j = 0; j < needle.length; j++) if (bytes[i + j] !== needle[j]) continue outer;
-    return true;
+/** What the document information says about the whole file: an XFA-only form, and the pages turned by hand. */
+async function documentInfo(doc: PDFDocumentProxy): Promise<{ xfaOnly: boolean; turnedByHand: Set<number> }> {
+  try {
+    const { info } = (await doc.getMetadata()) as { info?: { IsXFAPresent?: boolean; IsAcroFormPresent?: boolean; Custom?: unknown } };
+    const custom = info?.Custom;
+    const marked = custom instanceof Map ? custom.get(TURNED_KEY) : (custom as Record<string, unknown> | undefined)?.[TURNED_KEY];
+    // pdf.js counts a form as AcroForm only when it lists fields (document signatures aside); IRS forms list both.
+    return { xfaOnly: !!info?.IsXFAPresent && !info.IsAcroFormPresent, turnedByHand: parseTurned(marked) };
+  } catch {
+    return { xfaOnly: false, turnedByHand: new Set() };
   }
-  return false;
 }
 
-/** Collects page geometry, text and form widgets for every page. Reads pages one at a time to keep memory flat. */
-export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes?: Uint8Array): Promise<ExtractedDocument> {
-  const out: ExtractedDocument = { pages: [], texts: [], widgets: [], hasDigitalSignature: bytes ? hasSignatureSeal(bytes) : false, scanPages: [] };
+/**
+ * Collects page geometry, text and form widgets for every page. Reads pages one at a time to keep memory flat.
+ * `password` is the one that opened an encrypted file, so its signatures can be read (src/pdf/seal.ts).
+ * A page whose text mostly runs sideways or upside down is read turned upright (src/pdf/orient.ts), unless the
+ * person turned it by hand.
+ */
+export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes?: Uint8Array, opts: { password?: string } = {}): Promise<ExtractedDocument> {
+  const seal = bytes ? await readSeal(bytes, opts.password) : { sealed: false, usageRights: false };
+  const { xfaOnly, turnedByHand } = await documentInfo(doc);
+  const out: ExtractedDocument = { pages: [], texts: [], widgets: [], hasDigitalSignature: seal.sealed, usageRights: seal.usageRights, xfaOnly, scanPages: [] };
   for (let i = 0; i < doc.numPages; i++) {
     const page = await doc.getPage(i + 1);
-    const viewport = page.getViewport({ scale: 1 });
+    const shown = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    const counts = turnCounts(content.items, shown.transform as Matrix);
+    let images = await imageRects(pdfjs, page, shown.transform as Matrix);
+    let turn = turnedByHand.has(i) ? 0 : chooseTurn(counts);
+    // A scan is read by text recognition as the file shows it (src/pdf/ocr.ts): only a page with text enough of its own turns.
+    if (turn && counts[turn] < SCAN_MAX_CHARS && imageCover(images, shown.width * shown.height) >= SCAN_MIN_COVER) turn = 0;
+    const viewport = turn ? viewportOf(page, 1, turn) : shown;
     const transform = viewport.transform as Matrix;
-    out.pages.push({ index: i, width: viewport.width, height: viewport.height, viewTransform: transform });
+    if (turn) images = await imageRects(pdfjs, page, transform);
+    out.pages.push({ index: i, width: viewport.width, height: viewport.height, viewTransform: transform, ...(turn ? { turn } : {}) });
 
     const annotations = (await page.getAnnotations()) as WidgetAnnotation[];
     const widgets: FormWidget[] = [];
@@ -315,9 +343,8 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
     }
     out.widgets.push(...widgets);
 
-    const items = await extractText(pdfjs, page, transform);
+    const items = extractText(pdfjs, content.items, transform);
     const needsWidths = items.some((it) => /_{3,}/.test(it.str) && /[^_\s]/.test(it.str));
-    const images = await imageRects(pdfjs, page, transform);
     out.texts.push({
       width: viewport.width,
       height: viewport.height,
@@ -328,7 +355,7 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
       ...(images.length ? { images } : {}),
     });
     const chars = items.reduce((n, it) => n + (it.fontSize >= 3 ? it.str.replace(/\s+/g, '').length : 0), 0);
-    if (chars < SCAN_MAX_CHARS && imageCover(images, viewport.width * viewport.height) >= 0.5) out.scanPages.push(i);
+    if (!turn && chars < SCAN_MAX_CHARS && imageCover(images, viewport.width * viewport.height) >= SCAN_MIN_COVER) out.scanPages.push(i);
     page.cleanup();
   }
   return out;

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isOthersFor } from './engine/autofill';
-import { openBlanks, type OpenBlank } from './engine/blanks';
+import { emptyWidgets, openBlanks, type OpenBlank } from './engine/blanks';
 import { detectFields } from './engine/detect';
 import { sha256Hex } from './engine/hash';
 import type { LibraryMatch, Verdict } from './engine/verify';
@@ -14,7 +14,7 @@ import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
 import { relayout } from './ui/relayout';
-import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, untouchedCopy, type SavedDoc, type SavedDocMeta } from './state/library';
+import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, needsSealCheck, renameDoc, requestPersistence, restoreDocs, setThumb, untouchedCopy, type SavedDoc, type SavedDocMeta } from './state/library';
 import { forgetScan } from './state/scanCache';
 import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patchActive, removeProfile, setActive, storeProfiles, type ProfileStore } from './state/profiles';
 import type { Saved } from './state/storage';
@@ -100,11 +100,12 @@ export function App() {
     const list = await listDocs();
     setDocs(list);
     setLoaded(true);
-    // Documents saved before seals were recorded are checked once, so a PDF that arrived signed says Signed.
-    const unchecked = list.filter((d) => d.sealed === undefined).map((d) => d.id);
+    // Documents saved before seals were read from the file's signatures are checked once, so a PDF that arrived
+    // signed says Signed and a blank IRS form (Adobe usage rights, no signature) does not.
+    const unchecked = list.filter(needsSealCheck).map((d) => d.id);
     if (unchecked.length)
       void checkSeals(unchecked)
-        .then((found) => setDocs((cur) => cur.map((x) => (x.id in found ? { ...x, sealed: found[x.id] } : x))))
+        .then((found) => setDocs((cur) => cur.map((x) => (x.id in found ? { ...x, ...found[x.id] } : x))))
         .catch(() => undefined);
     // Documents saved before previews existed get one in the background. Protected ones would need their password.
     const missing = list.filter((d) => !d.thumb && !d.locked);
@@ -115,7 +116,7 @@ export function App() {
         const record = await loadDoc(d.id);
         if (!record) continue;
         const pdf = await openPdf(record.bytes);
-        const thumb = await renderThumb(pdf.proxy);
+        const thumb = await renderThumb(pdf.proxy, undefined, 1, pdf.pages[0]?.turn);
         pdf.proxy.loadingTask.destroy();
         await setThumb(d.id, thumb);
         setDocs((cur) => cur.map((x) => (x.id === d.id ? { ...x, thumb } : x)));
@@ -203,9 +204,9 @@ export function App() {
             await openBytes(twin.id, twin.name, twin.bytes, twin.content, pdf);
             return;
           }
-          const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
+          const thumb = await renderThumb(pdf.proxy, undefined, 1, pdf.pages[0]?.turn).catch(() => undefined);
           requestPersistence();
-          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password });
+          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password, sealed: pdf.hasDigitalSignature, widgetsLeft: emptyWidgets(pdf.widgets, {}) });
           if (pdf.password) passwords.current.set(id, pdf.password);
           await openBytes(id, file.name, bytes, undefined, pdf);
         } catch (cause) {
@@ -274,7 +275,7 @@ export function App() {
           content = carryOver(relayout(record.content, fields), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile);
         }
         const name = copyName(record.name, (await listDocs()).map((d) => d.name));
-        const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content });
+        const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content, sealed: pdf.hasDigitalSignature, widgetsLeft: emptyWidgets(pdf.widgets, content.formValues) });
         if (pdf.password) passwords.current.set(copy, pdf.password);
         await openBytes(copy, name, record.bytes, content);
       }),

@@ -69,11 +69,11 @@ const unnamed = (f: Field) => f.kind === 'unknown' && !f.label.trim() && !f.capt
  */
 export function usePrinted(field: Field | null, upcoming: readonly Field[]): Printed {
   const { doc } = useWorkspace();
-  const lines = usePageLines(doc.proxy, field?.page);
+  const lines = usePageLines(doc.proxy, field?.page, field ? doc.pages[field.page]?.turn : undefined);
   const ahead = [...new Set(upcoming.map((f) => f.page))].join(',');
   useEffect(() => {
-    for (const page of ahead ? ahead.split(',') : []) void loadLines(doc.proxy, Number(page));
-  }, [doc.proxy, ahead]);
+    for (const page of ahead ? ahead.split(',') : []) void loadLines(doc.proxy, Number(page), doc.pages[Number(page)]?.turn);
+  }, [doc.proxy, doc.pages, ahead]);
   return useMemo((): Printed => {
     if (!field || (field.kind !== 'check' && !unnamed(field))) return { question: '', name: null, known: true };
     if (!lines) return { question: '', name: null, known: false };

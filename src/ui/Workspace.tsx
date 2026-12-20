@@ -7,7 +7,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { blankValueFor, isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
-import { openBlanks, type OpenBlank } from '../engine/blanks';
+import { emptyWidgets, openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
@@ -736,13 +736,15 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   );
   const tooLong = useMemo(() => (check ? longAnswers(doc.fields, state.present.items, pageWidth) : []), [check, doc.fields, state.present.items, pageWidth]);
   const closeCheck = useCallback(() => setCheck(null), []);
-  // The library tile says how many of the person's blanks are still empty (the count the panel shows). Kept in the
-  // document's details alone, as its preview is, so it adds no save of the content.
+  // The library tile says how many of the person's blanks are still empty (the count the panel shows), and never
+  // calls a document signed while the PDF's own fields are empty. Kept in the document's details alone, as its
+  // preview is, so it adds no save of the content.
   const remaining = useMemo(
     () => openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
     [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile],
   );
-  useEffect(() => void setLeft(doc.id, remaining).catch(() => undefined), [doc.id, remaining]);
+  const widgetsLeft = useMemo(() => emptyWidgets(doc.widgets, state.present.formValues), [doc.widgets, state.present.formValues]);
+  useEffect(() => void setLeft(doc.id, remaining, widgetsLeft).catch(() => undefined), [doc.id, remaining, widgetsLeft]);
 
   const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, context: wording, present: state.present });
   // Blanks it would ask for: those left, or else those skipped and still empty.

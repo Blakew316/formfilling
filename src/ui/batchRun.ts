@@ -8,11 +8,13 @@
  */
 import { shortForm } from '../engine/autofill';
 import { batchName, combinedValue, COMBINED, isPart, uniqueName, type PartKind, type Target } from '../engine/batch';
+import { emptyWidgets } from '../engine/blanks';
 import { formatDate, type Profile } from '../engine/profile';
 import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
 import { writeZip, type ZipEntry } from '../state/backup';
 import type { Content } from '../state/editor';
 import { createDoc, loadDoc, shareFile } from '../state/library';
+import { emptyAfter, readSeal } from '../pdf/seal';
 import { formatContext, textsForField } from './fill';
 import { evenLines, isLong } from './fit';
 import { deliveredPdf, finishedPdf, outputName } from './output';
@@ -196,17 +198,23 @@ export async function createBatch(job: {
   stopped?: () => boolean;
   /** Each document as it is written, so a failure part-way still reports the ones saved. */
   onCreated?: (id: string) => void;
+  /** The template as opened: whether it is signed, and its own fields, so each copy's tile counts those left empty. */
+  pdf?: Pick<BatchPdf, 'sealed' | 'widgets'>;
 }): Promise<string[]> {
-  const { template, rows, plan, nameColumn } = job;
-  // One copy of the PDF for the whole batch.
+  const { template, rows, plan, nameColumn, pdf } = job;
+  // One copy of the PDF for the whole batch, and one reading of its signatures (the opened template's, when given).
   const shared = await shareFile(template.bytes).catch(() => null);
+  const read = pdf ? undefined : await readSeal(template.bytes);
+  const sealed = pdf?.sealed ?? read?.sealed ?? false;
+  // The template's own fields still empty in a copy holding `content`.
+  const left = (content: Content) => (pdf ? emptyWidgets(pdf.widgets, content.formValues) : read && emptyAfter(read, content.formValues));
   const names = new Set([...job.names].map((n) => n.toLowerCase()));
   const ids: string[] = [];
   for (let i = 0; i < rows.length; i++) {
     if (job.stopped?.()) break;
     const content = rowContent(plan, rows[i]);
     const name = uniqueName(batchName(template.name, cellText(rows[i][nameColumn]), i), names);
-    const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared });
+    const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared, sealed, widgetsLeft: left(content) });
     ids.push(id);
     job.onCreated?.(id);
     job.onProgress?.(i + 1);
@@ -331,7 +339,10 @@ export async function openPreview(template: { bytes: Uint8Array }, pdf: BatchPdf
   const task = pdfjs.getDocument({ data: bytes, cMapUrl: `${assets}cmaps/`, standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/` });
   const proxy = await task.promise;
   return {
-    render: (page) => renderThumb(proxy, width, Math.min(page, proxy.numPages - 1) + 1),
+    render: (page) => {
+      const n = Math.min(page, proxy.numPages - 1);
+      return renderThumb(proxy, width, n + 1, pdf.pages[n]?.turn);
+    },
     close: () => void task.destroy(),
   };
 }

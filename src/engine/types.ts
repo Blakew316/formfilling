@@ -23,6 +23,11 @@ export interface PageInfo {
   height: number;
   /** Maps PDF user space to page units; captured from the viewer so export and display always agree. */
   viewTransform: Matrix;
+  /**
+   * Clockwise turn the app adds to the file's own rotation so the page's text reads upright (src/pdf/orient.ts).
+   * In the view only: every render of the page uses it, and the file keeps its rotation.
+   */
+  turn?: 90 | 180 | 270;
 }
 
 /** One run of text as the viewer reports it; `y` is the baseline. */

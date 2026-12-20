@@ -43,6 +43,8 @@ export interface RedactedPage {
   index: number;
   /** Redaction boxes in page units (points from the displayed page's top-left). */
   boxes: Rect[];
+  /** The page's turn in the view (PageInfo.turn): the picture is drawn turned the same way, so the boxes fall where they were drawn. */
+  turn?: number;
 }
 
 /**

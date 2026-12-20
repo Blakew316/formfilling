@@ -24,7 +24,7 @@ export function GuideSpot({ page }: { page: number }) {
   const found = id ? doc.fields.find((f) => f.id === id) : undefined;
   const field = found?.page === page ? found : undefined;
   // This page's printed words, read once for the document (src/ui/printedLines.ts); none until they are read.
-  const lines = usePageLines(doc.proxy, field ? page : null);
+  const lines = usePageLines(doc.proxy, field ? page : null, doc.pages[page]?.turn);
   if (!field) return null;
   const partner = field.kind === 'check' ? yesNoPartner(field, doc.fields) : null;
   const caption = field.captionRect ?? (lines ? printedCaption(field, lines) : null);
