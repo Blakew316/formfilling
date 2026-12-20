@@ -229,6 +229,16 @@ describe('item-level merge', () => {
     expect(readSyncDoc({ ...record(1, 5), seen: [4, 'x', 3] })?.seen).toEqual([4, 3]);
   });
 
+  it('keeps how the view turned the pages (Content.turns) with the file it kept', () => {
+    const turned = (updatedAt: number, turns: Content['turns'], extra: Partial<SyncDoc> = {}) =>
+      record(1, updatedAt, { content: { ...withItems([txt('a', 'Avery')]), ...(turns ? { turns } : {}) }, ...extra });
+    expect(mergeDocs(base, turned(30, [270]), turned(20, [270])).content.turns).toEqual([270]);
+    // Pages edited on one side bring that side's file, and the turns its items were placed under.
+    expect(mergeDocs(base, turned(30, undefined, { pdf: HASH_B }), turned(20, [270])).content.turns).toBeUndefined();
+    expect(mergeDocs(base, turned(30, [90], { pdf: HASH_B }), turned(20, undefined)).content.turns).toEqual([90]);
+    expect('turns' in mergeDocs(base, turned(30, undefined), turned(20, undefined)).content).toBe(false);
+  });
+
   it('skipped blanks merge as a set and survive the merge', () => {
     const skips = (updatedAt: number, skipped: string[] | undefined) =>
       record(1, updatedAt, { content: { ...withItems([txt('a', 'Avery')]), ...(skipped ? { skipped } : {}) } });

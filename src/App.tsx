@@ -6,8 +6,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isOthersFor } from './engine/autofill';
-import { emptyWidgets, openBlanks, type OpenBlank } from './engine/blanks';
+import { openBlanks, widgetCounts, type OpenBlank } from './engine/blanks';
 import { detectFields } from './engine/detect';
+import { withTurns } from './engine/pages';
 import { sha256Hex } from './engine/hash';
 import type { LibraryMatch, Verdict } from './engine/verify';
 import { carryOver, copyName } from './engine/reuse';
@@ -186,7 +187,7 @@ export function App() {
     async (id: string, name: string, bytes: Uint8Array, content?: Content, opened?: OpenedPdf, focus?: string) => {
       // A new file arrives already parsed; a saved one is opened here, asking for its password if it has one.
       const doc = await openDocument(id, name, bytes, opened ?? (await open(bytes, name, id)));
-      setDoc({ open: doc, content: content && relayout(content, doc.fields), focus });
+      setDoc({ open: doc, content: content && relayout(content, doc.fields, doc.pages), focus });
     },
     [open],
   );
@@ -211,7 +212,7 @@ export function App() {
           }
           const thumb = await renderThumb(pdf.proxy, undefined, 1, pdf.pages[0]?.turn).catch(() => undefined);
           requestPersistence();
-          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password, sealed: pdf.hasDigitalSignature, widgetsLeft: emptyWidgets(pdf.widgets, {}) });
+          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password, sealed: pdf.hasDigitalSignature, fields: widgetCounts(pdf.widgets, {}) });
           if (pdf.password) passwords.current.set(id, pdf.password);
           await openBytes(id, file.name, bytes, undefined, pdf);
         } catch (cause) {
@@ -240,7 +241,7 @@ export function App() {
         const pdf = await open(record.bytes, record.name, id);
         pdf.proxy.loadingTask.destroy();
         const { fields, blocks } = detectFields(pdf.texts);
-        const content = relayout(record.content, fields);
+        const content = relayout(record.content, fields, pdf.pages);
         const delivery: Delivery = { id, bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets, fields };
         // The app's own library has no place for this sheet, so there the copy goes straight out.
         const blanks = isNative() ? [] : openBlanks({ fields, items: content.items, skipped: content.skipped, isOthers: isOthersFor(blocks, activeEntry(storeRef.current).profile) });
@@ -277,10 +278,12 @@ export function App() {
         pdf.proxy.loadingTask.destroy();
         if (mode === 'mine') {
           const { fields, blocks } = detectFields(pdf.texts);
-          content = carryOver(relayout(record.content, fields), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile);
+          content = carryOver(relayout(record.content, fields, pdf.pages), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile);
         }
+        // Kept on the pages as shown, so the copy reopens with its answers where they are now.
+        content = withTurns(content, pdf.pages);
         const name = copyName(record.name, (await listDocs()).map((d) => d.name));
-        const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content, sealed: pdf.hasDigitalSignature, widgetsLeft: emptyWidgets(pdf.widgets, content.formValues) });
+        const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content, sealed: pdf.hasDigitalSignature, fields: widgetCounts(pdf.widgets, content.formValues) });
         if (pdf.password) passwords.current.set(copy, pdf.password);
         await openBytes(copy, name, record.bytes, content);
       }),

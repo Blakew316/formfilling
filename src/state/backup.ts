@@ -224,12 +224,13 @@ export async function parseBackup(bytes: Uint8Array): Promise<Backup> {
     const data = files.get(d.file);
     if (!data || typeof d.id !== 'string' || typeof d.name !== 'string') continue;
     if (!looksLikePdf(data)) continue;
-    const { file: _file, left, widgetsLeft, sealed, sealCheck, ...meta } = d;
+    const { file: _file, left, widgetsLeft, widgets, sealed, sealCheck, ...meta } = d;
     docs.push({
       ...meta,
       // The library tile shows it as "12 left": only a count is kept.
       ...(Number.isInteger(left) && left! >= 0 && { left }),
       ...(Number.isInteger(widgetsLeft) && widgetsLeft! >= 0 && { widgetsLeft }),
+      ...(Number.isInteger(widgets) && widgets! >= 0 && { widgets }),
       // Whether the PDF arrived signed: only true or false, and how that was decided only as a number.
       ...(typeof sealed === 'boolean' && { sealed }),
       ...(Number.isInteger(sealCheck) && { sealCheck }),

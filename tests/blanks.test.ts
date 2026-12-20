@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
-import { blankLabel, emptyWidgets, filledIds, openBlanks, remapSkipped } from '../src/engine/blanks';
+import { blankLabel, filledIds, openBlanks, remapSkipped, widgetCounts } from '../src/engine/blanks';
 import { EMPTY_PROFILE } from '../src/engine/profile';
 import type { Field, FieldKind, FormWidget, Item, SignatureBlock } from '../src/engine/types';
 
@@ -136,14 +136,14 @@ describe('the PDF’s own fields still empty', () => {
       widget('State', { type: 'select', options: [{ value: 'TX', label: 'Texas' }] }),
       widget('Note', { value: '   ' }),
     ];
-    expect(emptyWidgets(widgets, {})).toBe(3);
-    expect(emptyWidgets(widgets, { Name: 'Avery Stone', State: 'TX' })).toBe(1);
+    expect(widgetCounts(widgets, {})).toEqual({ widgets: 4, widgetsLeft: 3 });
+    expect(widgetCounts(widgets, { Name: 'Avery Stone', State: 'TX' })).toEqual({ widgets: 4, widgetsLeft: 1 });
     // Clearing a field the file had filled empties it.
-    expect(emptyWidgets(widgets, { Name: 'Avery Stone', State: 'TX', Note: 'ok', City: '' })).toBe(1);
+    expect(widgetCounts(widgets, { Name: 'Avery Stone', State: 'TX', Note: 'ok', City: '' })).toEqual({ widgets: 4, widgetsLeft: 1 });
   });
 
   it('leaves out read-only fields and boxes (an unticked box is an answer too)', () => {
     const widgets = [widget('Ref', { readOnly: true }), widget('Agree', { type: 'checkbox' }), widget('Plan', { type: 'radio' })];
-    expect(emptyWidgets(widgets, {})).toBe(0);
+    expect(widgetCounts(widgets, {})).toEqual({ widgets: 0, widgetsLeft: 0 });
   });
 });

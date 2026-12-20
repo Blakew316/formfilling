@@ -27,9 +27,11 @@ export interface SavedDocMeta {
   left?: number;
   /**
    * The PDF's own text and choice fields still empty, when last counted (by the editor, or from the file when it
-   * was stored signed); absent until then. A document with some is never called signed.
+   * was stored signed); absent until then. A PDF that arrived signed with some is not called signed (isSigned).
    */
   widgetsLeft?: number;
+  /** How many text and choice fields the PDF has of its own, counted with widgetsLeft by the editor; absent until then. */
+  widgets?: number;
   /** Small JPEG data URL of the first page, for the document gallery. */
   thumb?: string;
   /** SHA-256 (hex) of the original PDF; used to recognise the same document when restoring a backup. */
@@ -351,8 +353,8 @@ export async function createDoc(
     shared?: { key: string; sha: string } | null;
     /** Whether the file is signed, when the caller has read it already (OpenedPdf.hasDigitalSignature). */
     sealed?: boolean;
-    /** The file's own fields still empty given `content`, when the caller has counted them (emptyWidgets). */
-    widgetsLeft?: number;
+    /** The file's own fields, and those still empty given `content`, when the caller has counted them (widgetCounts). */
+    fields?: Pick<SavedDocMeta, 'widgets' | 'widgetsLeft'>;
   } = {},
 ): Promise<string> {
   const id = crypto.randomUUID();
@@ -361,9 +363,7 @@ export async function createDoc(
   const shared = opts.shared ?? undefined;
   const sha = shared?.sha ?? (await fingerprint(bytes));
   const seal = opts.sealed === undefined ? await sealOf(bytes, content) : { sealed: opts.sealed, sealCheck: SEAL_CHECK };
-  const widgetsLeft = opts.widgetsLeft ?? seal.widgetsLeft;
-  const counted = widgetsLeft === undefined ? {} : { widgetsLeft };
-  const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined, ...seal, ...counted };
+  const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined, ...seal, ...opts.fields };
   const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta);
   const datas = tx.objectStore(DATA);
@@ -573,14 +573,14 @@ export async function setThumb(id: string, thumb: string): Promise<void> {
 }
 
 /**
- * Records how many of the person's blanks, and of the PDF's own fields, are still empty, for the library tile.
- * Written to the details alone and only when a count changed, so it never adds a save of the content or touches
- * the modified time.
+ * Records how many of the person's blanks are still empty, and how many fields the PDF has of its own and how many
+ * of those are empty (widgetCounts), for the library tile. Written to the details alone and only when a count
+ * changed, so it never adds a save of the content or touches the modified time.
  */
-export async function setLeft(id: string, left: number, widgetsLeft?: number): Promise<void> {
+export async function setLeft(id: string, left: number, fields?: Pick<SavedDocMeta, 'widgets' | 'widgetsLeft'>): Promise<void> {
   const mine = known.get(id);
-  if (mine?.left === left && (widgetsLeft === undefined || mine.widgetsLeft === widgetsLeft)) return;
-  if (await patchMeta(id, () => (widgetsLeft === undefined ? { left } : { left, widgetsLeft }))) tellDetails(id);
+  if (mine?.left === left && (!fields || (mine.widgets === fields.widgets && mine.widgetsLeft === fields.widgetsLeft))) return;
+  if (await patchMeta(id, () => ({ left, ...fields }))) tellDetails(id);
 }
 
 /** What the library records about a file's signature, and for a signed file its fields still empty given `content`. */
@@ -621,11 +621,22 @@ export async function checkSeals(ids: string[]): Promise<Record<string, Pick<Sav
 }
 
 /**
- * Signed, with none of the person's blanks and none of the PDF's own fields left empty when last counted (unknown
- * counts as none): a signature placed here, or a PDF that arrived signed.
+ * What the library tile calls signed; counts not known yet count as none. Never while blanks of the person's are
+ * left. A signature placed here: once those are done, unless the PDF has fields of its own and not one holds
+ * anything (blankForm), so a signature alone on a blank W-9 is not a signed W-9. Empty fields beside filled ones do
+ * not stop it: a form asks most of its fields of only some people (an individual leaves most of a W-9 empty), and
+ * nothing in the file says which. A PDF that arrived signed, with nothing signed here: only with none of its own
+ * fields empty, so a certified blank form is not called signed.
  */
-export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left' | 'sealed' | 'widgetsLeft'>): boolean {
-  return (meta.signed || !!meta.sealed) && !meta.left && !meta.widgetsLeft;
+export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left' | 'sealed' | 'widgets' | 'widgetsLeft'>): boolean {
+  if (meta.left) return false;
+  if (meta.signed) return !blankForm(meta);
+  return !!meta.sealed && !meta.widgetsLeft;
+}
+
+/** The PDF has fields of its own and none of them holds anything yet, as last counted: a blank form. */
+function blankForm(meta: Pick<SavedDocMeta, 'widgets' | 'widgetsLeft'>): boolean {
+  return !!meta.widgets && meta.widgetsLeft === meta.widgets;
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */

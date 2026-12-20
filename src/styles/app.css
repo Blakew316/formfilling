@@ -652,6 +652,12 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
     font-size: 13px; line-height: 1.25; text-align: center; animation-name: drop-row;
   }
   .workspace:has(.pagebar.is-open) > .toast { max-width: calc(100vw - min(232px, 78vw) - 18px - env(safe-area-inset-right)); }
+  /* A message longer than the row's two lines (Workspace's ROW_CHARS, such as the XFA form's) shows under the row
+     across the screen, where a hint shows, rather than as a narrow column over the page. */
+  .toast.is-long, .workspace:has(.pagebar.is-open) > .toast.is-long {
+    top: calc(62px + env(safe-area-inset-top)); left: 50%; right: auto; transform: translateX(-50%);
+    max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); animation-name: drop;
+  }
 }
 @keyframes drop-row { from { opacity: 0; transform: translateY(-8px); } }
 @media (max-width: 900px) {

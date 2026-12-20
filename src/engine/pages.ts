@@ -6,6 +6,7 @@
  * `remapItems` moves placed items along with their pages so nothing lands on the wrong sheet.
  * No pdf.js or pdf-lib here, so the tests drive it directly.
  */
+import { remapSkipped } from './blanks';
 import type { BoxItem, Item, LineItem, PageInfo, PenItem } from './types';
 
 /** Clockwise quarter turns, in degrees. */
@@ -203,6 +204,55 @@ export function remapItems(items: Item[], plan: PageSource[], pages: Pick<PageIn
     });
   }
   return out;
+}
+
+/** What content placed on the pages carries that turning a page in the view changes (src/state/editor.ts Content). */
+interface Placed {
+  items: Item[];
+  skipped?: string[];
+  /** Each page's view turn when the items were placed (Content.turns); absent means none was turned. */
+  turns?: Turn[];
+}
+
+/**
+ * Each page's view turn (PageInfo.turn) in page order, as content placed on the pages records it: undefined while
+ * no page is turned, so a document shown as its file says records nothing new.
+ */
+export function turnsOf(pages: readonly Pick<PageInfo, 'turn'>[]): Turn[] | undefined {
+  const turns = pages.map((p) => normalTurn(p.turn ?? 0));
+  return turns.some(Boolean) ? turns : undefined;
+}
+
+/** The turn `turns` records for page `index`: 0 for a page it does not list and for anything not a quarter turn. */
+function turnAt(turns: unknown, index: number): Turn {
+  const value = Array.isArray(turns) ? (turns[index] as unknown) : undefined;
+  return value === 90 || value === 180 || value === 270 ? value : 0;
+}
+
+/** `content` recording that its items are placed on `pages` as they are shown now. */
+export function withTurns<C extends Placed>(content: C, pages: readonly Pick<PageInfo, 'turn'>[]): C {
+  const turns = turnsOf(pages);
+  if (JSON.stringify(content.turns ?? null) === JSON.stringify(turns ?? null)) return content;
+  const { turns: _was, ...rest } = content;
+  return (turns ? { ...rest, turns } : rest) as C;
+}
+
+/**
+ * Saved content brought onto the pages as they are shown now. The view turns a page whose text runs sideways
+ * (PageInfo.turn, src/pdf/orient.ts) and items are placed on the page as shown; content records the turns it was
+ * placed under (withTurns), and content saved before turns were recorded was placed on every page as the file
+ * shows it. An item on a page shown turned another way now moves as turning the page by hand moves it (remapItems):
+ * it keeps its centre on the same spot of the sheet and stays upright, and its link to a blank and the skipped
+ * blanks on that page go (the blanks are found again on the page as shown). Items on other pages stay as they are.
+ */
+export function alignContent<C extends Placed>(content: C, pages: readonly Pick<PageInfo, 'width' | 'height' | 'turn'>[], boxOf: (item: Item) => Box): C {
+  const plan = pages.map((p, index): PageSource & { from: 'doc' } => ({ from: 'doc', index, turn: normalTurn((p.turn ?? 0) - turnAt(content.turns, index)) }));
+  if (plan.every((p) => p.turn === 0)) return withTurns(content, pages);
+  // Each page as the items were placed on it: a quarter turn since then swaps its sides.
+  const placed = pages.map((p, i) => (plan[i].turn % 180 ? { width: p.height, height: p.width } : { width: p.width, height: p.height }));
+  const items = content.items.map((it) => (plan[it.page]?.turn ? (remapItems([it], plan, placed, boxOf)[0] ?? it) : it));
+  const skipped = content.skipped && remapSkipped(content.skipped, plan);
+  return withTurns({ ...content, items, ...(skipped && { skipped }) }, pages);
 }
 
 /** The page that should be in view after an edit, as an index into the new document. */

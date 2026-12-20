@@ -102,15 +102,16 @@ const HOLD_MS = 450;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * What a tile says: the blanks still empty while there are any, then Signed only when a signature is placed or the
- * PDF arrived signed, and none of the PDF's own fields is empty (isSigned). A document the editor has not counted
- * yet (saved before counts were kept) says what it did before.
+ * What a tile says: the blanks still empty while there are any, then Signed (isSigned), then Filled once none is
+ * left. The PDF's own fields left empty do not hold a tile back from Filled: a form asks most of them of only some
+ * people (an individual leaves most of a W-9 empty), and nothing in the file says which. A document the editor has
+ * not counted yet (saved before counts were kept) says what it did before.
  */
-export function tileStatus(d: Pick<SavedDocMeta, 'filled' | 'signed' | 'left' | 'sealed' | 'widgetsLeft'>): { kind: 'signed' | 'filled' | 'new'; label: string } {
+export function tileStatus(d: Pick<SavedDocMeta, 'filled' | 'signed' | 'left' | 'sealed' | 'widgets' | 'widgetsLeft'>): { kind: 'signed' | 'filled' | 'new'; label: string } {
   if (d.left) return { kind: d.filled ? 'filled' : 'new', label: `${d.left} left` };
   if (isSigned(d)) return { kind: 'signed', label: 'Signed' };
   if (!d.filled) return { kind: 'new', label: 'Not started' };
-  return { kind: 'filled', label: d.left === 0 && !d.widgetsLeft ? 'Filled' : 'In progress' };
+  return { kind: 'filled', label: d.left === 0 ? 'Filled' : 'In progress' };
 }
 
 export function Landing({ busy, progress, error, notice, docs, onFile, onOpen, onDownload, onPrint, onDelete, onRename, onFillAgain, onBatch, onBackup, onRestore, onVerify, sent }: Props) {

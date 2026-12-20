@@ -8,7 +8,8 @@
  */
 import { shortForm } from '../engine/autofill';
 import { batchName, combinedValue, COMBINED, isPart, uniqueName, type PartKind, type Target } from '../engine/batch';
-import { emptyWidgets } from '../engine/blanks';
+import { widgetCounts } from '../engine/blanks';
+import { withTurns } from '../engine/pages';
 import { formatDate, type Profile } from '../engine/profile';
 import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
 import { writeZip, type ZipEntry } from '../state/backup';
@@ -29,8 +30,11 @@ export interface BatchPlan {
   /** What every document starts with: nothing, the signer's own details, or the template as it is. */
   base: Content;
   profile: Profile;
-  /** The template's page sizes, so an answer running off the page counts as too long for its blank. */
-  pages?: readonly { width: number }[];
+  /**
+   * The template's pages as shown: their sizes, so an answer running off the page counts as too long for its blank,
+   * and their turns, which each row's content records (Content.turns).
+   */
+  pages?: readonly Pick<PageInfo, 'width' | 'turn'>[];
 }
 
 /** A cell as one line: line breaks inside a quoted cell become ", ", runs of spaces one space. */
@@ -144,7 +148,8 @@ function rowFill(plan: BatchPlan, row: string[]): { content: Content; from: Map<
   const items = evenLines([...kept, ...added], plan.targets.flatMap((t) => t.fields), pageWidthOf(plan), ctx);
   // Blanks the template leaves empty on purpose stay that way, unless a column has just filled one.
   const skipped = base.skipped?.filter((id) => !written.has(id));
-  return { content: skipped?.length ? { items, formValues, skipped } : { items, formValues }, from };
+  const content: Content = skipped?.length ? { items, formValues, skipped } : { items, formValues };
+  return { content: withTurns(content, plan.pages ?? []), from };
 }
 
 /**
@@ -206,15 +211,19 @@ export async function createBatch(job: {
   const shared = await shareFile(template.bytes).catch(() => null);
   const read = pdf ? undefined : await readSeal(template.bytes);
   const sealed = pdf?.sealed ?? read?.sealed ?? false;
-  // The template's own fields still empty in a copy holding `content`.
-  const left = (content: Content) => (pdf ? emptyWidgets(pdf.widgets, content.formValues) : read && emptyAfter(read, content.formValues));
+  // The template's own fields, and those still empty in a copy holding `content`.
+  const fields = (content: Content) => {
+    if (pdf) return widgetCounts(pdf.widgets, content.formValues);
+    const widgetsLeft = read && emptyAfter(read, content.formValues);
+    return widgetsLeft === undefined ? undefined : { widgetsLeft };
+  };
   const names = new Set([...job.names].map((n) => n.toLowerCase()));
   const ids: string[] = [];
   for (let i = 0; i < rows.length; i++) {
     if (job.stopped?.()) break;
     const content = rowContent(plan, rows[i]);
     const name = uniqueName(batchName(template.name, cellText(rows[i][nameColumn]), i), names);
-    const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared, sealed, widgetsLeft: left(content) });
+    const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared, sealed, fields: fields(content) });
     ids.push(id);
     job.onCreated?.(id);
     job.onProgress?.(i + 1);
@@ -257,7 +266,7 @@ export async function zipBatch(
     if (opts.stopped?.()) return null;
     const record = await loadDoc(ids[i]);
     if (record) {
-      const content = relayout(record.content, pdf.fields);
+      const content = relayout(record.content, pdf.fields, pdf.pages);
       const data = await deliveredPdf('download', {
         bytes: record.bytes,
         pages: pdf.pages,

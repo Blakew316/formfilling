@@ -13,7 +13,8 @@ import { applyMatrix, multiply } from '../engine/geometry';
 import { parseTurned, TURNED_KEY } from '../engine/pages';
 import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rect, Rules } from '../engine/types';
 import { chooseTurn, turnCounts, viewportOf } from './orient';
-import { readSeal } from './seal';
+import { needsRendering } from './rawPdf';
+import { readSeal, type SealInfo } from './seal';
 
 type PdfJs = typeof import('pdfjs-dist');
 
@@ -293,16 +294,33 @@ function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: numbe
   };
 }
 
-/** What the document information says about the whole file: an XFA-only form, and the pages turned by hand. */
-async function documentInfo(doc: PDFDocumentProxy): Promise<{ xfaOnly: boolean; turnedByHand: Set<number> }> {
+interface DocInfo {
+  IsXFAPresent?: boolean;
+  IsAcroFormPresent?: boolean;
+  Custom?: unknown;
+}
+
+/**
+ * An XFA-only form: XFA data and no ordinary fields (pdf.js counts a form as AcroForm only when it lists fields,
+ * document signatures aside; IRS forms list both, and open as usual), or XFA data in a file whose catalog says
+ * /NeedsRendering, which Adobe Reader draws from its XFA alone whatever fields it also lists. Only the last needs the
+ * bytes searched (src/pdf/rawPdf.ts), so it is a promise.
+ */
+function xfaOnlyOf(info: DocInfo | undefined, bytes?: Uint8Array): Promise<boolean> {
+  if (!info?.IsXFAPresent) return Promise.resolve(false);
+  if (!info.IsAcroFormPresent) return Promise.resolve(true);
+  return bytes ? needsRendering(bytes).catch(() => false) : Promise.resolve(false);
+}
+
+/** What the document information says about the whole file: an XFA-only form (xfaOnlyOf), and the pages turned by hand. */
+async function documentInfo(doc: PDFDocumentProxy, bytes?: Uint8Array): Promise<{ xfaOnly: Promise<boolean>; turnedByHand: Set<number> }> {
   try {
-    const { info } = (await doc.getMetadata()) as { info?: { IsXFAPresent?: boolean; IsAcroFormPresent?: boolean; Custom?: unknown } };
+    const { info } = (await doc.getMetadata()) as { info?: DocInfo };
     const custom = info?.Custom;
     const marked = custom instanceof Map ? custom.get(TURNED_KEY) : (custom as Record<string, unknown> | undefined)?.[TURNED_KEY];
-    // pdf.js counts a form as AcroForm only when it lists fields (document signatures aside); IRS forms list both.
-    return { xfaOnly: !!info?.IsXFAPresent && !info.IsAcroFormPresent, turnedByHand: parseTurned(marked) };
+    return { xfaOnly: xfaOnlyOf(info, bytes), turnedByHand: parseTurned(marked) };
   } catch {
-    return { xfaOnly: false, turnedByHand: new Set() };
+    return { xfaOnly: Promise.resolve(false), turnedByHand: new Set() };
   }
 }
 
@@ -310,12 +328,15 @@ async function documentInfo(doc: PDFDocumentProxy): Promise<{ xfaOnly: boolean; 
  * Collects page geometry, text and form widgets for every page. Reads pages one at a time to keep memory flat.
  * `password` is the one that opened an encrypted file, so its signatures can be read (src/pdf/seal.ts).
  * A page whose text mostly runs sideways or upside down is read turned upright (src/pdf/orient.ts), unless the
- * person turned it by hand.
+ * person turned it by hand. Whether the file is signed, and whether it is XFA-only, are read alongside the pages
+ * and awaited after them: a file holding a signature loads pdf-lib to tell, which need not hold up its pages.
  */
 export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes?: Uint8Array, opts: { password?: string } = {}): Promise<ExtractedDocument> {
-  const seal = bytes ? await readSeal(bytes, opts.password) : { sealed: false, usageRights: false };
-  const { xfaOnly, turnedByHand } = await documentInfo(doc);
-  const out: ExtractedDocument = { pages: [], texts: [], widgets: [], hasDigitalSignature: seal.sealed, usageRights: seal.usageRights, xfaOnly, scanPages: [] };
+  const unsigned: SealInfo = { sealed: false, usageRights: false };
+  // readSeal answers signed when it cannot read the file; a failure of its own is treated the same way.
+  const sealing = bytes ? readSeal(bytes, opts.password).catch((): SealInfo => ({ sealed: true, usageRights: false })) : Promise.resolve(unsigned);
+  const { xfaOnly, turnedByHand } = await documentInfo(doc, bytes);
+  const out: ExtractedDocument = { pages: [], texts: [], widgets: [], hasDigitalSignature: false, usageRights: false, xfaOnly: false, scanPages: [] };
   for (let i = 0; i < doc.numPages; i++) {
     const page = await doc.getPage(i + 1);
     const shown = page.getViewport({ scale: 1 });
@@ -358,5 +379,9 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
     if (!turn && chars < SCAN_MAX_CHARS && imageCover(images, viewport.width * viewport.height) >= SCAN_MIN_COVER) out.scanPages.push(i);
     page.cleanup();
   }
+  const seal = await sealing;
+  out.hasDigitalSignature = seal.sealed;
+  out.usageRights = seal.usageRights;
+  out.xfaOnly = await xfaOnly;
   return out;
 }

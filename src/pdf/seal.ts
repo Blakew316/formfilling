@@ -6,10 +6,11 @@
  * are a byte-range signature too, so the raw bytes alone cannot tell the two apart and a blank W-9 would
  * read as signed. The document's catalog can: a signature field that holds a signature, or a certification
  * (/Perms /DocMDP), is a seal; usage rights are not. The raw scan stays the answer only for a file whose
- * catalog cannot be read. Runs in the browser and in Node (tests); pdf-lib is loaded only for files that
- * hold a signature dictionary at all.
+ * catalog cannot be read. Runs in the browser and in Node (tests). A file whose only signature dictionaries
+ * are usage rights is decided from its bytes; pdf-lib is loaded only for a file holding some other signature.
  */
 import type { PDFArray as PdfArray, PDFDict as PdfDict, PDFDocument as PdfDocument, PDFObject } from '@cantoo/pdf-lib';
+import { ascii, objectAround, offsetsFromEnd } from './rawPdf';
 
 type PdfLib = typeof import('@cantoo/pdf-lib');
 
@@ -31,7 +32,9 @@ export function emptyAfter(seal: SealInfo, formValues: Readonly<Record<string, s
 }
 
 /** "/ByteRange", the key every signature dictionary has. */
-const BYTE_RANGE = [0x2f, 0x42, 0x79, 0x74, 0x65, 0x52, 0x61, 0x6e, 0x67, 0x65];
+const BYTE_RANGE = ascii('/ByteRange');
+/** How far a signature dictionary may run on either side of its /ByteRange: its /Contents holds the signature in hex. */
+const SIG_REACH = 1 << 20;
 
 /**
  * True when the raw file holds a signature dictionary: a signature, or Adobe usage rights. The key is always
@@ -39,11 +42,24 @@ const BYTE_RANGE = [0x2f, 0x42, 0x79, 0x74, 0x65, 0x52, 0x61, 0x6e, 0x67, 0x65];
  * where incremental signatures are written.
  */
 export function hasSignatureSeal(bytes: Uint8Array): boolean {
-  outer: for (let i = bytes.length - BYTE_RANGE.length; i >= 0; i--) {
-    for (let j = 0; j < BYTE_RANGE.length; j++) if (bytes[i + j] !== BYTE_RANGE[j]) continue outer;
-    return true;
+  return !offsetsFromEnd(bytes, BYTE_RANGE).next().done;
+}
+
+/**
+ * True when every signature dictionary in the file is Adobe usage rights: its reference names the UR3 (or UR)
+ * transform, which only usage rights use. Such a file (every IRS form) holds no signature of a person and no
+ * certification, so it is not sealed, and saying so needs no parse. Signature dictionaries are never compressed,
+ * since their bytes are what is signed. Whatever this cannot show (a dictionary it cannot find the ends of, a
+ * reference kept in another object) answers false, and the catalog decides.
+ */
+export function onlyUsageRights(bytes: Uint8Array): boolean {
+  let any = false;
+  for (const at of offsetsFromEnd(bytes, BYTE_RANGE)) {
+    const dict = objectAround(bytes, at, SIG_REACH);
+    if (!dict || !/\/TransformMethod\s*\/UR3?(?![^\s()<>[\]{}/%])/.test(dict)) return false;
+    any = true;
   }
-  return false;
+  return any;
 }
 
 /**
@@ -52,6 +68,7 @@ export function hasSignatureSeal(bytes: Uint8Array): boolean {
  */
 export async function readSeal(bytes: Uint8Array, password?: string): Promise<SealInfo> {
   if (!hasSignatureSeal(bytes)) return { sealed: false, usageRights: false };
+  if (onlyUsageRights(bytes)) return { sealed: false, usageRights: true };
   try {
     const lib = await import('@cantoo/pdf-lib');
     return fromCatalog(lib, await load(lib, bytes, password));

@@ -5,6 +5,7 @@
  * one undo step instead of hundreds.
  */
 import { useReducer } from 'react';
+import type { Turn } from '../engine/pages';
 import type { Item } from '../engine/types';
 
 export interface Content {
@@ -12,6 +13,12 @@ export interface Content {
   formValues: Record<string, string>;
   /** Detected blanks the person chose to leave empty; the check before export does not list them. */
   skipped?: string[];
+  /**
+   * Each page's turn in the view (PageInfo.turn) when the items were placed, in page order; absent when no page was
+   * turned, as in everything saved before pages were turned. alignContent (src/engine/pages.ts) moves items onto a
+   * page shown turned another way now.
+   */
+  turns?: Turn[];
 }
 
 export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;

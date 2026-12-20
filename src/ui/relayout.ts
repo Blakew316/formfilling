@@ -9,13 +9,25 @@
  * - Empty text boxes (left by an edit that never finished) are removed, so their blanks show again.
  * Anything the person moved, sized or nudged by hand (`placed: 'user'`) or broke over several lines
  * is left exactly as it is, and so is markup (highlights, whiteouts, strike lines, pen drawings).
+ * - Given the pages, items on a page the view now shows turned another way (a sideways page now shown upright,
+ *   src/pdf/orient.ts) move with it first, so they stay on the spot of the sheet they were placed on.
  */
-import type { Field, ImageItem, Item, TextItem } from '../engine/types';
+import { alignContent, itemBox } from '../engine/pages';
+import type { Field, ImageItem, Item, PageInfo, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
 import { formatContext, inkForField, textsForField } from './fill';
 import { evenLines } from './fit';
 import { splitPhone } from './template';
-import { baselineRatio } from './textMetrics';
+import { baselineRatio, textWidth } from './textMetrics';
+
+/**
+ * Stored content on the pages as the view shows them now (alignContent, measuring text as it is drawn). Used
+ * wherever stored content meets an opened file: reopening, the library's download, Fill again, Batch, and a
+ * copy taken in from another window.
+ */
+export function alignSaved(content: Content, pages: readonly Pick<PageInfo, 'width' | 'height' | 'turn'>[]): Content {
+  return alignContent(content, pages, (it) => itemBox(it, textWidth));
+}
 
 /** The area a field's answer can occupy, a little wider than its box to allow for hand placement. */
 function cellOf(field: Field) {
@@ -72,7 +84,9 @@ function retag(items: Item[], fields: Field[], byId: Map<string, Field>): Item[]
   return changed ? out : items;
 }
 
-export function relayout(saved: Content, fields: Field[]): Content {
+/** `pages`: the opened file's pages, for stored content (alignSaved); left out for content made on them just now. */
+export function relayout(stored: Content, fields: Field[], pages?: readonly Pick<PageInfo, 'width' | 'height' | 'turn'>[]): Content {
+  const saved = pages ? alignSaved(stored, pages) : stored;
   const byId = new Map(fields.map((f) => [f.id, f]));
   const retagged = retag(saved.items, fields, byId);
   const content = retagged === saved.items ? saved : { ...saved, items: retagged };

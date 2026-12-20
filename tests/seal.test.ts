@@ -4,7 +4,7 @@
  * not read as signed.
  */
 import { describe, expect, it } from 'vitest';
-import { emptyAfter, hasSignatureSeal, readSeal } from '../src/pdf/seal';
+import { emptyAfter, hasSignatureSeal, onlyUsageRights, readSeal } from '../src/pdf/seal';
 import { buildSealed as build } from './fixtures/sealedPdf';
 
 describe('digital seals', () => {
@@ -13,6 +13,19 @@ describe('digital seals', () => {
     // The raw scan alone cannot tell: usage rights are a byte-range signature too.
     expect(hasSignatureSeal(bytes)).toBe(true);
     expect(await readSeal(bytes)).toMatchObject({ sealed: false, usageRights: true });
+  });
+
+  it('decides a file holding usage rights alone from its bytes, without reading its catalog', async () => {
+    expect(onlyUsageRights(await build({ usageRights: true, text: [{ name: 'Name' }] }))).toBe(true);
+    // Encrypted, names still read as they are: only strings and streams are encrypted.
+    expect(onlyUsageRights(await build({ usageRights: true, password: '' }))).toBe(true);
+    // Any other signature dictionary, or usage rights whose transform is not in sight, is left to the catalog.
+    expect(onlyUsageRights(await build({ usageRights: true, signatures: ['signed'] }))).toBe(false);
+    expect(onlyUsageRights(await build({ certified: true }))).toBe(false);
+    expect(onlyUsageRights(await build({ usageRights: 'bare' }))).toBe(false);
+    expect(await readSeal(await build({ usageRights: 'bare' }))).toMatchObject({ sealed: false, usageRights: true });
+    expect(onlyUsageRights(new TextEncoder().encode('%PDF-1.7\ntrailer << /ByteRange [0 1 2 3] /TransformMethod /UR3 >>\n%%EOF'))).toBe(false);
+    expect(onlyUsageRights(await build({ text: [{ name: 'Name' }] }))).toBe(false);
   });
 
   it('calls a file signed when a signature field holds a signature, whichever field it is', async () => {

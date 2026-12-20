@@ -161,7 +161,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
 
   const base = useMemo<Content>(() => {
     if (!tpl || start === 'blank') return { items: [], formValues: {} };
-    const laid = relayout(tpl.record.content, tpl.pdf.fields);
+    const laid = relayout(tpl.record.content, tpl.pdf.fields, tpl.pdf.pages);
     return start === 'all' ? laid : carryOver(laid, tpl.pdf.fields, tpl.blocks, tpl.pdf.widgets, profile);
   }, [tpl, start, profile]);
   const plan = useMemo<BatchPlan | null>(() => (tpl ? { targets: tpl.targets, mapping, base, profile, pages: tpl.pdf.pages } : null), [tpl, mapping, base, profile]);
