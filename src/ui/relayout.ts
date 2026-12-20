@@ -15,7 +15,8 @@
  *   sizes take one size (src/ui/fit.ts evenLines), as written since.
  *
  * Text typed loose over an empty blank (with the Text or Date tool, or before the blank was found) counts as
- * that blank's answer from here on, where it is (looseAnswers).
+ * that blank's answer from here on, where it is, when it ends inside the blank (looseAnswers). Longer text
+ * stays loose, so it is written at the size it was typed: an answer too long for its blank is made smaller.
  *
  * Anything the person moved, sized or nudged by hand (`placed: 'user'`) or broke over several lines is
  * left exactly as it is, and so is markup (highlights, whiteouts, strike lines, pen drawings).
@@ -24,8 +25,8 @@ import { filledIds } from '../engine/blanks';
 import { alignContent, itemBox } from '../engine/pages';
 import type { Field, Item, PageInfo, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
-import { formatContext, textsForField } from './fill';
-import { evenLines } from './fit';
+import { blankEnd, formatContext, textsForField } from './fill';
+import { evenLines, textRight } from './fit';
 import { hasPlaces, stampOf } from '../state/places';
 import { rebind } from './rebind';
 import { splitPhone } from './template';
@@ -84,11 +85,13 @@ function areaCodeIn(it: TextItem, f: Field): boolean {
 
 /**
  * Text typed loose over an empty blank, taken as that blank's answer: one line, not placed by hand, starting
- * in the blank (textInCell). Typed with the Text or Date tool, or where no blank was found at the time, it names
- * no blank, so Step by step and the check before export would ask for a blank the page shows filled, and
- * Auto-fill and Batch would write over it. It stays exactly where it is and only takes the blank's id; where
- * it lies in two blanks, the one whose line it is closest to, and each blank takes one. The blank is no longer
- * left empty on purpose. Returns `content` itself when there is none.
+ * in the blank (textInCell) and ending in it. Typed with the Text or Date tool, or where no blank was found at
+ * the time, it names no blank, so Step by step and the check before export would ask for a blank the page shows
+ * filled, and Auto-fill and Batch would write over it. It stays exactly where it is and only takes the blank's
+ * id; where it lies in two blanks, the one whose line it is closest to, and each blank takes one. The blank is no
+ * longer left empty on purpose. Text that runs on past the blank's end stays loose: tied, it would count as an
+ * answer too long for its blank and be written smaller (src/ui/fit.ts asPrinted). Returns `content` itself when
+ * there is none.
  */
 function looseAnswers(content: Content, fields: Field[]): Content {
   const filled = filledIds(content.items);
@@ -97,7 +100,7 @@ function looseAnswers(content: Content, fields: Field[]): Content {
   content.items.forEach((it, index) => {
     if (it.fieldId || !laidOut(it)) return;
     for (const f of open) {
-      if (!textInCell(it, f) || areaCodeIn(it, f)) continue;
+      if (!textInCell(it, f) || areaCodeIn(it, f) || textRight(it) > blankEnd(f)) continue;
       fits.push({ index, field: f, off: Math.abs(baselineOf(it) - (f.baseline - 1)) + Math.abs(it.x - (f.rect.x + 2)) / 4 });
     }
   });

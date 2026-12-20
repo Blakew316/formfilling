@@ -36,6 +36,7 @@ import { evenLines, printedItems } from '../src/ui/fit';
 import { hasPlaces, likeness, placeOf, stampOf, withPlaces } from '../src/state/places';
 import { baseOf, mergeDocs, type SyncDoc } from '../src/state/sync';
 import { rebind } from '../src/ui/rebind';
+import { textWidth } from '../src/ui/textMetrics';
 import { relayout } from '../src/ui/relayout';
 import { box, endOf, pageOf, rule, word } from './fixtures/pageText';
 
@@ -660,6 +661,24 @@ describe('text typed loose over an empty blank', () => {
     };
     const open = relayout(own, before);
     expect(open).toBe(own);
+  });
+
+  it('stays loose, at the size it was typed, where it runs on past its blank’s end', () => {
+    const [name, phone] = [byLabel(before, 'Name'), byLabel(before, 'Phone')];
+    // Begun on the last points of the name line, running on over the paper after it; and begun a third of the way
+    // along the phone line, longer than what is left of it.
+    const end = loose('Name', 'see addendum B, page 2', 'n', { x: name.rect.x + name.rect.w - 8 });
+    const along = loose('Phone', '512-555-0100 or 512-555-0199 evenings', 'p', { x: phone.rect.x + phone.rect.w / 3 });
+    const own: Content = { items: [end, along], formValues: {} };
+    for (const content of [own, withPlaces(own, before)]) {
+      const open = relayout(content, before);
+      expect(shown(open, before)).toEqual({});
+      // Written into the PDF as typed: an answer too long for its blank is made smaller, the person's own text is not.
+      expect(printedItems(open.items, before, () => 612).map((it) => (it as TextItem).fontSize)).toEqual([11, 11]);
+    }
+    // Begun where it ends with the line, the remark is the name blank's answer.
+    const inside = { ...end, x: name.rect.x + name.rect.w - textWidth(end.text, 11) };
+    expect(shown(relayout({ items: [inside], formValues: {} }, before), before)).toEqual({ Name: 'see addendum B, page 2' });
   });
 
   it('goes to the blank it fits closest where it lies in two', () => {
