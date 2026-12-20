@@ -1,0 +1,133 @@
+/*
+ * Step by step (src/ui/Guide.tsx): one blank at a time on a sheet over the document.
+ * Phones: the sheet rises from the bottom of what is visible, which is above the keyboard (the guide's box
+ * follows the visual viewport, --guide-top and --guide-height), with Back, Skip and Next at the bottom for
+ * the thumb. Wider screens: a glass card in the middle. In the app (html.is-native) the sheet stays between
+ * the app's top controls and its tool bar (--native-top, --native-bottom), and above the tool bar where it
+ * rides on the keyboard. The close-up is the page itself, so it is white in both themes, and the blank's
+ * outline uses the page's own reactor blue (.slot in app.css).
+ */
+.guide {
+  position: fixed; left: 0; right: 0; top: var(--guide-top, 0px); height: var(--guide-height, 100%); z-index: 45;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding-top: calc(8px + env(safe-area-inset-top));
+  background: rgba(2, 10, 16, 0.32); animation: fade 0.16s;
+  /* Sized by what is visible, so the sheet can tell when the keyboard leaves it short of room (below). */
+  container-type: size;
+}
+.guide-sheet {
+  display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0; outline: none;
+  background: var(--glass-sheen), var(--glass-solid);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--lift-3);
+  animation: guide-rise 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* The keyboard covers the home indicator, so the sheet sits right on it. */
+.guide.is-keyboard .guide-sheet { padding-bottom: 10px; }
+@keyframes guide-rise { from { transform: translateY(24px); opacity: 0; } }
+
+.guide-top { flex: none; display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.guide-count { font-family: var(--hud); font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.guide-page { font-family: var(--hud); font-size: 14px; font-weight: 600; letter-spacing: 0.1em; color: var(--steel); }
+.guide-close { margin: 0 -8px 0 auto; width: 44px; height: 44px; color: var(--ink-2); }
+.guide-bar { flex: none; height: 3px; margin-top: -6px; border-radius: 2px; background: var(--hair); overflow: hidden; }
+.guide-bar span { display: block; height: 100%; background: var(--reactor); box-shadow: 0 0 8px var(--glow); transform-origin: left; transition: transform 0.25s var(--ease); }
+
+/* The close-up gives up height first when the visible area is short (the keyboard is up). */
+.guide-crop {
+  position: relative; flex: 0 1 172px; min-height: 64px; border-radius: 16px; overflow: hidden;
+  background: #fff; box-shadow: inset 0 0 0 1px rgba(10, 120, 163, 0.18), 0 0 0 1px var(--hair);
+}
+.guide-shot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); transition: opacity 0.12s; }
+.guide-shot.is-stale { opacity: 0.25; }
+.guide-canvas, .guide-canvas canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.guide-mark {
+  position: absolute; border-radius: 6px; pointer-events: none;
+  background: rgba(22, 180, 232, 0.1); box-shadow: 0 0 0 2.5px #16b4e8, 0 0 16px rgba(22, 180, 232, 0.45);
+}
+
+.guide-label {
+  flex: none; font-family: var(--hud); font-size: 26px; line-height: 1.1; font-weight: 700; letter-spacing: 0.02em; color: var(--ink);
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* 20px: iOS zooms into a field under 16px; 56px tall for a thumb. */
+.guide-input {
+  flex: none; width: 100%; height: 56px; padding: 0 16px; border-radius: 16px; outline: none;
+  font: 500 20px/1.2 var(--font); color: var(--ink); background: var(--tint); border: 1.5px solid var(--hair-strong);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.guide-input[hidden] { display: none; }
+.guide-input:focus { border-color: var(--reactor); box-shadow: 0 0 0 4px var(--reactor-soft); }
+.guide-input.is-long, .guide-input.is-long:focus { border-color: var(--danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 16%, transparent); }
+.guide-input::placeholder { color: color-mix(in srgb, var(--ink-2), var(--steel)); }
+.guide-note { flex: none; margin-top: -4px; font-size: 15px; font-weight: 600; color: var(--danger); }
+
+.guide-big { height: 60px; gap: 10px; font-size: 19px; }
+.guide-wide { flex: none; width: 100%; }
+.guide-choice { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.guide-big.is-on { background: var(--tint-on); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 2px var(--reactor), 0 0 22px var(--glow); }
+/* Ink already on the blank: shown as it sits on the page. */
+.guide-ink { flex: none; display: flex; align-items: center; gap: 12px; height: 64px; padding: 6px 8px 6px 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgba(10, 120, 163, 0.18); }
+.guide-ink img { flex: 1; min-width: 0; height: 100%; object-fit: contain; object-position: left center; }
+.guide-ink .link { flex: none; margin: 0; padding: 10px; color: #06729c; }
+
+.guide-nav { flex: none; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; margin-top: 2px; }
+.guide-nav .button { height: 52px; padding: 0 10px; font-size: 18px; gap: 6px; }
+
+.guide-end { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 2px; }
+.guide-done { font-family: var(--hud); font-size: 36px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; text-align: center; color: var(--reactor-ink); text-shadow: 0 0 18px var(--glow); }
+.guide-counts { margin-bottom: 10px; text-align: center; font-size: 17px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.guide-end-actions { display: flex; flex-direction: column; gap: 10px; }
+.guide-back { align-self: center; margin: 2px 0 0; padding: 8px 14px; font-size: 16px; }
+
+/* Short of room (a keyboard up in the app, or a phone on its side): the close-up goes before the box and the
+   buttons would; with less still, the sheet scrolls. */
+@container (max-height: 310px) {
+  .guide-crop { display: none; }
+}
+@container (max-height: 340px) {
+  .guide-sheet:has(.guide-note) .guide-crop { display: none; }
+}
+
+/* Wider screens: a card in the middle of what is visible. A phone on its side keeps the sheet. */
+@media (min-width: 601px) and (min-height: 500px) {
+  .guide { justify-content: center; align-items: center; padding: 24px; }
+  .guide-sheet {
+    width: 100%; max-width: 520px; padding: 14px 22px 22px; border-radius: 30px;
+    background: var(--glass-sheen), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    animation: pop 0.18s var(--ease);
+  }
+  .guide.is-keyboard .guide-sheet { padding-bottom: 22px; }
+  .guide-crop { flex-basis: 210px; }
+}
+
+/* In the app: between its top controls and its tool bar, which sits on the keyboard while one is up (80 points, src/ui/readable.ts). */
+.is-native .guide { padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 8px); padding-bottom: var(--native-bottom, env(safe-area-inset-bottom)); }
+.is-native .guide.is-keyboard { padding-bottom: 80px; }
+@media (max-width: 600px) {
+  .is-native .guide-sheet, .is-native .guide.is-keyboard .guide-sheet { margin: 0 8px; padding-bottom: 12px; border-radius: 28px; }
+}
+
+/* The phone buttons' way in: a capsule with its name beside the two round buttons. */
+@media (max-width: 900px) {
+  .fab .button.fab-guide { width: auto; padding: 0 18px 0 14px; gap: 8px; font-size: 16px; }
+}
+/* The app's way in, where the round buttons and the panel are the app's own: across from the page navigator. */
+.guide-launch { display: none; }
+.is-native .guide-launch {
+  position: fixed; z-index: 26; top: calc(var(--native-top, env(safe-area-inset-top)) + 8px); right: max(10px, env(safe-area-inset-right));
+  display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 13px; border-radius: 999px;
+  font-family: var(--hud); font-size: 16px; font-weight: 650; letter-spacing: 0.06em; color: var(--reactor-ink);
+  background: var(--glass-sheen), var(--glass-solid);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-float);
+  transition: transform 0.28s var(--spring);
+}
+.is-native .guide-launch:active { transform: scale(0.96); }
+@media (min-width: 901px) {
+  .is-native .guide-launch { top: calc(var(--native-top, 0px) + 14px); right: 16px; }
+}
+.side-guide { margin-top: 8px; }
+/* What an answer did (copied to the blanks that repeat it) shows above the guide's scrim. */
+.workspace:has(> .guide) > .toast { z-index: 46; }
