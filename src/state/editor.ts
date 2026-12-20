@@ -53,6 +53,14 @@ export interface BlankPlace {
   check?: true;
 }
 
+/**
+ * The content with answers written and form values set. The rest of it stays: the blanks left empty on purpose
+ * and the places carried for blanks this session did not find.
+ */
+export function withFilled(content: Content, items: Item[], formValues: Content['formValues']): Content {
+  return { ...content, items, formValues: { ...content.formValues, ...formValues } };
+}
+
 export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;
 
 /** Tools that draw by dragging on the page rather than placing with a click. */

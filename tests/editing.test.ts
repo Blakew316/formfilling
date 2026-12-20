@@ -4,12 +4,13 @@
  * the page, hand adjustments survive reopening, and text in scripts the PDF font lacks
  * prints as drawn text instead of '?' (placed text and the PDF's own form fields).
  */
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { exportPdf, fontCovers } from '../src/engine/exportPdf';
 import type { FormWidget, Item, TextItem } from '../src/engine/types';
 import { extractDocument } from '../src/pdf/extract';
-import { editorReducer, initialEditor, type EditorState } from '../src/state/editor';
+import { editorReducer, initialEditor, withFilled, type Content, type EditorState } from '../src/state/editor';
 import { clampToPage } from '../src/ui/fill';
 import { isTap, moveItem, placedByHand, shiftInside, TAP_MS, TAP_SLOP } from '../src/ui/markup';
 import { relayout } from '../src/ui/relayout';
@@ -70,6 +71,30 @@ describe('finishing an edit', () => {
     const placing = run(initialEditor, { type: 'tool', tool: 'date' });
     const placed = run(placing, { type: 'edit', select: 'd', update: (c) => ({ ...c, items: [text({ id: 'd', text: 'Today' })] }) });
     expect(placed.tool).toBeNull();
+  });
+});
+
+describe('an edit keeps what it does not change', () => {
+  it('adds what Auto-fill writes and keeps the blanks left empty on purpose and the places carried for blanks not found', () => {
+    const before: Content = {
+      items: [text({ id: 'a', text: 'Kept' })],
+      formValues: { City: 'Austin' },
+      skipped: ['p0-r1'],
+      parked: { 'p0-x0': { page: 0, x: 70, y: 90, w: 230, h: 12 } },
+    };
+    const added = text({ id: 'n', text: 'Avery Stone', fieldId: 'p0-r0' });
+    const after = run({ ...initialEditor, present: before }, { type: 'edit', select: null, update: (c) => withFilled(c, [...c.items, added], { State: 'TX' }) }).present;
+    expect(after).toEqual({ ...before, items: [...before.items, added], formValues: { City: 'Austin', State: 'TX' } });
+  });
+
+  // These tests have no DOM, so this reads the edits as they are written: one that builds the content anew
+  // has to start from the content it was given, or the blanks left empty and the carried places are lost.
+  it('starts every content an edit builds from the content it was given', () => {
+    const dir = new URL('../src/ui/', import.meta.url);
+    const anew = readdirSync(dir)
+      .filter((file) => /\.tsx?$/.test(file))
+      .flatMap((file) => [...readFileSync(new URL(file, dir), 'utf8').matchAll(/update: \((\w+)\) => \(\{(?!\s*\.\.\.\1\b)[^\n]{0,60}/g)].map((m) => `${file}: ${m[0]}`));
+    expect(anew).toEqual([]);
   });
 });
 

@@ -11,7 +11,7 @@ import { openBlanks, widgetCounts, type OpenBlank } from '../engine/blanks';
 import { withTurns } from '../engine/pages';
 import { EMPTY_PROFILE } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
-import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
+import { isMarkupTool, newId, useEditor, withFilled, type Content } from '../state/editor';
 import { saveContent, setLeft } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
 import { withPlaces } from '../state/places';
@@ -668,7 +668,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       if (empty) setPanelOpen(true);
       return;
     }
-    dispatch({ type: 'edit', select: null, update: (c) => ({ items: even([...c.items, ...withInk(items, sv.inkColor)]), formValues: { ...c.formValues, ...formFill } }) });
+    dispatch({ type: 'edit', select: null, update: (c) => withFilled(c, even([...c.items, ...withInk(items, sv.inkColor)]), formFill) });
     setToast(`Filled ${count}${tight ? ` · ${tight} too long` : ''}`);
   }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, laying, requestInk, wording]);
 
