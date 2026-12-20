@@ -7,7 +7,7 @@
  * (its caption, the row's lead, the heading it sits under) names someone else. Every blank still gets the
  * kind its words give, so the right keyboard and format come up; only the confidence says who it is for.
  */
-import { captionLabel, classifyLabel, isTodayDate, kindLabel, OTHER_SECTION } from './classify';
+import { captionLabel, classifyLabel, isTodayDate, kindLabel, OTHER_SECTION, thingNamed } from './classify';
 import type { Confidence, FieldKind } from './types';
 
 /** Captions about someone other than the signer, or about things the profile cannot know. */
@@ -57,6 +57,8 @@ export function nameKind({ caption, lead = '', section = '', prefix, unit, hint,
   // weigh ("Applicant’s name (first, middle, last)").
   const words = caption.replace(/^\(([^()]*)\)?$/, '$1').replace(/^([^()]*)\)$/, '$1');
   let kind = classifyLabel(`${words}:`);
+  // A thing's name ("Bank Name", "Name" under the pets) is plain text that no saved detail answers.
+  if (thingNamed(kind, words, section) !== kind) return { kind: 'unknown', confidence: 'none', label: captionLabel(words), others: true };
   if (kind === 'unknown' && /\bfax\b/i.test(words)) kind = 'phone';
   if (kind === 'unknown' && prefix === '$') kind = 'money';
   if (unit && (kind === 'unknown' || kind === 'company')) kind = 'number';
@@ -73,7 +75,10 @@ export function nameKind({ caption, lead = '', section = '', prefix, unit, hint,
   const label = captionLabel(words);
   if (around !== 'unknown') return { kind: around, confidence: 'none', label, ...(others || around === 'address' ? { others: true } : {}) };
   if (kind === 'signature' || kind === 'initials') {
-    const own = !others && (!ROLE.test(words.trim()) || /applicant|tenant|lessee|buyer|borrower/i.test(words));
+    // A bracketed hint alone ("(name/initials)") says what to write there, not that the signer writes it,
+    // unless it names the signer ("(Signed/Applicant)").
+    const signer = /applicant|tenant|lessee|buyer|borrower/i.test(words);
+    const own = !others && (!hint || !!lead || signer) && (!ROLE.test(words.trim()) || signer);
     return { kind, confidence: own ? 'auto' : 'suggest', label: own ? kindLabel(kind) : label, ...(others ? { others } : {}) };
   }
   if (kind === 'date') {

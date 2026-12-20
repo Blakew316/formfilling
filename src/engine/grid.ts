@@ -11,9 +11,10 @@
  * name, or a previous address, is never filled with the signer's.
  */
 import { dateHintIn } from './dateHint';
-import { captionLabel, classifyBlank, isTodayDate, kindLabel, OTHER_SECTION } from './classify';
+import { captionLabel, classifyBlank, isTodayDate, kindLabel, OTHER_SECTION, thingNamed } from './classify';
 import type { Candidate } from './detect';
 import { NOT_SIGNER, OWN_KINDS } from './naming';
+import { tidyCaption } from './rowText';
 import { cellTemplate, findCombs, marksIn } from './template';
 import type { Segment } from './textModel';
 import type { Confidence, FieldKind, Rect, Rules } from './types';
@@ -60,6 +61,8 @@ function overlaps(a: Rect, b: Rect): boolean {
 /** Decides kind and confidence for a cell caption, given the section it sits in. */
 function judge(caption: string, section: string): { kind: FieldKind; confidence: Confidence; label: string } {
   const c = classifyBlank(`${caption.replace(/^\(|\)$/g, '')}:`, '');
+  // A thing's name ("Name" under the pets or the bank) is plain text that no saved detail answers.
+  if (thingNamed(c.kind, caption, section) !== c.kind) return { kind: 'unknown', confidence: 'none', label: captionLabel(caption) };
   const own = !NOT_SIGNER.test(caption) && !OTHER_SECTION.test(section);
   // A witness's or co-applicant's line keeps its caption and is only signed when the person chooses to.
   if (c.kind === 'signature' || c.kind === 'initials') return c.confidence === 'auto' ? { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) } : { kind: c.kind, confidence: 'suggest', label: captionLabel(caption) };
@@ -103,6 +106,11 @@ function answerText(segments: Segment[], hs: HLine[], existing: Candidate[]): Se
     if (over || underCaption) out.add(s);
   }
   return out;
+}
+
+/** The answers already written in on a page (see answerText), which titles never read as a heading. */
+export function writtenAnswers(rules: Rules | undefined, segments: Segment[], existing: Candidate[]): Set<Segment> {
+  return answerText(segments, rules ? mergeH(rules.h) : [], existing);
 }
 
 /**
@@ -154,9 +162,15 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
         s.left < r.x + r.w &&
         s.right > r.x,
     );
-  const push = (rect: Rect, baseline: number, fontSize: number, kind: FieldKind, confidence: Confidence, label: string, source: Candidate['source'], before: string) => {
+  // A cell keeps its whole caption and where it is printed, for the guide's title and its pointer.
+  const captioned = (at?: Segment) => {
+    const caption = at && tidyCaption(at.text).text;
+    return caption && /\p{L}/u.test(caption) ? { caption, captionRect: { x: at.left, y: at.baseline - at.fontSize * 0.8, w: at.right - at.left, h: at.fontSize } } : {};
+  };
+  const push = (rect: Rect, baseline: number, fontSize: number, kind: FieldKind, confidence: Confidence, label: string, source: Candidate['source'], before: string, at?: Segment) => {
     if (taken(rect)) return;
     out.push({
+      ...captioned(at),
       id: `p${pageIndex}-g${n++}`,
       page: pageIndex,
       rect,
@@ -211,7 +225,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     if (rect.w < 14 || rect.h < 6) continue;
     const j = judge(seg.text, sectionOf(seg));
     const fontSize = Math.min(10, Math.max(6.5, rect.h * 0.82));
-    push(rect, bottom.y - Math.max(2.2, rect.h * 0.16), fontSize, j.kind, j.confidence, j.label, 'cell', seg.text);
+    push(rect, bottom.y - Math.max(2.2, rect.h * 0.16), fontSize, j.kind, j.confidence, j.label, 'cell', seg.text, seg);
     const added = out[out.length - 1];
     if (added?.rect === rect) {
       const mark = deco.map((d) => d.text).join('').match(/[$#]/);
@@ -309,7 +323,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
       .filter((s) => s.baseline < a.y && a.y - s.baseline < 70 && s.left < x2 && s.right > x1)
       .sort((p, q) => q.baseline - p.baseline)[0];
     if (!above) continue;
-    push(rect, b.y - Math.max(2.5, rect.h * 0.22), Math.min(10, rect.h * 0.7), 'unknown', 'none', captionLabel(above.text), 'cell', above.text);
+    push(rect, b.y - Math.max(2.5, rect.h * 0.22), Math.min(10, rect.h * 0.7), 'unknown', 'none', captionLabel(above.text), 'cell', above.text, above);
   }
 
   // 4. Checkboxes: a small square counts when a word sits right beside it (Yes, No, an option name), or

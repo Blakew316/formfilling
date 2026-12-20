@@ -18,12 +18,13 @@ function same(a: string | undefined, b: string): boolean {
 }
 
 /**
- * Says whose signature block a blank belongs to.
- * A block with a printed name, title or email, or one already signed, is someone else's unless that name or
- * email is the signer's own. A block with nothing printed is the signer's only when it is the single such
- * block on its page.
+ * Says whose a blank is. One printed for someone else to fill in (field.otherParty) is theirs. Otherwise its
+ * signature block decides: a block with a printed name, title or email, or one already signed, is someone
+ * else's unless that name or email is the signer's own, and a block with nothing printed is the signer's
+ * only when it is the single such block on its page.
  */
 export function ownerOf(field: Field, blocks: SignatureBlock[], profile: Profile): Owner {
+  if (field.otherParty) return 'other';
   if (!field.blockId) return 'me';
   const block = blocks.find((b) => b.id === field.blockId);
   if (!block) return 'me';
@@ -41,6 +42,7 @@ export function ownerOf(field: Field, blocks: SignatureBlock[], profile: Profile
 export function isOthersFor(blocks: SignatureBlock[], profile: Profile): (field: Field) => boolean {
   const owners = new Map<string, Owner>();
   return (field) => {
+    if (field.otherParty) return true;
     if (!field.blockId) return false;
     let owner = owners.get(field.blockId);
     if (owner === undefined) owners.set(field.blockId, (owner = ownerOf(field, blocks, profile)));

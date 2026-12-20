@@ -56,6 +56,15 @@ describe('format matching', () => {
     expect(conform(field({ prefix: '$' }), '$2,200', {}, fits)).toBe('2,200');
   });
 
+  test('writes an SSN typed as nine digits with its dashes, unless the blank prints its own template', () => {
+    expect(conform(field({ kind: 'ssn' }), '123456789', {}, fits)).toBe('123-45-6789');
+    expect(conform(field({ kind: 'ssn' }), '123 45 6789', {}, fits)).toBe('123-45-6789');
+    expect(conform(field({ kind: 'ssn' }), '12345678', {}, fits)).toBe('12345678');
+    expect(conform(field({ kind: 'number' }), '123456789', {}, fits)).toBe('123456789');
+    const slots: Slot[] = [{ x: 0, w: 20 }, { x: 30, w: 12 }, { x: 50, w: 30 }];
+    expect(conform(field({ kind: 'ssn', slots, marks: '--' }), '123456789', {}, fits)).toBe('123456789');
+  });
+
   test('shortens a state only when asked or when it will not fit', () => {
     expect(conform(field({ kind: 'state' }), 'Texas', {}, fits)).toBe('Texas');
     expect(conform(field({ kind: 'state' }), 'Texas', {}, () => false)).toBe('TX');

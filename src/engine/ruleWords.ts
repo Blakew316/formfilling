@@ -97,10 +97,16 @@ export function roleNoun(caption: string): string {
   return upperFirst(/[^s]s$/.test(word) ? word.slice(0, -1) : word);
 }
 
-/** The thing a table lists, from its lead-in: "List all vehicles to be parked…" gives "Vehicle". */
+/**
+ * The thing a table lists, from its lead-in: "List all vehicles to be parked…" gives "Vehicle", "Tenant
+ * may keep the following pet(s)" gives "Pet", and "List names and birth dates of all occupants" gives
+ * "Occupant", whose names they are.
+ */
 export function nounOf(text: string): string {
-  const m = /\b(?:list|name|describe)\s+(?:all\s+)?(?:other\s+)?(?:the\s+)?([A-Za-z-]+)/i.exec(text);
-  const word = (m?.[1] ?? 'row').toLowerCase();
+  const asks = /\b(?:list|name|describe)\s+(?:all\s+)?(?:other\s+)?(?:the\s+)?([A-Za-z-]+)|\bthe following\s+([A-Za-z-]+)/i.exec(text);
+  const whose = asks && /\bof all\s+(?:other\s+|additional\s+)?([A-Za-z-]+)/i.exec(text);
+  const m = whose ?? asks;
+  const word = (m?.[1] ?? m?.[2] ?? 'row').toLowerCase();
   const one = /(?:ss|x|ch|sh)es$/.test(word) ? word.slice(0, -2) : /[^s]s$/.test(word) ? word.slice(0, -1) : word;
   return upperFirst(one);
 }

@@ -9,12 +9,14 @@
 import { dateHintIn } from './dateHint';
 import { captionLabel, classifyBlank, classifyLabel, inSection, type Classification } from './classify';
 import { buildSegments, type Segment } from './textModel';
-import { detectGridFields, mergeH } from './grid';
+import { detectGridFields, mergeH, writtenAnswers } from './grid';
 import { ruleBlanks } from './ruleBlanks';
+import { runOn } from './runOn';
 import { rowPieces, tidyCaption, type Piece } from './rowText';
 import { glyphChecks, nameChecks } from './checkboxes';
 import { buildBlocks, inferFromLayout, setKind, type Fact } from './layout';
 import { markParties, type Party } from './parties';
+import { tellApart, type TitlePage } from './titles';
 import { keepsCaption, underscoreBlanks, underscoreCaption, writtenOver, type RunCaption } from './underscores';
 import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock } from './types';
 
@@ -140,33 +142,7 @@ function drawnLine(seg: Segment, lines: Rules['h'], limit: number): Rules['h'][n
     .sort((a, b) => a.y - b.y)[0];
 }
 
-/**
- * Widens a short printed line into the empty space after it, so a name or title written at the size
- * of the text around it is not refused or shrunk. It stops before the next text, blank, border or
- * picture on the row, and the blank never grows past 180pt.
- */
-function runOn(f: Candidate, textRight: number, segments: Segment[], fields: Candidate[], rules: Rules | undefined, rects: Rect[]): void {
-  const right = f.rect.x + f.rect.w;
-  const top = f.rect.y;
-  const bottom = f.rect.y + f.rect.h;
-  const across = (y1: number, y2: number) => y1 < bottom - 1.5 && y2 > top + 1.5;
-  let end = textRight - 10;
-  for (const s of segments) if (s.left > right - 1 && across(s.baseline - s.fontSize * 0.8, s.baseline + s.fontSize * 0.2)) end = Math.min(end, s.left - 10);
-  for (const o of fields) if (o !== f && o.rect.x > right - 1 && across(o.rect.y, o.rect.y + o.rect.h)) end = Math.min(end, o.rect.x - 6);
-  // A box hugging the printed line itself, edge to edge and no taller than its text, is a highlight
-  // on the blank (its edges come through as lines), not a border after it.
-  const v = rules?.v ?? [];
-  const ownBox = (l: Rules['v'][number]) =>
-    Math.abs(l.x - right) < 2 &&
-    l.y2 - l.y1 < f.fontSize * 2 &&
-    v.some((o) => Math.abs(o.x - f.rect.x) < 2 && Math.abs(o.y1 - l.y1) < 1 && Math.abs(o.y2 - l.y2) < 1);
-  for (const l of v) if (l.x > right && across(l.y1, l.y2) && !ownBox(l)) end = Math.min(end, l.x - 4);
-  for (const r of rects) if (r.x > right - 1 && across(r.y, r.y + r.h)) end = Math.min(end, r.x - 4);
-  const w = Math.min(Math.max(f.rect.w, 180), end - f.rect.x);
-  if (w > f.rect.w) f.rect = { ...f.rect, w };
-}
-
-function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; facts: Fact[]; pieces: Piece[]; lines: Rules['h'] } {
+function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; facts: Fact[]; pieces: Piece[]; printed: Piece[]; lines: Rules['h'] } {
   const segments = buildSegments(page.items, page.charWidth);
   // Form-style rows under a heading about someone else (previous residence, emergency contact) are not the signer's.
   const judged = (c: Classification, seg: Segment) => (c.prose || c.kind === 'unknown' ? c : inSection(c, headingAbove(segments, seg)));
@@ -304,8 +280,13 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   // better from the rule, so the rule's stays.
   const { pieces, glyphs } = rowPieces(segments);
   const rules = page.rules;
-  const drawn = ruleBlanks({ lines, vs: rules?.v ?? [], boxes: [...(rules?.boxes ?? []), ...(rules?.cells ?? [])], pieces, glyphs, segments, taken: fields, pageIndex, startId: 0 });
-  const kept = fields.filter((f) => f.source !== 'label' || !drawn.some((d) => overlapping(d.rect, f.rect)));
+  const { blanks: drawn, merged } = ruleBlanks({ lines, vs: rules?.v ?? [], boxes: [...(rules?.boxes ?? []), ...(rules?.cells ?? [])], pieces, glyphs, segments, taken: fields, pageIndex, startId: 0, width: page.width });
+  // An underscore run inside another blank on its row (stray underscores typed on a ruled line) is that blank.
+  const inside = (f: Candidate) =>
+    f.source === 'underscore' &&
+    [...fields, ...drawn].some((o) => o !== f && !merged.has(o) && Math.abs(o.baseline - f.baseline) < 3 && o.rect.w > f.rect.w && o.rect.x <= f.rect.x + 1 && o.rect.x + o.rect.w >= f.rect.x + f.rect.w - 1);
+  const kept = fields.filter((f) => !merged.has(f) && !inside(f) && (f.source !== 'label' || !drawn.some((d) => overlapping(d.rect, f.rect))));
+  for (const f of open) if (!kept.includes(f)) open.delete(f);
   fields.splice(0, fields.length, ...kept, ...drawn);
   fields.push(...glyphChecks(glyphs, fields, pageIndex));
   fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
@@ -315,7 +296,9 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   // Where the PDF has its own form field over a printed blank, the form field is the place to write.
   const widgets = page.widgets ?? [];
   for (const f of open) if (!f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);
-  return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts, pieces, lines };
+  const written = writtenAnswers(page.rules, segments, fields);
+  const printed = pieces.filter((p) => !written.has(p.seg));
+  return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts, pieces, printed, lines };
 }
 
 /**
@@ -326,15 +309,17 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
 export function detectFields(pages: PageText[]): Detection {
   const all: Candidate[] = [];
   const blocks: SignatureBlock[] = [];
+  const read: TitlePage[] = [];
   // Who the rows at the foot of the page before were about: a section running over a page break.
   let carry: Party;
   pages.forEach((page, pageIndex) => {
-    const { fields, facts, pieces, lines } = detectPage(page, pageIndex);
+    const { fields, facts, pieces, printed, lines } = detectPage(page, pageIndex);
     inferFromLayout(fields);
     carry = markParties(fields, pieces, lines, page.width, carry);
     blocks.push(...buildBlocks(fields, facts, pageIndex));
     unskew(fields, page);
     all.push(...fields);
+    read.push({ fields, pieces: printed });
   });
 
   const parties = new Set(all.map((f) => f.partyTerm).filter(Boolean));
@@ -371,6 +356,9 @@ export function detectFields(pages: PageText[]): Detection {
     delete f.captionRect;
     delete f.section;
   }
+
+  // Blanks whose captions repeat are told apart by their row's number, their column or their heading.
+  tellApart(read);
 
   const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, captionFrom: _f, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);

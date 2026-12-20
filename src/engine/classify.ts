@@ -74,7 +74,8 @@ const PLAIN_SHORT = new Set(['a', 'an', 'as', 'at', 'be', 'by', 'do', 'if', 'in'
 export function calmCaps(text: string): string {
   const words = text.match(/\p{L}+/gu) ?? [];
   if (/\p{Ll}/u.test(text) || !words.some((w) => w.length >= 4 && !ABBREVIATIONS.has(w.toLowerCase()))) return text;
-  const calm = text.replace(/\p{L}+/gu, (w) => {
+  // A word with an apostrophe ("DRIVER'S") is one word, calmed whole.
+  const calm = text.replace(/\p{L}+(?:['’]\p{L}+)*/gu, (w) => {
     const lower = w.toLowerCase();
     return ABBREVIATIONS.has(lower) || (w.length <= 2 && !PLAIN_SHORT.has(lower)) ? w : lower;
   });
@@ -94,16 +95,37 @@ const OTHERS =
 export const OTHER_SECTION =
   /\b(previous|prior|emergency|references?|landlords?|employment|income|vehicles?|occupants?|pets?|background|co-?applicants?|guarantors?)\b/i;
 
+/** A thing's name, not a person's: "Bank Name", "Pet's Name", "Pet 2 Name" (but "Property Owner Name" is a person's). */
+const THING_NAME =
+  /\b(?:banks?|credit unions?|lenders?|insurers?|insurance|pets?|animals?|dogs?|cats?|vehicles?|schools?|colleges?|universit(?:y|ies)|apartments?|propert(?:y|ies)|communit(?:y|ies))(?:['’]s)?(?:\s+#?\d+)?\s+name$/;
+/** Parts of a form where a bare "Name" is a thing's: the pets, the vehicles, the bank. */
+const THING_SECTION = /\b(banks?|banking|pets?|animals?|vehicles?)\b/i;
+/** Kinds that hold a person's name. */
+const NAME_KINDS = new Set<FieldKind>(['fullName', 'firstName', 'lastName', 'middleInitial']);
+
+/**
+ * A person's-name kind on a blank that names a thing (the bank's, the pet's) is no one's name: it is plain
+ * text, so no saved name is offered for it. The caption says whose it is; a bare "Name" goes by the part of
+ * the form it sits in.
+ */
+export function thingNamed(kind: FieldKind, caption: string, section = ''): FieldKind {
+  if (!NAME_KINDS.has(kind)) return kind;
+  const label = labelText(caption);
+  const bare = /^(?:(?:first|last|full|middle)\s+)?name$/.test(label);
+  return THING_NAME.test(label) || (bare && THING_SECTION.test(section)) ? 'unknown' : kind;
+}
+
 /**
  * A form-style answer that sits in a section about someone else (previous residence, emergency
  * contact, employment) is not the signer's: it keeps its label but is never filled on its own.
  * A bare date there is only suggested. Signature lines are left as they are.
  */
-export function inSection(c: Classification, section: string): Classification {
+export function inSection(c: Classification, section: string, caption = c.label): Classification {
   if (c.prose || c.kind === 'unknown' || c.kind === 'signature' || c.kind === 'initials' || !OTHER_SECTION.test(section)) return c;
   if (c.kind === 'date') return { ...c, confidence: c.confidence === 'auto' ? 'suggest' : c.confidence, others: true };
-  // The kind stays, so the right keyboard comes up; 'none' keeps the signer's details out of it.
-  return { ...c, confidence: 'none', others: true };
+  // The kind stays, so the right keyboard comes up, unless it is a thing's name ("Name" under the pets);
+  // 'none' keeps the signer's details out of it.
+  return { ...c, kind: thingNamed(c.kind, caption, section), confidence: 'none', others: true };
 }
 
 /** Labels of a date line that means the day it is filled in: the date beside a signature. */
@@ -180,7 +202,8 @@ function kindOfLabel(label: string): FieldKind {
   if (/\b(print(ed)? name|name printed|full name|your name|signer|attn|attention)\b/.test(label)) return 'fullName';
   // An amount, unless the words ask what it is for ("Other Income Description", "Source of Income").
   if (/\b(rent|deposit|fees?|income|salary|wages?|amount|price|payment|balance)\b/.test(label) && !/\b(description|describe|source|type|kind|explain|explanation|name|reason)\b/.test(label)) return 'money';
-  if (/\b(age|weight|qty|quantity|how many|number of|no\. of)\b/.test(label)) return 'number';
+  // Not a weight: it is written with its unit ("25 lbs").
+  if (/\b(age|qty|quantity|how many|number of|no\. of)\b/.test(label)) return 'number';
   if (new RegExp(`\\b(${COMPANY_WORDS})\\b`).test(label)) return 'company';
   if (/\bname$/.test(label)) return 'fullName';
   if (/\b(title|position)$/.test(label) || label === 'its') return 'title';
@@ -255,6 +278,8 @@ export function classifyBlank(before: string, after: string): Classification {
   const listed = (whole === 'cityStateZip' || whole === 'address') && /\bcity\b/i.test(clause);
   const tail = listed ? clause : lastPart(pre, /(?<=[.;,)])\s+/);
   const kind = classifyLabel(tail);
+  // A thing's name ("Bank Name", "Pet Name") is typed as written: no saved detail answers it.
+  if (thingNamed(kind, tail) !== kind) return { ...make('unknown', 'none', false), label: captionLabel(tail), others: true };
   // A fax number takes a phone's keyboard, but the signer's phone is not their fax.
   if (kind === 'unknown' && /\bfax\b/i.test(tail) && tail.length <= 40) return { ...make('phone', 'none', false), label: captionLabel(tail), ...(OTHERS.test(tail) ? { others: true } : {}) };
   if (kind !== 'unknown' && OTHERS.test(tail)) {

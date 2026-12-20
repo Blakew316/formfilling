@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ownerOf, planAutofill, planFormFill } from '../src/engine/autofill';
-import { classifyBlank, inSection } from '../src/engine/classify';
+import { classifyBlank, classifyLabel, inSection, thingNamed } from '../src/engine/classify';
 import { detectFields } from '../src/engine/detect';
 import { exportPdf } from '../src/engine/exportPdf';
 import { EMPTY_PROFILE, formatDate, initialsOf, valueFor, type Profile } from '../src/engine/profile';
@@ -527,6 +527,26 @@ describe('someone else’s blanks', () => {
     expect(inSection(phone, 'NON-COMPETITION')).toBe(phone);
   });
 
+  it('reads a thing’s name as plain text, not a person’s name', () => {
+    // No saved name is offered for a bank's or a pet's name, and nothing fills it.
+    expect(classifyBlank('Bank Name:', '')).toMatchObject({ kind: 'unknown', confidence: 'none', label: 'Bank Name', others: true });
+    expect(classifyBlank('Pet’s Name:', '')).toMatchObject({ kind: 'unknown', confidence: 'none', others: true });
+    expect(classifyBlank('Pet 2 Name:', '')).toMatchObject({ kind: 'unknown' });
+    // The owner of the name is the word before it: a property owner is a person.
+    expect(classifyBlank('Property Owner Name:', '')).toMatchObject({ kind: 'fullName' });
+    // A bare "Name" goes by the part of the form it sits in.
+    const name = classifyBlank('Name:', '');
+    expect(inSection(name, 'PET AUTHORIZATION AND PET DESCRIPTION')).toMatchObject({ kind: 'unknown', confidence: 'none', others: true });
+    expect(inSection(name, 'EMERGENCY CONTACT')).toMatchObject({ kind: 'fullName', confidence: 'none', others: true });
+    expect(thingNamed('fullName', 'Landlord Name', 'PETS')).toBe('fullName');
+    expect(thingNamed('phone', 'Bank Phone')).toBe('phone');
+  });
+
+  it('keeps a weight on the text keyboard, written with its unit', () => {
+    expect(classifyLabel('Weight:')).toBe('unknown');
+    expect(classifyLabel('Age:')).toBe('number');
+  });
+
   it('auto-fills only the signer’s rows on an underscore form', async () => {
     const ex = await read(await buildLabelForm());
     const { fields, blocks } = detectFields(ex.texts);
@@ -534,7 +554,7 @@ describe('someone else’s blanks', () => {
     expect(summary).toEqual([
       'Name:fullName/auto', 'Phone:phone/auto', 'Address:address/auto',
       'Emergency Contact Name:fullName/none', 'Emergency Contact Phone:phone/none', 'Landlord Name:fullName/none', 'Landlord Phone:phone/none',
-      'Previous Address:address/none', 'Employer Address:address/none', 'Bank Name:fullName/none', 'Witness Signature:signature/suggest',
+      'Previous Address:address/none', 'Employer Address:address/none', 'Bank Name:unknown/none', 'Witness Signature:signature/suggest',
       'Name:fullName/none', 'Phone:phone/none', 'Email:email/none',
       'Signature:signature/auto', 'Date:date/auto',
     ]);

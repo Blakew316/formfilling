@@ -3,122 +3,34 @@
  * "Applicant's Signature    Date" printed under it, the extra lines under a caption that asks for a few
  * lines of text, and the rows of a table under its column headings ("Type  Year  Make  Model").
  *
- * Works from the page's merged horizontal rules (grid.ts mergeH) and the row pieces of rowText.ts. A rule
- * with text sitting on most of it is an underline, a rule with a vertical line at each end is a box's
- * border, and a rule that nothing on its row, under it or above it names is decoration (a separator, a
- * footer rule): none of those is a blank. Each blank runs from its caption's end (or the rule's start) to
- * the rule's end or the next text on the row, and sits on the rule. Called by detect.ts after the
- * underscore pass and before grid.ts, which leaves alone the rules taken here.
+ * Names the free stretches of rules that ruleSpans.ts finds, from the row pieces of rowText.ts. A rule
+ * that nothing on its row, under it or above it names is decoration (a separator, a footer rule), not a
+ * blank. Each blank runs from its caption's end (or the rule's start) to the rule's end or the next text
+ * on the row, and sits on the rule. Called by detect.ts after the underscore pass and before grid.ts,
+ * which leaves alone the rules taken here.
  */
 import type { Candidate } from './detect';
 import { captionLabel, classifyLabel } from './classify';
 import { nameKind } from './naming';
-import { CONNECTOR, hintText, isUnit, tidyCaption, type Glyph, type Piece } from './rowText';
+import { CONNECTOR, hintText, isUnit, tidyCaption, type Piece } from './rowText';
 import { askedBy, firstClause, headingOf, joinedOnly, leadCaption, leadIn, nounOf, onRow, punctuationOnly, rectOf, roleNoun } from './ruleWords';
-import type { Segment } from './textModel';
-import type { Rect, Rules } from './types';
+import { ruleSpans, type RuleInput, type Span } from './ruleSpans';
+import type { Rect } from './types';
 
-type HLine = Rules['h'][number];
-type VLine = Rules['v'][number];
-
-/** Shortest rule that can be written on. */
-const MIN_RULE = 14;
 /** A signature line's last part shorter than this has too little room for a date. */
 const SHORT_PART = 50;
 
-export interface RuleInput {
-  /** Horizontal rules, already merged (grid.ts mergeH). */
-  lines: HLine[];
-  vs: VLine[];
-  /** Drawn checkbox squares and comb cells: their edges are not writing lines. */
-  boxes: Rect[];
-  pieces: Piece[];
-  glyphs: Glyph[];
-  segments: Segment[];
-  /** Blanks found so far (underscores); a rule they already sit on is theirs. */
-  taken: Candidate[];
-  pageIndex: number;
-  startId: number;
+export interface RuleOutput {
+  blanks: Candidate[];
+  /** Underscore blanks that turned out to be part of another one on the same rule: they are dropped. */
+  merged: Set<Candidate>;
 }
 
-/** A stretch of one rule that is free to write on. */
-interface Span {
-  line: HLine;
-  a: number;
-  b: number;
-  /** Text size on the rule's row. */
-  fontSize: number;
-  baseline: number;
-  left?: Piece;
-  right?: Piece;
-  under?: Piece;
-  /** Filled in once the blank is named. */
-  caption?: string;
-  captionRect?: Rect;
-  lead?: string;
-  /** The detail a short part continues ("Phone" for "Nt" in "Phone: Day: ____ Nt: ____"); it gives the kind only. */
-  part?: string;
-  /** True when a bracketed hint ("(name)") is all that names the blank. */
-  hinted?: boolean;
-  out?: Candidate;
-}
-
-export function ruleBlanks(input: RuleInput): Candidate[] {
-  const { pieces, glyphs, segments, vs, boxes, pageIndex } = input;
+export function ruleBlanks(input: RuleInput): RuleOutput {
+  const { glyphs, segments, boxes, pageIndex } = input;
   let n = input.startId;
-  // Underscore runs cover a rule as text does: a rule continuing underscores is part of that blank.
-  const runs: { x0: number; x1: number; baseline: number; fontSize: number }[] = [];
-  for (const s of segments) for (const m of s.text.matchAll(/_{2,}/g)) runs.push({ x0: s.x0[m.index], x1: s.x1[m.index + m[0].length - 1], baseline: s.baseline, fontSize: s.fontSize });
-  const edge = (l: HLine) =>
-    boxes.some((b) => l.x1 >= b.x - 2 && l.x2 <= b.x + b.w + 2 && (Math.abs(l.y - b.y) < 1.5 || Math.abs(l.y - b.y - b.h) < 1.5)) ||
-    // A box's border: a vertical line meets each end.
-    [l.x1, l.x2].every((x) => vs.some((v) => Math.abs(v.x - x) < 2.5 && v.y1 <= l.y + 1 && v.y2 >= l.y - 1 && v.y2 - v.y1 > 4));
-  const spans: Span[] = [];
-  /** Rules with a word sitting on them: column headings ("Type", "Explanation") and underlined text. */
-  const underlined: { line: HLine; text: string; baseline: number }[] = [];
-  for (const line of input.lines) {
-    const len = line.x2 - line.x1;
-    if (len < MIN_RULE || edge(line)) continue;
-    const row = pieces.filter((p) => onRow(p.baseline, p.fontSize, line.y));
-    const cover = [
-      ...row.map((p) => [p.x0, p.x1]),
-      ...runs.filter((r) => onRow(r.baseline, r.fontSize, line.y)).map((r) => [r.x0, r.x1]),
-      ...glyphs.filter((g) => onRow(g.baseline, g.fontSize, line.y)).map((g) => [g.x, g.x + g.w]),
-    ]
-      .map(([x0, x1]) => [Math.max(line.x1, x0 - 1), Math.min(line.x2, x1 + 1)])
-      .filter(([x0, x1]) => x1 > x0)
-      .sort((p, q) => p[0] - q[0]);
-    let covered = 0;
-    let at = line.x1;
-    const free: [number, number][] = [];
-    for (const [x0, x1] of cover) {
-      if (x0 > at) free.push([at, x0]);
-      covered += Math.max(0, x1 - Math.max(at, x0));
-      at = Math.max(at, x1);
-    }
-    if (line.x2 > at) free.push([at, line.x2]);
-    if (covered > len * 0.5) {
-      const words = row.filter((p) => p.x1 > line.x1 && p.x0 < line.x2);
-      // Only the letters over the rule: one segment can run across several headings' rules.
-      const over = (p: Piece, i: number) => (p.seg.x0[p.start + i] + p.seg.x1[p.start + i]) / 2;
-      const text = words
-        .map((p) => [...p.text].filter((_, i) => over(p, i) > line.x1 - 1 && over(p, i) < line.x2 + 1).join('').trim())
-        .join(' ')
-        .trim();
-      if (text) underlined.push({ line, text, baseline: Math.max(...words.map((p) => p.baseline)) });
-      continue;
-    }
-    // Underscores carried on by a rule: the underscore blank runs on along it.
-    const run = input.taken.find((f) => f.source === 'underscore' && Math.abs(f.baseline - line.y) < 3 && f.rect.x + f.rect.w > line.x1 - 3 && f.rect.x + f.rect.w < line.x2);
-    if (run) {
-      run.rect = { ...run.rect, w: line.x2 - run.rect.x };
-      continue;
-    }
-    const size = row.length ? Math.max(...row.map((p) => p.fontSize)) : 10;
-    const base = row.find((p) => p.baseline <= line.y + 1)?.baseline ?? line.y - 1.6;
-    for (const [a, b] of free) if (b - a >= Math.max(MIN_RULE, size)) spans.push({ line, a, b, fontSize: size, baseline: Math.min(base, line.y - 0.5) });
-  }
-  if (!spans.length) return [];
+  const { spans, underlined, merged, pieces } = ruleSpans(input);
+  if (!spans.length) return { blanks: [], merged };
 
   // Name each span from its row: the caption ending just before it, a bracketed hint just after it.
   spans.sort((p, q) => p.line.y - q.line.y || p.a - q.a);
@@ -219,6 +131,15 @@ export function ruleBlanks(input: RuleInput): Candidate[] {
     if (prev.out.others) s.out.others = true;
   }
 
+  // "Tenants: ____, ____, and Landlord: ____, ____": a role joined on with "and" signs or initials as the one
+  // before it does, and so do the blanks that go on after it.
+  for (const s of spans.filter((x) => x.out).sort((p, q) => p.line.y - q.line.y || p.a - q.a)) {
+    const prev = rowOf(s).filter((o) => o.out && o.b <= s.a + 1).sort((p, q) => q.b - p.b)[0];
+    if (!prev?.out || (prev.out.kind !== 'initials' && prev.out.kind !== 'signature') || s.out!.kind === prev.out.kind) continue;
+    const joinedOn = /^[,;]?\s*(?:and|&)\s/i.test(s.left?.text ?? '') || (s.caption === prev.caption && joinedOnly(segments, prev.b, s.a, s.line.y));
+    if (joinedOn) Object.assign(s.out!, { kind: prev.out.kind, label: prev.out.label });
+  }
+
   // A writing line right after a checkbox is the write-in choice of a list ("❑ Applicant ❑ ________"): a
   // blank with no caption of its own, under what the choices answer.
   const marks = [
@@ -255,10 +176,11 @@ export function ruleBlanks(input: RuleInput): Candidate[] {
       part.captionRect = rectOf(p);
       part.hinted = !!h;
       const out = make(part, { under: true, hint: !!h });
-      // Too short to write on (a "Date" printed at the very end of the rule): it runs on past the rule.
+      // Too short to write on (a "Date" printed at the very end of the rule): it runs on past the rule, but
+      // not off the page (18pt short of its edge, where printers stop).
       if (last && b - a < SHORT_PART) {
         const stops = pieces.filter((q) => (Math.abs(q.baseline - p.baseline) < 2 && q.x0 > p.x1) || (onRow(q.baseline, q.fontSize, s.line.y) && q.x0 > s.b)).map((q) => q.x0 - 8);
-        const end = Math.min(Math.max(s.b, p.x1 + (out.kind === 'date' ? 80 : 30)), ...stops);
+        const end = Math.min(Math.max(s.b, p.x1 + (out.kind === 'date' ? 80 : 30)), ...stops, (input.width ?? Infinity) - 18);
         if (end > out.rect.x + out.rect.w) out.rect = { ...out.rect, w: end - out.rect.x };
       }
       part.out = out;
@@ -306,8 +228,9 @@ export function ruleBlanks(input: RuleInput): Candidate[] {
         const over = pieces.find((p) => p.baseline < c.baseline - 4 && c.baseline - p.baseline < 14 && p.x0 >= c.line.x1 - 4 && p.x1 <= c.line.x2 + 4);
         return over ? `${over.text} ${c.text}` : c.text;
       });
-      const leadIn = pieces.filter((p) => p.baseline < top - 4 && top - p.baseline < 36).sort((p, q) => q.baseline - p.baseline)[0];
-      table = { a: s.a, b: s.b, y: s.line.y, k: 0, noun: nounOf(leadIn?.text ?? '') };
+      // What the table lists, from the nearest lead-in above that says (a heading's second line does not).
+      const leadIns = pieces.filter((p) => p.baseline < top - 4 && top - p.baseline < 36).sort((p, q) => q.baseline - p.baseline);
+      table = { a: s.a, b: s.b, y: s.line.y, k: 0, noun: leadIns.map((p) => nounOf(p.text)).find((n) => n !== 'Row') ?? 'Row' };
       s.caption = names.join(', ');
       s.captionRect = { x: row[0].line.x1, y: top - 9, w: row[row.length - 1].line.x2 - row[0].line.x1, h: 11 };
     } else {
@@ -354,7 +277,7 @@ export function ruleBlanks(input: RuleInput): Candidate[] {
     });
   }
 
-  return spans.flatMap((s) => (s.out ? [s.out] : []));
+  return { blanks: spans.flatMap((s) => (s.out ? [s.out] : [])), merged };
 
   function make(s: Span, how: { prefix?: string; unit?: boolean; hint?: boolean; under?: boolean }): Candidate {
     const caption = s.caption ?? '';
@@ -390,6 +313,7 @@ export function ruleBlanks(input: RuleInput): Candidate[] {
       fromRow: false,
       ...(named.others ? { others: true } : {}),
       ...(how.prefix ? { prefix: how.prefix } : {}),
+      ...(s.typed ? { filled: true } : {}),
       ...(caption ? { caption, ...(s.captionRect ? { captionRect: s.captionRect } : {}) } : {}),
       ...(section ? { section } : {}),
     };

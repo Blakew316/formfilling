@@ -48,11 +48,11 @@ export function guideSteps({ fields, items, skipped, isOthers, only }: StepInput
     .sort((a, b) => readingOrder(a, b));
 }
 
-/** "yes" or "no" for a checkbox printed beside that word; null for any other. */
+/** "yes" or "no" for a checkbox printed beside that word (or its letter, Y or N); null for any other. */
 export function answerWord(field: Pick<Field, 'kind' | 'label'>): 'yes' | 'no' | null {
   if (field.kind !== 'check') return null;
   const word = field.label.trim().toLowerCase();
-  return word === 'yes' ? 'yes' : word === 'no' ? 'no' : null;
+  return word === 'yes' || word === 'y' ? 'yes' : word === 'no' || word === 'n' ? 'no' : null;
 }
 
 /** How far apart, in points, the two boxes of a Yes / No pair can be along their line. */
@@ -120,15 +120,47 @@ export function stepLabel(field: Pick<Field, 'kind' | 'label'>): string {
  * The title a step shows: the printed caption whole, else the short label, else the words it answers (its
  * section: "Notified" for a write-in choice), and only then the kind of blank, so a blank named by printed
  * words never reads "Blank". When another blank has the same title, the section each sits under tells them
- * apart ("Name · Co-applicant 2", "If yes, explain · line 2"). Words printed in capitals read in sentence case.
+ * apart ("Name · Co-applicant 2", "If yes, explain · line 2"); a blank captioned only "to" or "on" always
+ * says what it goes on from ("To · Employed from"), and a Yes or No box reads as the question it answers
+ * ("Pet 1 · Neutered? · Yes"). Words printed in capitals read in sentence case, a caption printed as a
+ * short form ("Attn") is spelled out, and "Signed/Applicant" reads "Applicant signature".
  */
 export function stepTitle(field: Field, fields: readonly Field[]): string {
   const bare = (f: Field) => !f.label.trim() && f.kind !== 'signature' && f.kind !== 'initials';
-  const name = (f: Field) => calmCaps(upperFirst(f.caption?.trim() || (bare(f) && f.section?.trim()) || stepLabel(f)));
+  const name = (f: Field) => spelled(calmCaps(upperFirst(f.caption?.trim() || (bare(f) && f.section?.trim()) || stepLabel(f))));
   const own = name(field);
-  const section = field.section?.trim() && calmCaps(field.section.trim());
+  const section = field.section?.trim() && calmSection(field.section.trim());
   if (!section || own.toLowerCase() === section.toLowerCase()) return own;
-  return fields.some((o) => o !== field && name(o) === own) ? `${own} · ${section}` : own;
+  const word = answerWord(field);
+  if (word) return `${upperFirst(section)} · ${word === 'yes' ? 'Yes' : 'No'}`;
+  return JOINER.test(own) || fields.some((o) => o !== field && name(o) === own) ? `${own} · ${section}` : own;
+}
+
+/**
+ * A section built of parts ("Pet 1 · Neutered? · PET AUTHORIZATION"), each part in sentence case on its own,
+ * so one part printed in capitals does not shout beside the others.
+ */
+export function calmSection(section: string): string {
+  return section
+    .split(' · ')
+    .map((part) => calmCaps(part.trim()))
+    .join(' · ');
+}
+
+/** Captions that only join a blank to the one before it ("from ___ to ___"). */
+const JOINER = /^(?:to|on|at|from|through|thru|until|and)$/i;
+
+/** Short forms a caption may be printed as, spelled out for the title. */
+const SPELLED: Record<string, string> = { attn: 'Attention', tel: 'Telephone' };
+
+/**
+ * A caption that is only a short form ("Attn:"), spelled out; a signing word paired with whose hand it is
+ * ("Signed/Applicant") read as one ("Applicant signature"); any other as printed.
+ */
+function spelled(caption: string): string {
+  const who = /^(?:signed|signature|sign)\s*\/\s*([A-Za-z' -]+)$|^([A-Za-z' -]+?)\s*\/\s*(?:signed|signature|sign)$/i.exec(caption);
+  if (who) return `${upperFirst((who[1] ?? who[2]).trim())} signature`;
+  return SPELLED[caption.toLowerCase().replace(/[.:]+$/, '')] ?? caption;
 }
 
 /** The answer already on a blank, if one is typed there. */

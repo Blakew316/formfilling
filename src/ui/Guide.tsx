@@ -19,6 +19,8 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import { flushSync } from 'react-dom';
 import { isOthersFor } from '../engine/autofill';
 import { filledIds } from '../engine/blanks';
+import { calmCaps } from '../engine/classify';
+import { upperFirst } from '../engine/rowText';
 import type { Field, ImageItem } from '../engine/types';
 import { useWorkspace } from './context';
 import { checkForField, formatContext } from './fill';
@@ -27,7 +29,7 @@ import { Crop, CropCache } from './GuideCrop';
 import { GuideEnd } from './GuideEnd';
 import { haptic, pageDrawn, useDragToClose, useQuestion, useVisibleArea } from './guideHooks';
 import { useSheetResize } from './useSheetResize';
-import { answerWord, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel, yesNoPartner } from './guideSteps';
+import { answerWord, calmSection, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepTitle, yesNoPartner } from './guideSteps';
 import { Icon } from './Icons';
 import { withInk } from './inkColor';
 import { keepFocus } from './press';
@@ -339,8 +341,11 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
   const yesOn = !!field && !!partner && filled.has((answerWord(field) === 'yes' ? field : partner).id);
   const noOn = !!field && !!partner && filled.has((answerWord(field) === 'no' ? field : partner).id);
   const ink = existing?.type === 'image' ? existing : null;
-  // A Yes / No pair asks its printed question; a lone checkbox shows the question over its option.
-  const label = field ? (partner ? question || 'Yes or no' : stepLabel(field)) : '';
+  // A Yes / No pair asks its question: in a table, its row and column ("Pet 1 · Neutered?", told apart in
+  // detection), else the question printed by it. A lone checkbox shows the question over its option.
+  const section = field?.section?.trim() ?? '';
+  const asked = section.includes(' · ') ? upperFirst(calmSection(section)) : question || upperFirst(calmCaps(section));
+  const label = field ? (partner ? asked || 'Yes or no' : stepTitle(field, doc.fields)) : '';
   const caption = field?.kind === 'check' && !partner ? question : '';
 
   return (

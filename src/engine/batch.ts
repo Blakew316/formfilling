@@ -112,7 +112,8 @@ const isTextWidget = (w: FormWidget) => w.type === 'text' && !w.readOnly;
  * offers only its kind-wide target, which is that blank.
  */
 export function batchTargets(fields: Field[], widgets: FormWidget[]): Target[] {
-  const fillable = fields.filter((f) => !UNFILLABLE.has(f.kind));
+  // A blank printed for someone else to fill in (a "For Landlord's Use" block) is not the signer's to answer.
+  const fillable = fields.filter((f) => !UNFILLABLE.has(f.kind) && !f.otherParty);
   // One blank and its copies on other pages (a running header) are a single place.
   const places: Field[][] = [];
   const byRepeat = new Map<string, Field[]>();
