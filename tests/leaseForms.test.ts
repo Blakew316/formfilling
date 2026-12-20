@@ -400,6 +400,29 @@ describe('who signs or initials a line', () => {
     expect(stepsOf(found).filter((f) => f.kind === 'initials')).toHaveLength(3);
   });
 
+  it('asks for both parties’ lines where each row names its party before the line', () => {
+    // "LESSOR   By: ____" over "LESSEE   By: ____".
+    const found = detectFields([page([line('By:', 160, 400, 400), line('By:', 160, 430, 400)], [word('LESSOR', 72, 400), word('LESSEE', 72, 430)])]);
+    const lines = [400, 430].map((y) => onRow(found.fields, y)[0]);
+    expect(lines.map((f) => [f.kind, !!f.otherParty])).toEqual([
+      ['signature', false],
+      ['signature', false],
+    ]);
+    expect(stepsOf(found).map((f) => f.id)).toEqual(lines.map((f) => f.id));
+  });
+
+  it('asks for the signature that closes each clause of a list', () => {
+    // "1. I agree to the pet policy.   Signature: ____", and the next clause on the row under it.
+    const texts = [word('1. I agree to the pet policy.', 36, 300), word('2. I agree to the parking policy.', 36, 340)];
+    const found = detectFields([page([line('Signature:', 380, 300, 560), line('Signature:', 380, 340, 560)], texts)]);
+    const lines = [300, 340].map((y) => onRow(found.fields, y)[0]);
+    expect(lines.map((f) => [f.kind, !!f.otherParty])).toEqual([
+      ['signature', false],
+      ['signature', false],
+    ]);
+    expect(stepsOf(found).map((f) => f.id)).toEqual(lines.map((f) => f.id));
+  });
+
   it('does not let a signature row set aside for the office rename the signer’s own row', () => {
     const found = detectFields([signPage([signLine('Signature', 36, 300, 400), signLine('Signature', 36, 344, 400)], [word('FOR OFFICE USE ONLY', 36, 324)])]);
     expect(titledOn(found.fields, 300)).toEqual(['Signature', 'Date']);

@@ -11,9 +11,9 @@
  * Several lines for one role ("Tenant", "Tenant", "Tenant") are the signer's only once: the first stays the
  * signer's and the rest are offered. A signature line among them is another signer's outright where the page
  * shows it: set right under the one before it, or beside it under a caption that names who signs, with
- * nothing printed between the two but their captions. Where words come between or after them (a clause, a
- * statement, another party's heading) each line closes its own text and stays offered: the same person may
- * sign both. A line already signed counts for no one, so the first still open is the signer's.
+ * nothing printed between the two but their captions. Where words come before, between or after them (a
+ * clause, a statement, another party's name or heading) each line closes its own text and stays offered: the
+ * same person may sign both. A line already signed counts for no one, so the first still open is the signer's.
  *
  * Some blanks are not the signer's to fill at all (otherParty): another party's signature line, the date
  * beside it and the rows of its block ("Or signed for Landlord …: By ____ Printed Name ____"), another
@@ -254,7 +254,7 @@ function nextSigner(o: Candidate, f: Candidate, fields: Candidate[], pieces: Pie
 /**
  * True when nothing is printed from one blank to the other, on their rows or between them, but the captions
  * of the blanks on those rows. Read a little past where the blanks end, where a row names its party
- * ("By: ____ (Seller)").
+ * ("By: ____ (Seller)"), and back along each blank's own row as far as the blank before it.
  */
 function onlyCaptions(a: Candidate, b: Candidate, fields: Candidate[], pieces: Piece[]): boolean {
   const top = Math.min(a.baseline, b.baseline) - 2.5;
@@ -263,7 +263,12 @@ function onlyCaptions(a: Candidate, b: Candidate, fields: Candidate[], pieces: P
   const right = Math.max(a.rect.x + a.rect.w, b.rect.x + b.rect.w) + SPILL;
   const captions = fields.filter((o) => Math.abs(o.baseline - a.baseline) < 2.5 || Math.abs(o.baseline - b.baseline) < 2.5).flatMap((o) => (o.captionRect ? [o.captionRect] : []));
   const captioning = (p: Piece, c: Rect) => p.x0 < c.x + c.w + 1 && p.x1 > c.x - 1 && p.baseline > c.y - 1 && p.baseline < c.y + c.h + 1;
-  return !pieces.some((p) => p.baseline > top && p.baseline < bottom && p.x1 > left && p.x0 < right && !captions.some((c) => captioning(p, c)));
+  // Words that lead up to one of the two on its own row, with no other blank in between: the party the row
+  // names ("LESSOR  By: ____"), the clause the line closes ("1. I agree to …  Signature: ____").
+  const leads = (l: Candidate, p: Piece) =>
+    Math.abs(p.baseline - l.baseline) < 2.5 && p.x1 <= l.rect.x + 2 && !fields.some((o) => o !== l && Math.abs(o.baseline - l.baseline) < 2.5 && o.rect.x >= p.x1 - 2 && o.rect.x < l.rect.x);
+  const within = (p: Piece) => p.baseline > top && p.baseline < bottom && p.x1 > left && p.x0 < right;
+  return !pieces.some((p) => (within(p) || leads(a, p) || leads(b, p)) && !captions.some((c) => captioning(p, c)));
 }
 
 /**
