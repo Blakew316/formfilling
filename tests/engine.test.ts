@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { ownerOf, planAutofill, planFormFill } from '../src/engine/autofill';
+import { ownerOf, planAutofill, planFormFill, spreadTo } from '../src/engine/autofill';
 import { classifyBlank, classifyLabel, inSection, thingNamed } from '../src/engine/classify';
 import { detectFields } from '../src/engine/detect';
 import { exportPdf } from '../src/engine/exportPdf';
@@ -600,25 +600,45 @@ describe('printed blanks under form fields', () => {
 });
 
 describe('blanks repeated across pages', () => {
-  async function twoPages(first: string, second: string) {
+  /** Two pages with one captioned blank each at the same spot: `y` up from the foot of the page, in the header by default. */
+  async function twoPages(first: string, second: string, y = 750) {
     const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica);
     for (const label of [first, second]) {
       const page = doc.addPage([612, 792]);
-      page.drawText(label, { x: 72, y: 700, size: 11, font });
-      page.drawText('____________________', { x: 160, y: 700, size: 11, font });
-      page.drawText('Body text about the application.', { x: 72, y: 650, size: 11, font });
+      page.drawText(label, { x: 72, y, size: 11, font });
+      page.drawText('____________________', { x: 160, y, size: 11, font });
+      page.drawText('Body text about the application.', { x: 72, y: y - 50, size: 11, font });
     }
-    return detectFields((await read(await doc.save())).texts).fields;
+    return detectFields((await read(await doc.save())).texts);
   }
 
   it('links only blanks that ask the same thing, not every blank at the same spot', async () => {
-    const different = await twoPages('Print Name:', 'Date:');
+    const different = (await twoPages('Print Name:', 'Date:')).fields;
     expect(different.map((f) => f.kind)).toEqual(['fullName', 'date']);
     expect(different.every((f) => !f.repeatKey)).toBe(true);
-    const same = await twoPages('Print Name:', 'Print Name:');
+    const same = (await twoPages('Print Name:', 'Print Name:')).fields;
     expect(same[0].repeatKey).toBeTruthy();
     expect(same[1].repeatKey).toBe(same[0].repeatKey);
+  });
+
+  it('links a blank that recurs at the foot of the pages', async () => {
+    const { fields } = await twoPages('Print Name:', 'Print Name:', 60);
+    expect(fields.map((f) => f.kind)).toEqual(['fullName', 'fullName']);
+    expect(fields[0].repeatKey).toBeTruthy();
+    expect(fields[1].repeatKey).toBe(fields[0].repeatKey);
+  });
+
+  // A worksheet printed on two pages asks each page's line for its own figure (W-4 "1a", a room-by-room list).
+  it('does not link blanks set at the same spot down the body of two pages, though captioned alike', async () => {
+    const { fields } = await twoPages('Amount:', 'Amount:', 500);
+    expect(fields).toHaveLength(2);
+    expect(fields.every((f) => !f.repeatKey)).toBe(true);
+  });
+
+  it('writes an answer typed in one of them in that blank only', async () => {
+    const { fields, blocks } = await twoPages('Amount:', 'Amount:', 500);
+    expect(spreadTo(fields[0], { fields, blocks, profile: EMPTY_PROFILE, taken: new Set() })).toEqual([]);
   });
 });

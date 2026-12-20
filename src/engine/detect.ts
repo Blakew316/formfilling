@@ -62,6 +62,8 @@ export interface Candidate extends Field {
 }
 
 const MIN_FREE_SPACE = 60;
+/** How far from the top or bottom edge of the page a running header or footer is printed, at most, in points. */
+const EDGE = 90;
 
 /**
  * The kind an underscore blank's caption gives when its label gave none: a bracketed hint after it
@@ -305,9 +307,11 @@ export function detectFields(pages: PageText[]): Detection {
   // Blanks on a scan read turned upright go back on the page as shown only after their titles are told apart,
   // since that compares them with the printed words in the upright frame.
   const toShown: (() => void)[] = [];
+  const heights: number[] = [];
   pages.forEach((shown, pageIndex) => {
     // A scan read turned upright is searched in that frame.
     const page = uprightPage(shown);
+    heights.push(page.height);
     const { fields, facts, pieces, printed, lines } = detectPage(page, pageIndex);
     inferFromLayout(fields);
     carry = markParties(fields, pieces, lines, page.width, carry);
@@ -324,8 +328,10 @@ export function detectFields(pages: PageText[]): Detection {
   }
 
   // Blanks that recur at the same spot across pages, asking the same thing, are one running header or footer.
+  // Only at the head or foot of the page: down the body, a worksheet printed on two pages asks each line anew.
   const groups = new Map<string, Candidate[]>();
   for (const f of all) {
+    if (Math.min(f.baseline, heights[f.page] - f.baseline) > EDGE) continue;
     const key = `${Math.round(f.rect.x)}|${Math.round(f.baseline)}|${f.source}|${f.kind}|${f.label}`;
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
