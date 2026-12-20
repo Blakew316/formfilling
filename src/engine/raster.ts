@@ -224,17 +224,19 @@ export function findRules(ink: Raster, scale: number, faint: Raster = ink): Pixe
       c.to - c.from >= 30 * scale ||
       h.some((l) => c.at >= l.from - tol && c.at <= l.to + tol && l.at >= c.from - tol && l.at <= c.to + tol),
   );
-  v.push(...dividers(ink, h, v, scale, maxThick));
-  v.sort((a, b) => a.at - b.at || a.from - b.from);
+  const short = dividers(ink, h, v, scale, maxThick);
   const { width: w, data } = ink;
   const erase = (x0: number, y0: number, x1: number, y1: number) => {
     for (let y = Math.max(0, y0); y <= Math.min(ink.height - 1, y1); y++) data.fill(0, y * w + Math.max(0, x0), y * w + Math.min(w - 1, x1) + 1);
   };
+  const eraseV = (l: PixelLine) => erase(Math.floor(l.at - l.t / 2) - 1, l.from, Math.ceil(l.at + l.t / 2) + 1, l.to);
   for (const l of h) erase(l.from, Math.floor(l.at - l.t / 2) - 1, l.to, Math.ceil(l.at + l.t / 2) + 1);
-  for (const l of v) erase(Math.floor(l.at - l.t / 2) - 1, l.from, Math.ceil(l.at + l.t / 2) + 1, l.to);
+  for (const l of v) eraseV(l);
   for (const b of rows.bars) erase(b.x, b.y - 1, b.x + b.w - 1, b.y + b.h);
   for (const b of columns.bars) erase(b.y - 1, b.x, b.y + b.h, b.x + b.w - 1);
 
+  // The short uprights stay on the page until the outlined squares are found: a check box set
+  // between two rules has its sides taken for dividers, and erased they would leave no outline.
   const boxes: PixelRect[] = [];
   const lo = 4 * scale;
   const hi = 15 * scale;
@@ -250,6 +252,17 @@ export function findRules(ink: Raster, scale: number, faint: Raster = ink): Pixe
     boxes.push({ x: b.x0, y: b.y0, w: bw, h: bh });
     erase(b.x0, b.y0, b.x1, b.y1);
   }
+  // A divider that is a side of one of those squares belongs to it, as the PDF reader gives a drawn
+  // box and no lines; the others are rules.
+  const slack = Math.max(2, 1.5 * scale);
+  const sideOf = (l: PixelLine, b: PixelRect) =>
+    (Math.abs(l.at - b.x) <= slack || Math.abs(l.at - (b.x + b.w - 1)) <= slack) && l.from >= b.y - slack && l.to <= b.y + b.h - 1 + slack;
+  for (const l of short) {
+    if (boxes.some((b) => sideOf(l, b))) continue;
+    v.push(l);
+    eraseV(l);
+  }
+  v.sort((a, b) => a.at - b.at || a.from - b.from);
   // Rectangles the lines close. A lone square is a checkbox; squares side by side are a comb's cells,
   // like any other small rectangle, so they are not taken for a row of checkboxes.
   const cells: PixelRect[] = [];

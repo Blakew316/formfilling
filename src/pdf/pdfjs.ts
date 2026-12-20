@@ -6,6 +6,7 @@ import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { extractDocument, type ExtractedDocument } from './extract';
+import { withReading } from '../engine/scanFrame';
 import type { PageSource, Turn } from '../engine/pages';
 import { viewportOf } from './orient';
 import type { ScanPage } from './scan';
@@ -49,7 +50,8 @@ export interface OpenOptions {
     /**
      * Turns scanned pages whose content sits sideways or upside down so they show upright, rewriting
      * the file (the result's `bytes`). Only for a file just brought in, since answers placed on a saved
-     * document sit on its pages as they are shown; never for a protected or signed file.
+     * document sit on its pages as they are shown; never for a protected or signed file. A page left
+     * sideways is left unread (src/engine/scanFrame.ts withReading).
      */
     upright?: boolean;
   };
@@ -124,7 +126,7 @@ export async function openPdf(bytes: Uint8Array, opts: OpenOptions = {}): Promis
           void keepScans(turned, read);
         }
       }
-      for (const [i, page] of read) extracted.texts[i] = { ...extracted.texts[i], items: page.items, rules: page.rules, skew: page.skew, turn: page.turn };
+      for (const [i, page] of read) extracted.texts[i] = withReading(extracted.texts[i], page);
     } catch (cause) {
       // The document still opens and can be filled by hand; only the found blanks are missing.
       console.warn('Scanned pages could not be read.', cause);
@@ -135,12 +137,13 @@ export async function openPdf(bytes: Uint8Array, opts: OpenOptions = {}): Promis
 
 /**
  * The file with every page whose content was read turned (src/pdf/scan.ts) turned back so it shows
- * upright, as the page strip's turn buttons would, opened again.
+ * upright, as the page strip's turn buttons would, opened again. The file's dates are kept, so
+ * bringing in the same file again gives the same bytes and finds the copy already in the library.
  */
 async function showUpright(bytes: Uint8Array, read: Map<number, ScanPage>, count: number) {
   const { applyPagePlan } = await import('../engine/pageEdit');
   const plan: PageSource[] = Array.from({ length: count }, (_, index) => ({ from: 'doc', index, turn: ((360 - (read.get(index)?.turn ?? 0)) % 360) as Turn }));
-  const turned = await applyPagePlan(bytes, plan);
+  const turned = await applyPagePlan(bytes, plan, undefined, { keepDates: true });
   const proxy = await pdfjs.getDocument({ data: turned.slice(), ...assetOptions() }).promise;
   try {
     return { bytes: turned, proxy, extracted: await extractDocument(pdfjs, proxy, turned) };

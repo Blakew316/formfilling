@@ -71,9 +71,16 @@ export function guessTurn(v: TurnVotes): TurnGuess {
   const r = v.afterInk / Math.max(1, v.beforeInk);
   if (v.down >= 2 * v.across && v.down >= 30) {
     const turn: Turn = r >= 1 ? 90 : 270;
-    return { turn, sure: r >= 1.5 || r <= 1 / 1.5, other: turn === 90 ? 270 : 90 };
+    // The ink alone can come from underlines or box edges beside lines set in capitals, so it is
+    // taken only when the runs that stick out on one side clearly agree with it.
+    const [agree, against] = turn === 90 ? [v.right, v.left] : [v.left, v.right];
+    const sure = (r >= 1.5 || r <= 1 / 1.5) && agree >= 2 * against && agree - against >= 5;
+    return { turn, sure, other: turn === 90 ? 270 : 90 };
   }
-  if (v.across < 2 * v.down || r <= 0.7) return upright;
+  if (v.across < 2 * v.down) return upright;
+  // Upright ink with hardly any run sticking out on a side (a form set in capitals, upside down
+  // perhaps) says little, so a reading settles it.
+  if (r <= 0.7) return v.above + v.below >= v.letters / 100 ? upright : { turn: 0, sure: false, other: 180 };
   if (r >= 1.5 && v.below >= v.above) return { turn: 180, sure: false, other: 0 };
   return { turn: 0, sure: false, other: 180 };
 }

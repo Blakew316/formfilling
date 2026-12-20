@@ -95,7 +95,9 @@ describe('which way up a page of text sits', () => {
 });
 
 describe('the decision from the counts', () => {
-  const votes = (v: Partial<TurnVotes>): TurnVotes => ({ letters: 500, across: 400, down: 20, above: 0, below: 0, left: 0, right: 0, beforeInk: 1000, afterInk: 400, ...v });
+  const votes = (v: Partial<TurnVotes>): TurnVotes => ({ letters: 500, across: 400, down: 20, above: 30, below: 5, left: 0, right: 0, beforeInk: 1000, afterInk: 400, ...v });
+  /** Lines running down the page; runs sticking out on the left or right as given. */
+  const sideways = (v: Partial<TurnVotes>) => votes({ across: 20, down: 400, above: 0, below: 0, ...v });
 
   it('stays upright when ascenders rise above the lines, or when letters are too few', () => {
     expect(guessTurn(votes({}))).toEqual({ turn: 0, sure: true, other: 0 });
@@ -108,11 +110,29 @@ describe('the decision from the counts', () => {
     expect(guessTurn(votes({ afterInk: 800 }))).toEqual({ turn: 0, sure: false, other: 180 });
   });
 
+  it('doubts upright ink when hardly any line sticks out on a side', () => {
+    // A credit form set in capitals, shown upside down: underlines put more ink above the letters.
+    expect(guessTurn({ letters: 463, across: 383, down: 64, above: 1, below: 0, left: 0, right: 0, beforeInk: 417, afterInk: 149 })).toEqual({ turn: 0, sure: false, other: 180 });
+    // A rental form upside down whose lines mostly stick out below, against the ink.
+    expect(guessTurn({ letters: 2282, across: 2068, down: 115, above: 3, below: 5, left: 0, right: 0, beforeInk: 1447, afterInk: 997 })).toEqual({ turn: 0, sure: false, other: 180 });
+  });
+
   it('turns a page whose lines run down it, toward the side its ascenders point to', () => {
-    expect(guessTurn(votes({ across: 20, down: 400, afterInk: 2000 }))).toEqual({ turn: 90, sure: true, other: 270 });
-    expect(guessTurn(votes({ across: 20, down: 400, afterInk: 300 }))).toEqual({ turn: 270, sure: true, other: 90 });
-    expect(guessTurn(votes({ across: 20, down: 400, afterInk: 1100 }))).toEqual({ turn: 90, sure: false, other: 270 });
-    expect(guessTurn(votes({ across: 20, down: 400, afterInk: 1300 }))).toEqual({ turn: 90, sure: false, other: 270 });
+    expect(guessTurn(sideways({ afterInk: 2000, right: 30, left: 4 }))).toEqual({ turn: 90, sure: true, other: 270 });
+    expect(guessTurn(sideways({ afterInk: 300, left: 30, right: 4 }))).toEqual({ turn: 270, sure: true, other: 90 });
+    expect(guessTurn(sideways({ afterInk: 1100, right: 30 }))).toEqual({ turn: 90, sure: false, other: 270 });
+    expect(guessTurn(sideways({ afterInk: 1300, right: 30 }))).toEqual({ turn: 90, sure: false, other: 270 });
+    // A sideways application form: clear ink and clearly agreeing lines.
+    expect(guessTurn({ letters: 1270, across: 99, down: 1140, above: 0, below: 0, left: 15, right: 51, beforeInk: 3145, afterInk: 8079 })).toEqual({ turn: 90, sure: true, other: 270 });
+  });
+
+  it('leaves a sideways page to a reading when the lines do not clearly agree with the ink', () => {
+    expect(guessTurn(sideways({ afterInk: 2000, right: 4, left: 3 }))).toEqual({ turn: 90, sure: false, other: 270 });
+    expect(guessTurn(sideways({ afterInk: 300, left: 9, right: 5 }))).toEqual({ turn: 270, sure: false, other: 90 });
+    // The capitals credit form turned a quarter: strong ink one way, a single line agreeing.
+    expect(guessTurn({ letters: 463, across: 64, down: 383, above: 0, below: 0, left: 1, right: 0, beforeInk: 417, afterInk: 149 })).toEqual({ turn: 270, sure: false, other: 90 });
+    // The rental form turned a quarter: its lines point the other way from the ink.
+    expect(guessTurn({ letters: 2282, across: 115, down: 2068, above: 0, below: 0, left: 3, right: 5, beforeInk: 1313, afterInk: 814 })).toEqual({ turn: 270, sure: false, other: 90 });
   });
 
   it('stays upright when neither direction of the lines clearly wins', () => {
