@@ -402,6 +402,8 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 /* Download, Print and Send share one row at every width down to 320px. */
 .side-actions { display: flex; gap: 8px; }
 .side-actions .button { flex: 1 1 auto; min-width: 0; padding: 0 12px; gap: 6px; font-size: 14px; }
+/* The panel's dim layer and Close are for the phone sheet (below); the desktop column has neither. */
+.sidebar-scrim, .side-close { display: none; }
 .fab { display: none; }
 
 .panel { padding: 18px 16px; border-bottom: 1px solid var(--hair); }
@@ -504,6 +506,10 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .menu-item.is-danger { color: var(--danger); }
 .menu-item.is-danger:hover, .menu-item.is-danger:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .menu-sep { height: 1px; margin: 6px 4px; background: var(--hair); }
+/* A clear layer under the menu takes a tap or click outside it (src/ui/useBackdrop.ts). */
+.menu-backdrop { position: fixed; inset: 0; z-index: 59; }
+/* The layers that close on a tap take clicks, so iOS would flash its grey tap highlight across the whole screen. */
+.scrim, .sidebar-scrim, .menu-backdrop { -webkit-tap-highlight-color: transparent; }
 
 .vault { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .vault-actions { display: flex; gap: 8px; }
@@ -617,6 +623,16 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
   }
   .sidebar.is-open { transform: none; }
   .sidebar-grip { display: block; flex: none; width: 40px; height: 5px; margin: 2px auto 4px; border-radius: 3px; background: var(--hair-strong); }
+  /* The dim layer under the open sheet fades with its rise; a tap on it closes the sheet (src/ui/useBackdrop.ts).
+     Above the round buttons and the page navigator, which it covers, and under the sheet. */
+  .sidebar-scrim {
+    display: block; position: fixed; inset: 0; z-index: 29; background: rgba(2, 10, 16, 0.46);
+    opacity: 0; pointer-events: none; transition: opacity 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .sidebar-scrim.is-open { opacity: 1; pointer-events: auto; }
+  /* A finger-sized Close in the top row, its icon lined up with the row's right edge like Step by step's. The
+     negative margins keep the row as tall as before; the whole 44px still takes taps. */
+  .side-close { display: inline-grid; width: 44px; height: 44px; margin: -2px -8px -2px 0; }
   /* Tool hints show under the page bar, clear of the round buttons and the open sheet's tools. */
   .toast, .hint { top: calc(62px + env(safe-area-inset-top)); bottom: auto; animation-name: drop; }
   /* Messages share the top row with the page bar, on its right and as tall as it: clear of the page bar at any

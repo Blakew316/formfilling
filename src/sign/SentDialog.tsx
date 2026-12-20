@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Icon } from '../ui/Icons';
+import { useBackdrop } from '../ui/useBackdrop';
 import { useDialogFocus } from '../ui/useDialogFocus';
 import { SentList } from './SentList';
 import type { SendRecord } from './flow';
@@ -21,6 +22,7 @@ interface Props {
 export function SentDialog({ sends, onClose, ...list }: Props) {
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
+  const backdrop = useBackdrop(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -28,7 +30,7 @@ export function SentDialog({ sends, onClose, ...list }: Props) {
   }, [onClose]);
 
   return (
-    <div className="scrim scrim-sheet scrim-page" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim scrim-sheet scrim-page" {...backdrop}>
       <div ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-labelledby="sent-title">
         <header className="dialog-head">
           <h2 id="sent-title">Sent</h2>

@@ -24,7 +24,7 @@ import { Icon } from './Icons';
 import { PageView } from './PageView';
 import { PageStrip } from './PageStrip';
 import { usePages } from './usePages';
-import { Sidebar } from './Sidebar';
+import { Sidebar, SidebarScrim } from './Sidebar';
 import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
@@ -789,6 +789,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
               <PageView key={p.index} page={p} />
             ))}
           </div>
+          <SidebarScrim open={panelOpen} onClose={() => setPanelOpen(false)} />
           <Sidebar
             top={
               <div className="side-top">
@@ -802,6 +803,10 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
                     <span>{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}</span>
                   </div>
                   <ThemeToggle />
+                  {/* Phones only (app.css), where the panel is a sheet over the page. */}
+                  <button className="icon-button side-close" aria-label="Close" onClick={() => setPanelOpen(false)}>
+                    <Icon name="close" />
+                  </button>
                 </div>
                 <div className="side-row">
                   <button className="icon-button" aria-label="Undo" title="Undo" disabled={!state.past.length || pages.busy} {...keepFocus} onClick={undo}>

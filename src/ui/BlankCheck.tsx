@@ -8,6 +8,7 @@
 import { useEffect, useRef } from 'react';
 import type { OpenBlank } from '../engine/blanks';
 import { Icon } from './Icons';
+import { useBackdrop } from './useBackdrop';
 import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
@@ -40,6 +41,7 @@ export function BlankCheck({ blanks, long = [], mode, onGo, onSkip, onFill, onPr
   };
   const dismiss = useRef(onClose ?? onFill);
   dismiss.current = onClose ?? onFill;
+  const backdrop = useBackdrop(() => dismiss.current());
   useEffect(() => {
     fill.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dismiss.current();
@@ -51,7 +53,7 @@ export function BlankCheck({ blanks, long = [], mode, onGo, onSkip, onFill, onPr
   const title = [blanks.length && `${blanks.length} left`, long.length && `${long.length} too long`].filter(Boolean).join(' · ') || 'None left';
   const any = blanks.length + long.length > 0;
   return (
-    <div className="scrim scrim-sheet" onPointerDown={(e) => e.target === e.currentTarget && dismiss.current()}>
+    <div className="scrim scrim-sheet" {...backdrop}>
       <div ref={box} tabIndex={-1} className="dialog dialog-narrow blanks" role="dialog" aria-modal="true" aria-labelledby="blanks-title">
         <header className="dialog-head">
           <h2 id="blanks-title">{title}</h2>
