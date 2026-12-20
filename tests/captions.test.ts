@@ -38,6 +38,15 @@ describe('a drawn line named by its row', () => {
     expect(field).toMatchObject({ caption: 'Move-in Date', section: 'Anticipated', kind: 'date', confidence: 'none' });
   });
 
+  it('reads short parts after "Phone: Day:" as more phones, typed by hand', () => {
+    const day = word('Phone: Day:', 36, 100);
+    const nt = word('Nt:', 200, 100);
+    const mb = word('Mb:', 340, 100);
+    const fields = detect(pageOf([day, nt, mb], [rule(endOf(day) + 4, 195, 101), rule(endOf(nt) + 4, 335, 101), rule(endOf(mb) + 4, 480, 101)]));
+    expect(fields.map((f) => [f.caption, f.kind])).toEqual([['Day', 'phone'], ['Nt', 'phone'], ['Mb', 'phone']]);
+    expect(fields.slice(1).map((f) => f.confidence)).toEqual(['none', 'none']);
+  });
+
   it('drops the "$" before the line from the caption and keeps it as the answer’s prefix', () => {
     const label = word('Monthly rent: $', 36, 100);
     const [field] = detect(pageOf([label], [rule(endOf(label) + 2, 200, 101)]));

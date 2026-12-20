@@ -11,7 +11,7 @@
  * underscore pass and before grid.ts, which leaves alone the rules taken here.
  */
 import type { Candidate } from './detect';
-import { captionLabel } from './classify';
+import { captionLabel, classifyLabel } from './classify';
 import { nameKind } from './naming';
 import { CONNECTOR, hintText, isUnit, tidyCaption, type Glyph, type Piece } from './rowText';
 import { askedBy, firstClause, headingOf, joinedOnly, leadCaption, leadIn, nounOf, onRow, punctuationOnly, rectOf, roleNoun } from './ruleWords';
@@ -56,6 +56,8 @@ interface Span {
   caption?: string;
   captionRect?: Rect;
   lead?: string;
+  /** The detail a short part continues ("Phone" for "Nt" in "Phone: Day: ____ Nt: ____"); it gives the kind only. */
+  part?: string;
   /** True when a bracketed hint ("(name)") is all that names the blank. */
   hinted?: boolean;
   out?: Candidate;
@@ -175,6 +177,10 @@ export function ruleBlanks(input: RuleInput): Candidate[] {
       s.caption = t.text;
       s.captionRect = rectOf(s.left);
       s.lead = CONNECTOR.test(leftText) && lead ? tidyCaption(lead.text).text : t.lead;
+      // A short part after another on its row ("Phone: Day: ____ Nt: ____ Mb: ____") asks for more of the
+      // same detail when its own words name nothing; the heading it sits under still tells the rows apart.
+      const part = prev?.out && (prev.lead ?? prev.part);
+      if (!s.lead && part && t.text.split(/\s+/).length <= 2 && classifyLabel(t.text) === 'unknown') s.part = part;
       // Only "$" before the blank: the words naming it end the line above ("…a pet deposit of / $ ____"),
       // or follow it ("$ ____ to be applied to…", "$ ____ as a one-time, / non-refundable payment").
       const ended = !t.text && !row.some((p) => p.x1 < s.left!.x0 - 1) ? rowAbove(s.left) : '';
@@ -361,7 +367,7 @@ export function ruleBlanks(input: RuleInput): Candidate[] {
       const above = spans.find((o) => o.out && !o.hinted && o.line.y < s.line.y && s.line.y - o.line.y < 20 && o.a <= s.a + 4 && o.b >= s.a);
       lead = above?.caption ?? (heading || undefined);
     }
-    const named = nameKind({ caption, lead, section: heading, prefix: how.prefix, unit: how.unit, hint: how.hint, under: how.under });
+    const named = nameKind({ caption, lead: lead ?? s.part, section: heading, prefix: how.prefix, unit: how.unit, hint: how.hint, under: how.under });
     const x = s.a + (s.left && s.left.x1 > s.line.x1 - 1 ? 1 : 0);
     const end = s.right ? Math.min(s.b, s.right.x0 - 1) : s.b;
     const fontSize = how.under ? 10 : s.fontSize;
