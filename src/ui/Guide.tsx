@@ -444,7 +444,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   // words printed with it when detection named it nothing. Until those words are read the title waits, empty,
   // rather than showing "Yes or no" or "Blank" and then changing (the pages of the next steps are read ahead).
   const fieldSection = field?.section?.trim() ?? '';
-  const asked = fieldSection.includes(' · ')
+  // A question detection read whole, over all its lines, comes before the one line printed by the box.
+  const asked = fieldSection.includes(' · ') || fieldSection.endsWith('?')
     ? upperFirst(calmSection(fieldSection))
     : printed.known
       ? printed.question || upperFirst(calmCaps(fieldSection))

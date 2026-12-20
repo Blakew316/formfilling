@@ -55,8 +55,8 @@ export function answerWord(field: Pick<Field, 'kind' | 'label'>): 'yes' | 'no' |
   return word === 'yes' || word === 'y' ? 'yes' : word === 'no' || word === 'n' ? 'no' : null;
 }
 
-/** How far apart, in points, the two boxes of a Yes / No pair can be along their line. */
-const PAIR_GAP = 90;
+/** How far apart, in points, the two boxes of a Yes / No pair can be along their line ("[_____] YES  [_____] NO"). */
+const PAIR_GAP = 100;
 
 /** The checkbox nearest along the same printed line, within PAIR_GAP. */
 function nearestOnLine(field: Field, fields: readonly Field[]): Field | null {
