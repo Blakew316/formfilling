@@ -19,6 +19,7 @@ import { markParties, type Party } from './parties';
 import { tellApart, type TitlePage } from './titles';
 import { keepsCaption, underscoreBlanks, underscoreCaption, writtenOver, type RunCaption } from './underscores';
 import { joinTouching, stackedLines } from './underscoreRows';
+import { leftToWrite } from './widgetCover';
 import { cellBottom, LABEL_ONLY, notABlank, ownBox, readLabels, squareAfter, wallAfter, wallBottom, writingLine } from './labelRoom';
 import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock } from './types';
 
@@ -102,14 +103,6 @@ function headingAbove(segments: Segment[], seg: Segment): string {
 
 function overlapping(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
-function overlapsWidget(r: Rect, widgets: Rect[]): boolean {
-  return widgets.some((w) => {
-    const dx = Math.min(r.x + r.w, w.x + w.w) - Math.max(r.x, w.x);
-    const dy = Math.min(r.y + r.h, w.y + w.h) - Math.max(r.y, w.y);
-    return dy > 0 && dx > 0.4 * Math.min(r.w, w.w);
-  });
 }
 
 /**
@@ -302,14 +295,21 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   nameChecks(fields, pieces);
   const images = page.images ?? [];
   for (const f of fields) if (images.length && inked(f, images, page)) f.filled = true;
-  // Where the PDF has its own form field over a printed blank, the form field is the place to write.
+  // Where the PDF has its own form field over a printed blank, the form field is the place to write: judged
+  // on the blank as printed, before the room after it is added.
   const widgets = page.widgets ?? [];
-  for (const f of open) if (!f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);
+  const owned = new Set<Candidate>();
+  for (const f of widgets.length ? fields : []) {
+    const rest = leftToWrite(f, widgets, MIN_FREE_SPACE);
+    if (rest) f.rect = rest;
+    else owned.add(f);
+  }
+  for (const f of open) if (!owned.has(f) && !f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);
   fields.splice(0, fields.length, ...joinTouching(fields, segments));
   stackedLines(fields, segments);
   const written = writtenAnswers(page.rules, segments, fields);
   const printed = pieces.filter((p) => !written.has(p.seg));
-  return { fields: widgets.length ? fields.filter((f) => !overlapsWidget(f.rect, widgets)) : fields, facts, pieces, printed, lines };
+  return { fields: widgets.length ? fields.filter((f) => !owned.has(f) && leftToWrite(f, widgets, MIN_FREE_SPACE)) : fields, facts, pieces, printed, lines };
 }
 
 /**
