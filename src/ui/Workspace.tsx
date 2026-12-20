@@ -6,10 +6,10 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { blankValueFor, isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { blankValueFor, isOthersFor, learnsFrom, ownerOf, planAutofill, planFormFill, spreadTo } from '../engine/autofill';
 import { openBlanks, widgetCounts, type OpenBlank } from '../engine/blanks';
 import { withTurns } from '../engine/pages';
-import { EMPTY_PROFILE, profileKeyFor } from '../engine/profile';
+import { EMPTY_PROFILE } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
 import { saveContent, setLeft } from '../state/library';
@@ -501,23 +501,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const laid = (next ?? [item]).filter((it): it is TextItem => it.type === 'text');
       const long = item.placed !== 'user' && laid.some((it) => spills(field, it, doc.pages[field.page]?.width ?? Infinity));
       if (long && !quiet) setToast('Too long to fit. Shorten it.');
-      // Only the signer's own answers describe the signer: the other party's are never learned or spread.
-      const owner = ownerOf(field, doc.blocks, sv.profile);
-      const key = profileKeyFor(field.kind);
-      // A blank marked as no saved detail's (a landlord's phone, a previous address) teaches the profile nothing.
-      const learn = owner === 'me' && field.confidence !== 'none' && key && !sv.profile[key];
-      if (learn) updateSaved({ profile: { ...sv.profile, [key]: text } });
+      // Only the signer's own answers describe the signer: the other party's are never learned, nor one a
+      // saved detail does not answer (a landlord's phone, a previous address).
+      const key = learnsFrom(field, doc.blocks, sv.profile);
+      if (key) updateSaved({ profile: { ...sv.profile, [key]: text } });
       const taken = new Set(s.present.items.map((it) => it.fieldId));
-      const matches = doc.fields.filter(
-        (f) =>
-          f.id !== field.id &&
-          !taken.has(f.id) &&
-          // Someone already wrote on it (a copy filled earlier): the typed value is not spread over that.
-          !f.filled &&
-          ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind && ownerOf(f, doc.blocks, sv.profile) === owner) ||
-            (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
-      );
-      const copies = laying(matches, text, ctx);
+      const copies = laying(spreadTo(field, { fields: doc.fields, blocks: doc.blocks, profile: sv.profile, taken }), text, ctx);
       if (!copies.items.length) return;
       addItems(copies.items);
       if (!long) setToast(filledNote(copies, 0, ' more'));

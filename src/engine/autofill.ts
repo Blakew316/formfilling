@@ -7,7 +7,7 @@
  * is a worse outcome than an empty blank.
  */
 import { formatDateLike } from './dateHint';
-import { formatDate, stateCode, valueFor, type Profile } from './profile';
+import { formatDate, profileKeyFor, stateCode, valueFor, type Profile } from './profile';
 import { fitCells } from './template';
 import type { Field, FormWidget, SignatureBlock } from './types';
 
@@ -48,6 +48,48 @@ export function isOthersFor(blocks: SignatureBlock[], profile: Profile): (field:
     if (owner === undefined) owners.set(field.blockId, (owner = ownerOf(field, blocks, profile)));
     return owner === 'other';
   };
+}
+
+/**
+ * The saved detail an answer typed in `field` is remembered as: the blank is the signer's own, a saved
+ * detail answers it (not a landlord's phone or a previous address, confidence 'none') and nothing is saved
+ * for it yet. Undefined when the answer teaches nothing.
+ */
+export function learnsFrom(field: Field, blocks: SignatureBlock[], profile: Profile): ReturnType<typeof profileKeyFor> {
+  const key = profileKeyFor(field.kind);
+  return key && field.confidence !== 'none' && !profile[key] && ownerOf(field, blocks, profile) === 'me' ? key : undefined;
+}
+
+export interface SpreadInput {
+  fields: readonly Field[];
+  blocks: SignatureBlock[];
+  /** The saved details as they stood before the answer was typed. */
+  profile: Profile;
+  /** Blanks something is placed on already. */
+  taken: ReadonlySet<string | undefined>;
+}
+
+/**
+ * The other blanks an answer typed in `field` is written in as well: the blanks that repeat it on other
+ * pages (a running header), and no others. Another blank of its kind asks its own question, whatever it is
+ * captioned ("Mobile" after "Home Phone", "Phone" under "Emergency contact"): it stays empty, and is offered
+ * the saved detail like any blank (blankValueFor). Never one something is placed on, or one written on in
+ * the PDF itself.
+ */
+export function spreadTo(field: Field, { fields, blocks, profile, taken }: SpreadInput): Field[] {
+  if (!field.repeatKey) return [];
+  // Only the signer's own answers describe the signer: the other party's are never spread over the signer's blanks.
+  const owner = ownerOf(field, blocks, profile);
+  return fields.filter(
+    (f) =>
+      f.id !== field.id &&
+      f.repeatKey === field.repeatKey &&
+      f.kind === field.kind &&
+      !taken.has(f.id) &&
+      // Someone already wrote on it (a copy filled earlier): the typed value is not spread over that.
+      !f.filled &&
+      ownerOf(f, blocks, profile) === owner,
+  );
 }
 
 export type FillAction =
