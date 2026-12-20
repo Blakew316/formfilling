@@ -172,6 +172,8 @@ export function PageView({ page }: { page: PageInfo }) {
   const sheet = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(page.index < 2);
   const [far, setFar] = useState(false);
+  /** No picture of the page yet: its blanks stay hidden until it draws, then come in with it. */
+  const [blank, setBlank] = useState(true);
   const drawn = useRef<Drawn | null>(null);
   const widgets = doc.widgets.filter((w) => w.page === page.index);
   const hasWidgets = widgets.length > 0;
@@ -193,7 +195,9 @@ export function PageView({ page }: { page: PageInfo }) {
   }, []);
 
   useEffect(() => {
-    if (far) release(drawn);
+    if (!far) return;
+    release(drawn);
+    setBlank(true);
   }, [far]);
 
   useEffect(() => {
@@ -201,14 +205,17 @@ export function PageView({ page }: { page: PageInfo }) {
     const current = !!d && d.proxy === doc.proxy && d.index === page.index;
     // After a page edit an off-screen sheet may show another page; never let it scroll into view.
     if (!near) {
-      if (d && !current) release(drawn);
+      if (d && !current) {
+        release(drawn);
+        setBlank(true);
+      }
       return;
     }
     if (current && d.zoom === zoom && d.forms === hasWidgets) return;
     let cancelled = false;
     let task: { cancel: () => void; promise: Promise<unknown> } | null = null;
     let canvas: HTMLCanvasElement | null = null;
-    // Zoom changes arrive in bursts; only the last one is worth rendering.
+    // Zoom changes arrive in bursts; only the last one is worth rendering. The first picture goes at once.
     const timer = setTimeout(async () => {
       const proxy = await doc.proxy.getPage(page.index + 1);
       if (cancelled) return;
@@ -228,14 +235,18 @@ export function PageView({ page }: { page: PageInfo }) {
         if (cancelled || !sheet.current) return;
         // The old sheet stays up while the new one draws, so zooming never flashes blank.
         const old = drawn.current;
+        // The first picture fades in over the white page; a redraw at a new zoom just replaces the last.
+        if (!old) canvas.className = 'is-new';
         sheet.current.replaceChildren(canvas);
         if (old && old.canvas !== canvas) discard(old.canvas);
         drawn.current = { canvas, page: proxy, proxy: doc.proxy, index: page.index, zoom, forms: hasWidgets };
         canvas = null;
+        setBlank(false);
       } catch {
-        // A cancelled render is expected when the zoom changes mid-draw.
+        // A cancelled render is expected when the zoom changes mid-draw. A page that fails to draw still shows its blanks.
+        if (!cancelled) setBlank(false);
       }
-    }, 60);
+    }, drawn.current ? 60 : 0);
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -254,7 +265,7 @@ export function PageView({ page }: { page: PageInfo }) {
   return (
     <div
       ref={frame}
-      className={`page${state.tool ? ' is-placing' : ''}${isMarkupTool(state.tool) ? ` is-drawing is-${state.tool}${draw.fingersPan ? ' is-pen-only' : ''}` : ''}`}
+      className={`page${blank ? ' is-blank' : ''}${state.tool ? ' is-placing' : ''}${isMarkupTool(state.tool) ? ` is-drawing is-${state.tool}${draw.fingersPan ? ' is-pen-only' : ''}` : ''}`}
       style={{ width: page.width * zoom, height: page.height * zoom }}
       data-page={page.index}
       onPointerDown={(e) => {

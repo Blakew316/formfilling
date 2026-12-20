@@ -118,7 +118,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   live.current = { state, saved };
 
   const widest = useMemo(() => Math.max(...doc.pages.map((p) => p.width)), [doc.pages]);
-  useEffect(() => {
+  // Before the first paint, so the pages never show at full size and then shrink to fit, and draw once at the right size.
+  useLayoutEffect(() => {
     const el = scroller.current!;
     // The panels float over the pages, so the room for a page is the width inside the padding that clears them.
     const measure = () => {

@@ -27,6 +27,7 @@ import { datePatternOf } from './format';
 import { Crop, CropCache } from './GuideCrop';
 import { GuideEnd } from './GuideEnd';
 import { haptic, pageDrawn, useDragToClose, useQuestion, useVisibleArea } from './guideHooks';
+import { useSheetResize } from './useSheetResize';
 import { answerWord, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel, yesNoPartner } from './guideSteps';
 import { Icon } from './Icons';
 import { withInk } from './inkColor';
@@ -151,6 +152,14 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
     const id = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(id);
   }, []);
+  /** Up and done moving (the 0.5s rise): only then are the steps ahead drawn, which would stall it. */
+  const [risen, setRisen] = useState(false);
+  useEffect(() => {
+    if (phase !== 'in') return;
+    const t = window.setTimeout(() => setRisen(true), 520);
+    return () => window.clearTimeout(t);
+  }, [phase]);
+  useSheetResize(sheet, phase === 'in' && risen);
 
   /** Focus for the step now shown: its box, so the keyboard stays or comes up; otherwise its button, which puts the keyboard away. */
   const focusStep = useCallback(() => {
@@ -367,7 +376,7 @@ export function Guide({ ref, auto = false, answer, onClose, onDownload }: Props)
             <span style={{ transform: `scaleX(${share})` }} />
           </div>
           {field && (
-            <Crop field={field} upcoming={upcoming} cache={cache} dir={dir} items={items} fields={byId} pageWidth={pageWidth} onShown={() => setCropShown(true)} />
+            <Crop field={field} upcoming={upcoming} settled={risen} cache={cache} dir={dir} items={items} fields={byId} pageWidth={pageWidth} onShown={() => setCropShown(true)} />
           )}
           {field && (
             <div key={field.id} className={`guide-step ${dir > 0 ? 'is-fwd' : 'is-back'}`}>

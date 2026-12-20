@@ -72,12 +72,43 @@ export function useQuestion(field: Field | null): string {
   return field && found?.id === field.id ? found.text : '';
 }
 
-/** Resolves once the first page of the document is drawn, or after `wait` ms, whichever is first. */
+/** Every page at least partly in view is drawn (src/ui/PageView.tsx marks one that is not yet). */
+function pagesInViewDrawn(): boolean {
+  const view = document.querySelector('.pages')?.getBoundingClientRect();
+  if (!view) return true;
+  for (const page of document.querySelectorAll<HTMLElement>('.pages .page.is-blank')) {
+    const r = page.getBoundingClientRect();
+    if (r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right) return false;
+  }
+  return true;
+}
+
+/** Frames this close together mean the main thread is free (60 Hz is 17 ms, 120 Hz is 8)... */
+const CALM_FRAME_MS = 25;
+/** ...or this close to the quickest frame seen, where the phone draws fewer frames (Low Power Mode: 30 a second). */
+const CALM_RATIO = 1.6;
+/** Calm frames in a row before something may start moving. */
+const CALM_FRAMES = 3;
+
+/**
+ * Resolves once the pages in view are drawn and a few frames in a row come on time, or after `wait` ms
+ * regardless. pdf.js paints on the main thread; a rise started while it still paints would stutter.
+ */
 export function pageDrawn(wait: number): Promise<void> {
   const until = performance.now() + wait;
   return new Promise((done) => {
-    const look = () => (document.querySelector('.page .page-sheet canvas') || performance.now() > until ? done() : requestAnimationFrame(look));
-    look();
+    let last = 0;
+    let quickest = Infinity;
+    let calm = 0;
+    const look = (t: number) => {
+      const gap = last ? t - last : Infinity;
+      quickest = Math.min(quickest, gap);
+      calm = gap <= Math.max(CALM_FRAME_MS, quickest * CALM_RATIO) && pagesInViewDrawn() ? calm + 1 : 0;
+      last = t;
+      if (calm >= CALM_FRAMES || t > until) done();
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
   });
 }
 

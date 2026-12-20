@@ -4,7 +4,8 @@
  * the visible height (--guide-vh) and lifted by the keyboard's height (--guide-kb), eased, so the sheet rides
  * up with the keyboard. Back, Skip and Next sit at its bottom for the thumb. Wider screens: a glass card in the
  * middle. Opened by itself, the sheet waits off screen (is-wait) and rises once its first close-up is drawn;
- * from a tap it eases in from a few pixels lower (is-entered). Closing slides it back down (is-out).
+ * from a tap it rises the same way at once (is-entered). Closing slides it back down (is-out). Between steps
+ * of different heights its top edge glides (src/ui/useSheetResize.ts).
  * The close-up is the page itself, so it is white in both themes, and the blank's outline uses the page's own
  * reactor blue (.slot in app.css).
  */
@@ -28,20 +29,23 @@
 
 .guide-sheet {
   --guide-drag: 0px;
-  display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  /* position: the offset parent of its parts, which useSheetResize measures. */
+  position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
   padding: 0 16px calc(12px + env(safe-area-inset-bottom));
   border-radius: 30px 30px 0 0; outline: none; pointer-events: auto;
   background: var(--glass-sheen), var(--glass-solid);
-  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--lift-3);
+  /* The second shadow is the sheet's own colour below it: a sheet that got shorter glides down without a gap. */
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 120px 0 0 var(--glass-solid), 0 0 0 1px var(--glass-rim), var(--lift-3);
   transform: translateY(calc(105% + 40px)); opacity: 1;
   transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s var(--ease);
   will-change: transform;
 }
-/* From a tap: up at once, easing in from a little lower. */
-.guide.is-in:not(.is-auto) .guide-sheet { transform: translateY(18px); opacity: 0; transition-duration: 0.36s, 0.2s; }
 .guide.is-in.is-entered .guide-sheet { transform: translateY(var(--guide-drag)); opacity: 1; }
 .guide.is-out .guide-sheet { transform: translateY(calc(105% + 40px)); transition: transform 0.26s cubic-bezier(0.4, 0, 1, 1), opacity 0.26s; }
 .guide-sheet.is-dragging { transition: none; }
+/* While the card's height eases between steps its parts keep their final sizes. */
+.guide-sheet.is-resizing { overflow: hidden; }
+.guide-sheet.is-resizing > * { flex-shrink: 0; }
 /* The keyboard covers the home indicator, so the sheet sits right on it. */
 .guide.is-keyboard .guide-sheet { padding-bottom: 10px; }
 
@@ -91,7 +95,8 @@
 @keyframes guide-out-fwd { to { opacity: 0; transform: translateX(-36px); } }
 @keyframes guide-out-back { to { opacity: 0; transform: translateX(36px); } }
 
-.guide-step { flex: none; display: flex; flex-direction: column; gap: 2px; }
+/* Room for two lines of the question on every step, so the sheet and its close-up keep one size from step to step. */
+.guide-step { flex: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 58px; }
 .guide-step.is-fwd { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 .guide-step.is-back { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 @keyframes guide-step-fwd { from { opacity: 0; transform: translateX(18px); } }
@@ -113,7 +118,8 @@
 .guide-input.is-long, .guide-input.is-long:focus { border-color: var(--danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 16%, transparent); }
 .guide-note { flex: none; margin-top: -4px; font-size: 15px; font-weight: 600; color: var(--danger); }
 
-.guide-big { height: 60px; gap: 10px; font-size: 19px; }
+/* As tall as the box, so a step with buttons is as tall as one with the box. */
+.guide-big { height: 56px; gap: 10px; font-size: 19px; }
 .guide-wide { flex: none; width: 100%; }
 .guide-choice { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .guide-big.is-on { color: var(--reactor-ink); background: var(--tint-on); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 2px var(--reactor), 0 0 22px var(--glow); }

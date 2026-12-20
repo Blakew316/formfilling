@@ -201,6 +201,8 @@ interface Props {
   field: Field;
   /** The steps after this one, drawn ahead. */
   upcoming: Field[];
+  /** The sheet is up and still: drawing ahead may start. */
+  settled: boolean;
   cache: CropCache;
   /** 1 moving on, -1 going back: the side the next close-up slides in from. */
   dir: 1 | -1;
@@ -211,7 +213,7 @@ interface Props {
   onShown: () => void;
 }
 
-export function Crop({ field, upcoming, cache, dir, items, fields, pageWidth, onShown }: Props) {
+export function Crop({ field, upcoming, settled, cache, dir, items, fields, pageWidth, onShown }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [cur, setCur] = useState<Layer | null>(null);
@@ -250,14 +252,17 @@ export function Crop({ field, upcoming, cache, dir, items, fields, pageWidth, on
     // Keyboard and step changes come in bursts; a close-up not drawn yet waits for the last of them.
     const timer = hit ? 0 : window.setTimeout(() => void cache.draw(field, size).then((s) => s && show(s)), 40);
     if (hit) show(hit);
-    cache.prefetch(upcoming, size);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
+  }, [cache, field, size]);
+
+  useEffect(() => {
+    if (settled && size && size.w >= 8 && size.h >= 8) cache.prefetch(upcoming, size);
     // `upcoming` follows `field`; drawing again for a new list alone would only restart the same prefetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cache, field, size]);
+  }, [cache, settled, field, size]);
 
   useEffect(() => {
     cache.pin([cur?.key, out?.layer.key].filter((k): k is string => !!k));
