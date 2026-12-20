@@ -45,6 +45,29 @@ export interface Rules {
   boxes: Rect[];
   /** Other small rectangles (up to 30pt a side), typically comb boxes that take one character each. */
   cells?: Rect[];
+  /** Text set on its side, such as a narrow column's heading; read only to name the cells it sits in. */
+  sideways?: SidewaysText[];
+  /**
+   * Filled areas in drawing order (a later one paints over an earlier one), only on pages with a dark fill:
+   * an area last painted dark (a black section band, a grey heading cell) is ink, not paper to write on.
+   */
+  fills?: Fill[];
+}
+
+/** A filled area of the page and whether it is dark enough that nothing is written on it. */
+export interface Fill {
+  rect: Rect;
+  dark: boolean;
+}
+
+/** A run of text turned a quarter turn (see src/engine/sideways.ts). */
+export interface SidewaysText {
+  text: string;
+  /** Where its letters sit on the page. */
+  rect: Rect;
+  fontSize: number;
+  /** Reads up the page (its first line is the leftmost); otherwise down the page (its first line is the rightmost). */
+  up: boolean;
 }
 
 /** Advance width of one character in a given font, in any unit that is consistent per font. */
