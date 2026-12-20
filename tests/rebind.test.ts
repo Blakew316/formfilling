@@ -28,6 +28,7 @@ vi.mock('../src/ui/textMetrics', async () => {
 
 import { openBlanks } from '../src/engine/blanks';
 import { detectFields } from '../src/engine/detect';
+import { withTurns } from '../src/engine/pages';
 import type { Field, Item, RawTextItem, Rules, TextItem } from '../src/engine/types';
 import type { Content } from '../src/state/editor';
 import { checkForField, inkForField, textsForField } from '../src/ui/fill';
@@ -236,5 +237,40 @@ describe('reopening shows a stored document exactly as it was stored', () => {
   it('leaves an answer stored before places were kept at the size it was written, even where the rules now write it larger', () => {
     const own = { ...legacy, items: legacy.items.map((it) => (it.id === 'name' ? { ...(it as TextItem), fontSize: 9 } : it)) };
     expect(relayout(own, before)).toBe(own);
+  });
+});
+
+describe('a document on a page the view shows turned', () => {
+  // A sheet scanned sideways: the view turns it a quarter upright (612 x 792), and blanks are told on it as shown.
+  const upright = [{ width: 612, height: 792, turn: 90 as const }];
+  /** As the editor stores it there: the turns the pages are shown under, and the places of the blanks it names. */
+  const storedTurned = withPlaces(withTurns(filled(before), upright), before);
+
+  it('keeps every answer and every blank left empty with its blank when the blanks are renumbered', () => {
+    expect(storedTurned.turns).toEqual([90]);
+    const after = form({ top: true });
+    const open = relayout(storedTurned, after, upright);
+    expect(shown(open, after)).toEqual(expected);
+    expect(drawn(open.items)).toEqual(drawn(storedTurned.items));
+    // The No box is found again only by its stored place: the places come through with the turns.
+    expect(skippedLabels(open, after)).toEqual(['Email', 'No']);
+    expect(open.turns).toEqual([90]);
+    expect(open).not.toHaveProperty('places');
+  });
+
+  it('reads no stored place on a page shown turned another way than when it was stored', () => {
+    // Stored while the page was shown as its file says (792 x 612). The blanks now found on the turned page have
+    // the boxes the stored places name, on another part of the sheet.
+    const sideways = withPlaces(filled(before), before);
+    const open = relayout(sideways, before, upright);
+    // Every answer moved with the sheet and names no blank; no blank is taken as left empty.
+    expect(open.items.map((it) => it.id)).toEqual(sideways.items.map((it) => it.id));
+    expect(open.items.filter((it) => it.fieldId)).toEqual([]);
+    expect(open.skipped ?? []).toEqual([]);
+    expect(open.items.find((it) => it.id === 'name')!.x).not.toBe(sideways.items.find((it) => it.id === 'name')!.x);
+    // So every blank that takes writing is asked for again, the one left empty before included.
+    expect(openBlanks({ fields: before, items: open.items, skipped: open.skipped, isOthers: () => false }).map((b) => b.label).sort()).toEqual(['Date', 'Email', 'Name', 'Phone', 'Signature']);
+    expect(open.turns).toEqual([90]);
+    expect(open).not.toHaveProperty('places');
   });
 });
