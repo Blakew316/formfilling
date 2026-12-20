@@ -9,12 +9,14 @@
  * A blank after "If yes," answers the question above it ("Is Applicant represented by an agent?").
  *
  * Several lines for one role ("Tenant", "Tenant", "Tenant") are the signer's only once: the first stays the
- * signer's and the others are offered, as is the date beside any signature line that is not the signer's.
+ * signer's. The lines stacked with it, beside it or row under row, are the other signers'; one further down
+ * the page is offered, as is the date beside any signature line that is not the signer's.
  *
  * Some blanks are not the signer's to fill at all (otherParty): another party's signature line, the date
- * beside it and the rows of its block ("Or signed for Landlord …: By ____ Printed Name ____"), the rows
- * under a heading that sets them aside ("For Landlord's Use:", "Office Use Only") and a receipt stamp
- * ("Received on ____ at ____"). Called by detect.ts for each page in order, before signature blocks are built.
+ * beside it and the rows of its block ("Or signed for Landlord …: By ____ Printed Name ____"), another
+ * signer's line in the signer's own stack and its date, the rows under a heading that sets them aside
+ * ("For Landlord's Use:", "Office Use Only") and a receipt stamp ("Received on ____ at ____"). Called by
+ * detect.ts for each page in order, before signature blocks are built.
  */
 import { captionLabel } from './classify';
 import type { Candidate } from './detect';
@@ -47,6 +49,8 @@ const SIGNED_FOR = /\b(?:sign(?:ed|s|ing)?\s+(?:for|on behalf of)|on behalf of)\
 const RECEIVED = /^\s*(?:date\s+)?received\b/i;
 /** A row that asks how someone is related to the applicant is about that someone. */
 const RELATION = /\brelationship\b/i;
+/** How far under one signature line the next line of its stack may sit, in points: the signers of one role sign row under row. */
+const STACK = 72;
 
 /** Who a group of rows is about, as far as the rows say. */
 export type Party = 'others' | 'self' | undefined;
@@ -182,12 +186,18 @@ export function markParties(fields: Candidate[], pieces: Piece[], lines: HLine[]
   }
   for (const group of roles.values()) {
     group.sort((a, b) => a.baseline - b.baseline || a.rect.x - b.rect.x);
-    for (const f of group.slice(1)) f.confidence = 'suggest';
+    group.slice(1).forEach((f, i) => {
+      f.confidence = 'suggest';
+      // Set beside the line before it or on the row under it ("Tenant ____ / Tenant ____"), it is printed for
+      // another signer. One further down the page may be the signer's again (a second consent): only offered.
+      if (f.baseline - group[i].baseline <= STACK) f.otherParty = f.coSigner = true;
+    });
   }
   // The date on a signature line goes with that signature.
   for (const d of read.filter((o) => o.kind === 'date')) {
     const sig = read.find((s) => (s.kind === 'signature' || s.kind === 'initials') && Math.abs(s.baseline - d.baseline) < 1.5 && s.rect.x < d.rect.x && d.rect.x - (s.rect.x + s.rect.w) < 12);
     if (sig?.otherParty) d.otherParty = true;
+    if (sig?.coSigner) d.coSigner = true;
     if (sig && d.confidence === 'auto' && sig.confidence !== 'auto') {
       d.confidence = 'suggest';
       if (sig.others) d.others = true;

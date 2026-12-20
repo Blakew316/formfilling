@@ -115,9 +115,11 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
 
   // Blanks set one after another with only commas or "and" between ("by Tenants: ____, ____") are more of
   // the same: each takes the first one's caption, and all are numbered after the role it names.
+  const more: [Span, Span][] = [];
   for (const s of spans.filter((x) => x.caption === undefined).sort((p, q) => p.line.y - q.line.y || p.a - q.a)) {
     const prev = rowOf(s).filter((o) => o.b <= s.a + 1 && o.out).sort((p, q) => q.b - p.b)[0];
     if (!prev?.out || !joinedOnly(segments, prev.b, s.a, s.line.y)) continue;
+    more.push([prev, s]);
     const noun = roleNoun(prev.caption ?? '');
     const k = prev.out.section && new RegExp(`^${noun} (\\d+)$`).exec(prev.out.section);
     if (!k) prev.out.section = `${noun} 1`;
@@ -138,6 +140,13 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
     if (!prev?.out || (prev.out.kind !== 'initials' && prev.out.kind !== 'signature') || s.out!.kind === prev.out.kind) continue;
     const joinedOn = /^[,;]?\s*(?:and|&)\s/i.test(s.left?.text ?? '') || (s.caption === prev.caption && joinedOnly(segments, prev.b, s.a, s.line.y));
     if (joinedOn) Object.assign(s.out!, { kind: prev.out.kind, label: prev.out.label });
+  }
+
+  // A line to sign or initial that goes on after the signer's own is printed for the next signer ("by
+  // Tenants: ____, ____"): not the signer's to fill, as the lines after that one are not either.
+  for (const [prev, s] of more) {
+    const signed = s.out!.kind === 'signature' || s.out!.kind === 'initials';
+    if (signed && (prev.out!.confidence === 'auto' || prev.out!.coSigner)) s.out!.otherParty = s.out!.coSigner = true;
   }
 
   // A writing line right after a checkbox is the write-in choice of a list ("❑ Applicant ❑ ________"): a

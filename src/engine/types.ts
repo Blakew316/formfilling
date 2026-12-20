@@ -153,8 +153,9 @@ export interface Field {
   filled?: boolean;
   /**
    * Printed for someone else to fill in: a block set aside "For Landlord's Use", a "Received on" stamp,
-   * another party's signature line and the lines of its block. Shown and tappable like any blank, but
-   * left out of Step by step, Auto-fill, the batch sheet and the check before export.
+   * another party's signature line and the lines of its block, a co-signer's line under the signer's own
+   * ("Tenant", "Tenant") and the date on it. Shown and tappable like any blank, but left out of Step by
+   * step, Auto-fill, the batch sheet and the check before export.
    */
   otherParty?: boolean;
   /**

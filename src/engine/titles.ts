@@ -37,6 +37,11 @@ const answer = (f: Candidate) => (f.kind === 'check' && ANSWER.test((f.caption ?
 export const JOINER = /^(?:to|on|at|from|through|thru|until|and)$/i;
 /** Most room between two copies of a repeated row; a block of rows may take 24pt a row more. */
 const ROW_GAP = 48;
+/**
+ * Someone else's to fill, so no twin of the signer's blanks. A co-signer's line in the signer's own stack still
+ * counts: the rows of the stack are numbered as they stand, and what is left to fill on each keeps its name.
+ */
+const theirs = (f: Candidate) => !!f.otherParty && !f.coSigner;
 
 /** Sets the sections that tell repeated blanks apart, across the whole document. */
 export function tellApart(pages: TitlePage[]): void {
@@ -46,7 +51,7 @@ export function tellApart(pages: TitlePage[]): void {
   for (const page of pages) joiners(page);
   const groups = headings(pages);
   for (const page of pages) for (const [f, q] of answersAbove(page)) groups.set(f, { text: q, over: true });
-  const all = pages.flatMap((p) => p.fields).filter((f) => !f.otherParty);
+  const all = pages.flatMap((p) => p.fields).filter((f) => !theirs(f));
   const byName = new Map<string, Candidate[]>();
   for (const f of all) byName.set(nameOf(f), [...(byName.get(nameOf(f)) ?? []), f]);
   const add = new Map<Candidate, string>();
@@ -111,7 +116,7 @@ function sameRow(a: Row, b: Row, whole: boolean): boolean {
  * after the name.
  */
 function numberRows({ fields, pieces }: TitlePage): void {
-  const rows = rowsOf(fields.filter((f) => !f.otherParty && !f.repeatKey));
+  const rows = rowsOf(fields.filter((f) => !theirs(f) && !f.repeatKey));
   for (let i = 0; i < rows.length; i++) {
     for (let p = 1; p <= 8 && i + 2 * p <= rows.length; p++) {
       const step = rows[i + p].y - rows[i].y;
