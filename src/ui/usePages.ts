@@ -14,7 +14,7 @@ import { remapSkipped } from '../engine/blanks';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState } from '../state/editor';
 import { replaceFile } from '../state/library';
-import { withPlaces } from '../state/places';
+import { remapParked, withPlaces } from '../state/places';
 import type { Saved, SavedInk } from '../state/storage';
 import { readSeal } from '../pdf/seal';
 import type { OpenDocument } from './context';
@@ -203,7 +203,10 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
         const bytes = await applyPagePlan(d.bytes, filePlan(plan, d.pages), insert);
         // The new file's pages may be shown turned differently (a page turned by hand is shown as the file says).
         const move = (c: Content, next: OpenDocument): Content => {
-          const moved = { ...c, items: remapItems(c.items, plan, d.pages, (it) => itemBox(it, textWidth)), ...(c.skipped && { skipped: remapSkipped(c.skipped, plan) }) };
+          // Places carried for blanks this session did not find move with their pages too (src/state/places.ts).
+          const { parked: carried, ...rest } = c;
+          const parked = remapParked(carried, plan);
+          const moved = { ...rest, items: remapItems(c.items, plan, d.pages, (it) => itemBox(it, textWidth)), ...(c.skipped && { skipped: remapSkipped(c.skipped, plan) }), ...(parked && { parked }) };
           const after = withTurns(moved, next.pages);
           revisions.current.set(c, d.bytes);
           revisions.current.set(after, bytes);

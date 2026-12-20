@@ -32,6 +32,29 @@ describe('takeStored', () => {
   });
 });
 
+describe('takeStored, where the session did not find a blank the document names', () => {
+  // The answer on that blank and a mark on another keep names for their blanks, with the blanks' stored places.
+  const email = { page: 0, x: 70, y: 150, w: 230, h: 12 };
+  const fax = { page: 0, x: 70, y: 180, w: 230, h: 12 };
+  const before: Content = { items: [{ ...text('a', 'jordan@example.com'), fieldId: 'p0-x0' }], formValues: {}, skipped: ['p0-x1'], parked: { 'p0-x0': email, 'p0-x1': fax } };
+
+  it('keeps those places through a merge with what the other window stored', () => {
+    const mine: Content = { ...before, items: [...before.items, text('c', '78701')] };
+    const stored: Content = { ...before, items: [...before.items, text('b', 'Austin')] };
+    const out = takeStored(before, mine, stored);
+    expect(out.items.map((it) => it.id).sort()).toEqual(['a', 'b', 'c']);
+    expect(out.parked).toEqual({ 'p0-x0': email, 'p0-x1': fax });
+    expect(out).not.toHaveProperty('places');
+  });
+
+  it('drops the place of a blank nothing names any more', () => {
+    // The answer was deleted in the other window.
+    const mine: Content = { ...before, items: [...before.items, text('c', '78701')] };
+    const stored: Content = { ...before, items: [] };
+    expect(takeStored(before, mine, stored).parked).toEqual({ 'p0-x1': fax });
+  });
+});
+
 describe('sameBytes', () => {
   it('compares contents', () => {
     expect(sameBytes(new Uint8Array([1, 2]), new Uint8Array([1, 2]))).toBe(true);

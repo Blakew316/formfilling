@@ -27,6 +27,17 @@ export interface Content {
    * in content stored without it, two shapes only older editors wrote are mended (src/ui/relayout.ts).
    */
   places?: Record<string, BlankPlace>;
+  /**
+   * What `places` were told for (src/state/places.ts stampOf). A build that keeps no places hands them on as they
+   * were while it renames blanks; they are read only while this still matches the content.
+   */
+  placesFor?: string;
+  /**
+   * In the editor only: the stored places of blanks the content names that this session did not find, by the
+   * ids that stand for them here (src/ui/rebind.ts). Their answers and marks stay out of this session's steps,
+   * and the places are stored again with the rest (withPlaces), so a session that finds the blanks binds them.
+   */
+  parked?: Record<string, BlankPlace>;
 }
 
 /**

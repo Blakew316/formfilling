@@ -11,10 +11,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isNative, post } from '../native/bridge';
 import { createDoc } from '../state/library';
-import { hasPlaces, withPlaces } from '../state/places';
 import { displayName } from '../ui/Landing';
 import { defaultApi, linkStatus, revokeLink, SignApiError } from './api';
-import { checkSends, type SendRecord } from './flow';
+import { checkSends, signedCopy, type SendRecord } from './flow';
 import { deleteSend, listSends, settleSend } from './sendStore';
 
 /** Fired on window by the send dialog after it stores a new link. */
@@ -100,13 +99,7 @@ export function useSends(opts: { refresh: () => Promise<void> | void; active?: b
           return checkSends(waiting, {
             api: defaultApi(),
             now,
-            // Sent with its blanks' places: the partner's entries add theirs (src/state/places.ts). One sent before
-            // places were kept stays without, so it opens as such a document does.
-            saveDoc: (name, record, content) =>
-              createDoc(name, record.bytes, record.pages, record.thumb, {
-                locked: record.locked,
-                content: hasPlaces(content) ? withPlaces(content, record.blanks.map((b) => b.field)) : content,
-              }),
+            saveDoc: (name, record, content) => createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content: signedCopy(record, content) }),
             put: async (record) => void (await settleSend(settled(record))),
           });
         });

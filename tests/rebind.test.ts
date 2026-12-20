@@ -32,8 +32,9 @@ import { withTurns } from '../src/engine/pages';
 import type { Field, Item, RawTextItem, Rules, TextItem } from '../src/engine/types';
 import type { Content } from '../src/state/editor';
 import { checkForField, inkForField, textsForField } from '../src/ui/fill';
-import { printedItems } from '../src/ui/fit';
-import { withPlaces } from '../src/state/places';
+import { evenLines, printedItems } from '../src/ui/fit';
+import { hasPlaces, likeness, placeOf, stampOf, withPlaces } from '../src/state/places';
+import { baseOf, mergeDocs, type SyncDoc } from '../src/state/sync';
 import { rebind } from '../src/ui/rebind';
 import { relayout } from '../src/ui/relayout';
 import { box, endOf, pageOf, rule, word } from './fixtures/pageText';
@@ -96,6 +97,9 @@ function renumber(fields: Field[]): Field[] {
   const boxes = fields.filter((f) => f.kind === 'check').sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
   return [...lines.map((f, i) => ({ ...f, id: `p0-r${i}` })), ...boxes.map((f, i) => ({ ...f, id: `p0-g${lines.length + i}` }))];
 }
+
+/** The fields as found on another page of the document. */
+const onPage = (fields: Field[], page: number): Field[] => fields.map((f) => ({ ...f, page, id: f.id.replace(/^p\d+/, `p${page}`) }));
 
 /** The blank `label` read as two, split at `at`. */
 function split(fields: Field[], label: string, at: number): Field[] {
@@ -163,18 +167,25 @@ describe('a stored document opened after detection changed', () => {
     expect(openBlanks({ fields: after, items: open.items, skipped: open.skipped, isOthers: () => false }).map((b) => b.label)).toEqual(['Name (2)']);
   });
 
-  it('takes the id off an answer whose blank is no longer found, and leaves the answer where it is', () => {
+  it('keeps an answer whose blank is no longer found out of the steps, and leaves the answer where it is', () => {
     const after = renumber(before.filter((f) => f.label !== 'Phone' && f.label !== 'Email'));
     for (const content of [stored, legacy]) {
       const open = rebind(content, after);
       const { Phone: _gone, ...rest } = expected;
       expect(shown(open, after)).toEqual(rest);
       const phone = open.items.find((it) => it.id === 'phone')!;
-      expect(phone.fieldId).toBeUndefined();
+      // The id it was stored under is the signature line's now: it names no blank of this session.
+      expect(after.some((f) => f.id === phone.fieldId)).toBe(false);
       expect(drawn([phone])).toEqual(drawn(content.items.filter((it) => it.id === 'phone')));
+      expect(open1(after, open)).toEqual([]);
     }
-    // The skipped email blank went too; the No box keeps its skip.
-    expect(skippedLabels(rebind(stored, after), after)).toEqual(['No']);
+    // Stored with places, the answer and the mark on the email line keep a name for their blanks, with the places.
+    const open = rebind(stored, after);
+    expect(open.items.find((it) => it.id === 'phone')!.fieldId).toBe('p0-x0');
+    expect(open.parked).toEqual({ 'p0-x0': stored.places![byLabel(before, 'Phone').id], 'p0-x1': stored.places![byLabel(before, 'Email').id] });
+    expect(skippedLabels(open, after)).toEqual(['No', 'p0-x1']);
+    // Stored before places were kept there is nothing to find the blank by again: the answer keeps no id.
+    expect(rebind(legacy, after).items.find((it) => it.id === 'phone')!.fieldId).toBeUndefined();
   });
 
   it('keeps an answer moved by hand with the blank it was written into, even over another blank', () => {
@@ -226,17 +237,30 @@ describe('reopening shows a stored document exactly as it was stored', () => {
     // Each box a point and a quarter left and a point lower, as a later reading of the same rules may find it.
     const after = form({ top: true }).map((f) => ({ ...f, rect: { ...f.rect, x: f.rect.x - 1.25, y: f.rect.y + 1.2 }, baseline: f.baseline + 1.2 }));
     const { fieldId: _none, ...note } = textsForField(byLabel(before, 'Email'), 'see page 2')[0];
-    const own: Content = { ...legacy, items: [...legacy.items, { ...note, id: 'note' }] };
+    const own: Content = { ...legacy, items: [...legacy.items, { ...note, id: 'note', y: note.y + 150 }] };
     const open = relayout(own, after);
     expect(drawn(open.items)).toEqual(drawn(own.items));
     expect(shown(open, after)).toEqual(expected);
-    // Text typed loose stays loose, wherever it sits.
+    // Text typed loose on no blank stays loose.
     expect(open.items.find((it) => it.id === 'note')).not.toHaveProperty('fieldId');
   });
 
   it('leaves an answer stored before places were kept at the size it was written, even where the rules now write it larger', () => {
     const own = { ...legacy, items: legacy.items.map((it) => (it.id === 'name' ? { ...(it as TextItem), fontSize: 9 } : it)) };
     expect(relayout(own, before)).toBe(own);
+  });
+
+  it('leaves two answers of different sizes on one printed line as stored when they were stored with places', () => {
+    const fields = ruled([
+      ['City:', 36, 100, 300],
+      ['County:', 320, 100, 560],
+    ]);
+    const at = (label: string, answer: string, fontSize: number, id: string) => ({ ...(textsForField(byLabel(fields, label), answer)[0] as TextItem), id, fontSize });
+    const plain: Content = { items: [at('City', 'Austin', 10, 'city'), at('County', 'Travis', 9, 'county')], formValues: {} };
+    const sizes = (c: Content) => c.items.map((it) => (it as TextItem).fontSize);
+    expect(sizes(relayout(withPlaces(plain, fields), fields))).toEqual([10, 9]);
+    // Stored before places were kept, the same line is mended to one size.
+    expect(sizes(relayout(plain, fields))).toEqual([10, 10]);
   });
 });
 
@@ -272,5 +296,370 @@ describe('a document on a page the view shows turned', () => {
     expect(openBlanks({ fields: before, items: open.items, skipped: open.skipped, isOthers: () => false }).map((b) => b.label).sort()).toEqual(['Date', 'Email', 'Name', 'Phone', 'Signature']);
     expect(open.turns).toEqual([90]);
     expect(open).not.toHaveProperty('places');
+  });
+
+  it('still reads the places stored for the pages shown as they were', () => {
+    // A second page, shown as its file says then and now. Its phone number was dragged down onto the email line.
+    const second = onPage(before, 1);
+    const phone = { ...textsForField(byLabel(second, 'Phone'), '512-555-0100')[0], id: 'phone2' };
+    const both = withPlaces({ ...filled(before), items: [...filled(before).items, { ...phone, y: phone.y + 30, placed: 'user' }] }, [...before, ...second]);
+    // The first page is now shown turned; on the second a line is found above the others.
+    const later = onPage(form({ top: true }), 1);
+    const open = relayout(both, [...before, ...later], [...upright, { width: 612, height: 792 }]);
+    expect(open.items.find((it) => it.id === 'phone2')!.fieldId).toBe(byLabel(later, 'Phone').id);
+  });
+});
+
+/** Ruled lines with their captions in front, as detection reads them: [caption, x, baseline, where the rule ends]. */
+function ruled(lines: [string, number, number, number][]): Field[] {
+  const words: RawTextItem[] = [];
+  const rules: Rules['h'] = [];
+  for (const [caption, x, y, end] of lines) {
+    const w = word(caption, x, y);
+    words.push(w);
+    rules.push(rule(endOf(w) + 6, end, y + 1));
+  }
+  return detectFields([pageOf(words, rules)]).fields;
+}
+
+const open1 = (fields: Field[], content: Content) => openBlanks({ fields, items: content.items, skipped: content.skipped, isOthers: () => false }).map((b) => b.label);
+
+describe('blanks left empty on purpose, opened again on the same blanks', () => {
+  it('stay with their own blank where detection reads another blank over it', () => {
+    // As on a lease's "If yes, explain" lines: the box of one line lies over most of the next line's.
+    const email = byLabel(before, 'Email');
+    const over: Field = { ...email, id: 'p0-r9', label: 'Explain', rect: { ...email.rect, y: email.rect.y - 3 }, baseline: email.baseline - 3 };
+    const fields = [...before, over];
+    const one = withPlaces({ items: [], formValues: {}, skipped: [email.id] }, fields);
+    expect(skippedLabels(rebind(one, fields), fields)).toEqual(['Email']);
+    const other = withPlaces({ items: [], formValues: {}, skipped: [over.id] }, fields);
+    expect(skippedLabels(rebind(other, fields), fields)).toEqual(['Explain']);
+    // Both left empty: both stay.
+    const both = withPlaces({ items: [], formValues: {}, skipped: [email.id, over.id] }, fields);
+    expect(skippedLabels(rebind(both, fields), fields)).toEqual(['Email', 'Explain']);
+  });
+
+  it('are kept in a document stored before places were kept that has no answer written in place', () => {
+    const f = (label: string) => byLabel(before, label);
+    // Only a signature, dragged a little by hand; every other line left empty on purpose.
+    const sign = { ...inkForField(f('Signature'), INK, 'signature'), id: 'sign', placedAt: 1 };
+    const content: Content = { items: [{ ...sign, x: sign.x + 3, placed: 'user' }], formValues: {}, skipped: [f('Name').id, f('Phone').id, f('Email').id, f('Date').id] };
+    expect(rebind(content, before)).toBe(content);
+    // Nothing but blanks left empty.
+    const only: Content = { items: [], formValues: {}, skipped: [f('Email').id, f('No').id] };
+    expect(rebind(only, before)).toBe(only);
+  });
+
+  it('are kept where the stored places do not cover them', () => {
+    // A copy stored with places merged with one from before places were kept, in which the date was left empty.
+    const date = byLabel(before, 'Date');
+    const undated = filled(before);
+    const content = withPlaces({ ...undated, items: undated.items.filter((it) => it.id !== 'date'), skipped: [...undated.skipped!, date.id] }, before.filter((f) => f !== date));
+    expect(hasPlaces(content)).toBe(true);
+    expect(content.places).not.toHaveProperty(date.id);
+    expect(skippedLabels(rebind(content, before), before)).toEqual(['Date', 'Email', 'No']);
+  });
+});
+
+describe('answers placed by hand in a document stored before places were kept', () => {
+  it('keeps a signature enlarged by hand with its own line though it now reaches into the line under it', () => {
+    const fields = ruled([
+      ['Signature:', 36, 230, 320],
+      ['Name:', 36, 250, 320],
+    ]);
+    const sig = byLabel(fields, 'Signature');
+    const ink = inkForField(sig, INK, 'signature');
+    // Pulled out by its lower corner to twice the size: its top-left corner stays.
+    const grown = { ...ink, id: 'sign', placedAt: 1, w: ink.w * 2, h: ink.h * 2, placed: 'user' as const };
+    const open = rebind({ items: [grown], formValues: {} }, fields);
+    expect(open.items[0].fieldId).toBe(sig.id);
+    expect(open1(fields, open)).toEqual(['Name']);
+  });
+
+  it('binds them to the blanks they sit on where a blank found since has taken their ids', () => {
+    const lines = (found: boolean): Field[] =>
+      ruled([
+        ['Name:', 36, 100, 300],
+        ['Phone:', 36, 130, 300],
+        ['Email:', 36, 160, 300],
+        ...(found ? ([['Employer:', 36, 210, 300]] as [string, number, number, number][]) : []),
+        ['Signature:', 36, 230, 320],
+        ['Date:', 330, 230, 560],
+      ]);
+    const was = lines(false);
+    const now = lines(true);
+    const f = (label: string) => byLabel(was, label);
+    const sign = inkForField(f('Signature'), INK, 'signature');
+    const date = textsForField(f('Date'), '12/19/2026')[0];
+    const content: Content = {
+      items: [
+        { ...textsForField(f('Name'), 'Jordan Ellison')[0], id: 'name' },
+        { ...textsForField(f('Phone'), '512-555-0100')[0], id: 'phone' },
+        // Enlarged a fifth by its upper corner: its foot stays on its line.
+        { ...sign, id: 'sign', placedAt: 1, y: sign.y - sign.h * 0.2, w: sign.w * 1.2, h: sign.h * 1.2, placed: 'user' },
+        // Nudged two points right with the arrow keys.
+        { ...date, id: 'date', x: date.x + 2, placed: 'user' },
+      ],
+      formValues: {},
+      skipped: [f('Email').id],
+    };
+    expect(byLabel(now, 'Employer').id).toBe(f('Signature').id);
+    const open = rebind(content, now);
+    expect(shown(open, now)).toEqual({ Name: 'Jordan Ellison', Phone: '512-555-0100', Signature: 'signature', Date: '12/19/2026' });
+    expect(drawn(open.items)).toEqual(drawn(content.items));
+    // The line found since is asked for, and nothing else.
+    expect(open1(now, open)).toEqual(['Employer']);
+  });
+});
+
+describe('an answer whose line is no longer found', () => {
+  // Occupant rows a line apart.
+  const rows = ruled([
+    ['Tenant 1:', 36, 100, 300],
+    ['Tenant 2:', 36, 114, 300],
+    ['Tenant 3:', 36, 128, 300],
+  ]);
+  const second = { ...textsForField(byLabel(rows, 'Tenant 2'), 'Ben Ito')[0], id: 't2' };
+  const content: Content = { items: [{ ...textsForField(byLabel(rows, 'Tenant 1'), 'Ana Ruiz')[0], id: 't1' }, second], formValues: {} };
+
+  it('is tied to no blank in a document stored before places were kept, not to the line under it', () => {
+    const now = renumber(rows.filter((f) => f.label !== 'Tenant 2'));
+    expect(byLabel(now, 'Tenant 3').id).toBe(second.fieldId);
+    const open = rebind(content, now);
+    expect(shown(open, now)).toEqual({ 'Tenant 1': 'Ana Ruiz' });
+    expect(drawn(open.items)).toEqual(drawn(content.items));
+    expect(open1(now, open)).toEqual(['Tenant 3']);
+  });
+
+  it('is not moved onto a line it does not sit on when the lines are evened at the next edit', () => {
+    // Bound to the third row's blank, though written on the second row's line.
+    const stray: TextItem = { ...second, fieldId: byLabel(rows, 'Tenant 3').id };
+    expect(evenLines([stray], rows, () => 612)).toEqual([stray]);
+    // On its own line it is laid out as before: a size the rules do not write is put right.
+    const small: TextItem = { ...second, fontSize: 9 };
+    expect(evenLines([small], rows, () => 612)).not.toEqual([small]);
+  });
+});
+
+describe('an answer nudged by hand, stored with places', () => {
+  it('stays on the half it sits on when its blank is read as two', () => {
+    const nudged = (c: Content): Content => ({ ...c, items: c.items.map((it) => (it.id === 'name' ? { ...(it as TextItem), y: (it as TextItem).y - 1, placed: 'user' as const } : it)) });
+    // The second half is the larger; the name starts in the first.
+    const after = split(before, 'Name', 160);
+    const [first, rest] = [byLabel(after, 'Name'), byLabel(after, 'Name (2)')];
+    expect(rest.rect.w).toBeGreaterThan(first.rect.w);
+    const open = rebind(withPlaces(nudged(filled(before)), before), after);
+    expect(open.items.find((it) => it.id === 'name')!.fieldId).toBe(first.id);
+    expect(open1(after, open)).toEqual(['Name (2)']);
+  });
+});
+
+describe('text typed loose over an empty blank', () => {
+  /** Typed with the Text tool a few points from where the blank's own answer would start. */
+  const loose = (label: string, text: string, id: string, more: Partial<TextItem> = {}): TextItem => {
+    const { fieldId: _none, ...it } = textsForField(byLabel(before, label), text)[0];
+    return { ...it, id, x: it.x + 5, y: it.y - 1.5, fontSize: 11, ...more };
+  };
+
+  it('counts as that blank’s answer when the document is opened again, and stays where it is', () => {
+    const own: Content = { items: [loose('Name', 'Jordan Ellison', 'n'), loose('Phone', '512-555-0100', 'p')], formValues: {} };
+    for (const content of [own, withPlaces(own, before)]) {
+      const open = relayout(content, before);
+      expect(shown(open, before)).toEqual({ Name: 'Jordan Ellison', Phone: '512-555-0100' });
+      expect(drawn(open.items)).toEqual(drawn(own.items));
+      expect(open1(before, open)).toEqual(['Email', 'Signature', 'Date']);
+    }
+  });
+
+  it('takes its blank out of those left empty on purpose', () => {
+    const own: Content = { items: [loose('Email', 'jordan@example.com', 'e')], formValues: {}, skipped: [byLabel(before, 'Email').id, byLabel(before, 'No').id] };
+    for (const content of [own, withPlaces(own, before)]) {
+      const open = relayout(content, before);
+      expect(shown(open, before)).toEqual({ Email: 'jordan@example.com' });
+      expect(skippedLabels(open, before)).toEqual(['No']);
+    }
+  });
+
+  it('stays loose when it was placed by hand, breaks over lines, or its blank already has an answer', () => {
+    const answered = { ...textsForField(byLabel(before, 'Phone'), '512-555-0100')[0], id: 'phone' };
+    const own: Content = {
+      items: [loose('Name', 'Jordan Ellison', 'n', { placed: 'user' }), answered, loose('Phone', 'mobile', 'p'), loose('Email', 'jordan@example.com\nwork', 'e')],
+      formValues: {},
+    };
+    const open = relayout(own, before);
+    expect(open).toBe(own);
+  });
+
+  it('goes to the blank it fits closest where it lies in two', () => {
+    const name = byLabel(before, 'Name');
+    const over: Field = { ...name, id: 'p0-r9', label: 'Name (over)', rect: { ...name.rect, y: name.rect.y - 6 }, baseline: name.baseline - 6 };
+    const fields = [...before, over];
+    const own: Content = { items: [loose('Name', 'Jordan Ellison', 'n')], formValues: {} };
+    expect(shown(relayout(own, fields), fields)).toEqual({ Name: 'Jordan Ellison' });
+  });
+});
+
+describe('a session that does not find a document’s blanks', () => {
+  const note: Item = { id: 'note', type: 'text', page: 0, x: 400, y: 500, fontSize: 11, text: 'call back' };
+  /** The document as stored after one edit in a session that found only `fields`. */
+  const editedIn = (content: Content, fields: Field[]): Content => {
+    const open = relayout(content, fields);
+    return withPlaces({ ...open, items: [...open.items, note] }, fields);
+  };
+
+  it('loses no answer and no blank left empty when a later session finds them again', () => {
+    for (const content of [stored, legacy]) {
+      // Reading a scan failed: the document opened without blanks, and a note was typed.
+      const during = relayout(content, []);
+      expect(drawn(during.items)).toEqual(drawn(content.items));
+      const again = relayout(editedIn(content, []), before);
+      expect(shown(again, before)).toEqual(expected);
+      expect(skippedLabels(again, before)).toEqual(['Email', 'No']);
+      expect(drawn(again.items)).toEqual(drawn([...content.items, note]));
+    }
+  });
+
+  it('keeps what stands on the lines one session misses for the next, and hides no other blank meanwhile', () => {
+    // Neither the email line nor the signature line is read: the blanks after them are numbered anew.
+    const fewer = renumber(before.filter((f) => f.label !== 'Email' && f.label !== 'Signature'));
+    const during = relayout(stored, fewer);
+    const { Signature: _unread, ...read } = expected;
+    expect(shown(during, fewer)).toEqual(read);
+    expect(drawn(during.items)).toEqual(drawn(stored.items));
+    // Every blank this session reads is answered or left empty as before, and none is hidden by a mark that is not its own.
+    expect(open1(fewer, during)).toEqual([]);
+    expect(during.skipped!.filter((id) => fewer.some((f) => f.id === id)).map((id) => fewer.find((f) => f.id === id)!.label)).toEqual(['No']);
+    const again = relayout(editedIn(stored, fewer), before);
+    expect(shown(again, before)).toEqual(expected);
+    expect(skippedLabels(again, before)).toEqual(['Email', 'No']);
+    expect(drawn(again.items)).toEqual(drawn([...stored.items, note]));
+    // Stored before places were kept: the signature is found again where it sits.
+    expect(shown(relayout(editedIn(legacy, fewer), before), before)).toEqual(expected);
+  });
+});
+
+describe('a stored document changed by a build that does not keep places', () => {
+  it('keeps a blank left empty there', () => {
+    const date = byLabel(before, 'Date');
+    const undated = filled(before);
+    const mine = withPlaces({ ...undated, items: undated.items.filter((it) => it.id !== 'date') }, before);
+    // The other build adds the mark and hands the stored places on as they were.
+    const theirs: Content = { ...mine, skipped: [...mine.skipped!, date.id] };
+    const open = rebind(theirs, before);
+    expect(skippedLabels(open, before)).toEqual(['Date', 'Email', 'No']);
+    const { Date: _left, ...rest } = expected;
+    expect(shown(open, before)).toEqual(rest);
+  });
+
+  it('reads no stored place once a page was deleted there, which numbers the blanks after it anew', () => {
+    // A sheet with one line more in front of the form.
+    const front = form({ top: true });
+    const second = onPage(before, 1);
+    const f = (label: string) => byLabel(second, label);
+    const name = { ...textsForField(f('Name'), 'Jordan Ellison')[0], id: 'name' };
+    const phone = textsForField(f('Phone'), '512-555-0100')[0];
+    const mine = withPlaces(
+      {
+        // The phone number nudged three points right by hand.
+        items: [name, { ...phone, id: 'phone', x: phone.x + 3, placed: 'user' }],
+        formValues: {},
+        skipped: [byLabel(front, 'Name').id, f('Email').id],
+      },
+      [...front, ...second],
+    );
+    // The other build deletes the first page: items and marks move to page 1 under its ids, the places stay.
+    const down = (id: string) => id.replace(/^p1-/, 'p0-');
+    const theirs: Content = {
+      ...mine,
+      items: mine.items.map((it) => ({ ...it, page: 0, fieldId: down(it.fieldId!) }) as Item),
+      skipped: mine.skipped!.filter((id) => id.startsWith('p1-')).map(down),
+    };
+    const open = relayout(theirs, before);
+    expect(shown(open, before)).toEqual({ Name: 'Jordan Ellison', Phone: '512-555-0100' });
+    expect(skippedLabels(open, before)).toEqual(['Email']);
+    expect(open1(before, open)).toEqual(['Signature', 'Date']);
+  });
+});
+
+describe('how near an answer must be to a blank to be its answer', () => {
+  const row = (id: string, y: number, x = 70, w = 230): Field => ({ id, page: 0, rect: { x, y, w, h: 12 }, baseline: y + 10, fontSize: 10, kind: 'unknown', label: id, confidence: 'none', source: 'line' });
+  /** An answer written into `f` as the app writes it: two points in, its baseline a point over the blank's. */
+  const on = (id: string, f: Field, fieldId: string, dx = 0): TextItem => ({ id, type: 'text', page: 0, x: f.rect.x + 2 + dx, y: f.baseline - 1 - 9, fontSize: 10, text: id, fieldId });
+  const boundTo = (c: Content) => Object.fromEntries(c.items.map((it) => [it.id, it.fieldId ?? null]));
+  const name = row('p0-r0', 100);
+  const phone = row('p0-r1', 130);
+  /** Stored before places were kept, when the two blanks were numbered p0-r4 and p0-r5. */
+  const old: Content = { items: [on('a', name, 'p0-r4'), on('b', phone, 'p0-r5')], formValues: {} };
+
+  it('binds an answer stored without a place that starts a few points short of where its blank now does', () => {
+    // Every blank now starts 11 points further right: each answer starts 3 points short of where its blank takes writing.
+    const near = [name, phone].map((f) => ({ ...f, rect: { ...f.rect, x: f.rect.x + 11 } }));
+    expect(boundTo(rebind(old, near))).toEqual({ a: 'p0-r0', b: 'p0-r1' });
+  });
+
+  it('binds it to no blank when it starts further off than that, and leaves it as it is', () => {
+    // 20 points: 12 short, out of reach. The answers stay on the page under ids no blank carries now.
+    const far = [name, phone].map((f) => ({ ...f, rect: { ...f.rect, x: f.rect.x + 20 } }));
+    expect(rebind(old, far)).toBe(old);
+    // An id another blank carries now is taken off instead: it would say the answer is that blank's.
+    const taken: Content = { items: [on('a', name, 'p0-r1')], formValues: {} };
+    expect(boundTo(rebind(taken, far))).toEqual({ a: null });
+  });
+
+  it('binds an answer to the blank at its stored place where two blanks now lie over each other, not to the one it sits closer to', () => {
+    const upper = row('p0-r0', 83);
+    const lower = row('p0-r1', 90);
+    // Written 3 points over the lower blank's writing line and 4 under the upper one's; stored on the upper one, then numbered p0-r7.
+    const answer: TextItem = { id: 'a', type: 'text', page: 0, x: 72, y: 96 - 9, fontSize: 10, text: 'a', fieldId: 'p0-r7' };
+    const plain: Content = { items: [answer], formValues: {} };
+    const placed: Content = { ...plain, places: { 'p0-r7': placeOf(upper) }, placesFor: stampOf(plain) };
+    expect(likeness(placeOf(upper), lower)).toBeNull();
+    expect(boundTo(rebind(placed, [upper, lower]))).toEqual({ a: 'p0-r0' });
+    // Without a stored place it goes to the blank it sits closest to.
+    expect(boundTo(rebind(plain, [upper, lower]))).toEqual({ a: 'p0-r1' });
+  });
+
+  it('gives a blank to the answers of one stored id only: of two blanks now read as one, the nearer answer keeps it', () => {
+    const whole = row('p0-r0', 100);
+    // Stored when the line was read as two blanks, p0-r0 and p0-r1; both answers now sit on the one blank.
+    const two: Content = { items: [on('left', whole, 'p0-r0'), on('right', whole, 'p0-r1', 120)], formValues: {} };
+    // The other keeps its id, which no blank carries now.
+    expect(boundTo(rebind(two, [whole]))).toEqual({ left: 'p0-r0', right: 'p0-r1' });
+    expect(boundTo(rebind({ ...two, items: [...two.items].reverse() }, [whole]))).toEqual({ left: 'p0-r0', right: 'p0-r1' });
+  });
+
+  it('no longer counts a blank as left empty once an answer is bound to it', () => {
+    const email = row('p0-r2', 160);
+    const kept = withPlaces({ items: [on('a', email, 'p0-r2')], formValues: {}, skipped: ['p0-r2'] }, [email]);
+    expect(rebind(kept, [email]).skipped).toEqual([]);
+  });
+
+  it('binds each answer to the row it is written on where rows stand so close that an answer fits both', () => {
+    const rows = [row('p0-r0', 100), row('p0-r1', 110)];
+    // Stored when a blank above them still counted: ids one higher than now.
+    const close: Content = { items: [on('first', rows[0], 'p0-r1'), on('second', rows[1], 'p0-r2')], formValues: {} };
+    expect(boundTo(rebind(close, rows))).toEqual({ first: 'p0-r0', second: 'p0-r1' });
+  });
+});
+
+describe('two stored copies merged, one of them stored before places were kept', () => {
+  it('keeps a blank left empty on that copy when the merged document is opened', () => {
+    const fields = ruled([
+      ['Name:', 36, 100, 300],
+      ['Phone:', 36, 130, 300],
+      ['Email:', 36, 160, 300],
+      ['Fax:', 36, 190, 300],
+    ]);
+    const f = (caption: string) => fields.find((x) => x.caption === caption)!;
+    const doc = (updatedAt: number, content: Content): SyncDoc => ({ id: 'd', name: 'D.pdf', pages: 1, createdAt: 1, updatedAt, filled: 0, signed: false, pdf: 'a'.repeat(64), content });
+    const base = baseOf(doc(1, { items: [], formValues: {} }));
+    // This device: Phone answered. The other, on a build that keeps no places: Fax left empty.
+    const local = doc(3, withPlaces({ items: [{ ...textsForField(f('Phone'), '512-555-0100')[0], id: 'phone' }], formValues: {} }, fields));
+    const remote = doc(2, { items: [], formValues: {}, skipped: [f('Fax').id] });
+    const merged = mergeDocs(base, local, remote).content;
+    expect(merged.skipped).toEqual([f('Fax').id]);
+    const open = relayout(merged, fields);
+    expect(open.skipped).toEqual([f('Fax').id]);
+    expect(openBlanks({ fields, items: open.items, skipped: open.skipped, isOthers: () => false }).map((b) => fields.find((x) => x.id === b.id)!.caption)).toEqual(['Name', 'Email']);
   });
 });

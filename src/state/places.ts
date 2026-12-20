@@ -4,8 +4,10 @@
  * blank; a stored place still says which blank the id meant, and reopening finds that blank again by it
  * (src/ui/rebind.ts). Pure, so all of it is tested without a browser.
  */
+import type { PageSource } from '../engine/pages';
 import type { Field, Rect } from '../engine/types';
 import type { BlankPlace, Content } from './editor';
+import { fingerprint } from './print';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -24,43 +26,91 @@ function namedIds(content: Content): string[] {
 }
 
 /**
- * The content as it is stored: with the place of every detected blank it names, by an item's fieldId or in
- * `skipped`. An id that names none of `fields` keeps the place the content already has for it, if any, so
- * stamping with only some of the blanks (a signed copy's, see src/sign/useSends.ts) loses nothing; a form
- * field's id gets none. Set even when there is nothing to place: it also says the content was stored by an
- * editor that keeps places, which writes none of the shapes reopening mends (src/ui/relayout.ts).
+ * What stored places were told for: the blank each item names and the blanks left empty, in their order. A build
+ * that keeps no places hands them on as they were while it gives blanks other ids (a page deleted or moved there
+ * numbers the pages after it anew) or leaves another blank empty. The places then no longer say where the blanks
+ * the content names were, and this no longer matches what was stored with them (hasPlaces).
  */
-export function withPlaces(content: Content, fields: readonly Field[]): Content {
+export function stampOf(content: Content): string {
+  const named = content.items.flatMap((it) => (it.fieldId ? [[it.id, it.fieldId]] : []));
+  return fingerprint(JSON.stringify([named, content.skipped ?? []]));
+}
+
+/**
+ * The content as it is stored: with the place of every detected blank it names, by an item's fieldId or in
+ * `skipped`, and with what the places were told for (stampOf). An id that names none of `fields` keeps the place
+ * the content carries for it, if any: a blank this session did not find (Content.parked), or, where only some of
+ * the blanks are given (a signed copy's, see src/sign/useSends.ts), one placed when `from`, the stored content
+ * this one adds to, was stored. A form field's id gets none. Set even when there is nothing to place: it also
+ * says the content was stored by an editor that keeps places, which writes none of the shapes reopening mends
+ * (src/ui/relayout.ts).
+ */
+export function withPlaces(content: Content, fields: readonly Field[], from: Content = content): Content {
   const byId = new Map(fields.map((f) => [f.id, f]));
-  const kept = readPlaces(content);
+  const kept = new Map([...readPlaces(from), ...readPlaces(content)]);
   const places: Record<string, BlankPlace> = {};
   for (const id of namedIds(content)) {
     const f = byId.get(id);
     const place = f ? placeOf(f) : kept.get(id);
     if (place) places[id] = place;
   }
-  return { ...content, places };
+  const { parked: _carried, ...rest } = content;
+  return { ...rest, places, placesFor: stampOf(rest) };
 }
 
-/** True for content stored with its blanks' places (withPlaces), however many there are. */
+/**
+ * True for content stored with its blanks' places (withPlaces), however many there are, while they stand for
+ * the blanks it names now (stampOf). Content changed since by a build that keeps no places is taken as stored
+ * before places were kept, which is what such a build writes.
+ */
 export function hasPlaces(content: Content): boolean {
   const places = content.places as unknown;
-  return !!places && typeof places === 'object' && !Array.isArray(places);
+  return !!places && typeof places === 'object' && !Array.isArray(places) && content.placesFor === stampOf(content);
 }
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
-/** The well-formed places stored with `content`, by id. Anything else (a damaged or foreign record) is left out. */
-export function readPlaces(content: Content): Map<string, BlankPlace> {
+/** The well-formed places of a record, by id. Anything else (a damaged or foreign record) is left out. */
+function wellFormed(record: unknown): Map<string, BlankPlace> {
   const out = new Map<string, BlankPlace>();
-  if (!hasPlaces(content)) return out;
-  for (const [id, raw] of Object.entries(content.places as Record<string, unknown>)) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return out;
+  for (const [id, raw] of Object.entries(record as Record<string, unknown>)) {
     const p = raw as Partial<BlankPlace> | null;
     if (!p || typeof p !== 'object' || !Number.isInteger(p.page) || (p.page as number) < 0) continue;
     if (!finite(p.x) || !finite(p.y) || !finite(p.w) || !finite(p.h) || p.w < 0 || p.h < 0) continue;
     out.set(id, { page: p.page as number, x: p.x, y: p.y, w: p.w, h: p.h, ...(p.check === true && { check: true as const }) });
   }
   return out;
+}
+
+/**
+ * The places `content` carries, by id: those stored with it while they stand for it (hasPlaces), and in the
+ * editor those of blanks a session did not find (Content.parked).
+ */
+export function readPlaces(content: Content): Map<string, BlankPlace> {
+  const out = wellFormed(hasPlaces(content) ? content.places : undefined);
+  for (const [id, place] of wellFormed(content.parked)) if (!out.has(id)) out.set(id, place);
+  return out;
+}
+
+/**
+ * The places an editor carries for blanks its session did not find (Content.parked) after a page edit: each
+ * moves with its page under the id the items on it take (src/engine/pages.ts remapItems), and goes with a page
+ * that is deleted or turned, where blanks are found anew. Undefined when none is left.
+ */
+export function remapParked(parked: Record<string, BlankPlace> | undefined, plan: readonly PageSource[]): Record<string, BlankPlace> | undefined {
+  if (!parked) return undefined;
+  const target = new Map<number, number>();
+  plan.forEach((p, index) => {
+    if (p.from === 'doc' && p.turn === 0) target.set(p.index, index);
+  });
+  const out: Record<string, BlankPlace> = {};
+  for (const [id, place] of wellFormed(parked)) {
+    const m = /^p(\d+)-(.*)$/s.exec(id);
+    const to = m ? target.get(Number(m[1])) : undefined;
+    if (m && to !== undefined) out[`p${to}-${m[2]}`] = { ...place, page: to };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 const area = (r: Rect) => Math.max(0, r.w) * Math.max(0, r.h);
@@ -118,36 +168,74 @@ export function blankAt(place: BlankPlace, fields: readonly Field[], free: (f: F
 /** How much of a blank stored places of blanks left empty must cover for it to stay left empty. */
 const COVERED = 0.6;
 
+/** How much of the smaller of two blanks they may share and still be two blanks side by side, not one lying over the other. */
+const BESIDE = 0.25;
+
+/** The area of `r` that `boxes` cover between them, each part counted once. */
+function coveredArea(r: Rect, boxes: readonly Rect[]): number {
+  const clips = boxes.flatMap((b) => {
+    const x0 = Math.max(r.x, b.x);
+    const x1 = Math.min(r.x + r.w, b.x + b.w);
+    const y0 = Math.max(r.y, b.y);
+    const y1 = Math.min(r.y + r.h, b.y + b.h);
+    return x1 > x0 && y1 > y0 ? [{ x0, x1, y0, y1 }] : [];
+  });
+  const xs = [...new Set(clips.flatMap((c) => [c.x0, c.x1]))].sort((a, b) => a - b);
+  let total = 0;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const spans = clips.filter((c) => c.x0 <= xs[i] && c.x1 >= xs[i + 1]).sort((a, b) => a.y0 - b.y0);
+    let end = -Infinity;
+    let height = 0;
+    for (const c of spans) {
+      if (c.y1 <= end) continue;
+      height += c.y1 - Math.max(c.y0, end);
+      end = c.y1;
+    }
+    total += height * (xs[i + 1] - xs[i]);
+  }
+  return total;
+}
+
 /**
- * Which of `fields` the stored place `place` keeps left empty, given every place left empty (`all`): blanks of
- * its sort it overlaps that those places cover for three fifths or more. So one blank now read as two keeps
- * both halves left empty, and one now read together with a blank that was not left empty is asked for again.
- * A checkbox is kept by its middle. In reading order.
+ * Which of `fields` the stored place `place` keeps left empty, given every place left empty (`all`). The blank
+ * still at the place (blankAt) is the one that was left empty: another blank lying over it or inside it, an
+ * "explain" line under the next one or a line inside a tall box, has a place of its own if it was left empty too.
+ * Besides it, blanks of its sort the place overlaps: so one blank now read as two keeps both halves left empty.
+ * Each must be covered for three fifths or more by the places left empty, so a blank now read together with one
+ * that was not left empty is asked for again. A checkbox is the one box nearest the place. In reading order.
  */
 export function skippedAt(place: BlankPlace, all: readonly BlankPlace[], fields: readonly Field[]): Field[] {
+  const own = blankAt(place, fields, () => true);
+  if (place.check || !area(place)) return own ? [own] : [];
   const out = fields.filter((f) => {
-    if (!sameSort(place, f)) return false;
-    if (place.check || !area(f.rect)) return sameBox(place, f);
-    if (!overlap(place, f.rect)) return false;
-    const covered = all.reduce((sum, p) => sum + (sameSort(p, f) ? overlap(p, f.rect) : 0), 0);
-    return covered >= COVERED * area(f.rect);
+    if (!sameSort(place, f) || !overlap(place, f.rect)) return false;
+    if (own && f !== own && overlap(f.rect, own.rect) > BESIDE * Math.min(area(f.rect), area(own.rect))) return false;
+    return (
+      coveredArea(
+        f.rect,
+        all.filter((p) => sameSort(p, f)),
+      ) >=
+      COVERED * area(f.rect)
+    );
   });
   return out.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
 }
 
 /**
- * The places a merge of two stored copies keeps (src/state/sync.ts mergeDocs): each id the merged content names
- * takes its place from the copy its answer or skip came from (`fromLocal`), else from the other. Undefined when
- * neither copy kept places, so content stored before places were kept stays that way.
+ * A merge of two copies with the places it keeps (src/state/sync.ts mergeDocs): each id the merged content
+ * names takes its place from the copy its answer or skip came from (`fromLocal`), else from the other. Stored
+ * copies keep them as stored places, where either copy has them: content stored before places were kept stays
+ * without. Two copies as the editor holds them (src/ui/useOtherWindow.ts takeStored) keep the places they carry
+ * for blanks their session did not find (Content.parked).
  */
-export function mergedPlaces(merged: Content, local: Content, remote: Content, fromLocal: (id: string) => boolean): Record<string, BlankPlace> | undefined {
-  if (!hasPlaces(local) && !hasPlaces(remote)) return undefined;
+export function mergedPlaces(merged: Content, local: Content, remote: Content, fromLocal: (id: string) => boolean): Content {
   const mine = readPlaces(local);
   const theirs = readPlaces(remote);
-  const out: Record<string, BlankPlace> = {};
+  const places: Record<string, BlankPlace> = {};
   for (const id of namedIds(merged)) {
     const place = fromLocal(id) ? (mine.get(id) ?? theirs.get(id)) : (theirs.get(id) ?? mine.get(id));
-    if (place) out[id] = place;
+    if (place) places[id] = place;
   }
-  return out;
+  if (hasPlaces(local) || hasPlaces(remote)) return { ...merged, places, placesFor: stampOf(merged) };
+  return Object.keys(places).length ? { ...merged, parked: places } : merged;
 }

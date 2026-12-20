@@ -6,22 +6,27 @@
  * (alignSaved). Every saved answer is then bound to the blank it sits on now (src/ui/rebind.ts): an update
  * to detection can give a blank's id to another blank, or find its box a point or two off. On pages shown
  * as they were, the items themselves come back exactly as they were stored, so no update moves, resizes or
- * rewords a finished document: its export stays the same. Only shapes no editor writes any more are mended:
+ * rewords a finished document: its export stays the same. (The editor lays an answer out by its blank again
+ * when the document is next edited, src/ui/fit.ts evenLines.) Only shapes no editor writes any more are mended:
  *
  * - Empty text boxes (left by an edit that never finished) are removed, so their blanks show again.
  * - In content stored before blanks' places were kept (src/state/places.ts), a phone's area code saved
  *   as a separate loose piece joins its number, and answers on one printed line saved at different
  *   sizes take one size (src/ui/fit.ts evenLines), as written since.
  *
+ * Text typed loose over an empty blank (with the Text or Date tool, or before the blank was found) counts as
+ * that blank's answer from here on, where it is (looseAnswers).
+ *
  * Anything the person moved, sized or nudged by hand (`placed: 'user'`) or broke over several lines is
  * left exactly as it is, and so is markup (highlights, whiteouts, strike lines, pen drawings).
  */
+import { filledIds } from '../engine/blanks';
 import { alignContent, itemBox } from '../engine/pages';
 import type { Field, Item, PageInfo, TextItem } from '../engine/types';
 import type { Content } from '../state/editor';
 import { formatContext, textsForField } from './fill';
 import { evenLines } from './fit';
-import { hasPlaces } from '../state/places';
+import { hasPlaces, stampOf } from '../state/places';
 import { rebind } from './rebind';
 import { splitPhone } from './template';
 import { baselineRatio, MIN_FIT_SIZE, textWidth } from './textMetrics';
@@ -29,10 +34,13 @@ import { baselineRatio, MIN_FIT_SIZE, textWidth } from './textMetrics';
 /**
  * Stored content on the pages as the view shows them now (alignContent, measuring text as it is drawn). Used
  * wherever stored content meets an opened file: reopening, the library's download, Fill again, Batch, and a
- * copy taken in from another window.
+ * copy taken in from another window. An item on a page turned since loses its blank's id on the way, and the
+ * places stored for that page, told on it as it was shown, are then not read; those of the other pages still
+ * stand for what the content names (src/state/places.ts stampOf).
  */
 export function alignSaved(content: Content, pages: readonly Pick<PageInfo, 'width' | 'height' | 'turn'>[]): Content {
-  return alignContent(content, pages, (it) => itemBox(it, textWidth));
+  const aligned = alignContent(content, pages, (it) => itemBox(it, textWidth));
+  return aligned === content || !hasPlaces(content) ? aligned : { ...aligned, placesFor: stampOf(aligned) };
 }
 
 /** The area a field's answer can occupy, a little wider than its box to allow for hand placement. */
@@ -59,15 +67,52 @@ const laidOut = (it: Item): it is TextItem => it.type === 'text' && !!it.text.tr
  * `pages`: the opened file's pages, for stored content (alignSaved); left out for content made on them just now.
  */
 export function relayout(stored: Content, fields: Field[], pages?: readonly Pick<PageInfo, 'width' | 'height' | 'turn'>[]): Content {
-  // On the pages as shown now first, where the blanks are told. An item on a page turned since loses its blank's
-  // id on the way (alignContent), so the places stored for that page, told on it as it was shown, are not read.
+  // On the pages as shown now first, where the blanks are told.
   const saved = pages ? alignSaved(stored, pages) : stored;
   const content = rebind(saved, fields, baselineRatio);
   const items = content.items.filter((it) => it.type !== 'text' || it.text.trim());
   const kept = items.length === content.items.length ? content : { ...content, items };
-  // Stored with places: written by an editor that writes neither shape mended below.
-  if (hasPlaces(saved)) return kept;
-  return oneSizeLines(joinedPhones(kept, fields), fields);
+  // Stored with places: written by an editor that writes neither shape mended here.
+  return looseAnswers(hasPlaces(saved) ? kept : oneSizeLines(joinedPhones(kept, fields), fields), fields);
+}
+
+/** A lone area code typed into a phone blank's printed brackets: a piece of an answer, not the answer (joinedPhones). */
+function areaCodeIn(it: TextItem, f: Field): boolean {
+  if (!/^\d{3}$/.test(it.text.trim()) || Math.abs(baselineOf(it) - f.baseline) >= 6) return false;
+  return !!f.slots?.some((s) => !s.open && !s.boxes && it.x >= s.x - 4 && it.x <= s.x + s.w);
+}
+
+/**
+ * Text typed loose over an empty blank, taken as that blank's answer: one line, not placed by hand, starting
+ * in the blank (textInCell). Typed with the Text or Date tool, or where no blank was found at the time, it names
+ * no blank, so Step by step and the check before export would ask for a blank the page shows filled, and
+ * Auto-fill and Batch would write over it. It stays exactly where it is and only takes the blank's id; where
+ * it lies in two blanks, the one whose line it is closest to, and each blank takes one. The blank is no longer
+ * left empty on purpose. Returns `content` itself when there is none.
+ */
+function looseAnswers(content: Content, fields: Field[]): Content {
+  const filled = filledIds(content.items);
+  const open = fields.filter((f) => f.kind !== 'check' && !filled.has(f.id));
+  const fits: { index: number; field: Field; off: number }[] = [];
+  content.items.forEach((it, index) => {
+    if (it.fieldId || !laidOut(it)) return;
+    for (const f of open) {
+      if (!textInCell(it, f) || areaCodeIn(it, f)) continue;
+      fits.push({ index, field: f, off: Math.abs(baselineOf(it) - (f.baseline - 1)) + Math.abs(it.x - (f.rect.x + 2)) / 4 });
+    }
+  });
+  if (!fits.length) return content;
+  fits.sort((a, b) => a.off - b.off || a.index - b.index);
+  const tied = new Map<number, string>();
+  const taken = new Set<string>();
+  for (const { index, field } of fits) {
+    if (tied.has(index) || taken.has(field.id)) continue;
+    tied.set(index, field.id);
+    taken.add(field.id);
+  }
+  const items = content.items.map((it, index) => (tied.has(index) ? ({ ...it, fieldId: tied.get(index)! } as Item) : it));
+  const skipped = content.skipped?.some((id) => taken.has(id)) ? content.skipped.filter((id) => !taken.has(id)) : content.skipped;
+  return { ...content, items, ...(skipped && { skipped }) };
 }
 
 /**

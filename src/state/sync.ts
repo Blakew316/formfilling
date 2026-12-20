@@ -30,7 +30,10 @@ import type { Item } from '../engine/types';
 import type { Content } from './editor';
 import { summarize, type LibraryChange, type SavedDoc, type SavedDocMeta } from './library';
 import { mergedPlaces } from './places';
+import { fingerprint } from './print';
 import { emptyEntry, isBlank, normalizeStore, type ProfileStore, type SignerProfile } from './profiles';
+
+export { fingerprint };
 
 /** A document as iCloud stores it (Sync/docs/<id>.json): everything but the PDF itself. */
 export interface SyncDoc extends SavedDocMeta {
@@ -215,20 +218,6 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/** A 53-bit fingerprint of `text` (cyrb53) with its length. Tells copies apart; not a security measure. */
-export function fingerprint(text: string): string {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return `${text.length.toString(36)}.${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
-}
-
 const itemPrint = (item: Item) => fingerprint(canonical(item));
 const own = (record: Record<string, string>, key: string) => (Object.hasOwn(record, key) ? record[key] : undefined);
 
@@ -331,8 +320,7 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
   const merged: Content = { items, formValues, ...(skipped.length > 0 && { skipped }), ...(turns && { turns }) };
   // Each blank keeps the place stored by the copy its answer or skip came from (src/state/places.ts).
   const fromLocal = new Set(picked.flatMap(({ item, side }) => (side === 'local' && item.fieldId ? [item.fieldId] : [])));
-  const places = mergedPlaces(merged, local.content, remote.content, (id) => fromLocal.has(id) || (ls.has(id) && !rs.has(id)));
-  const content: Content = places ? { ...merged, places } : merged;
+  const content = mergedPlaces(merged, local.content, remote.content, (id) => fromLocal.has(id) || (ls.has(id) && !rs.has(id)));
   const out: SyncDoc = {
     id: remote.id,
     name,

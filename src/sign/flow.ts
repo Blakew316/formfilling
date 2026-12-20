@@ -10,6 +10,7 @@
  *                then delete the relay's copy.
  */
 import type { Content } from '../state/editor';
+import { hasPlaces, withPlaces } from '../state/places';
 import { createLink, fetchEntries, fetchPackage, linkStatus, revokeLink, submitEntries, SignApiError, type Api } from './api';
 import { applyEntries } from './apply';
 import { aadFor, fromBase64Url, newKey, open, seal, SEAL_OVERHEAD, toBase64Url } from './crypto';
@@ -48,6 +49,20 @@ export interface SendRecord {
 
 export function linkOf(record: Pick<SendRecord, 'id' | 'key'>, base: string): string {
   return buildLink(base, record.id, record.key);
+}
+
+/**
+ * A signed copy's content as it is stored: `content` is what was sent with the partner's entries laid on
+ * (applyEntries). Sent with its blanks' places, it keeps them and the entries add theirs (src/state/places.ts).
+ * One sent before places were kept stays without, so it opens as such a document does.
+ */
+export function signedCopy(record: Pick<SendRecord, 'content' | 'blanks'>, content: Content): Content {
+  if (!hasPlaces(record.content)) return content;
+  return withPlaces(
+    content,
+    record.blanks.map((b) => b.field),
+    record.content,
+  );
 }
 
 /** "Agreement.pdf" → "Agreement · signed.pdf". */

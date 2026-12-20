@@ -25,6 +25,13 @@ export function parseBlankId(id: string): BlankId | null {
   return m && m[2] !== 'w' ? { page: Number(m[1]), sort: m[2], n: Number(m[3]) } : null;
 }
 
+/**
+ * The sort of an id that stands for a blank no session has found since: its answer or mark was stored under an
+ * id that another blank carries now, so it is kept under one of these with the blank's place (src/ui/rebind.ts).
+ * Detection gives no blank this sort, so such an id names none and says nothing of how blanks are numbered.
+ */
+export const PARKED = 'x';
+
 const groupOf = (id: { page: number; sort: string }) => `${id.page}-${id.sort}`;
 
 /** An answered blank that kept its sort: its old number and its number now. */
