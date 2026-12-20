@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { dateHintIn } from '../src/engine/dateHint';
 import type { Field, Item, Slot } from '../src/engine/types';
-import { conform, datePatternOf, formatDateLike, parseDate } from '../src/ui/format';
+import { conform, datePatternOf, formatDateLike, numericDates, parseDate } from '../src/ui/format';
 import { splitPhone, templateParts } from '../src/ui/template';
 
 const field = (over: Partial<Field>): Field => ({
@@ -60,6 +60,41 @@ describe('format matching', () => {
     expect(conform(field({ kind: 'state' }), 'Texas', {}, fits)).toBe('Texas');
     expect(conform(field({ kind: 'state' }), 'Texas', {}, () => false)).toBe('TX');
     expect(conform(field({ kind: 'state', shortState: true }), 'new york', {}, fits)).toBe('NY');
+  });
+
+  test('writes a date too long for its blank as the longest of its numeric forms that fits', () => {
+    const date = field({ kind: 'date' });
+    // A blank that takes this many characters even at the smallest size.
+    const upTo = (n: number) => (s: string) => s.length <= n;
+    expect(conform(date, 'December 20, 2026', {}, fits, upTo(17))).toBe('December 20, 2026');
+    expect(conform(date, 'December 20, 2026', {}, fits, upTo(10))).toBe('12/20/2026');
+    expect(conform(date, 'December 20, 2026', {}, fits, upTo(8))).toBe('12/20/26');
+    // Nothing shorter fits: kept, and flagged as too long.
+    expect(conform(date, 'December 20, 2026', {}, fits, upTo(6))).toBe('December 20, 2026');
+    // Not a date: never reworded.
+    expect(conform(date, 'On signing', {}, fits, upTo(4))).toBe('On signing');
+  });
+
+  test('keeps day and month in the order the date is written, or the document writes dates', () => {
+    const date = field({ kind: 'date' });
+    const upTo = (n: number) => (s: string) => s.length <= n;
+    expect(numericDates('December 20, 2026')).toEqual(['12/20/2026', '12/20/26']);
+    expect(numericDates('2026-12-20')).toEqual(['12/20/2026', '12/20/26']);
+    expect(numericDates('20.12.2026')).toEqual(['20.12.2026', '20.12.26']);
+    expect(numericDates('Self Employed')).toEqual([]);
+    expect(conform(date, '20.12.2026', {}, fits, upTo(8))).toBe('20.12.26');
+    expect(conform(date, 'December 20, 2026', { datePattern: 'DD/MM/YYYY' }, fits, upTo(10))).toBe('20/12/2026');
+    expect(conform(date, 'December 20, 2026', { datePattern: 'DD/MM/YYYY' }, fits, upTo(8))).toBe('20/12/26');
+    // Typed short where the document's style is too long: kept short rather than written in that style.
+    expect(conform(date, '12/20/26', { datePattern: 'MM/DD/YYYY' }, fits, upTo(8))).toBe('12/20/26');
+  });
+
+  test('keeps the pattern or template printed with a date blank', () => {
+    const upTo = (n: number) => (s: string) => s.length <= n;
+    expect(conform(field({ kind: 'date', dateHint: 'MM/DD/YYYY' }), 'December 20, 2026', {}, fits, upTo(8))).toBe('12/20/2026');
+    // A printed "/   /" lays the date out itself (src/ui/template.ts), so it is handed on whole.
+    const slashes = field({ kind: 'date', marks: '//', slots: [{ x: 0, w: 12 }, { x: 16, w: 12 }, { x: 32, w: 20, open: true }] });
+    expect(conform(slashes, 'December 20, 2026', {}, fits, upTo(8))).toBe('December 20, 2026');
   });
 });
 

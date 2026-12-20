@@ -7,6 +7,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
 import { EMPTY_PROFILE } from '../src/engine/profile';
 import type { Field, FieldKind, Item, SignatureBlock } from '../src/engine/types';
+import { textsForField } from '../src/ui/fill';
+import { spills } from '../src/ui/fit';
+import { datePatternOf } from '../src/ui/format';
 import { MAX_CHECK_SCALE, MAX_CROP_SCALE, answerWord, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel, yesNoPartner } from '../src/ui/guideSteps';
 
 function field(id: string, page: number, y: number, kind: FieldKind = 'unknown', extra: Partial<Field> = {}): Field {
@@ -152,6 +155,50 @@ describe('guide prefill', () => {
   it('starts empty where nothing is saved for the blank', () => {
     expect(prefill(field('pet', 0, 100, 'unknown', { label: 'Pets' }), [], profile, today)).toBe('');
     expect(prefill(field('tel', 0, 100, 'phone'), [], EMPTY_PROFILE, today)).toBe('');
+  });
+});
+
+describe('a prefilled date fits its blank', () => {
+  const long = { ...EMPTY_PROFILE, dateFormat: 'long' as const };
+  const today = new Date(2026, 11, 20);
+  // An 11-point date line starting at x 72. "December 20, 2026" needs 70 points even at the smallest size.
+  const date = (w: number, extra: Partial<Field> = {}) => field('when', 0, 100, 'date', { rect: { x: 72, y: 100, w, h: 14 }, ...extra });
+  /** What Next does with the box as it starts (useAnswer): measured with the document's date style, the answer included. */
+  const accepted = (f: Field, value: string, items: Item[] = []) =>
+    !textsForField(f, value, { datePattern: datePatternOf([...items, text(f.id, value)]) }).some((p) => spills(f, p, 612));
+
+  it('keeps the date written out wherever it fits, shrunk if need be', () => {
+    expect(prefill(date(160), [], long, today)).toBe('December 20, 2026');
+    expect(prefill(date(76), [], long, today)).toBe('December 20, 2026');
+  });
+
+  it('writes it as numbers where written out it would be too long, the longest that fits, so Next accepts it', () => {
+    expect(prefill(date(62), [], long, today)).toBe('12/20/2026');
+    expect(prefill(date(34), [], long, today)).toBe('12/20/26');
+    for (const w of [160, 76, 62, 34]) expect(accepted(date(w), prefill(date(w), [], long, today)), `${w} points`).toBe(true);
+  });
+
+  it('keeps day and month in the order the person and the document write them', () => {
+    expect(prefill(date(62), [], { ...long, dateFormat: 'iso' }, today)).toBe('2026-12-20');
+    expect(prefill(date(34), [], { ...long, dateFormat: 'iso' }, today)).toBe('12/20/26');
+    expect(prefill(date(34), [], { ...long, dateFormat: 'us' }, today)).toBe('12/20/26');
+    const dayFirst = [text('start', '18/11/2026')];
+    const ctx = { datePattern: datePatternOf(dayFirst) };
+    expect(prefill(date(62), dayFirst, long, today, ctx)).toBe('20/12/2026');
+    expect(prefill(date(34), dayFirst, long, today, ctx)).toBe('20/12/26');
+    expect(accepted(date(34), '20/12/26', dayFirst)).toBe(true);
+  });
+
+  it('writes a date the way its blank prints it, even where that is too long', () => {
+    expect(prefill(date(34, { dateHint: 'MM/DD/YYYY' }), [], long, today)).toBe('12/20/2026');
+    const slashes = date(60, { slots: [{ x: 74, w: 12 }, { x: 92, w: 12 }, { x: 110, w: 22, open: true }], marks: '//' });
+    expect(prefill(slashes, [], long, today)).toBe('12/20/2026');
+  });
+
+  it('writes the state as its code where the name will not fit, as one-click filling and Auto-fill do', () => {
+    const state = (w: number) => field('st', 0, 100, 'state', { rect: { x: 72, y: 100, w, h: 14 } });
+    expect(prefill(state(120), [], { ...long, state: 'Massachusetts' }, today)).toBe('Massachusetts');
+    expect(prefill(state(40), [], { ...long, state: 'Massachusetts' }, today)).toBe('MA');
   });
 });
 

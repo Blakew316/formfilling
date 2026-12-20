@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { planAutofill } from '../src/engine/autofill';
+import { blankValueFor, planAutofill } from '../src/engine/autofill';
 import { classifyBlank, classifyLabel } from '../src/engine/classify';
 import { detectFields } from '../src/engine/detect';
 import { EMPTY_PROFILE, type Profile } from '../src/engine/profile';
@@ -13,6 +13,8 @@ import type { Field, Item } from '../src/engine/types';
 import { extractDocument } from '../src/pdf/extract';
 import { openBlanks } from '../src/engine/blanks';
 import { inkForField, textsForField } from '../src/ui/fill';
+import { laidTexts } from '../src/ui/fit';
+import { prefill } from '../src/ui/guideSteps';
 import { relayout } from '../src/ui/relayout';
 import { formatDateLike } from '../src/ui/format';
 import { overflows } from '../src/ui/textMetrics';
@@ -107,6 +109,19 @@ describe('date patterns printed with the blank', () => {
   it('fills a ___/___/____ template even when the saved date style is written out', async () => {
     const { written } = await autofilled(['Date: ___/___/____']);
     expect([...written.values()]).toEqual(['12/19/2026']);
+  });
+});
+
+describe('a date line too short for the date written out', () => {
+  it('takes the date as numbers that fit, the same from Auto-fill, one-click filling and Step by step', async () => {
+    const [date] = await detectLines(['Date: __________   Company: ______________________']);
+    expect(date.kind).toBe('date');
+    const [plan] = planAutofill({ fields: [date], blocks: [], profile, today, filled: new Set(), hasSignature: false, hasInitials: false });
+    const auto = laidTexts([date], plan.type === 'text' ? plan.text : '', {}, () => 612);
+    expect(auto.items.map((t) => t.text)).toEqual(['12/19/2026']);
+    expect(auto.long).toBe(0);
+    expect(textsForField(date, blankValueFor(date, profile, today)).map((t) => t.text)).toEqual(['12/19/2026']);
+    expect(prefill(date, [], profile, today)).toBe('12/19/2026');
   });
 });
 

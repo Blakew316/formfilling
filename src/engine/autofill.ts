@@ -75,13 +75,23 @@ export function planAutofill(input: AutofillInput): FillAction[] {
     } else if (field.kind === 'initials') {
       if (input.hasInitials) actions.push({ type: 'image', field, role: 'initials' });
     } else {
-      let text = field.kind === 'date' ? dateFor(field, input.profile, input.today) : valueFor(field.kind, input.profile, input.today);
-      // An "ST" box asks for the two-letter code, whatever the saved state says.
-      if (field.kind === 'state' && field.shortState) text = stateCode(text) ?? text;
+      const text = blankValueFor(field, input.profile, input.today);
       if (text) actions.push({ type: 'text', field, text });
     }
   }
   return actions;
+}
+
+/**
+ * What Auto-fill writes on a blank, and what one-click filling and Step by step start from, so all three
+ * agree: the saved detail in the form the blank asks for. Laying it out (src/ui/fill.ts) words it to fit,
+ * a state as its code or a date as numbers where the blank is too short. '' when nothing saved answers it.
+ */
+export function blankValueFor(field: Field, profile: Profile, today: Date): string {
+  if (field.kind === 'date') return dateFor(field, profile, today);
+  const text = valueFor(field.kind, profile, today);
+  // An "ST" box asks for the two-letter code, whatever the saved state says.
+  return field.kind === 'state' && field.shortState ? (stateCode(text) ?? text) : text;
 }
 
 /**

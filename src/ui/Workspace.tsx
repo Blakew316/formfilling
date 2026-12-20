@@ -6,9 +6,9 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { blankValueFor, isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { openBlanks, type OpenBlank } from '../engine/blanks';
-import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
+import { EMPTY_PROFILE, profileKeyFor } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
 import { saveContent, setLeft } from '../state/library';
@@ -383,7 +383,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         return setDialog({ role, then: place, note: others ? 'Other party’s line' : undefined });
       }
       if (others) setToast('Other party’s line');
-      const text = valueFor(field.kind, sv.profile, new Date());
+      const text = blankValueFor(field, sv.profile, new Date());
       const ctx = { datePattern: datePatternOf(s.present.items) };
       const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
       const item = parts[parts.length - 1];
