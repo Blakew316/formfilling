@@ -150,6 +150,28 @@ describe('redaction', () => {
     expect(page.getSize()).toEqual({ width: 792, height: 612 });
   });
 
+  it('writes a page the view turned the way the file shows it, as its other pages are', async () => {
+    // The file shows the first page 612 wide with its text sideways; the view turns it a quarter clockwise to read it.
+    const source = await twoPages();
+    const pages: PageInfo[] = [{ index: 0, width: 792, height: 612, viewTransform: [0, 1, 1, 0, 0, 0], turn: 90 }, pagesOf(await PDFDocument.load(source))[1]];
+    const rasterize = vi.fn<RasterizePages>(async (_p, r) => r.map(() => ({ data: png(22, 17), format: 'png' as const })));
+    const out = await exportPdf({ bytes: source, pages, items: [box], formValues: {}, baselineRatio: 0.9, rasterizePages: rasterize });
+    // The picture is of the page as the app showed it, so the box is burned in where it was drawn.
+    expect(rasterize.mock.calls[0][1]).toEqual([{ index: 0, boxes: [{ x: 66, y: 98, w: 140, h: 22 }], turn: 90 }]);
+    const page = (await PDFDocument.load(out)).getPage(0);
+    expect(page.getSize()).toEqual({ width: 792, height: 612 });
+    expect(page.getRotation().angle).toBe(270);
+    // Other viewers show it as the file did: upright 612 by 792, like the second page.
+    const task = pdfjs.getDocument({ data: out.slice() });
+    const doc = await task.promise;
+    const shown = await Promise.all([1, 2].map(async (n) => (await doc.getPage(n)).getViewport({ scale: 1 })));
+    await task.destroy();
+    expect(shown.map((v) => [v.width, v.height])).toEqual([
+      [612, 792],
+      [612, 792],
+    ]);
+  });
+
   it('leaves the signing record checkable after redaction', async () => {
     const source = await twoPages();
     const pages = pagesOf(await PDFDocument.load(source));

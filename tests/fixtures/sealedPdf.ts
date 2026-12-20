@@ -5,8 +5,8 @@
 import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, type PDFRef } from '@cantoo/pdf-lib';
 
 export interface Spec {
-  /** Adobe usage rights, as Reader-extended forms carry. */
-  usageRights?: boolean;
+  /** Adobe usage rights, as Reader-extended forms carry; 'bare' without the reference that names their transform. */
+  usageRights?: boolean | 'bare';
   /** A certification signature (/Perms /DocMDP). */
   certified?: boolean;
   /** Signature fields in order; 'signed' holds a signature, 'empty' waits for one. */
@@ -18,10 +18,14 @@ export interface Spec {
   password?: string;
 }
 
-/** A signature dictionary, as a signing tool writes it. */
-function signature(doc: PDFDocument): PDFRef {
+/**
+ * A signature dictionary, as a signing tool writes it. Usage rights and a certification name their transform in a
+ * signature reference, as Adobe writes them; `bare` leaves the reference out, as a file keeping it elsewhere would.
+ */
+function signature(doc: PDFDocument, transform?: 'UR3' | 'DocMDP', bare = false): PDFRef {
   const ctx = doc.context;
-  return ctx.register(ctx.obj({ Type: 'Sig', Filter: 'Adobe.PPKLite', SubFilter: 'adbe.pkcs7.detached', ByteRange: [0, 10, 20, 30], Contents: PDFHexString.of('00'.repeat(32)) }));
+  const reference = transform && !bare ? { Reference: [{ Type: 'SigRef', TransformMethod: transform, TransformParams: { Type: 'TransformParams', V: '2.2', P: 2 } }] } : {};
+  return ctx.register(ctx.obj({ Type: 'Sig', Filter: 'Adobe.PPKLite', SubFilter: 'adbe.pkcs7.detached', ByteRange: [0, 10, 20, 30], Contents: PDFHexString.of('00'.repeat(32)), ...reference }));
 }
 
 /** The PDF `spec` describes, saved as signing tools leave a file. */
@@ -49,8 +53,8 @@ export async function buildSealed(spec: Spec): Promise<Uint8Array> {
     form.acroForm.addField(parent);
   }
   const perms: Record<string, PDFRef> = {};
-  if (spec.usageRights) perms.UR3 = signature(doc);
-  if (spec.certified) perms.DocMDP = signature(doc);
+  if (spec.usageRights) perms.UR3 = signature(doc, 'UR3', spec.usageRights === 'bare');
+  if (spec.certified) perms.DocMDP = signature(doc, 'DocMDP');
   if (Object.keys(perms).length) doc.catalog.set(PDFName.of('Perms'), ctx.obj(perms));
   if (spec.password !== undefined) doc.encrypt({ userPassword: spec.password, ownerPassword: 'owner' });
   // Signing tools write signature dictionaries as plain objects (their byte offsets are signed), never packed.

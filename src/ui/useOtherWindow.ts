@@ -7,11 +7,13 @@
  * merges anything done here while the stored copy was being read, so it never replaces fresh input.
  */
 import { useEffect, useRef, type Dispatch } from 'react';
+import { withTurns } from '../engine/pages';
 import type { Content, EditorAction } from '../state/editor';
 import { loadDoc, watchLibrary } from '../state/library';
 import { baseOf, canonical, mergeDocs, type SyncDoc } from '../state/sync';
 import type { OpenDocument } from './context';
 import { openDocument } from './openDocument';
+import { alignSaved } from './relayout';
 
 /**
  * The editor's content after the stored copy is taken in. `before` is what this window had saved when it
@@ -96,12 +98,16 @@ export function useOtherWindow(o: Options): void {
           live.current.setDoc(doc);
           setTimeout(() => void old.proxy.loadingTask.destroy(), 4000);
         } else if (record.name !== doc.name) live.current.setDoc({ ...doc, name: record.name });
-        if (!moved && canonical(record.content) === canonical(before)) return;
+        // The stored copy on the pages as shown here (a copy saved before pages were turned in the view, or by a window
+        // that shows them another way, says so in Content.turns). This window's own content is on them already.
+        const stored = alignSaved(record.content, doc.pages);
+        const here = (c: Content) => canonical(withTurns(c, doc.pages));
+        if (!moved && canonical(stored) === here(before)) return;
         const mine = live.current.present;
-        const merged = takeStored(before, mine, record.content);
+        const merged = takeStored(before, mine, stored);
         // Saved once more as usual; that save also replaces one still waiting from before the merge, which
         // lacks the other window's changes. The other window finds nothing new in it and saves nothing.
-        if (canonical(merged) !== canonical(mine)) live.current.dispatch({ type: 'edit', update: () => merged, select: null });
+        if (canonical(merged) !== here(mine)) live.current.dispatch({ type: 'edit', update: () => merged, select: null });
         live.current.notify('Changed in another window');
       } catch {
         // The stored copy could not be read or opened. This window keeps what it shows; its saves still merge.

@@ -7,7 +7,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { blankValueFor, isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
-import { emptyWidgets, openBlanks, type OpenBlank } from '../engine/blanks';
+import { openBlanks, widgetCounts, type OpenBlank } from '../engine/blanks';
+import { withTurns } from '../engine/pages';
 import { EMPTY_PROFILE, profileKeyFor } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
 import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
@@ -24,7 +25,7 @@ import { Icon } from './Icons';
 import { PageView } from './PageView';
 import { PageStrip } from './PageStrip';
 import { usePages } from './usePages';
-import { Sidebar, SidebarScrim } from './Sidebar';
+import { Sidebar, SidebarScrim, XFA_LINE } from './Sidebar';
 import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
@@ -87,6 +88,9 @@ function pagesOpenPref(): boolean {
   }
 }
 
+/** A message longer than this does not fit the two lines of the phone's top row, so it shows under the row (app.css). */
+const ROW_CHARS = 44;
+
 /** Blanks that take typed text; ticks, signatures and initials are placed by pressing the blank. */
 const typedKind = (kind: Field['kind']) => kind !== 'check' && kind !== 'signature' && kind !== 'initials';
 
@@ -98,7 +102,8 @@ function filledNote(copies: { items: TextItem[]; long: number }, more: number, s
 export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus, notice }: Props) {
   // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
   const [doc, setDoc] = useState(opened);
-  const [state, dispatch] = useEditor(initial);
+  // What is placed records how the pages are shown (Content.turns), so it lands on the same spots when reopened.
+  const [state, dispatch] = useEditor(withTurns(initial ?? { items: [], formValues: {} }, opened.pages));
   const [factor, setFactor] = useState(1);
   const [fit, setFit] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
@@ -106,6 +111,11 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   useEffect(() => {
     if (notice) setToast(notice);
   }, [notice]);
+  // An XFA-only form shows Adobe's "Please wait..." page. The panel says why, but on a phone the panel is a closed
+  // sheet and in the app it is not shown at all, so the same line is said over the page once.
+  useEffect(() => {
+    if (opened.xfaOnly && (isNative() || matchMedia('(max-width: 900px)').matches)) setToast(XFA_LINE);
+  }, [opened.xfaOnly]);
   const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void; note?: string } | null>(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -267,9 +277,10 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     lastScroll,
   });
 
+  // A notice stays 5 seconds, a long one (the XFA line) long enough to read through.
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
+    const timer = setTimeout(() => setToast(null), Math.max(5000, toast.length * 70));
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -278,11 +289,19 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const [saveState, setSaveState] = useState<SaveState>('saved');
   // Read straight after a flush, before the state above has rendered.
   const saveNow = useRef<SaveState>('saved');
-  // Page edits replace the file, so a save always writes the file currently open, not the one opened first.
+  // Page edits replace the file, so a save always writes the file currently open, not the one opened first, and
+  // records how its pages are shown (Content.turns), whatever an edit kept of that.
   const bytes = useRef(doc.bytes);
   bytes.current = doc.bytes;
+  const pagesNow = useRef(doc.pages);
+  pagesNow.current = doc.pages;
   const [autosave] = useState(() =>
-    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: (s) => setSaveState((saveNow.current = s)) }),
+    createAutosave({
+      saved: state.present,
+      write: (c) => saveContent(doc.id, withTurns(c, pagesNow.current), bytes.current),
+      delay: 400,
+      onState: (s) => setSaveState((saveNow.current = s)),
+    }),
   );
   const flush = useCallback(() => autosave.flush(), [autosave]);
   // An empty text box only exists while it is being typed into; it is never stored.
@@ -291,6 +310,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     return c.items.some((it) => it.type === 'text' && !it.text.trim()) ? { ...c, items: c.items.filter((it) => it.type !== 'text' || it.text.trim()) } : c;
   }, [state.present]);
   useEffect(() => autosave.change(storable), [autosave, storable]);
+  // A send keeps the content for the signed copy it brings back, so it records how the pages are shown too.
+  const sendable = useMemo(() => withTurns(storable, doc.pages), [storable, doc.pages]);
   useEffect(() => {
     const now = () => void autosave.flush();
     const onVisibility = () => document.visibilityState === 'hidden' && now();
@@ -704,15 +725,15 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   );
   const tooLong = useMemo(() => (check ? longAnswers(doc.fields, state.present.items, pageWidth) : []), [check, doc.fields, state.present.items, pageWidth]);
   const closeCheck = useCallback(() => setCheck(null), []);
-  // The library tile says how many of the person's blanks are still empty (the count the panel shows), and never
-  // calls a document signed while the PDF's own fields are empty. Kept in the document's details alone, as its
-  // preview is, so it adds no save of the content.
+  // The library tile says how many of the person's blanks are still empty (the count the panel shows), and how many
+  // of the PDF's own fields are, so a blank form is never called signed (isSigned). Kept in the document's details
+  // alone, as its preview is, so it adds no save of the content.
   const remaining = useMemo(
     () => openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
     [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile],
   );
-  const widgetsLeft = useMemo(() => emptyWidgets(doc.widgets, state.present.formValues), [doc.widgets, state.present.formValues]);
-  useEffect(() => void setLeft(doc.id, remaining, widgetsLeft).catch(() => undefined), [doc.id, remaining, widgetsLeft]);
+  const ownFields = useMemo(() => widgetCounts(doc.widgets, state.present.formValues), [doc.widgets, state.present.formValues]);
+  useEffect(() => void setLeft(doc.id, remaining, ownFields).catch(() => undefined), [doc.id, remaining, ownFields]);
 
   // Step by step (src/ui/Guide.tsx). It opens by itself when a document opens on a touch screen with blanks of the
   // person's left to fill, unless it opened at a blank picked elsewhere.
@@ -913,7 +934,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
           </div>
         )}
         {toast && !state.tool && (
-          <div className="toast" role="status">
+          <div className={toast.length > ROW_CHARS ? 'toast is-long' : 'toast'} role="status">
             {toast}
           </div>
         )}
@@ -938,7 +959,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         )}
         {sending && (
           <Suspense fallback={null}>
-            <SendDialog doc={doc} content={storable} profile={saved.profile} onClose={() => setSending(false)} />
+            <SendDialog doc={doc} content={sendable} profile={saved.profile} onClose={() => setSending(false)} />
           </Suspense>
         )}
         {dialog && (

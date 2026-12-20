@@ -152,8 +152,9 @@ export function readSyncDoc(raw: unknown): SyncDoc | null {
   if (v.locked === true) doc.locked = true;
   // Blanks left empty when the writer last counted (the library tile's "12 left"): only a count is kept.
   if (typeof v.left === 'number' && Number.isInteger(v.left) && v.left >= 0) doc.left = v.left;
-  // The PDF's own fields left empty, counted the same way.
+  // The PDF's own fields, and those left empty, counted the same way.
   if (typeof v.widgetsLeft === 'number' && Number.isInteger(v.widgetsLeft) && v.widgetsLeft >= 0) doc.widgetsLeft = v.widgetsLeft;
+  if (typeof v.widgets === 'number' && Number.isInteger(v.widgets) && v.widgets >= 0) doc.widgets = v.widgets;
   // Whether the PDF arrived signed (a sealed copy): only true or false, and how that was decided only as a number.
   if (typeof v.sealed === 'boolean') doc.sealed = v.sealed;
   if (typeof v.sealCheck === 'number' && Number.isInteger(v.sealCheck)) doc.sealCheck = v.sealCheck;
@@ -324,7 +325,9 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
 
   const name = pick(base?.name, local.name, remote.name, localLater) === 'local' ? local.name : remote.name;
   const source = file === 'local' ? local : remote;
-  const content: Content = skipped.length ? { items, formValues, skipped } : { items, formValues };
+  // How the pages were turned in the view when items were placed (Content.turns) is a fact about the file, so it follows the file kept.
+  const turns = source.content.turns;
+  const content: Content = { items, formValues, ...(skipped.length > 0 && { skipped }), ...(turns && { turns }) };
   const out: SyncDoc = {
     id: remote.id,
     name,

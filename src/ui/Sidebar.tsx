@@ -27,6 +27,9 @@ const DETAILS: { key: keyof Omit<Profile, 'dateFormat'>; label: string; auto: st
   { key: 'zip', label: 'ZIP', auto: 'postal-code', half: true },
 ];
 
+/** Said for an XFA-only form (OpenDocument.xfaOnly): in the panel, and over the page where the panel is not in view. */
+export const XFA_LINE = 'XFA form: its fields can’t be read here. Print it to PDF in Adobe Reader, then open that file.';
+
 const TOOLS: { tool: Tool; label: string; icon: IconName }[] = [
   { tool: 'signature', label: 'Signature', icon: 'signature' },
   { tool: 'initials', label: 'Initials', icon: 'initials' },
@@ -94,7 +97,7 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
         {doc.xfaOnly && (
           <div className="notice">
             <Icon name="alert" size={16} />
-            <p>XFA form: its fields can’t be read here. Print it to PDF in Adobe Reader, then open that file.</p>
+            <p>{XFA_LINE}</p>
           </div>
         )}
 

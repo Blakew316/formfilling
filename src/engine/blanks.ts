@@ -99,17 +99,19 @@ export function openBlanks({ fields, items, skipped, isOthers }: BlankInput): Op
 }
 
 /**
- * The PDF's own text and choice fields still empty, one per field name (a field's widgets share its value), for the
- * library tile: a document with some is never called signed. Read-only fields and checkboxes are left out (an
- * unticked box is an answer too).
+ * The PDF's own text and choice fields, one per field name (a field's widgets share its value), and how many are still
+ * empty, for the library tile (isSigned in src/state/library.ts): a signature alone on a form whose fields are all
+ * empty is not called signed. Read-only fields and checkboxes are left out (an unticked box is an answer too).
  */
-export function emptyWidgets(widgets: readonly FormWidget[], formValues: Readonly<Record<string, string>>): number {
+export function widgetCounts(widgets: readonly FormWidget[], formValues: Readonly<Record<string, string>>): { widgets: number; widgetsLeft: number } {
+  const all = new Set<string>();
   const empty = new Set<string>();
   for (const w of widgets) {
     if (w.readOnly || (w.type !== 'text' && w.type !== 'select')) continue;
+    all.add(w.name);
     if (!(formValues[w.name] ?? w.value).trim()) empty.add(w.name);
   }
-  return empty.size;
+  return { widgets: all.size, widgetsLeft: empty.size };
 }
 
 /**

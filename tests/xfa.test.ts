@@ -8,8 +8,11 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDict, PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 import { extractDocument } from '../src/pdf/extract';
 
-/** A one-page PDF whose form holds XFA data, with an ordinary text field too when `hybrid`. */
-async function build(hybrid: boolean): Promise<Uint8Array> {
+/**
+ * A one-page PDF whose form holds XFA data, with an ordinary text field too when `hybrid`. `needsRendering` sets the
+ * catalog's /NeedsRendering; `packed: false` keeps the catalog plain text instead of in a compressed object stream.
+ */
+async function build(hybrid: boolean, opts: { needsRendering?: boolean; packed?: boolean } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([612, 792]);
   // getForm() drops XFA, so the field goes in first and the XFA after it.
@@ -20,7 +23,8 @@ async function build(hybrid: boolean): Promise<Uint8Array> {
   const form = doc.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
   if (form) form.set(PDFName.of('XFA'), xfa);
   else doc.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: [], XFA: xfa }));
-  return doc.save({ updateFieldAppearances: false });
+  if (opts.needsRendering !== undefined) doc.catalog.set(PDFName.of('NeedsRendering'), context.obj(opts.needsRendering));
+  return doc.save({ updateFieldAppearances: false, useObjectStreams: opts.packed ?? true });
 }
 
 async function read(bytes: Uint8Array) {
@@ -44,6 +48,16 @@ describe('XFA forms', () => {
     const ex = await read(await build(true));
     expect(ex.xfaOnly).toBe(false);
     expect(ex.widgets.map((w) => w.name)).toEqual(['Name']);
+  });
+
+  it('knows a form Adobe draws from its XFA alone, whatever ordinary fields it also lists', async () => {
+    // /NeedsRendering true: Reader ignores the field and the page, which says "Please wait...".
+    for (const packed of [true, false]) {
+      const ex = await read(await build(true, { needsRendering: true, packed }));
+      expect(ex.xfaOnly).toBe(true);
+      expect(ex.widgets.map((w) => w.name)).toEqual(['Name']);
+    }
+    expect((await read(await build(true, { needsRendering: false }))).xfaOnly).toBe(false);
   });
 
   it('says nothing about a form without XFA', async () => {
