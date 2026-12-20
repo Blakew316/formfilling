@@ -253,12 +253,13 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
     s.out = make({ ...s, fontSize: 10, baseline: s.line.y - 2 }, { room: room.top });
   }
 
-  // Lines under a captioned line take more of the same answer ("line 2"), when they go on from it (above).
+  // Lines under a captioned line take more of the same answer ("line 2"), when they go on from it (above)
+  // with a line of writing's room between them; a rule hard under it closes the row (a worksheet's border).
   // A stretch right after words the rule runs under (a heading on it, "Part II  Signature") goes on nothing.
   const headed = (s: Span) => pieces.some((p) => onRow(p.baseline, p.fontSize, s.line.y) && p.x1 <= s.a + 2 && s.a - p.x1 < gap(s));
   for (const s of spans.filter((x) => x.caption === undefined && !headed(x)).sort((p, q) => p.line.y - q.line.y)) {
     const prev = goesOn(s);
-    if (!prev?.out) continue;
+    if (!prev?.out || s.line.y - prev.line.y < 9) continue;
     const first = prev.out.section?.startsWith('line ') ? prev.out : undefined;
     const lineNo = first ? Number(first.section!.slice(5)) + 1 : 2;
     if (!first) prev.out.section = 'line 1';

@@ -84,6 +84,13 @@ describe('words under a rule that name nothing on it', () => {
     expect(fields.every((f) => f.caption === fields[0].caption)).toBe(true);
     expect(fields[1].caption).not.toMatch(/Hired/);
   });
+
+  it('takes no second line from a border drawn a few points under the line', () => {
+    // A worksheet's last row: its amount line, then the worksheet's border just under it.
+    const row = [word('15 Add lines 2, 4, 5, and 14. Enter the result here', 40.4, 657.4, 9), word('. . . . . . . .', 300, 657.4, 9), word('15 $', 493.5, 657.4, 9)];
+    const fields = detect(pageOf(row, [rule(503.8, 576.3, 660), rule(36, 576, 666)]));
+    expect(fields.map((f) => [f.caption, f.section ?? null])).toEqual([['15', null]]);
+  });
 });
 
 describe('the heading on a rule', () => {
