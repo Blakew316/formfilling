@@ -5,6 +5,7 @@
  * their blank (BlankCheck); Send lists the long answers.
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
 import { openBlanks, type OpenBlank } from '../engine/blanks';
 import { EMPTY_PROFILE, profileKeyFor, valueFor } from '../engine/profile';
@@ -34,7 +35,9 @@ import { BlankCheck } from './BlankCheck';
 import { RecordToggle } from './RecordToggle';
 import { spotsFrom, type Spot } from './tabOrder';
 import { useOtherWindow } from './useOtherWindow';
-import { useTypingZoom } from './useTypingZoom';
+import { coarsePointer, useTypingZoom } from './useTypingZoom';
+import { Guide, useAnswer, type GuideHandle } from './Guide';
+import { guideSteps, skippedSteps } from './guide';
 import { useNativeWorkspace } from '../native/useNative';
 import { useNativeActions } from '../native/bridge';
 
@@ -402,10 +405,11 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
    * Settles a text item once editing ends: drops it when empty, lays a value out to its blank
    * (phone area codes, date style), learns it into the profile when the blank is the signer's,
    * and copies it to the blanks that repeat it. `before` is the text when editing began; an
-   * untouched item is left alone. Runs exactly once per edit, from the effect below.
+   * untouched item is left alone. Runs exactly once per edit, from the effect below. `quiet` leaves
+   * saying an answer is too long to the caller (Step by step says it on the step).
    */
   const commitText = useCallback(
-    (id: string, before?: string) => {
+    (id: string, before?: string, quiet = false) => {
       const { state: s, saved: sv } = live.current;
       const item = s.present.items.find((it) => it.id === id);
       if (!item || item.type !== 'text') return;
@@ -432,7 +436,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       if (next) dispatch({ type: 'edit', update: (c) => ({ ...c, items: even(c.items.flatMap((it) => (it.id === id ? next : [it]))) }) });
       const laid = (next ?? [item]).filter((it): it is TextItem => it.type === 'text');
       const long = item.placed !== 'user' && laid.some((it) => spills(field, it, doc.pages[field.page]?.width ?? Infinity));
-      if (long) setToast('Too long to fit. Shorten it.');
+      if (long && !quiet) setToast('Too long to fit. Shorten it.');
       // Only the signer's own answers describe the signer: the other party's are never learned or spread.
       const owner = ownerOf(field, doc.blocks, sv.profile);
       const key = profileKeyFor(field.kind);
@@ -696,13 +700,45 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   );
   useEffect(() => void setLeft(doc.id, remaining).catch(() => undefined), [doc.id, remaining]);
 
+  // Step by step (src/ui/Guide.tsx). It opens by itself when a document opens on a touch screen with blanks of the
+  // person's left to fill, unless it opened at a blank picked elsewhere.
+  const [guide, setGuide] = useState(
+    () =>
+      !focus &&
+      coarsePointer() &&
+      openBlanks({ fields: opened.fields, items: initial?.items ?? [], skipped: initial?.skipped, isOthers: isOthersFor(opened.blocks, saved.profile) }).length > 0,
+  );
+  const guideRef = useRef<GuideHandle>(null);
+  const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, present: state.present });
+  // Blanks it would ask for: those left, or else those skipped and still empty.
+  const stepsLeft = useMemo(() => {
+    const input = { fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) };
+    return guideSteps(input).length || skippedSteps(input).length;
+  }, [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile]);
+  /** Opens Step by step from a tap: shown at once and its box focused in the same tap, so a phone's keyboard comes up. */
+  const openGuide = useCallback(() => {
+    flushSync(() => {
+      // Typing on the page ends (and is settled) first; the panel and any tool are put away.
+      dispatch({ type: 'tool', tool: null });
+      setPanelOpen(false);
+      setGuide(true);
+    });
+    guideRef.current?.focus();
+  }, [dispatch]);
+  // A tool picked (the app's tool bar stays usable over the guide) puts the guide away: the page is worked on by hand.
+  useEffect(() => {
+    if (state.tool) setGuide(false);
+  }, [state.tool]);
+
   const { undo, redo } = pages;
-  useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next: nextBlank, setFactor, requestInk, undo, redo, pageBusy: pages.busy });
+  // The app's Next opens the guide, and moves it on while it is open.
+  const next = () => (guideRef.current ? guideRef.current.next() : stepsLeft ? openGuide() : nextBlank());
+  useNativeWorkspace({ doc, state, dispatch, saved, toast, saving, autofill, output, close, next, setFactor, requestInk, undo, redo, pageBusy: pages.busy });
   useNativeActions({ send });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || dialog || check || sending) return;
+      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || dialog || check || sending || guide) return;
       const { state: s } = live.current;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
@@ -738,7 +774,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, check, sending, dispatch, undo, redo, doc.pages]);
+  }, [dialog, check, sending, guide, dispatch, undo, redo, doc.pages]);
 
   const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk };
 
@@ -808,6 +844,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             onAutofill={autofill}
             onInitialAll={pages.initialAll}
             onNext={nextBlank}
+            onGuide={stepsLeft ? openGuide : undefined}
             onForget={() => {
               clearSaved();
               updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null });
@@ -817,6 +854,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         </div>
 
         <div className="fab">
+          {stepsLeft > 0 && (
+            <button className="button button-quiet fab-guide" onClick={openGuide}>
+              <Icon name="steps" size={18} />
+              Step by step
+            </button>
+          )}
           <button className="button button-quiet" aria-label="Details and tools" onClick={() => setPanelOpen((o) => !o)}>
             <Icon name="panel" size={18} />
           </button>
@@ -824,6 +867,13 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             <Icon name="download" size={18} />
           </button>
         </div>
+        {/* In the app, whose own controls replace the round buttons and the panel. */}
+        {stepsLeft > 0 && !guide && (
+          <button className="guide-launch" onClick={openGuide}>
+            <Icon name="steps" size={18} />
+            Step by step
+          </button>
+        )}
         {state.tool && (
           <div className="hint" role="status">
             {toolHint(state.tool)}
@@ -836,6 +886,17 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
           <div className="toast" role="status">
             {toast}
           </div>
+        )}
+        {guide && (
+          <Guide
+            ref={guideRef}
+            answer={answer}
+            onClose={() => setGuide(false)}
+            onDownload={() => {
+              setGuide(false);
+              void output('download');
+            }}
+          />
         )}
         {check && (
           <BlankCheck

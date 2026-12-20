@@ -39,12 +39,14 @@ interface Props {
   /** Places saved initials on every page that has none yet. */
   onInitialAll?: () => void;
   onNext: () => void;
+  /** Opens Step by step (src/ui/Guide.tsx); absent when it has nothing to ask for. */
+  onGuide?: () => void;
   onForget: () => void;
   open: boolean;
   onClose: () => void;
 }
 
-export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open, onClose }: Props) {
+export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForget, open, onClose }: Props) {
   const { doc, state, dispatch, saved, updateSaved, requestInk } = useWorkspace();
   const profile = saved.profile;
   const setProfile = (patch: Partial<Profile>) => updateSaved({ profile: { ...profile, ...patch } });
@@ -90,6 +92,12 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onForget, open,
           <button className="button button-reactor button-wide" onClick={onAutofill}>
             Auto-fill
           </button>
+          {onGuide && (
+            <button className="button button-quiet button-wide side-guide" onClick={onGuide}>
+              <Icon name="steps" size={18} />
+              Step by step
+            </button>
+          )}
           <p className="panel-status">
             {mine.length === 0 && doc.widgets.length === 0 ? 'No blanks found' : left === 0 ? 'All blanks filled' : `${left} of ${mine.length} left`}
             {left > 0 && (
