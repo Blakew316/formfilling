@@ -10,6 +10,8 @@
  */
 import { blankValueFor } from '../engine/autofill';
 import { blankLabel, covered, coverBoxes, filledIds } from '../engine/blanks';
+import { calmCaps } from '../engine/classify';
+import { upperFirst } from '../engine/rowText';
 import type { Profile } from '../engine/profile';
 import type { Field, Item, Rect, TextItem } from '../engine/types';
 import { textsForField } from './fill';
@@ -115,13 +117,18 @@ export function stepLabel(field: Pick<Field, 'kind' | 'label'>): string {
 }
 
 /**
- * The title a step shows: the printed caption whole, else the short label or the kind of blank. When another
- * blank has the same title, the section each sits under tells them apart ("Name · Co-Applicant").
+ * The title a step shows: the printed caption whole, else the short label, else the words it answers (its
+ * section: "Notified" for a write-in choice), and only then the kind of blank, so a blank named by printed
+ * words never reads "Blank". When another blank has the same title, the section each sits under tells them
+ * apart ("Name · Co-applicant 2", "If yes, explain · line 2"). Words printed in capitals read in sentence case.
  */
 export function stepTitle(field: Field, fields: readonly Field[]): string {
-  const name = (f: Field) => f.caption?.trim() || stepLabel(f);
+  const bare = (f: Field) => !f.label.trim() && f.kind !== 'signature' && f.kind !== 'initials';
+  const name = (f: Field) => calmCaps(upperFirst(f.caption?.trim() || (bare(f) && f.section?.trim()) || stepLabel(f)));
   const own = name(field);
-  return field.section && fields.some((o) => o !== field && name(o) === own) ? `${own} · ${field.section}` : own;
+  const section = field.section?.trim() && calmCaps(field.section.trim());
+  if (!section || own.toLowerCase() === section.toLowerCase()) return own;
+  return fields.some((o) => o !== field && name(o) === own) ? `${own} · ${section}` : own;
 }
 
 /** The answer already on a blank, if one is typed there. */
@@ -172,15 +179,19 @@ const WORDS = new Set<Field['kind']>(['fullName', 'firstName', 'lastName', 'comp
  * The keyboard a blank wants on a phone. Detected kinds decide it; a blank of no known kind goes by its
  * caption ("Work Phone", "Monthly Rent", "ZIP") and by a printed phone template, with autofill off.
  */
-export function keyboardFor(field: Pick<Field, 'kind' | 'label' | 'marks' | 'slots'>): Keyboard {
+export function keyboardFor(field: Pick<Field, 'kind' | 'label' | 'marks' | 'slots'> & Partial<Pick<Field, 'confidence'>>): Keyboard {
   const kind = field.kind;
-  const auto = AUTOCOMPLETE[kind] ?? 'off';
+  // A landlord's phone or a previous address is not the person's: the browser's autofill stays off.
+  const auto = field.confidence === 'none' ? 'off' : (AUTOCOMPLETE[kind] ?? 'off');
   if (kind === 'email') return { inputMode: 'email', autoComplete: auto, autoCapitalize: 'none', autoCorrect: 'off' };
   if (kind === 'phone') return { inputMode: 'tel', autoComplete: auto, autoCapitalize: 'none', autoCorrect: 'off' };
   if (kind === 'zip') return { inputMode: 'numeric', autoComplete: auto, autoCapitalize: 'none', autoCorrect: 'off' };
   // Typed as digits only when a printed template ("/   /") takes them; otherwise slashes or a month name are needed.
   if (kind === 'date') return { inputMode: field.slots?.length ? 'numeric' : 'text', autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' };
   if (kind === 'middleInitial') return { inputMode: 'text', autoComplete: auto, autoCapitalize: 'characters', autoCorrect: 'off' };
+  if (kind === 'ssn' || kind === 'number') return { inputMode: 'numeric', autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' };
+  if (kind === 'money') return { inputMode: 'decimal', autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' };
+  if (kind === 'license') return { inputMode: 'text', autoComplete: 'off', autoCapitalize: 'characters', autoCorrect: 'off' };
   if (kind !== 'unknown') return { inputMode: 'text', autoComplete: auto, autoCapitalize: WORDS.has(kind) ? 'words' : 'sentences', autoCorrect: 'off' };
   const label = field.label.toLowerCase();
   const plain = (inputMode: Keyboard['inputMode']): Keyboard => ({ inputMode, autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off' });

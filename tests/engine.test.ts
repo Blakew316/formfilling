@@ -245,7 +245,8 @@ describe('grid forms', () => {
     const ex = await read(await buildGridForm());
     const { fields } = detectFields(ex.texts);
     const auto = (label: string) => fields.filter((f) => f.label === label).map((f) => f.confidence);
-    expect(fields.find((f) => f.label === 'Birth Date')).toMatchObject({ kind: 'unknown', confidence: 'none' });
+    // A birth date keeps its kind for the date keyboard, but nothing saved answers it.
+    expect(fields.find((f) => f.label === 'Birth Date')).toMatchObject({ kind: 'date', confidence: 'none' });
     expect(fields.find((f) => f.label === 'Landlord Name')).toMatchObject({ confidence: 'none' });
     // Street address appears twice: the applicant's auto-fills, the previous address does not.
     const streets = fields.filter((f) => /street/i.test(f.label)).sort((a, b) => a.rect.y - b.rect.y);
@@ -511,15 +512,16 @@ async function buildLabelForm(): Promise<Uint8Array> {
 
 describe('someone else’s blanks', () => {
   it('reads labels about other people as theirs', () => {
-    expect(classifyBlank('Landlord Name:', '')).toMatchObject({ kind: 'unknown', confidence: 'none', label: 'Landlord Name', others: true });
-    expect(classifyBlank('Emergency Contact Phone:', '')).toMatchObject({ kind: 'unknown', confidence: 'none' });
-    expect(classifyBlank('Previous Address:', '')).toMatchObject({ kind: 'unknown', confidence: 'none' });
+    // The kind stays, for the keyboard and the format; 'none' keeps the signer's own details out.
+    expect(classifyBlank('Landlord Name:', '')).toMatchObject({ kind: 'fullName', confidence: 'none', label: 'Landlord Name', others: true });
+    expect(classifyBlank('Emergency Contact Phone:', '')).toMatchObject({ kind: 'phone', confidence: 'none' });
+    expect(classifyBlank('Previous Address:', '')).toMatchObject({ kind: 'address', confidence: 'none' });
     expect(classifyBlank('Witness Signature:', '')).toMatchObject({ kind: 'signature', confidence: 'suggest', label: 'Witness Signature' });
     expect(classifyBlank('Print Name:', '')).toMatchObject({ kind: 'fullName', confidence: 'auto' });
     expect(classifyBlank('Company Name:', '')).toMatchObject({ kind: 'company', confidence: 'auto' });
     expect(classifyBlank('Agent:', '')).toMatchObject({ kind: 'company', confidence: 'auto' });
     const phone = classifyBlank('Phone:', '');
-    expect(inSection(phone, 'EMERGENCY CONTACT')).toMatchObject({ kind: 'unknown', confidence: 'none' });
+    expect(inSection(phone, 'EMERGENCY CONTACT')).toMatchObject({ kind: 'phone', confidence: 'none', others: true });
     expect(inSection(phone, 'APPLICANT INFORMATION')).toBe(phone);
     // A heading that only contains a section word inside another word is not that section.
     expect(inSection(phone, 'NON-COMPETITION')).toBe(phone);
@@ -531,9 +533,9 @@ describe('someone else’s blanks', () => {
     const summary = fields.map((f) => `${f.label}:${f.kind}/${f.confidence}`);
     expect(summary).toEqual([
       'Name:fullName/auto', 'Phone:phone/auto', 'Address:address/auto',
-      'Emergency Contact Name:unknown/none', 'Emergency Contact Phone:unknown/none', 'Landlord Name:unknown/none', 'Landlord Phone:unknown/none',
-      'Previous Address:unknown/none', 'Employer Address:unknown/none', 'Bank Name:unknown/none', 'Witness Signature:signature/suggest',
-      'Name:unknown/none', 'Phone:unknown/none', 'Email:unknown/none',
+      'Emergency Contact Name:fullName/none', 'Emergency Contact Phone:phone/none', 'Landlord Name:fullName/none', 'Landlord Phone:phone/none',
+      'Previous Address:address/none', 'Employer Address:address/none', 'Bank Name:fullName/none', 'Witness Signature:signature/suggest',
+      'Name:fullName/none', 'Phone:phone/none', 'Email:email/none',
       'Signature:signature/auto', 'Date:date/auto',
     ]);
     const plan = planAutofill({ fields, blocks, profile: { ...profile, phone: '512-555-0100' }, today, filled: new Set(), hasSignature: true, hasInitials: false });

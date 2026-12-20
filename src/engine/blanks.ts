@@ -47,6 +47,10 @@ const KIND_LABEL: Record<FieldKind, string> = {
   signature: 'Signature',
   initials: 'Initials',
   check: 'Check',
+  ssn: 'SSN',
+  license: 'License number',
+  money: 'Amount',
+  number: 'Number',
   unknown: 'Blank',
 };
 

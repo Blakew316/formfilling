@@ -69,6 +69,14 @@ export type FieldKind =
   | 'signature'
   | 'initials'
   | 'check'
+  /** A Social Security number. */
+  | 'ssn'
+  /** A driver license or ID number. */
+  | 'license'
+  /** An amount of money, often printed after a "$". */
+  | 'money'
+  /** A count or measure: an age, a weight, a number of months. */
+  | 'number'
   | 'unknown';
 
 /** `auto` is filled by Auto-fill, `suggest` is a guess the person accepts with one click, `none` has no guess. */

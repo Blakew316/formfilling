@@ -11,8 +11,9 @@
  * name, or a previous address, is never filled with the signer's.
  */
 import { dateHintIn } from './dateHint';
-import { captionLabel, classifyBlank, kindLabel, OTHER_SECTION } from './classify';
+import { captionLabel, classifyBlank, isTodayDate, kindLabel, OTHER_SECTION } from './classify';
 import type { Candidate } from './detect';
+import { NOT_SIGNER, OWN_KINDS } from './naming';
 import { cellTemplate, findCombs, marksIn } from './template';
 import type { Segment } from './textModel';
 import type { Confidence, FieldKind, Rect, Rules } from './types';
@@ -23,9 +24,6 @@ type VLine = Rules['v'][number];
 /** Captions are small; section titles and body text are larger. */
 const CAPTION_MAX = 9.5;
 const DECORATION = /^[\s$()\-/.:#]*$/;
-/** Captions about someone other than the signer, or about things the profile cannot know. */
-const NOT_SIGNER = /work|landlord|supervisor|manager|emergency|reference|co-?applicant|spouse|guarantor|previous|prior|relationship|occupant|agent|referred|apartment|unit|rent\b|salary|income|employer|company|make|model|year|license|vehicle|pet|occupation|reason|birth|ssn|social|driver/i;
-const OWN_KINDS: FieldKind[] = ['fullName', 'firstName', 'lastName', 'middleInitial', 'email', 'phone', 'street', 'city', 'state', 'zip', 'cityStateZip', 'address'];
 
 /** Joins collinear pieces (cells usually draw their borders separately) into whole lines. */
 /** Joins collinear pieces of a drawn horizontal line into one. */
@@ -65,9 +63,12 @@ function judge(caption: string, section: string): { kind: FieldKind; confidence:
   const own = !NOT_SIGNER.test(caption) && !OTHER_SECTION.test(section);
   // A witness's or co-applicant's line keeps its caption and is only signed when the person chooses to.
   if (c.kind === 'signature' || c.kind === 'initials') return c.confidence === 'auto' ? { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) } : { kind: c.kind, confidence: 'suggest', label: captionLabel(caption) };
-  if (c.kind === 'date') return { kind: 'date', confidence: own ? 'auto' : 'none', label: 'Date' };
+  // Only the day the form is filled in is today; a start, birth or move-in date is the person's to type.
+  if (c.kind === 'date') return own && isTodayDate(caption.replace(/^\(|\)$/g, '')) ? { kind: 'date', confidence: 'auto', label: 'Date' } : { kind: 'date', confidence: 'none', label: captionLabel(caption) };
   if (own && OWN_KINDS.includes(c.kind)) return { kind: c.kind, confidence: 'auto', label: kindLabel(c.kind) };
-  return { kind: 'unknown', confidence: 'none', label: captionLabel(caption) };
+  // Someone else's detail, or one the profile cannot know: a kind that brings its own keyboard or format
+  // stays (a phone, a date, an amount), but nothing fills it.
+  return { kind: c.kind === 'company' || c.kind === 'title' ? 'unknown' : c.kind, confidence: 'none', label: captionLabel(caption) };
 }
 
 /**
@@ -102,6 +103,26 @@ function answerText(segments: Segment[], hs: HLine[], existing: Candidate[]): Se
     if (over || underCaption) out.add(s);
   }
   return out;
+}
+
+/**
+ * The heading word over a column of drawn squares that the box belongs to ("Yes" over a column of
+ * answers), or '' when the box stands alone or its column has no word printed right over its top.
+ */
+function headingOver(box: Rect, boxes: Rect[], printed: Segment[]): string {
+  const col = boxes.filter((b) => Math.abs(b.x - box.x) < 2 && Math.abs(b.w - box.w) < 2).sort((a, b) => a.y - b.y);
+  let i = col.indexOf(box);
+  if (i < 0 || !col.some((b) => b !== box && Math.abs(b.y - box.y) < 30)) return '';
+  while (i > 0 && col[i].y - col[i - 1].y < 30) i--;
+  const top = col[i];
+  const cx = top.x + top.w / 2;
+  for (const s of printed) {
+    if (s.baseline > top.y + 1 || top.y - s.baseline > 16) continue;
+    for (const m of s.text.matchAll(/\S+/g)) {
+      if (s.x0[m.index] - 3 <= cx && s.x1[m.index + m[0].length - 1] + 3 >= cx) return m[0].replace(/[:?]+$/, '');
+    }
+  }
+  return '';
 }
 
 export function detectGridFields(rules: Rules | undefined, segments: Segment[], existing: Candidate[], pageIndex: number, startId: number): Candidate[] {
@@ -178,7 +199,8 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     const cell: Rect = { x: left, y: seg.baseline, w: right - left, h: bottom.y - seg.baseline };
     const inside = textIn(cell, seg);
     if (inside.some((s) => !DECORATION.test(s.text))) {
-      if (OWN_KINDS.includes(judge(seg.text, sectionOf(seg)).kind)) takenRows.push({ top: top.y, bottom: bottom.y });
+      const j = judge(seg.text, sectionOf(seg));
+      if (j.confidence === 'auto' && OWN_KINDS.includes(j.kind)) takenRows.push({ top: top.y, bottom: bottom.y });
       continue;
     }
     const deco = inside.filter((s) => s.left < left + 40);
@@ -290,7 +312,8 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
     push(rect, b.y - Math.max(2.5, rect.h * 0.22), Math.min(10, rect.h * 0.7), 'unknown', 'none', captionLabel(above.text), 'cell', above.text);
   }
 
-  // 4. Checkboxes: a small square counts only when a word sits right beside it (Yes, No, an option name).
+  // 4. Checkboxes: a small square counts when a word sits right beside it (Yes, No, an option name), or
+  // when it is one of a column of squares under a printed heading ("Yes  No" over a list of questions).
   const wordAfter = (right: number, baseline: number) => {
     for (const s of segments) {
       if (Math.abs(s.baseline - baseline) > 4) continue;
@@ -301,16 +324,23 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[], 
   };
   for (const box of rules.boxes) {
     if (combs.some((c) => overlaps(c.rect, box))) continue;
-    const word = wordAfter(box.x + box.w, box.y + box.h);
-    if (!word) continue;
+    const word = wordAfter(box.x + box.w, box.y + box.h) || headingOver(box, rules.boxes, printed);
+    // Or a writing line right after it: the write-in choice of a list ("❑ ________").
+    const writeIn = !word && hs.some((l) => Math.abs(l.y - (box.y + box.h)) < 3 && l.x1 >= box.x + box.w - 1 && l.x1 - (box.x + box.w) < 12 && l.x2 - l.x1 >= 30);
+    if (!word && !writeIn) continue;
     push({ x: box.x, y: box.y, w: box.w, h: box.h }, box.y + box.h, box.h, 'check', 'none', captionLabel(word), 'box', word);
   }
-  // Yes / No answers whose squares could not be read from the drawing get a square in the usual place.
+  // Yes / No answers whose squares could not be read from the drawing get a square in the usual place,
+  // unless the words head a column: underlined, or with squares already found under them.
   for (const s of segments) {
     if (s.fontSize > CAPTION_MAX) continue;
     for (const m of s.text.matchAll(/(?<![A-Za-z])(Yes|No)(?![A-Za-z])/g)) {
       if (!/^\s*(Yes\s+No|No\s+Yes)\s*$/i.test(s.text) && s.text.trim().split(/\s+/).length > 2) continue;
       const x = s.x0[m.index];
+      const end = s.x1[m.index + m[1].length - 1];
+      const underlined = hs.some((l) => l.y >= s.baseline - 0.5 && l.y - s.baseline < 3 && l.x1 <= x + 1 && l.x2 >= end - 1);
+      const boxBelow = [...existing, ...out].some((f) => f.kind === 'check' && f.rect.x < end + 3 && f.rect.x + f.rect.w > x - 3 && f.rect.y > s.baseline && f.rect.y - s.baseline < s.fontSize * 3);
+      if (underlined || boxBelow) continue;
       const size = s.fontSize * 0.76;
       const rect: Rect = { x: x - s.fontSize * 1.03, y: s.baseline - s.fontSize * 0.73, w: size, h: size };
       push(rect, rect.y + size, size, 'check', 'none', m[1], 'box', m[1]);

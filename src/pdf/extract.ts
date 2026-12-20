@@ -201,14 +201,17 @@ async function extractText(pdfjs: PdfJs, page: PDFPageProxy, transform: Matrix):
   for (const it of content.items) {
     if (!('str' in it) || !it.str) continue;
     const m = pdfjs.Util.transform(transform, it.transform) as number[];
-    // Text that is not upright on the displayed page cannot be a blank someone types on.
-    if (Math.abs(m[1]) > 0.01 || Math.abs(m[2]) > 0.01 || m[0] <= 0) continue;
+    // Text that is not upright on the displayed page cannot be a blank someone types on. Slanted
+    // (faux-italic) text still counts: its baseline runs level and only its strokes lean, so its size
+    // is its height alone.
+    const slant = Math.abs(m[2]) > 0.01;
+    if (Math.abs(m[1]) > 0.01 || m[0] <= 0 || (slant && Math.abs(m[2]) > Math.abs(m[3]) * 0.35)) continue;
     items.push({
       str: it.str,
       x: m[4],
       y: m[5],
       width: it.width,
-      fontSize: Math.hypot(m[2], m[3]),
+      fontSize: slant ? Math.abs(m[3]) : Math.hypot(m[2], m[3]),
       fontName: it.fontName,
     });
   }
