@@ -36,9 +36,10 @@ export interface WorkspaceContext {
   fillField: (field: Field) => void;
   /**
    * Settles a text item after editing: drops empty text, lays the value out to its blank and copies
-   * it to matching blanks. Workspace runs it whenever editing ends; `before` skips untouched text.
+   * it to matching blanks. Workspace runs it whenever editing ends; `before` skips untouched text, and
+   * `quiet` leaves saying an answer is too long to the caller.
    */
-  commitText: (id: string, before?: string) => void;
+  commitText: (id: string, before?: string, quiet?: boolean) => void;
   placeAt: (page: number, x: number, y: number) => void;
   /** Starts a text box at a point on the page; used when the page is clicked with no tool chosen. */
   typeAt: (page: number, x: number, y: number) => void;
