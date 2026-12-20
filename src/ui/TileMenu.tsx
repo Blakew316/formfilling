@@ -1,9 +1,11 @@
 /**
  * The "More" menu on a saved document: fill again (blank, or keeping the signer's details), rename, delete.
  * Drawn in a layer above the page so a phone's clipped list never cuts it off; it follows its button on scroll.
+ * A clear layer behind it takes a tap or click outside, which closes it and opens nothing underneath.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackdrop } from './useBackdrop';
 
 export interface MenuEntry {
   label: string;
@@ -21,6 +23,7 @@ interface Props {
 export function TileMenu({ anchor, label, sections, onClose }: Props) {
   const menu = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const backdrop = useBackdrop(onClose);
 
   // Sits under its button (above it near the bottom of the screen) and follows it when the page scrolls.
   const place = useCallback(() => {
@@ -41,21 +44,16 @@ export function TileMenu({ anchor, label, sections, onClose }: Props) {
   }, [placed]);
 
   useEffect(() => {
-    const outside = (e: PointerEvent) => {
-      if (!menu.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose();
-    };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Tab') {
         if (e.key === 'Escape') anchor.focus();
         onClose();
       }
     };
-    document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', key);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
-      document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', key);
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
@@ -98,9 +96,12 @@ export function TileMenu({ anchor, label, sections, onClose }: Props) {
   });
 
   return createPortal(
-    <div ref={menu} className="menu" role="menu" aria-label={label} onKeyDown={move} style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
-      {body}
-    </div>,
+    <>
+      <div className="menu-backdrop" {...backdrop} />
+      <div ref={menu} className="menu" role="menu" aria-label={label} onKeyDown={move} style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
+        {body}
+      </div>
+    </>,
     document.body,
   );
 }

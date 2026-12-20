@@ -1,6 +1,7 @@
 /**
  * The side panel: saved details that feed Auto-fill, signature and initials,
- * and the tools for placing things by hand.
+ * and the tools for placing things by hand. On phones it is a sheet over a dim layer (SidebarScrim);
+ * a tap on the layer, or Close in the sheet's top row, puts it away without reaching the page.
  */
 import type { ReactNode } from 'react';
 import { isOthersFor, ownerOf } from '../engine/autofill';
@@ -12,6 +13,7 @@ import { useWorkspace } from './context';
 import { Icon, type IconName } from './Icons';
 import { ProfileSwitch } from './ProfileSwitch';
 import { MarkupTools } from './MarkupTools';
+import { useBackdrop } from './useBackdrop';
 
 const DETAILS: { key: keyof Omit<Profile, 'dateFormat'>; label: string; auto: string; half?: boolean; type?: string }[] = [
   { key: 'fullName', label: 'Full name', auto: 'name' },
@@ -71,7 +73,7 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
 
   return (
     <aside className={`sidebar${open ? ' is-open' : ''}`} aria-label="Details and tools">
-      <button className="sidebar-grip" aria-label="Close panel" onClick={onClose} />
+      <span className="sidebar-grip" aria-hidden="true" />
       {top}
       {/* Only this part scrolls: nothing passes under the top block, which would show through its glass. */}
       <div className="side-scroll">
@@ -172,4 +174,10 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
       </div>
     </aside>
   );
+}
+
+/** Phones: the dim layer under the open sheet (app.css). A tap on it puts the sheet away and reaches nothing on the page. */
+export function SidebarScrim({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const backdrop = useBackdrop(onClose);
+  return <div className={`sidebar-scrim${open ? ' is-open' : ''}`} aria-hidden="true" {...backdrop} />;
 }

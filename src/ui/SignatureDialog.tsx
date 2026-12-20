@@ -14,6 +14,7 @@ import { Icon } from './Icons';
 import { INK_COLORS, INK_STYLES, loadInkFonts, trimToInk, typedInk } from './ink';
 import { useInk } from './inkColor';
 import { useInkPad } from './inkPad';
+import { useBackdrop } from './useBackdrop';
 import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
@@ -157,6 +158,7 @@ export function SignatureDialog({ role, fullName, note, onSave, onClose }: Props
   const noun = role === 'signature' ? 'signature' : 'initials';
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
+  const backdrop = useBackdrop(onClose);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -184,7 +186,7 @@ export function SignatureDialog({ role, fullName, note, onSave, onClose }: Props
   const canSave = mode === 'draw' ? hasInk : mode === 'type' ? fontsReady && typed.trim() !== '' : !!uploaded;
 
   return (
-    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim" {...backdrop}>
       <div ref={box} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={noun === 'signature' ? 'Signature' : 'Initials'}>
         <header className="dialog-head">
           <h2>{noun === 'signature' ? 'Signature' : 'Initials'}</h2>

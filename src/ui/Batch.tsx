@@ -23,6 +23,7 @@ import { isNative, nativeShare } from '../native/bridge';
 import { Icon } from './Icons';
 import { displayName } from './Landing';
 import { downloadBlob } from './output';
+import { useBackdrop } from './useBackdrop';
 import { useDialogFocus } from './useDialogFocus';
 import { relayout } from './relayout';
 import '../styles/batch.css';
@@ -235,6 +236,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
   };
 
   const closable = !working && !busy;
+  const backdrop = useBackdrop(() => closable && onClose());
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closable && onClose();
     window.addEventListener('keydown', onKey);
@@ -257,7 +259,7 @@ export function Batch({ docs, templateId, csv, profile, open, onCreated, onClose
   return (
     <div
       className="scrim scrim-page"
-      onPointerDown={(e) => e.target === e.currentTarget && closable && onClose()}
+      {...backdrop}
       // Files dropped while Batch is open are read here (a CSV on the CSV step), never opened as a PDF behind it.
       onDragOver={(e) => {
         e.preventDefault();
