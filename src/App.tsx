@@ -167,13 +167,16 @@ export function App() {
     }
   }, []);
 
-  /** Opens PDF bytes, asking for the password when the file is protected (once per document per visit). */
-  const open = useCallback(async (bytes: Uint8Array, name: string, id?: string) => {
+  /**
+   * Opens PDF bytes, asking for the password when the file is protected (once per document per visit).
+   * `fresh` marks a file just brought in: its scanned pages shown turned come back upright (`pdf.bytes`).
+   */
+  const open = useCallback(async (bytes: Uint8Array, name: string, id?: string, fresh = false) => {
     const { openPdf } = await import('./pdf/pdfjs');
     const pdf = await openPdf(bytes, {
       password: id ? passwords.current.get(id) : undefined,
       askPassword: (retry) => new Promise((answer) => setAsk({ name, retry, answer })),
-      scan: { onProgress: (done, total) => setProgress(`Reading scan… ${Math.min(done + 1, total)}/${total}`) },
+      scan: { onProgress: (done, total) => setProgress(`Reading scan… ${Math.min(done + 1, total)}/${total}`), upright: fresh },
     });
     if (id && pdf.password) passwords.current.set(id, pdf.password);
     return pdf;
@@ -192,10 +195,12 @@ export function App() {
     (file: File) =>
       guarded(async () => {
         if (file.size > MAX_BYTES) throw new Error('File is over 80 MB.');
-        const bytes = new Uint8Array(await file.arrayBuffer());
+        const given = new Uint8Array(await file.arrayBuffer());
         const { renderThumb } = await import('./pdf/pdfjs');
         // Parsed once: the same result makes the preview, the saved entry and the editor.
-        const pdf = await open(bytes, file.name);
+        const pdf = await open(given, file.name, undefined, true);
+        // Scanned pages shown sideways or upside down were turned upright in a rewritten file, kept instead.
+        const bytes = pdf.bytes ?? given;
         try {
           // The same PDF opened again while its copy here is still untouched: that copy opens, not a second identical one.
           const twin = await untouchedCopy(bytes, pdf.pages.length);

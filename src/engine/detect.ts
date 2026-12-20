@@ -18,6 +18,8 @@ import { buildBlocks, inferFromLayout, setKind, type Fact } from './layout';
 import { markParties, type Party } from './parties';
 import { tellApart, type TitlePage } from './titles';
 import { keepsCaption, underscoreBlanks, underscoreCaption, writtenOver, type RunCaption } from './underscores';
+import type { Turn } from './pages';
+import { toShownPage, unskew, uprightPage } from './scanFrame';
 import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock } from './types';
 
 export interface PageText {
@@ -35,26 +37,12 @@ export interface PageText {
    * is turned by this angle (radians), so found blanks are turned back onto the page as shown.
    */
   skew?: number;
-}
-
-/** Moves blanks found on a straightened scan back to where they sit on the page as displayed. */
-function unskew(fields: Candidate[], page: PageText): void {
-  const angle = page.skew;
-  if (!angle) return;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const cx = page.width / 2;
-  const cy = page.height / 2;
-  for (const f of fields) {
-    // Anchor on the start of the writing line, where placed text begins.
-    const x = f.rect.x - cx;
-    const y = f.baseline - cy;
-    const dx = cx + x * cos - y * sin - f.rect.x;
-    const dy = cy + x * sin + y * cos - f.baseline;
-    f.rect = { ...f.rect, x: f.rect.x + dx, y: f.rect.y + dy };
-    f.baseline += dy;
-    if (f.slots) f.slots = f.slots.map((s) => ({ ...s, x: s.x + dx, ...(s.boxes && { boxes: s.boxes.map((b) => ({ ...b, x: b.x + dx })) }) }));
-  }
+  /**
+   * Set for scanned pages whose content is shown turned clockwise by this much: the text and rules
+   * are those of the content turned upright (src/engine/scanFrame.ts), and `width` and `height`
+   * stay the page's as shown.
+   */
+  turn?: Turn;
 }
 
 /** A detected blank plus the working notes detection needs; the notes are stripped before results leave this module. */
@@ -312,7 +300,12 @@ export function detectFields(pages: PageText[]): Detection {
   const read: TitlePage[] = [];
   // Who the rows at the foot of the page before were about: a section running over a page break.
   let carry: Party;
-  pages.forEach((page, pageIndex) => {
+  // Blanks on a scan read turned upright go back on the page as shown only after their titles are told apart,
+  // since that compares them with the printed words in the upright frame.
+  const toShown: (() => void)[] = [];
+  pages.forEach((shown, pageIndex) => {
+    // A scan read turned upright is searched in that frame.
+    const page = uprightPage(shown);
     const { fields, facts, pieces, printed, lines } = detectPage(page, pageIndex);
     inferFromLayout(fields);
     carry = markParties(fields, pieces, lines, page.width, carry);
@@ -320,6 +313,7 @@ export function detectFields(pages: PageText[]): Detection {
     unskew(fields, page);
     all.push(...fields);
     read.push({ fields, pieces: printed });
+    toShown.push(() => toShownPage(fields, shown));
   });
 
   const parties = new Set(all.map((f) => f.partyTerm).filter(Boolean));
@@ -359,6 +353,7 @@ export function detectFields(pages: PageText[]): Detection {
 
   // Blanks whose captions repeat are told apart by their row's number, their column or their heading.
   tellApart(read);
+  for (const put of toShown) put();
 
   const fields: Field[] = all.map(({ column: _c, prose: _p, partyTerm: _t, before, fromRow: _r, others: _o, captionFrom: _f, ...field }) => {
     const dateHint = field.dateHint ?? dateHintIn(before);

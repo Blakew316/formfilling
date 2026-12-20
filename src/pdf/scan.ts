@@ -1,7 +1,8 @@
 /**
  * Reads one scanned page (a page that is only a picture) into the same data a real page gives:
- * text runs and ruled lines in page units. Renders the page, straightens it, finds its lines in
- * the pixels (src/engine/raster.ts), reads the words (a recogniser passed in), and joins the two
+ * text runs and ruled lines in page units. Renders the page, turns it upright when its content sits
+ * sideways or upside down (src/engine/orient.ts), straightens it, finds its lines in the pixels
+ * (src/engine/raster.ts), reads the words (a recogniser passed in), and joins the two
  * (src/engine/ocrLayout.ts).
  *
  * Canvas creation and the recogniser are passed in so the same code runs in the browser
@@ -9,7 +10,9 @@
  */
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { composeScanPage, type OcrWord } from '../engine/ocrLayout';
-import { estimateSkew, faintThreshold, findRules, flatten, inkOf, textImage, toGray, toPgm, type Raster } from '../engine/raster';
+import { guessTurn, textBand, turnUpright, turnVotes, type TurnGuess } from '../engine/orient';
+import type { Turn } from '../engine/pages';
+import { estimateSkew, faintThreshold, findRules, flatten, inkOf, textImage, toGray, toPgm, type PixelRules, type Raster } from '../engine/raster';
 import { crop, mergeReread, missedRegions, placeWords } from '../engine/reread';
 import type { RawTextItem, Rules } from '../engine/types';
 
@@ -19,6 +22,12 @@ export interface ScanPage {
   rules: Rules;
   /** How far the scan is turned (radians); detection works on the straightened page. */
   skew: number;
+  /**
+   * How far the page's content sits turned clockwise on the page as shown, in degrees; absent when
+   * upright. The items and rules are then those of the content turned upright (for a quarter turn, a
+   * page as wide as the shown one is tall), and detection turns found blanks back onto the page as shown.
+   */
+  turn?: Turn;
 }
 
 interface CanvasLike {
@@ -88,8 +97,9 @@ export interface RenderedPage {
   gray: Raster;
   /** Pixels per page unit. */
   scale: number;
-  /** Page width in page units. */
+  /** Page size in page units, as shown. */
   pageWidth: number;
+  pageHeight: number;
 }
 
 /** Draws a page at about 300 dpi. The picture also identifies the page for the cache (src/pdf/ocr.ts). */
@@ -103,7 +113,7 @@ export async function renderPage(page: PDFPageProxy, makeCanvas: MakeCanvas): Pr
   canvas.context.fillStyle = '#ffffff';
   canvas.context.fillRect(0, 0, width, height);
   await page.render({ canvas: canvas.canvas as never, canvasContext: canvas.context as never, viewport }).promise;
-  return { canvas, gray: grayOf(canvas.context, width, height), scale, pageWidth: base.width };
+  return { canvas, gray: grayOf(canvas.context, width, height), scale, pageWidth: base.width, pageHeight: base.height };
 }
 
 /** Lets a rendered page's canvas go; large canvases hold a lot of memory, on iOS until collected. */
@@ -111,30 +121,94 @@ export function release(rendered: RenderedPage): void {
   rendered.canvas.canvas.width = rendered.canvas.canvas.height = 0;
 }
 
-/** Straightens a rendered page, finds its lines, reads its words and joins them into page text. */
-export async function analysePage(rendered: RenderedPage, makeCanvas: MakeCanvas, recognize: Recognize): Promise<ScanPage> {
+/** A rendered page evened out, with its ink and a guess at which way up its content sits. */
+export interface ShownPage {
+  /** The page evened out (paper near 255), as shown. */
+  flat: Raster;
+  threshold: number;
+  ink: Raster;
+  guess: TurnGuess;
+}
+
+/** Evens out a rendered page and guesses from its letters which way up it is, before anything is read. */
+export function lookAt(rendered: RenderedPage): ShownPage {
+  const { image: flat, threshold } = flatten(rendered.gray);
+  const ink = inkOf(flat, threshold);
+  return { flat, threshold, ink, guess: guessTurn(turnVotes(ink, rendered.scale)) };
+}
+
+/** A scanned page turned upright and straightened, with the lines and boxes found in its pixels; what text recognition starts from. */
+export interface PageLines {
+  /** The upright, straightened page evened out (paper near 255). */
+  flat: Raster;
+  /** Its ink, with the lines and boxes found erased, so only words and marks are left. */
+  ink: Raster;
+  lines: PixelRules;
+  skew: number;
+  turn: Turn;
+}
+
+/**
+ * Turns a rendered page upright, straightens it and finds its lines and boxes. `turn` is how far its
+ * content sits turned clockwise, by default the guess from its letters. Lets the page's canvas go.
+ */
+export function readLines(rendered: RenderedPage, makeCanvas: MakeCanvas, shown = lookAt(rendered), turn: Turn = shown.guess.turn): PageLines {
   const { scale } = rendered;
-  const { width, height } = rendered.gray;
-  let gray = rendered.gray;
-  let { image: flat, threshold } = flatten(gray);
-  let ink = inkOf(flat, threshold);
+  let flat = turnUpright(shown.flat, turn);
+  let ink = turnUpright(shown.ink, turn);
+  let { threshold } = shown;
   const skew = estimateSkew(ink);
   if (Math.abs(skew) >= MIN_SKEW) {
+    const { width, height } = ink;
     const straight = makeCanvas(width, height);
     const c = straight.context;
     c.fillStyle = '#ffffff';
     c.fillRect(0, 0, width, height);
     c.translate(width / 2, height / 2);
-    c.rotate(-skew);
-    c.drawImage(rendered.canvas.canvas as never, -width / 2, -height / 2);
-    gray = grayOf(c, width, height);
+    // The quarter turns and the slant undone in one draw, so the picture is resampled once.
+    c.rotate(-skew - (turn * Math.PI) / 180);
+    c.drawImage(rendered.canvas.canvas as never, -rendered.gray.width / 2, -rendered.gray.height / 2);
+    const gray = grayOf(c, width, height);
     straight.canvas.width = straight.canvas.height = 0;
     ({ image: flat, threshold } = flatten(gray));
     ink = inkOf(flat, threshold);
   }
   release(rendered);
-
   const lines = findRules(ink, scale, inkOf(flat, faintThreshold(threshold)));
+  return { flat, ink, lines, skew, turn };
+}
+
+/** Confidence summed over the real words read: words of three or more letters or digits. */
+function wordScore(words: OcrWord[]): number {
+  return words.reduce((sum, w) => sum + ((w.text.match(/[A-Za-z0-9]/g)?.length ?? 0) >= 3 ? w.conf : 0), 0);
+}
+
+/**
+ * Settles a doubtful guess at which way up a page is by reading its densest strip of text both ways:
+ * text the right way up comes back as confident words, upside down as unsure fragments. A reading
+ * that is not clearly better (half as good again) changes nothing, and a page that might be upright
+ * stays upright, so a page with little to read is never turned on noise.
+ */
+export async function settleTurn(shown: ShownPage, scale: number, recognize: Recognize): Promise<Turn> {
+  const { turn, other } = shown.guess;
+  const down = turn % 180 !== 0;
+  const band = textBand(shown.ink, scale, down);
+  const { width, height } = shown.ink;
+  const box = down ? { x: band.from, y: 0, w: band.to - band.from, h: height } : { x: 0, y: band.from, w: width, h: band.to - band.from };
+  const sample = turnUpright(textImage(crop(shown.flat, box), crop(shown.ink, box)), turn);
+  const as = wordScore(await recognize(toPgm(sample), 'page'));
+  const flipped = wordScore(await recognize(toPgm(turnUpright(sample, 180)), 'page'));
+  const clearly = (a: number, b: number) => a > 1.5 * b + 50;
+  if (other === 0) return clearly(as, flipped) ? turn : other;
+  return clearly(flipped, as) ? other : turn;
+}
+
+/** Turns a rendered page upright, straightens it, finds its lines, reads its words and joins them into page text. */
+export async function analysePage(rendered: RenderedPage, makeCanvas: MakeCanvas, recognize: Recognize): Promise<ScanPage> {
+  const { scale } = rendered;
+  const shown = lookAt(rendered);
+  const turned = shown.guess.sure ? shown.guess.turn : await settleTurn(shown, scale, recognize);
+  const { flat, ink, lines, skew, turn } = readLines(rendered, makeCanvas, shown, turned);
   const text = textImage(flat, ink);
   const pass1 = await recognize(toPgm(text), 'page');
   // Second look at ink the page pass skipped or was unsure of, one line at a time.
@@ -146,8 +220,9 @@ export async function analysePage(rendered: RenderedPage, makeCanvas: MakeCanvas
     reread.push(...got);
   }
   const words = mergeReread(pass1, reread);
-  const { items, rules } = composeScanPage(words, lines, scale, rendered.pageWidth, ink);
-  return { items, rules, skew };
+  const pageWidth = turn % 180 ? rendered.pageHeight : rendered.pageWidth;
+  const { items, rules } = composeScanPage(words, lines, scale, pageWidth, ink);
+  return turn ? { items, rules, skew, turn } : { items, rules, skew };
 }
 
 export async function readScanPage(page: PDFPageProxy, makeCanvas: MakeCanvas, recognize: Recognize): Promise<ScanPage> {
