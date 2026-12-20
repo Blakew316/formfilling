@@ -7,6 +7,7 @@
  * Raw control codes a symbol font hands over are read here once: its checkbox
  * as a ballot box, anything else as a space, so none reaches a caption.
  */
+import { glyphBoxes, type BoxRun } from './glyphBoxes';
 import type { CharWidthLookup, RawTextItem } from './types';
 
 /** Horizontal gap beyond which text on one line belongs to a different column: wide for body text, tighter for small form captions. */
@@ -65,16 +66,19 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 export const BOX_CHAR = '\u2610';
 
 /**
- * The text of runs that hold raw codes, as it reads. A symbol font with no Unicode table hands its glyphs
- * over as control codes: TXR forms print their checkbox as "\x89" and a space as "\x03". In a font that
- * prints no letters on the page, a code set alone in a run 0.7 to 0.95 em wide is that font's checkbox (a
- * space or an empty glyph is narrower, or a whole em) and reads as a ballot box wherever the font uses it;
- * every other control code reads as a space, so none reaches a caption.
+ * The text of runs that hold raw codes or a symbol font's checkbox, as it reads. A symbol font with no Unicode
+ * table hands its glyphs over as control codes: TXR forms print their checkbox as "\x89" and a space as "\x03".
+ * In a font that prints no letters on the page, a code set alone in a run 0.7 to 0.95 em wide is that font's
+ * checkbox (a space or an empty glyph is narrower, or a whole em) and reads as a ballot box wherever the font
+ * uses it. Other symbol fonts set their square at a letter, a private-use code or a bullet; glyphBoxes.ts says
+ * which of those runs stand where a checkbox stands, and they read as a ballot box too. Every other control code
+ * reads as a space, so none reaches a caption. The text keeps the run's length, so character extents still match.
  */
-function readable(items: RawTextItem[]): Map<RawTextItem, string> {
-  const out = new Map<RawTextItem, string>();
+function readable(items: RawTextItem[]): Map<RawTextItem, BoxRun> {
+  const out = new Map<RawTextItem, BoxRun>();
   const raw = items.filter((it) => CONTROL.test(it.str));
-  if (!raw.length) return out;
+  const glyphs = glyphBoxes(items, BOX_CHAR);
+  if (!raw.length && !glyphs.size) return out;
   const lettered = new Set(items.filter((it) => /\p{L}/u.test(it.str)).map((it) => it.fontName));
   const boxes = new Map<string, Set<string>>();
   for (const it of raw) {
@@ -84,9 +88,11 @@ function readable(items: RawTextItem[]): Map<RawTextItem, string> {
     if (!boxes.has(it.fontName)) boxes.set(it.fontName, new Set());
     boxes.get(it.fontName)!.add(ch);
   }
-  for (const it of raw) {
+  for (const it of new Set([...raw, ...glyphs.keys()])) {
     const box = boxes.get(it.fontName);
-    out.set(it, [...it.str].map((ch) => (!CONTROL.test(ch) ? ch : box?.has(ch) ? BOX_CHAR : ' ')).join(''));
+    const run = glyphs.get(it);
+    const text = (run?.text ?? it.str).split('').map((ch) => (!CONTROL.test(ch) ? ch : box?.has(ch) ? BOX_CHAR : ' ')).join('');
+    out.set(it, { text, boxes: run?.boxes ?? [] });
   }
   return out;
 }
@@ -96,7 +102,7 @@ export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): S
   const read = readable(items);
   const usable = items
     // Text under 3pt is invisible tagging (e-sign anchors and the like), not something a person reads.
-    .filter((it) => (read.get(it) ?? it.str).trim() !== '' && it.width > 0 && it.fontSize >= 3)
+    .filter((it) => (read.get(it)?.text ?? it.str).trim() !== '' && it.width > 0 && it.fontSize >= 3)
     .sort((a, b) => a.y - b.y || a.x - b.x);
 
   const lines: RawTextItem[][] = [];
@@ -112,9 +118,15 @@ export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): S
     line.sort((a, b) => a.x - b.x);
     let current: Segment | null = null;
     for (const it of line) {
-      // Widths come from the codes the font drew; the text is what they read as (same length).
+      // Widths come from the codes the font drew; the text is what they read as (same length), and a box
+      // whose place in its run is known takes that place.
       const { x0, x1 } = charExtents(it, lookup);
-      const str = read.get(it) ?? it.str;
+      const run = read.get(it);
+      for (const b of run?.boxes ?? []) {
+        x0[b.i] = b.x0;
+        x1[b.i] = b.x1;
+      }
+      const str = run?.text ?? it.str;
       const gap = current ? it.x - current.right : 0;
       if (!current || gap > columnGap(it.fontSize)) {
         current = {

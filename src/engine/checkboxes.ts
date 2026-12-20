@@ -15,13 +15,22 @@ import { CONNECTOR, type Glyph, type Piece } from './rowText';
 import type { Rect } from './types';
 
 const same = (a: number, b: number) => Math.abs(a - b) < 3;
+/** An option set before its box has at most this many words ("Not sure ❑"). */
+const SHORT_OPTION = 4;
 
-/** A checkbox for every printed box glyph that no blank found so far covers. */
+/**
+ * A checkbox for every printed box glyph that no blank found so far covers. A glyph printed twice over itself
+ * (a bold effect, or a box and its shadow) is one checkbox.
+ */
 export function glyphChecks(glyphs: Glyph[], taken: Candidate[], pageIndex: number): Candidate[] {
   const out: Candidate[] = [];
+  const meets = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const overHalf = (a: Rect, b: Rect) =>
+    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) > Math.min(a.w, b.w) / 2 &&
+    Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) > Math.min(a.h, b.h) / 2;
   glyphs.forEach((g, i) => {
     const rect: Rect = { x: g.x, y: g.y, w: g.w, h: g.h };
-    if (taken.some((f) => f.rect.x < rect.x + rect.w && rect.x < f.rect.x + f.rect.w && f.rect.y < rect.y + rect.h && rect.y < f.rect.y + f.rect.h)) return;
+    if (taken.some((f) => meets(f.rect, rect)) || out.some((f) => overHalf(f.rect, rect))) return;
     out.push({
       id: `p${pageIndex}-c${i}`,
       page: pageIndex,
@@ -138,6 +147,56 @@ function questionRightOf(x: number, baseline: number, pieces: Piece[], boxes: Ca
   return text;
 }
 
+/** Where the words of `p` from character `a` to `b` (inclusive, in its text) are printed. */
+function wordsRect(p: Piece, a: number, b: number): Rect {
+  const x0 = p.seg.x0[p.start + a];
+  const x1 = p.seg.x1[p.start + b];
+  return { x: x0, y: p.baseline - p.fontSize * 0.8, w: x1 - x0, h: p.fontSize };
+}
+
+/**
+ * Boxes set after their options ("Yes ❑ No ❑"): every box on the row has words hard against its left, and
+ * the last box has nothing of its own right after it. Each box's option is the piece since the box before it,
+ * or for the first box the last word of the line it ends ("… seating positions? . . . Yes ❑").
+ */
+function trailingOptions(row: Candidate[], onRow: Piece[]): Map<Candidate, { text: string; rect: Rect; piece: Piece }> | undefined {
+  if (row.length < 2) return undefined;
+  const out = new Map<Candidate, { text: string; rect: Rect; piece: Piece }>();
+  let prev: Candidate | undefined;
+  let gap = 0;
+  for (const b of row) {
+    const from = prev ? prev.rect.x + prev.rect.w - 1 : -Infinity;
+    const left = onRow.filter((p) => p.x1 <= b.rect.x + 1 && p.x0 >= from).sort((p, q) => q.x1 - p.x1)[0];
+    gap = left ? b.rect.x - left.x1 : Infinity;
+    if (!left || gap > Math.max(3, left.fontSize * 0.6)) return undefined;
+    const text = left.text.trim();
+    const words = [...text.matchAll(/\S+/g)];
+    if (prev && words.length <= SHORT_OPTION) out.set(b, { text: optionText(text), rect: wordsRect(left, 0, left.text.length - 1), piece: left });
+    else {
+      const last = words[words.length - 1];
+      out.set(b, { text: last[0].replace(/[:,]+$/, ''), rect: wordsRect(left, last.index, last.index + last[0].length - 1), piece: left });
+    }
+    prev = b;
+  }
+  const end = prev!.rect.x + prev!.rect.w;
+  const tail = onRow.filter((p) => p.x0 >= end - 1).sort((p, q) => p.x0 - q.x0)[0];
+  return !tail || tail.x0 - end > Math.max(gap * 2 + 4, tail.fontSize * 1.2) ? out : undefined;
+}
+
+/** What a row of boxes set after their options answers: the words before its first option, or the heading just above it. */
+function trailingSection(first: { text: string; piece: Piece }, onRow: Piece[], pieces: Piece[]): string {
+  const p = first.piece;
+  const rest = p.text.trim().slice(0, -first.text.length).replace(/[\s.:]+$/, '').trim();
+  const before = rest ? undefined : onRow.filter((q) => q.x1 <= p.x0 + 1).sort((a, b) => b.x1 - a.x1)[0];
+  const text = rest || before?.text.trim().replace(/[\s.:]+$/, '') || '';
+  if (text) return lastPart(text, /(?<=[.?!;])\s+(?=[A-Z(])/);
+  // A heading printed over the options, in the same cell ("Name Change" over "Yes ❑ No ❑").
+  const above = pieces
+    .filter((q) => q.baseline < p.baseline - 2 && p.baseline - q.baseline < p.fontSize * 2.2 && Math.abs(q.x0 - p.x0) < 8 && q.text.trim().split(/\s+/).length <= 5)
+    .sort((a, b) => b.baseline - a.baseline)[0];
+  return above ? above.text.trim().replace(/:$/, '') : '';
+}
+
 /**
  * Names every checkbox on the page: caption, where it is printed, the question it answers (section) and a
  * short label. Boxes already named are left alone.
@@ -150,6 +209,16 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     const row = boxes.filter((b) => same(b.baseline, box.baseline)).sort((a, b) => a.rect.x - b.rect.x);
     const nextBox = row.find((b) => b.rect.x > right - 1);
     const onRow = pieces.filter((p) => same(p.baseline, box.baseline));
+    const trailing = trailingOptions(row, onRow);
+    const own = trailing?.get(box);
+    if (trailing && own) {
+      box.caption = own.text;
+      box.captionRect = own.rect;
+      const section = trailingSection(trailing.get(row[0])!, onRow, pieces);
+      if (section) box.section = section;
+      box.label = captionLabel(own.text);
+      continue;
+    }
     // Its words follow it within about an em (a box glyph is often set wide, with a space after it), or, in
     // justified prose that spreads the words of a line, within three ems with nothing else between.
     const near = (p: Piece, b: Candidate) => p.x0 >= b.rect.x + b.rect.w - 1 && p.x0 - (b.rect.x + b.rect.w) < Math.max(6, b.fontSize * 0.9, p.fontSize * 1.3);
