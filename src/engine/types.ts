@@ -192,6 +192,16 @@ export interface FormWidget {
   borderColor?: string;
   borderWidth?: number;
   background?: string;
+  /**
+   * The words printed on the page that name this field, whole ("Name (as shown on your income tax return)"),
+   * read from the page text around the widget; absent when nothing printed names it. Step by step titles the
+   * field with it, ahead of the tooltip (`label`) and the field's name.
+   */
+  caption?: string;
+  /** Where those printed words sit on the page, in the units of `rect`, so the guide can frame them with the field. */
+  captionRect?: Rect;
+  /** The heading or row the field sits under ("Part II", "Co-applicant"), told when its caption repeats. */
+  section?: string;
 }
 
 export interface TextItem {
