@@ -139,6 +139,7 @@ private struct ThemeReporter: ViewModifier {
 #if os(iOS)
 private struct PlatformRoot: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab = AppTab.documents
     /// The glass tab bar's height, and how far it sits below the bottom safe area; the screens keep their last card or
     /// row clear of it.
@@ -150,13 +151,19 @@ private struct PlatformRoot: View {
             HUDBackground()
             CanvasView(webView: model.web.webView)
                 .ignoresSafeArea()
+            // Opening or closing a document cross-fades the library and the page, so the page never cuts in.
             if model.app.open {
                 DocumentScreen()
+                    .transition(.opacity)
             } else if !model.app.showsPageDialog {
-                tabs
-                tabBar
+                Group {
+                    tabs
+                    tabBar
+                }
+                .transition(.opacity)
             }
         }
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.3), value: model.app.open)
         .task { await Showcase.run(model) }
     }
 

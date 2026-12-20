@@ -83,10 +83,8 @@ function pagesInViewDrawn(): boolean {
   return true;
 }
 
-/** Frames this close together mean the main thread is free (60 Hz is 17 ms, 120 Hz is 8)... */
-const CALM_FRAME_MS = 25;
-/** ...or this close to the quickest frame seen, where the phone draws fewer frames (Low Power Mode: 30 a second). */
-const CALM_RATIO = 1.6;
+/** Frames this close together mean the main thread is free: 120 Hz is 8 ms, 60 Hz 17, Low Power Mode's 30 Hz 33. */
+const CALM_FRAME_MS = 40;
 /** Calm frames in a row before something may start moving. */
 const CALM_FRAMES = 3;
 
@@ -98,12 +96,10 @@ export function pageDrawn(wait: number): Promise<void> {
   const until = performance.now() + wait;
   return new Promise((done) => {
     let last = 0;
-    let quickest = Infinity;
     let calm = 0;
     const look = (t: number) => {
-      const gap = last ? t - last : Infinity;
-      quickest = Math.min(quickest, gap);
-      calm = gap <= Math.max(CALM_FRAME_MS, quickest * CALM_RATIO) && pagesInViewDrawn() ? calm + 1 : 0;
+      // The first frame has nothing to be measured against.
+      calm = last && t - last <= CALM_FRAME_MS && pagesInViewDrawn() ? calm + 1 : 0;
       last = t;
       if (calm >= CALM_FRAMES || t > until) done();
       else requestAnimationFrame(look);
