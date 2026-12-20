@@ -187,4 +187,53 @@ describe('Yes / No questions', () => {
     expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
     expect(found.map((f) => f.section)).toEqual([statement, statement]);
   });
+
+  it('gives the box after "Yes or" the same question as the Yes box', () => {
+    const question = word('Do you wish to move?', 36, 400, 11);
+    const yesBox = tick(after(question, 10), 400);
+    const yes = word('Yes or', endOf(yesBox) + 3, 400, 11);
+    const noBox = tick(after(yes, 10), 400);
+    const found = checks(pageOf([question, yesBox, yes, noBox, word('No', endOf(noBox) + 3, 400, 11)]));
+    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
+    expect(found.map((f) => f.section)).toEqual(['Do you wish to move?', 'Do you wish to move?']);
+    expect(yesNoPartner(found[0], found)).toBe(found[1]);
+  });
+
+  it('reads a question before boxes set after their YES and NO on to its question mark on the next line', () => {
+    const opening = word('1. Are you homeless due to displacement by natural forces such as fire, earthquake, flood, natural cause or', 26.4, 327.6);
+    const yes = word('YES', after(opening, 11), 327.6);
+    const yesBox = tick(after(yes, 3.7), 327.6);
+    const no = word('NO', endOf(yesBox) + 13, 327.6);
+    const items = [opening, yes, yesBox, no, tick(after(no, 3.7), 327.6), word('declared disaster?', 40, 339.6)];
+    const found = checks(pageOf(items));
+    expect(found.map((f) => f.caption)).toEqual(['YES', 'NO']);
+    const question = 'Are you homeless due to displacement by natural forces such as fire, earthquake, flood, natural cause or declared disaster?';
+    expect(found.map((f) => f.section)).toEqual([question, question]);
+  });
+
+  it('cuts a No at the ", if Yes" after it, but keeps a condition of an option’s own', () => {
+    const question = word('Have you ever had any serious illness?', 36, 500);
+    const yesBox = tick(after(question, 10), 500);
+    const yes = word('Yes', endOf(yesBox) + 3, 500);
+    const noBox = tick(after(yes, 10), 500);
+    const found = checks(pageOf([question, yesBox, yes, noBox, word('No, if Yes, please explain', endOf(noBox) + 3, 500)]));
+    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
+    const option = 'Where the buyer signed the contract, lives now, or lived when the contract was made, if this claim is about a retail installment contract';
+    expect(checks(pageOf([tick(36, 600), word(option, 48, 600, 8)])).map((f) => f.caption)).toEqual([option]);
+  });
+
+  it('gives a Yes / No pair set before a statement that statement, and the No its own word', () => {
+    const yesBox = tick(48.8, 576.2, 11);
+    const yes = word('Yes', 63.1, 576.2, 11);
+    const noBox = tick(86.2, 576.2, 11);
+    const no = word('No Within the past two (2) years, I/We have sold or given away assets (including cash, real estate, etc.) for', 103, 576.2, 11);
+    const items = [word('2.', 28.8, 576.2, 11), yesBox, yes, noBox, no];
+    items.push(word('more than $1,000 below the fair market value (FMV). If yes, the difference between the FMV and the amount received is', 28.8, 589.8, 11));
+    items.push(word('referenced in the chart above.', 28.8, 603.2, 11));
+    const found = checks(pageOf(items));
+    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
+    const statement = 'Within the past two (2) years, I/We have sold or given away assets (including cash, real estate, etc.) for more than $1,000 below the fair market value (FMV)';
+    expect(found.map((f) => f.section)).toEqual([statement, statement]);
+    expect(found[1].captionRect!.w).toBeLessThan(20);
+  });
 });

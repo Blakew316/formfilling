@@ -286,3 +286,13 @@ export function tickedBy(last: Piece, pieces: Piece[], stops: (s: Segment) => bo
 export function statement(text: string): string {
   return tidy(text);
 }
+
+/**
+ * The last box of a Yes / No pair set before the statement both boxes answer ("❑ Yes ❑ No Within the past two
+ * (2) years, I/We have sold …"): its own word and the statement, from the words read for it. Undefined when the
+ * words after its Yes or No are no sentence of their own: under six words, or not starting with a capital.
+ */
+export function pairStatement(words: string): { word: string; statement: string } | undefined {
+  const m = /^([Yy]es|YES|[Nn]o|NO)[\s,.]+(\p{Lu}\S*(?:\s+\S+){5,})$/u.exec(words.trim());
+  return m ? { word: m[1], statement: m[2] } : undefined;
+}

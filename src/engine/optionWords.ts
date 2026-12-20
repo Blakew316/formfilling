@@ -6,13 +6,14 @@
  */
 
 /**
- * Cuts an option's words where a new sentence or clause starts after it: "no If yes, co-applicant must…" is
- * "no", "in person that Applicant was" is "in person", and "Yes or" (before the next box's "No") is "Yes",
- * as "has /" (before "❑ has not") is "has" and the last of a bracketed set, "will not be able) to …", ends there.
+ * Cuts an option's words where a new sentence or clause starts after it: "no If yes, co-applicant must…" and
+ * "No, if Yes, please explain" are "no" and "No" (a condition of its own, ", if this claim is about …", stays),
+ * "in person that Applicant was" is "in person", and "Yes or" (before the next box's "No") is "Yes", as "has /"
+ * (before "❑ has not") is "has" and the last of a bracketed set, "will not be able) to …", ends there.
  */
 export function optionText(text: string): string {
   return (/^[^()]*\s[^()]*(?=\))|^[^()\s]{4,}(?=\))/.exec(text)?.[0] ?? text)
-    .split(/\s+(?=(?:If|Note|Please|See)\b)|[.;:]\s|\s+(?=(?:that|which|who)\s)/)[0]
+    .split(/\s+(?=(?:If|Note|Please|See)\b)|,\s+(?=if\s+(?:[Yy]es|YES|[Nn]o|NO|so)\b)|[.;:]\s|\s+(?=(?:that|which|who)\s)/)[0]
     .replace(/[\s:,/]+$/, '')
     .replace(/\s+(?:or|and|and\/or)$/i, '')
     .trim();
@@ -33,5 +34,12 @@ export function negatedChoice(text: string, prev: string | undefined): string | 
   return verb && stem(verb) === stem(last) ? `${m[1]} ${verb}` : m[1];
 }
 
-/** What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was"). */
-export const restOf = (text: string) => text.slice(optionText(text).length).replace(/^[\s.;:,/)]+/, '').trim();
+/**
+ * What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was").
+ * Nothing when only the word joining two choices is left ("Yes or" before "❑ No"), so the next box answers the
+ * same question as this one.
+ */
+export function restOf(text: string): string {
+  const rest = text.slice(optionText(text).length).replace(/^[\s.;:,/)]+/, '').trim();
+  return /^(?:or|and|and\/or|nor)$/i.test(rest) ? '' : rest;
+}

@@ -9,7 +9,7 @@
  * line above that ends in a colon ("Applicant was referred to Landlord by:").
  * Called by detect.ts: glyphChecks before grid.ts, nameChecks once every blank on the page is known.
  */
-import { besideTwoLines, captionGoesOn, columnHeading, questionGoesOn, questionNear, statement, tellTwinsApart, tickedBy } from './checkQuestions';
+import { besideTwoLines, captionGoesOn, columnHeading, pairStatement, questionGoesOn, questionNear, statement, tellTwinsApart, tickedBy } from './checkQuestions';
 import { captionLabel, lastPart } from './classify';
 import type { Candidate } from './detect';
 import { wordBy, YES_NO } from './drawnChecks';
@@ -183,14 +183,17 @@ function tightRun(row: Candidate[], onRow: Piece[]): Candidate[] {
  * What a row of boxes set after their options answers: the words before its first option, or the heading just
  * above it, or else the question in the paragraph just above the row ("Have you … ever committed any fraud …?"
  * over "YES ❑ NO ❑"), or the statement printed right over it ("I consent to being contacted …" over "Yes ❑
- * No ❑"). `box` is the row's first box; `onRow` holds only the words since the boxes before them.
+ * No ❑"). Words before the options that wrap onto the next line read on to their question mark ("… natural
+ * cause or YES ❑ NO ❑" going on "declared disaster?"). `box` is the row's first box; `onRow` holds only the words
+ * since the boxes before them.
  */
-function trailingSection(first: { text: string; piece: Piece }, box: Candidate, onRow: Piece[], pieces: Piece[]): string {
+function trailingSection(first: { text: string; piece: Piece }, box: Candidate, onRow: Piece[], pieces: Piece[], holdsBox: (q: Piece) => boolean): string {
   const p = first.piece;
   const rest = p.text.trim().slice(0, -first.text.length).replace(/[\s.:]+$/, '').trim();
   const before = rest ? undefined : onRow.filter((q) => q.x1 <= p.x0 + 1).sort((a, b) => b.x1 - a.x1)[0];
   const text = rest || before?.text.trim().replace(/[\s.:]+$/, '') || '';
-  if (text) return lastPart(text, /(?<=[.?!;])\s+(?=[A-Z(])/);
+  const whole = text && !text.includes('?') ? questionGoesOn(before ?? { ...p, text: rest }, pieces, holdsBox) : undefined;
+  if (text) return lastPart(whole ?? text, /(?<=[.?!;])\s+(?=[A-Z(])/);
   // A heading printed over the options, in the same cell ("Name Change" over "Yes ❑ No ❑").
   const above = pieces
     .filter((q) => q.baseline < p.baseline - 2 && p.baseline - q.baseline < p.fontSize * 2.2 && Math.abs(q.x0 - p.x0) < 8 && q.text.trim().split(/\s+/).length <= 5)
@@ -228,6 +231,8 @@ function groupOf(box: Candidate, boxes: Candidate[]): Candidate[] {
 export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
   const boxes = fields.filter((f) => f.kind === 'check');
   const fresh = boxes.filter((b) => b.caption === undefined);
+  // Yes / No pairs set before the statement both their boxes answer, with that statement.
+  const stated: [Candidate, Candidate, string][] = [];
   // A line holding a box is a row of its own, never the rest of words wrapped from the line above.
   const holdsBox = (p: Piece) => boxes.some((b) => same(b.baseline, p.baseline));
   for (const box of fresh) {
@@ -251,7 +256,7 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
       const firstBox = pairs ? groupOf(box, keys)[0] : keys[0];
       const prev = keys[keys.indexOf(firstBox) - 1];
       const since = prev ? onRow.filter((p) => p.x0 >= prev.rect.x + prev.rect.w - 1) : onRow;
-      const section = trailingSection(trailing.get(firstBox)!, firstBox, since, pieces);
+      const section = trailingSection(trailing.get(firstBox)!, firstBox, since, pieces, holdsBox);
       if (section) box.section = section;
       box.label = captionLabel(own.text);
       continue;
@@ -294,6 +299,13 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
       const last = !onRow.some((p) => p !== after && p.x0 >= after.x1 - 1) && !row.some((b) => b.rect.x > after.x0);
       const more = last && caption === after.text.trim() ? captionGoesOn(after, pieces, holdsBox) : undefined;
       if (more) caption = `${caption} ${more}`;
+      // "❑ Yes ❑ No Within the past two (2) years, …": the No (or Yes) of a pair, before what both answer.
+      const said = prevBox && fresh.includes(prevBox) && !nextBox && !blank && YES_NO.test(optionText(prevOption?.text ?? '')) ? pairStatement(caption) : undefined;
+      if (said) {
+        caption = said.word;
+        at = wordsRect(after, after.text.indexOf(said.word), after.text.indexOf(said.word) + said.word.length - 1);
+        stated.push([prevBox!, box, said.statement]);
+      }
     } else if (bare) {
       // A bare pair before a question reads Yes, then No.
       caption = box === row[0] ? 'Yes' : 'No';
@@ -379,5 +391,6 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     const named = caption || section;
     if (named) box.label = captionLabel(named.split(/\s+/).length > 4 ? named.split(/\s+/).slice(0, 4).join(' ') : named);
   }
+  for (const [yes, no, said] of stated) yes.section = no.section = said;
   tellTwinsApart(fresh, pieces);
 }
