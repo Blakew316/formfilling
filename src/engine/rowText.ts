@@ -142,8 +142,9 @@ export function tidyCaption(raw: string): Tidy {
     lead = t.slice(0, colon).replace(/^(?:[A-Z]\.)\s+/, '').trim();
     t = t.slice(colon + 1).trim();
   }
-  // A bracket that only tells how to answer is not part of the name.
-  t = t.replace(/\s*\(([^()]*)\)$/, (whole, inner: string) => (/,|\bor\b/.test(inner) ? whole : '')).trim();
+  // A bracket that only tells how to answer is not part of the name; one that lists parts ("(Name and Title)")
+  // or says what words ending in "for" or "by" ask for ("ATTORNEY FOR (Name)") is.
+  t = t.replace(/\s*\(([^()]*)\)$/, (whole, inner: string, at: number) => (/,|\b(?:or|and)\b/.test(inner) || /\b(?:for|by)$/i.test(t.slice(0, at)) ? whole : '')).trim();
   // The last sentence (an abbreviation's period ends none: "Soc. Sec. No."), and what follows "If yes,"
   // unless that only says what to do ("If yes, explain").
   t = lastPart(t, /(?<=[.?!;])\s+(?=[A-Z(])/);

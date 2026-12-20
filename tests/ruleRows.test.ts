@@ -67,6 +67,15 @@ describe('words under a rule that name nothing on it', () => {
     expect(detect(page)).toHaveLength(0);
   });
 
+  it('leaves a rule alone when the labels under it head the cells between it and the next', () => {
+    const items = [word('LAST NAME:', 40, 460, 10), word('FIRST NAME:', 219, 460, 10)];
+    const fields = detect(pageOf(items, [rule(36, 576, 451.3), rule(36, 576, 476.5)]));
+    expect(fields.map((f) => [f.source, f.caption])).toEqual([
+      ['label', 'LAST NAME'],
+      ['label', 'FIRST NAME'],
+    ]);
+  });
+
   it('keeps a line under "Started new business (specify) ▶ ____" as its second line, not the next row’s caption', () => {
     const ask = word('Started new business (specify type) ▶', 70, 404, 8);
     const next = word('Hired employees (Check the box and see line 13.)', 70, 428, 8);

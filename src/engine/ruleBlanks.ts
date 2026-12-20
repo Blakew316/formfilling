@@ -15,6 +15,7 @@ import { nameKind } from './naming';
 import { afterHint, CONNECTOR, hintText, isUnit, tidyCaption, type Piece } from './rowText';
 import { askedBy, firstClause, headingOf, joinedOnly, leadCaption, leadIn, nounOf, onRow, punctuationOnly, rectOf, roleNoun } from './ruleWords';
 import { boxesClosed, ITEM, roomBeside, type Named } from './ruleBands';
+import { captionsUnder, farCaption, headCells, rowLead } from './ruleReach';
 import { ruleSpans, type RuleInput, type Span } from './ruleSpans';
 import type { Rect } from './types';
 
@@ -41,7 +42,7 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
   const gap = (s: Span) => Math.max(14, s.fontSize * 1.6);
   for (const s of spans) {
     const row = pieces.filter((p) => onRow(p.baseline, p.fontSize, s.line.y));
-    s.left = row.filter((p) => p.x1 <= s.a + 2 && s.a - p.x1 <= gap(s)).sort((p, q) => q.x1 - p.x1)[0];
+    s.left = row.filter((p) => p.x1 <= s.a + 2 && s.a - p.x1 <= gap(s)).sort((p, q) => q.x1 - p.x1)[0] ?? farCaption(s, spans, pieces, input.lines, glyphs, boxes);
     s.right = row.filter((p) => p.x0 >= s.b - 2 && p.x0 - s.b <= gap(s)).sort((p, q) => p.x0 - q.x0)[0];
     // A box or another blank between the caption and the rule: the words name that, not this.
     if (s.left && glyphs.some((g) => onRow(g.baseline, g.fontSize, s.line.y) && g.x >= s.left!.x1 - 1 && g.x + g.w <= s.a + 1)) s.left = undefined;
@@ -49,7 +50,7 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
     // on the line, not the caption of the rest of it ("APPLICANT INFORMATION" on a page-wide rule). Words
     // that point at what follows still name it: a form that rules whole rows ("Name: ________", "▶ Decedent's
     // name ____", "LLC members . . . . ____", "Other (specify) ____").
-    if (s.left && s.line.x1 <= s.left.x0 + 2 && !POINTS.test(s.left.text) && !/^[▶►]/.test(s.left.text)) s.left = undefined;
+    if (s.left && s.line.x1 <= s.left.x0 + 2 && !POINTS.test(s.left.text) && !/^[▶►]/.test(s.left.text) && !CONNECTOR.test(s.left.text.trim())) s.left = undefined;
   }
   const rowOf = (s: Span) => spans.filter((o) => Math.abs(o.line.y - s.line.y) < 1);
   /** The words of the row just above a piece, when that row runs on into it (no full stop at its end). */
@@ -97,7 +98,8 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
       if (whole && whole !== t.text && whole.split(/\s+/).length <= 6) t = { ...t, text: whole };
       s.caption = t.text;
       s.captionRect = rectOf(s.left);
-      s.lead = CONNECTOR.test(leftText) && lead ? tidyCaption(lead.text).text : (t.lead ?? whose);
+      const joined = CONNECTOR.test(leftText) ? (lead?.text ?? rowLead(s.left, pieces)) : undefined;
+      s.lead = joined ? tidyCaption(joined).text : (t.lead ?? whose);
       // A short part after another on its row ("Phone: Day: ____ Nt: ____ Mb: ____") asks for more of the
       // same detail when its own words name nothing; the heading it sits under still tells the rows apart.
       const part = prev?.out && (prev.lead ?? prev.part);
@@ -214,7 +216,7 @@ export function ruleBlanks(input: RuleInput): RuleOutput {
   // you…", "4a") name nothing on the rule.
   for (const s of lone.filter((x) => x.caption === undefined)) {
     const below = under(s).filter((p) => !used.has(p));
-    if (!below.length || over(s) || roofed(s) || tops(s) || goesOn(s) || ITEM.test(below[0].text)) continue;
+    if (!below.length || over(s) || roofed(s) || tops(s) || (goesOn(s) && !captionsUnder(below, marks)) || ITEM.test(below[0].text) || headCells(below, input.lines)) continue;
     below.forEach((p, i) => {
       const last = i === below.length - 1;
       const a = i === 0 ? s.a : Math.max(s.a, p.x0 - 4);

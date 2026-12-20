@@ -89,10 +89,10 @@ const SMALL_WORDS = new Set(['of', 'and', 'or', 'the', 'an', 'for', 'to', 'by', 
 
 /**
  * Labels about someone other than the signer: a landlord's name, an emergency contact's phone, a previous address, a
- * witness, the requester of a tax form, a doctor or a school.
+ * witness, the requester of a tax form, a doctor, a school or the host a visitor comes to see.
  */
 const OTHERS =
-  /\b(landlords?|supervisors?|managers?|emergency|references?|co-?applicants?|co-?signers?|spouses?|guarantors?|previous|prior|former|relationship|occupants?|referred|referring|banks?|beneficiar(?:y|ies)|father|mother|parents?|guardians?|relatives?|kin|witness(?:es)?|notary|employers?|decedents?|deceased|requesters?|designees?|representatives?|executors?|care of|c\/o|preparers?|carriers?|insurers?|payers?|providers?|physicians?|doctors?|practitioners?|hospitals?|clinics?|facilit(?:y|ies)|schools?|colleges?|universit(?:y|ies))\b/i;
+  /\b(landlords?|supervisors?|managers?|emergency|references?|co-?applicants?|co-?signers?|spouses?|guarantors?|previous|prior|former|relationship|occupants?|referred|referring|banks?|beneficiar(?:y|ies)|father|mother|parents?|guardians?|relatives?|kin|witness(?:es)?|notary|employers?|decedents?|deceased|requesters?|designees?|representatives?|executors?|care of|c\/o|preparers?|carriers?|insurers?|payers?|providers?|physicians?|doctors?|practitioners?|hospitals?|clinics?|facilit(?:y|ies)|schools?|colleges?|universit(?:y|ies)|hosts?)\b/i;
 
 /** True when a caption or a field's name is about someone other than the signer ("Requester's name", "Employer Address"). */
 export function aboutOthers(text: string): boolean {
@@ -176,8 +176,9 @@ export function classifyLabel(raw: string): FieldKind {
   const kind = kindOfLabel(whole);
   // A bracket after the words lists the parts or says whose it is: "Applicant’s name (first, middle, last)",
   // "Former last name (maiden or married)". It is read without them only when the whole says nothing.
+  // A bare "By" or "X" signs, but not when the bracket asks for something else: "By (Name and Title)".
   const bare = whole.replace(/\s*\([^()]*\)$/, '');
-  return kind === 'unknown' && bare && bare !== whole ? kindOfLabel(bare) : kind;
+  return kind === 'unknown' && bare && bare !== whole && !/^(x|by)$/.test(bare) ? kindOfLabel(bare) : kind;
 }
 
 /** The kind a lower-case label asks for, or 'unknown' when it names none or is too long to be a label. */

@@ -19,6 +19,7 @@ import { markParties, type Party } from './parties';
 import { tellApart, type TitlePage } from './titles';
 import { keepsCaption, underscoreBlanks, underscoreCaption, writtenOver, type RunCaption } from './underscores';
 import { joinTouching, stackedLines } from './underscoreRows';
+import { cellBottom, LABEL_ONLY, notABlank, ownBox, readLabels, squareAfter, wallAfter, wallBottom, writingLine } from './labelRoom';
 import type { CharWidthLookup, Detection, Field, FieldKind, RawTextItem, Rect, Rules, SignatureBlock } from './types';
 
 export interface PageText {
@@ -155,6 +156,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   const facts: Fact[] = [];
   const lines = mergeH(page.rules?.h ?? []);
   const open = new Set<Candidate>();
+  const labels = readLabels({ segments, lines, vs: page.rules?.v ?? [], boxes: page.rules?.boxes ?? [], textRight });
   let n = 0;
 
   segments.forEach((seg, i) => {
@@ -236,36 +238,42 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
     // Label followed by nothing: either a value sits in the next column, or it is a blank.
     const lastRun = runs[runs.length - 1];
     const tail = seg.text.slice(lastRun ? lastRun.end : 0);
-    const trailing = /^\s*([A-Za-z][A-Za-z./-]*(?: [A-Za-z./-]+){0,2}):\s*$/.exec(tail);
-    if (!trailing || rightNeighbour?.text.startsWith('_')) return;
+    const trailing = LABEL_ONLY.exec(tail);
+    if (!trailing || rightNeighbour?.text.startsWith('_') || squareAfter(seg, page.rules?.boxes ?? [])) return;
     const c = judged(classifyBlank(`${trailing[1]}:`, ''), seg);
-    if (c.kind === 'unknown' && !c.others) return;
-    const limit = rightNeighbour ? rightNeighbour.left : textRight;
+    const unknown = c.kind === 'unknown' && !c.others;
+    // A line drawn after it runs to its own end; room left open, to the text's margin.
+    const end = wallAfter(seg, page.rules?.v ?? [], rightNeighbour ? rightNeighbour.left : page.width);
+    const limit = Math.min(end, textRight);
     const free = limit - seg.right;
     if (free < MIN_FREE_SPACE) {
       const kind = classifyLabel(`${trailing[1]}:`);
-      if (rightNeighbour && !rightNeighbour.text.includes('_')) {
+      if (kind !== 'unknown' && rightNeighbour && !rightNeighbour.text.includes('_')) {
         facts.push({ kind, value: rightNeighbour.text.trim(), column: seg.left, baseline: seg.baseline });
       }
       return;
     }
-    // A line drawn after the caption is the writing line: the blank runs its full length.
-    const line = drawnLine(seg, lines, limit);
-    const x = line ? Math.max(seg.right + 4, line.x1) : seg.right + 4;
+    // A box drawn beside the caption on its row is the blank; else a line drawn after it is the writing line,
+    // and the blank runs its full length.
+    const own = ownBox(seg, page.rules?.v ?? []);
+    const line = own ? undefined : drawnLine(seg, lines, end);
+    // No saved detail answers it: still a blank where a box or line is drawn for it or it is set as one of a
+    // form's captions, offered, never filled.
+    if (!own && ((unknown && !(line && writingLine(seg, line, labels.page)) && !labels.column.has(seg)) || notABlank(seg, trailing[1], !unknown, labels, line))) return;
+    const x = own ? own.x + 1 : line ? Math.max(seg.right + 4, line.x1) : seg.right + 4;
+    const y = own ? own.y + 1 : seg.baseline - seg.fontSize * 0.95;
+    const floor = line || own ? undefined : (cellBottom(seg, lines) ?? wallBottom(seg, page.rules?.v ?? [], end));
+    // A caption wider than the room left beside it in its cell heads the cell: the room under it is the blank, which grid.ts reads.
+    if (floor && Math.min(end, floor.x2) - seg.right < seg.right - seg.left) return;
     fields.push({
       id: `p${pageIndex}-f${n++}`,
       page: pageIndex,
-      rect: {
-        x,
-        y: seg.baseline - seg.fontSize * 0.95,
-        w: line ? Math.min(line.x2, limit) - x : Math.min(free - 10, 180),
-        h: seg.fontSize * 1.25,
-      },
+      rect: own ? { x, y, w: own.w - 2, h: own.h - 2 } : { x, y, w: line ? Math.min(line.x2, end) - x : Math.min(free - 10, 180), h: floor ? floor.y - 1 - y : seg.fontSize * 1.25 },
       baseline: seg.baseline,
       fontSize: seg.fontSize,
       kind: c.kind,
-      label: c.label,
-      confidence: c.confidence,
+      label: c.label || captionLabel(trailing[1]),
+      confidence: unknown ? 'suggest' : c.confidence,
       source: 'label',
       column: seg.left,
       prose: false,
