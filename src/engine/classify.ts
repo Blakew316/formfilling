@@ -87,9 +87,17 @@ const ABBREVIATIONS = new Set(['ssn', 'zip', 'id', 'dob', 'ein', 'fein', 'tin', 
 /** Kept in lower case inside a caption: "Date of Birth", "Reason for Leaving". */
 const SMALL_WORDS = new Set(['of', 'and', 'or', 'the', 'an', 'for', 'to', 'by', 'at', 'per', 'with', 'from']);
 
-/** Labels about someone other than the signer: a landlord's name, an emergency contact's phone, a previous address, a witness. */
+/**
+ * Labels about someone other than the signer: a landlord's name, an emergency contact's phone, a previous address, a
+ * witness, the requester of a tax form, a doctor or a school.
+ */
 const OTHERS =
-  /\b(landlords?|supervisors?|managers?|emergency|references?|co-?applicants?|co-?signers?|spouses?|guarantors?|previous|prior|former|relationship|occupants?|referred|banks?|beneficiar(?:y|ies)|father|mother|parents?|guardians?|relatives?|kin|witness(?:es)?|notary|employers?)\b/i;
+  /\b(landlords?|supervisors?|managers?|emergency|references?|co-?applicants?|co-?signers?|spouses?|guarantors?|previous|prior|former|relationship|occupants?|referred|referring|banks?|beneficiar(?:y|ies)|father|mother|parents?|guardians?|relatives?|kin|witness(?:es)?|notary|employers?|decedents?|deceased|requesters?|designees?|representatives?|executors?|care of|c\/o|preparers?|carriers?|insurers?|payers?|providers?|physicians?|doctors?|practitioners?|hospitals?|clinics?|facilit(?:y|ies)|schools?|colleges?|universit(?:y|ies))\b/i;
+
+/** True when a caption or a field's name is about someone other than the signer ("Requester's name", "Employer Address"). */
+export function aboutOthers(text: string): boolean {
+  return OTHERS.test(text);
+}
 
 /** Section headings whose rows describe someone or something other than the signer. */
 export const OTHER_SECTION =
@@ -98,6 +106,9 @@ export const OTHER_SECTION =
 /** A thing's name, not a person's: "Bank Name", "Pet's Name", "Pet 2 Name" (but "Property Owner Name" is a person's). */
 const THING_NAME =
   /\b(?:banks?|credit unions?|lenders?|insurers?|insurance|pets?|animals?|dogs?|cats?|vehicles?|schools?|colleges?|universit(?:y|ies)|apartments?|propert(?:y|ies)|communit(?:y|ies))(?:['’]s)?(?:\s+#?\d+)?\s+name$/;
+/** A name that is a thing's by the word before it: "Branch Name", "Project Name", "Program Name". */
+const THING_BEFORE =
+  /\b(?:branch|court|project|program|plan|product|trade|fund|account|course|county|street|store|event|file|brand|model|drug|medication|test|service|benefit|fb|group|team|department|agency|site|location|plant|vessel|district|town|city|country|policy|unit|building|complex|form|document)\s+name$/;
 /** Parts of a form where a bare "Name" is a thing's: the pets, the vehicles, the bank. */
 const THING_SECTION = /\b(banks?|banking|pets?|animals?|vehicles?)\b/i;
 /** Kinds that hold a person's name. */
@@ -172,6 +183,10 @@ export function classifyLabel(raw: string): FieldKind {
 /** The kind a lower-case label asks for, or 'unknown' when it names none or is too long to be a label. */
 function kindOfLabel(label: string): FieldKind {
   if (!label || label.length > 40) return 'unknown';
+  // A name asked for in its parts ("First, Middle, Last Name", "Name (Last, First, M.I.)") is the whole name.
+  if (/\bname\b/.test(label) && /\bfirst\b/.test(label) && /\blast\b/.test(label)) return 'fullName';
+  // "First name and middle initial": the first name, before the initial is read as the signer's initials.
+  if (/\b(first|given) name\b/.test(label) && /\binitial\b/.test(label)) return 'firstName';
   // Before initials: "Middle Initial" wants one letter, not the signer's initials. Scans often read the I of "M.I." as l, 1 or |.
   if (/^(m\.?\s?[il1|]\.?|middle initial)$/.test(label)) return 'middleInitial';
   // Initials asked for, not the word "initial" as in "Initial Lease Term" or "Initial Deposit".
@@ -188,24 +203,30 @@ function kindOfLabel(label: string): FieldKind {
   if (/e-?mail/.test(label)) return 'email';
   if (/\b(phone|telephone|tel|mobile|cell|ph)\b/.test(label)) return 'phone';
   if (/\bfax\b/.test(label)) return 'unknown';
-  // One line for the whole address: "Address, City, State, Zip".
-  if (/\b(address|street)\b.*\bcity\b/.test(label)) return 'address';
+  // A name with an address or a title in one box is neither alone.
+  if (/\bname\b/.test(label) && /\b(address|title|position)\b/.test(label)) return 'unknown';
+  // One line for the whole address: "Address, City, State, Zip", "Address and ZIP code".
+  if (/\b(address|street)\b.*\b(city|zip|postal)\b/.test(label)) return 'address';
   if (/\bcity\b.*\b(state|st)\b/.test(label)) return 'cityStateZip';
   if (/\bcity\b/.test(label)) return 'city';
   if (/\b(zip|postal)\b/.test(label)) return 'zip';
-  // "ST" alone is the two-letter state box of an address row.
-  if (/^state\b|\bstate$|^st$/.test(label)) return 'state';
+  // "ST" alone is the two-letter state box of an address row; "State the nature of..." asks a question.
+  if (/^state(?:\s*[(/].*)?$|\bstate$|^st$/.test(label)) return 'state';
   if (/\bstreet\b|address line 1/.test(label)) return 'street';
   if (/\baddress\b/.test(label)) return 'address';
   if (/\b(first name|given name)\b/.test(label)) return 'firstName';
   if (/\b(last name|surname|family name)\b/.test(label)) return 'lastName';
+  // No saved detail holds a middle name.
+  if (/\bmiddle name\b/.test(label)) return 'unknown';
   if (/\b(print(ed)? name|name printed|full name|your name|signer|attn|attention)\b/.test(label)) return 'fullName';
   // An amount, unless the words ask what it is for ("Other Income Description", "Source of Income").
   if (/\b(rent|deposit|fees?|income|salary|wages?|amount|price|payment|balance)\b/.test(label) && !/\b(description|describe|source|type|kind|explain|explanation|name|reason)\b/.test(label)) return 'money';
   // Not a weight: it is written with its unit ("25 lbs").
   if (/\b(age|qty|quantity|how many|number of|no\. of)\b/.test(label)) return 'number';
   if (new RegExp(`\\b(${COMPANY_WORDS})\\b`).test(label)) return 'company';
-  if (/\bname$/.test(label)) return 'fullName';
+  // A caption ending in "name" is a person's, unless it names a thing ("Branch Name", "Project Name") or asks
+  // for a list ("If yes, please list County and officer's name").
+  if (/\bname$/.test(label) && label.split(/\s+/).length <= 6 && !THING_BEFORE.test(label) && !/\b(please|list|if|explain|describe|provide|give)\b/.test(label)) return 'fullName';
   if (/\b(title|position)$/.test(label) || label === 'its') return 'title';
   return 'unknown';
 }
@@ -213,14 +234,33 @@ function kindOfLabel(label: string): FieldKind {
 /** Abbreviations whose period ends no sentence: "Soc. Sec. No.", "License No. & State", "Apt. #". */
 const ABBREVIATION = /\b(no|nos|soc|sec|lic|apt|ste|st|tel|ph|ext|dept|acct|reg|ins|approx|est|mr|mrs|ms|dr|jr|sr)\.$/i;
 
-/** The last clause of `text` split at `at`, keeping an abbreviation's period inside its clause. */
-export function lastPart(text: string, at: RegExp): string {
+/** The clauses of `text` split at `at`, keeping an abbreviation's period inside its clause. */
+function clauses(text: string, at: RegExp): string[] {
   const parts: string[] = [];
   for (const p of text.split(at)) {
     if (parts.length && ABBREVIATION.test(parts[parts.length - 1])) parts[parts.length - 1] += ` ${p}`;
     else parts.push(p);
   }
-  return parts.pop() ?? text;
+  return parts;
+}
+
+/** The last clause of `text` split at `at`, keeping an abbreviation's period inside its clause. */
+export function lastPart(text: string, at: RegExp): string {
+  return clauses(text, at).pop() ?? text;
+}
+
+/** The sentences of a printed caption: split where a period or semicolon is followed by a capital or bracket. */
+export function sentences(text: string): string[] {
+  return clauses(text, /(?<=[\p{L}\p{N})”"’][.;])\s+(?=[\p{Lu}(“"])/u);
+}
+
+/**
+ * The first sentence of a printed caption, without the instructions after it: "Name of entity/individual. An
+ * entry is required." gives "Name of entity/individual"; "Soc. Sec. No." stays whole.
+ */
+export function firstSentence(text: string): string {
+  const first = sentences(text)[0] ?? text;
+  return first.replace(/[.;]$/, '').trim();
 }
 
 const DEFINED_TERM = /^\s*\(\s*(?:the\s+)?[“"'‘]\s*([A-Za-z][A-Za-z .&-]{1,40}?)\s*[”"'’]/;
@@ -274,9 +314,20 @@ export function classifyBlank(before: string, after: string): Classification {
   // Form-style label: the last few words before the blank, usually ending in a colon. A caption that
   // lists the parts of one address line ("City, State, ZIP") is kept whole rather than cut at its commas.
   const clause = lastPart(pre, /(?<=[.;)])\s+/);
+  // A whole address asked for in one line, however long ("Address (number, street, apt.), city, state, and ZIP
+  // code"): the address, unless the line asks for a name too, which no one saved detail answers.
+  if (clause.length <= 120 && /\b(address|street)\b/i.test(clause) && /\bcity\b/i.test(clause) && !OTHERS.test(clause)) {
+    return /\bname\b/i.test(clause) ? { ...make('unknown', 'none', false), label: captionLabel(clause) } : make('address', 'auto', false);
+  }
   const whole = classifyLabel(clause);
-  const listed = (whole === 'cityStateZip' || whole === 'address') && /\bcity\b/i.test(clause);
-  const tail = listed ? clause : lastPart(pre, /(?<=[.;,)])\s+/);
+  const cut = lastPart(pre, /(?<=[.;,)])\s+/);
+  // Kept whole: a list of one address line's parts ("City, State, ZIP"), a name in its parts ("First, Middle, Last
+  // Name"), and a caption whose commas sit inside its bracket ("Your name (first name, initial, and last name)").
+  const listed =
+    ((whole === 'cityStateZip' || whole === 'address') && /\bcity\b/i.test(clause)) ||
+    (whole === 'fullName' && NAME_KINDS.has(classifyLabel(cut))) ||
+    (/\)/.test(cut) && !/\(/.test(cut) && whole !== 'unknown');
+  const tail = listed ? clause : cut;
   const kind = classifyLabel(tail);
   // A thing's name ("Bank Name", "Pet Name") is typed as written: no saved detail answers it.
   if (thingNamed(kind, tail) !== kind) return { ...make('unknown', 'none', false), label: captionLabel(tail), others: true };
