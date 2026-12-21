@@ -29,12 +29,12 @@
 
 .guide-sheet {
   --guide-drag: 0px;
-  /* position: the offset parent of its parts, which useSheetResize measures. */
+  /* position: the box its parts are measured in (src/ui/useSheetResize.ts) and its look covers while it glides. */
   position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
   padding: 0 16px calc(12px + env(safe-area-inset-bottom));
   border-radius: 30px 30px 0 0; outline: none; pointer-events: auto;
   background: var(--glass-sheen), var(--glass-solid);
-  /* The second shadow is the sheet's own colour below it: a sheet that got shorter glides down without a gap. */
+  /* The second shadow is the sheet's own colour below it. */
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 120px 0 0 var(--glass-solid), 0 0 0 1px var(--glass-rim), var(--lift-3);
   transform: translateY(calc(105% + 40px)); opacity: 1;
   transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s var(--ease);
@@ -43,16 +43,24 @@
 .guide.is-in.is-entered .guide-sheet { transform: translateY(var(--guide-drag)); opacity: 1; }
 .guide.is-out .guide-sheet { transform: translateY(calc(105% + 40px)); transition: transform 0.26s cubic-bezier(0.4, 0, 1, 1), opacity 0.26s; }
 .guide-sheet.is-dragging { transition: none; }
-/* While the card's height eases between steps its parts keep their final sizes (held by src/ui/useSheetResize.ts). */
-.guide-sheet.is-resizing { overflow: hidden; }
-.guide-sheet.is-resizing > * { flex-shrink: 0; }
-/* While the docked sheet glides, Back, Skip and Next hold still and may sit past its moving bottom edge: shown, not
-   clipped (a glide only starts when everything fits). Its colour runs on below that edge in one piece, so no seam
-   shows between the sheet and the fill under it at fractional positions. */
-.guide-sheet.is-gliding { overflow: visible; }
+/* Between heights (src/ui/useSheetResize.ts) the sheet takes its new size at once and ::before draws its look,
+   moved on the compositor from the old edge to the new, while the parts move by translate. On the phone the look
+   slides: it runs on 480px below the sheet in the sheet's colour, in one piece so no seam shows at fractional
+   positions, and a sheet that got shorter slides down with nothing showing under it. A shorter sheet shows what
+   still rides above its new edge; a taller one clips what rides below its bottom. */
+.guide-sheet.is-gliding { background: none; box-shadow: none; }
 .guide-sheet.is-gliding::before {
-  content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 121px;
-  background: var(--glass-solid); pointer-events: none;
+  content: ''; position: absolute; inset: 0 0 -480px; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--glass-sheen) 0 0 / 100% calc(100% - 480px) no-repeat, var(--glass-solid);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--lift-3);
+}
+.guide-sheet.is-growing { overflow: hidden; }
+.guide-sheet.is-shrinking { overflow: visible; }
+/* A shorter sheet that still scrolls (the keyboard up on a small phone) lays its colour, which runs on below it
+   anyway, over what rides below its bottom edge, as its scrolling would hide it. */
+.guide-sheet.is-covering::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 480px; z-index: 1; pointer-events: none;
+  background: var(--glass-solid);
 }
 /* The keyboard covers the home indicator, so the sheet sits right on it. */
 .guide.is-keyboard .guide-sheet { padding-bottom: 10px; }
@@ -79,10 +87,15 @@
 /* A phone on its side, or the keyboard up, leaves the page little room: steps take only what they need. */
 @media (max-height: 500px) { .guide-step { min-height: 0; } }
 .guide.is-keyboard .guide-step { min-height: 0; }
-.guide-step.is-fwd { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
-.guide-step.is-back { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
-@keyframes guide-step-fwd { from { opacity: 0; transform: translateX(18px); } }
-@keyframes guide-step-back { from { opacity: 0; transform: translateX(-18px); } }
+/* A new step fades in as one and its lines slide in from the side they come from. The slide is on the lines, so
+   the step itself moves only by the sheet's glide: WebKit measures an element with a transform animation of its
+   own as animated, which the glide (src/ui/useSheetResize.ts) cannot read past. */
+.guide-step.is-fwd, .guide-step.is-back { animation: guide-step-in 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.guide-step.is-fwd > * { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.guide-step.is-back > * { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes guide-step-in { from { opacity: 0; } }
+@keyframes guide-step-fwd { from { transform: translateX(18px); } }
+@keyframes guide-step-back { from { transform: translateX(-18px); } }
 .guide-caption { font-size: 15px; line-height: 1.3; font-weight: 500; color: var(--ink-2); overflow-wrap: anywhere; }
 .guide-label {
   font-family: var(--hud); font-size: 26px; line-height: 1.1; font-weight: 700; letter-spacing: 0.02em; color: var(--ink);
@@ -214,10 +227,19 @@ button.glist-row:active { background: var(--tint-on); }
   .guide-stage { align-self: stretch; }
   .guide-sheet {
     width: 100%; max-width: 520px; padding: 0 22px 22px; border-radius: 30px;
-    background: var(--glass-sheen), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    --card-bg: var(--glass-sheen), var(--glass-strong);
+    --card-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    background: var(--card-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: var(--card-shadow);
     transform: translateY(24px) scale(0.97); opacity: 0;
     transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.22s var(--ease);
+  }
+  /* Gliding, the card's look scales from its bottom edge (its corners kept round by the hook). */
+  .guide-sheet.is-gliding { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .guide-sheet.is-gliding::before {
+    inset: 0; transform-origin: 50% 100%;
+    background: var(--card-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: var(--card-shadow);
   }
   .guide.is-in:not(.is-auto) .guide-sheet { transform: translateY(12px) scale(0.98); opacity: 0; }
   .guide.is-in.is-entered .guide-sheet { transform: none; opacity: 1; }
