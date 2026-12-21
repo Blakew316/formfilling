@@ -64,10 +64,7 @@ struct DetailsForm: View {
 
     /// One saved detail, by its key.
     private func binding(_ key: String) -> Binding<String> {
-        Binding(
-            get: { draft[key] },
-            set: { draft[key] = $0 }
-        )
+        $draft[dynamicMember: \Profile.[key]]
     }
 
     /// iCloud sync is on and working, so the details also go to the owner's other devices.
