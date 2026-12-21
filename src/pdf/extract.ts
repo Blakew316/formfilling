@@ -11,7 +11,8 @@ import type { PageText } from '../engine/detect';
 import { joinChoice, toExportValue } from '../engine/choice';
 import { applyMatrix, multiply } from '../engine/geometry';
 import { parseTurned, TURNED_KEY } from '../engine/pages';
-import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rect, Rules } from '../engine/types';
+import { sidewaysRun } from '../engine/sideways';
+import type { CharWidthLookup, Fill, FormWidget, Matrix, PageInfo, RawTextItem, Rect, Rules, SidewaysText } from '../engine/types';
 import { chooseTurn, turnCounts, viewportOf } from './orient';
 import { needsRendering } from './rawPdf';
 import { readSeal, type SealInfo } from './seal';
@@ -199,10 +200,18 @@ async function glyphWidths(pdfjs: PdfJs, page: PDFPageProxy): Promise<CharWidthL
  */
 async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Promise<Rules> {
   const rules: Rules = { h: [], v: [], boxes: [] };
+  const fills: Fill[] = [];
   try {
     const ops = await page.getOperatorList();
     const stack: Matrix[] = [];
     let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+    // The fill colour (graphics state, saved and restored with the transform); null when not a plain colour.
+    const colours: { colour: string | null; alpha: number }[] = [];
+    let colour: string | null = '#000000';
+    let alpha = 1;
+    const FILLS = new Set([pdfjs.OPS.fill, pdfjs.OPS.eoFill, pdfjs.OPS.fillStroke, pdfjs.OPS.eoFillStroke, pdfjs.OPS.closeFillStroke, pdfjs.OPS.closeEOFillStroke]);
+    // The rectangles of the path being built, to record it as a filled area once it is painted.
+    let subpaths: Rect[] = [];
     const addBox = (pts: [number, number][]) => {
       const m = multiply(view, ctm);
       const tp = pts.map(([x, y]) => applyMatrix(m, x, y));
@@ -210,15 +219,16 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
       const ys = tp.map((p) => p[1]);
       const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
       const w = x2 - x1, h = y2 - y1;
+      // Every point a corner of its box: a rectangle, not a curved shape (logo lettering) or a bevel's edge.
+      const corners = tp.length >= 4 && tp.every(([x, y]) => Math.min(Math.abs(x - x1), Math.abs(x - x2)) < 0.5 && Math.min(Math.abs(y - y1), Math.abs(y - y2)) < 0.5);
+      if (corners) subpaths.push({ x: x1, y: y1, w, h });
       // Short vertical strokes count too: comb boxes are often ticks standing on a line.
       if (w <= 2.5 && h > 3) rules.v.push({ x: (x1 + x2) / 2, y1, y2 });
       else if (h <= 2.5 && w > 6) rules.h.push({ y: (y1 + y2) / 2, x1, x2 });
       else if (w >= 4 && w <= 14 && h >= 4 && h <= 14 && Math.abs(w - h) < 2.5) rules.boxes.push({ x: x1, y: y1, w, h });
       else {
-        // Other small rectangles are usually comb boxes (one character each). Every corner must be a
-        // corner of the box, so curved shapes such as logo lettering are not mistaken for one.
-        const corners = tp.every(([x, y]) => Math.min(Math.abs(x - x1), Math.abs(x - x2)) < 0.5 && Math.min(Math.abs(y - y1), Math.abs(y - y2)) < 0.5);
-        if (corners && tp.length >= 4 && w >= 4 && h >= 4 && w <= 30 && h <= 30) (rules.cells ??= []).push({ x: x1, y: y1, w, h });
+        // Other small rectangles are usually comb boxes (one character each).
+        if (corners && w >= 4 && h >= 4 && w <= 30 && h <= 30) (rules.cells ??= []).push({ x: x1, y: y1, w, h });
         if (w > 14 && h > 6 && w < 2000) {
           rules.h.push({ y: y1, x1, x2 }, { y: y2, x1, x2 });
           rules.v.push({ x: x1, y1, y2 }, { x: x2, y1, y2 });
@@ -228,14 +238,25 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
     for (let i = 0; i < ops.fnArray.length; i++) {
       const fn = ops.fnArray[i];
       const args = ops.argsArray[i];
-      if (fn === pdfjs.OPS.save) stack.push(ctm);
-      else if (fn === pdfjs.OPS.restore) ctm = stack.pop() ?? ctm;
-      else if (fn === pdfjs.OPS.transform) ctm = multiply(ctm, args as Matrix);
-      else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
+      if (fn === pdfjs.OPS.save) {
         stack.push(ctm);
+        colours.push({ colour, alpha });
+      } else if (fn === pdfjs.OPS.restore) {
+        ctm = stack.pop() ?? ctm;
+        ({ colour, alpha } = colours.pop() ?? { colour, alpha });
+      } else if (fn === pdfjs.OPS.transform) ctm = multiply(ctm, args as Matrix);
+      else if (fn === pdfjs.OPS.setFillRGBColor) colour = typeof args[0] === 'string' ? args[0] : null;
+      else if (fn === pdfjs.OPS.setFillColorN || fn === pdfjs.OPS.setFillTransparent) colour = null;
+      else if (fn === pdfjs.OPS.setGState && Array.isArray(args[0])) {
+        for (const entry of args[0] as unknown[]) if (Array.isArray(entry) && entry[0] === 'ca' && typeof entry[1] === 'number') alpha = entry[1];
+      } else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
+        stack.push(ctm);
+        colours.push({ colour, alpha });
         if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) ctm = multiply(ctm, Array.from(args[0] as ArrayLike<number>) as Matrix);
-      } else if (fn === pdfjs.OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
-      else if (fn === pdfjs.OPS.constructPath) {
+      } else if (fn === pdfjs.OPS.paintFormXObjectEnd) {
+        ctm = stack.pop() ?? ctm;
+        ({ colour, alpha } = colours.pop() ?? { colour, alpha });
+      } else if (fn === pdfjs.OPS.constructPath) {
         // A path ended without painting (a clip region) draws nothing: it is never a line on the page.
         if (args[0] === pdfjs.OPS.endPath) continue;
         const raw = Array.isArray(args[1]) ? args[1][0] : args[1];
@@ -262,16 +283,51 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
           else break;
         }
         flush();
+        if (FILLS.has(args[0]) && colour) recordFill(fills, subpaths, colour, alpha);
+        subpaths = [];
       }
     }
   } catch {
     // Without line data, grid detection is simply skipped.
   }
+  const dark = fills.findIndex((f) => f.dark);
+  if (dark >= 0) {
+    // Light fills matter only where they paint over a dark one (a white box on a grey band).
+    const kept = fills.slice(dark).filter((f, i, all) => f.dark || all.slice(0, i).some((d) => d.dark && overlap(d.rect, f.rect)));
+    rules.fills = kept.slice(0, 4000);
+  }
   return rules;
 }
 
-/** The page's text runs in page units, keeping only text upright on the page as shown. */
-function extractText(pdfjs: PdfJs, runs: readonly unknown[], transform: Matrix): RawTextItem[] {
+/** True when two rectangles share some area. */
+function overlap(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/**
+ * Records a painted path's areas: each of its boxes big enough to hold writing, as dark when its colour is
+ * (luminance under 0.8 on white paper, after its opacity: grey bands and black headings, not light tints).
+ * A box holding another of the same path is a frame drawn round a hole, not a filled area, and neither is
+ * recorded.
+ */
+function recordFill(fills: Fill[], boxes: Rect[], colour: string, alpha: number): void {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);
+  if (!m) return;
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16) / 255);
+  const dark = 1 - alpha * (1 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) < 0.8;
+  const inside = (p: Rect, q: Rect) => p !== q && p.x >= q.x - 0.5 && p.y >= q.y - 0.5 && p.x + p.w <= q.x + q.w + 0.5 && p.y + p.h <= q.y + q.h + 0.5;
+  for (const box of boxes) {
+    if (box.w <= 6 || box.h <= 6) continue;
+    if (boxes.some((o) => inside(o, box) || inside(box, o))) continue;
+    fills.push({ rect: box, dark });
+  }
+}
+
+/**
+ * The page's text runs in page units, keeping only text upright on the page as shown; text turned on its side
+ * goes to `sideways` when given, to name the cells it heads.
+ */
+function extractText(pdfjs: PdfJs, runs: readonly unknown[], transform: Matrix, sideways?: SidewaysText[]): RawTextItem[] {
   const items: RawTextItem[] = [];
   for (const raw of runs) {
     const it = raw as { str?: string; transform: number[]; width: number; fontName: string };
@@ -281,7 +337,11 @@ function extractText(pdfjs: PdfJs, runs: readonly unknown[], transform: Matrix):
     // (faux-italic) text still counts: its baseline runs level and only its strokes lean, so its size
     // is its height alone.
     const slant = Math.abs(m[2]) > 0.01;
-    if (Math.abs(m[1]) > 0.01 || m[0] <= 0 || (slant && Math.abs(m[2]) > Math.abs(m[3]) * 0.35)) continue;
+    if (Math.abs(m[1]) > 0.01 || m[0] <= 0 || (slant && Math.abs(m[2]) > Math.abs(m[3]) * 0.35)) {
+      const run = sideways && sidewaysRun(m, it.str, it.width);
+      if (run) sideways.push(run);
+      continue;
+    }
     items.push({
       str: it.str,
       x: m[4],
@@ -442,14 +502,15 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
     }
     out.widgets.push(...widgets);
 
-    const items = extractText(pdfjs, content.items, transform);
+    const sideways: SidewaysText[] = [];
+    const items = extractText(pdfjs, content.items, transform, sideways);
     const needsWidths = items.some((it) => /_{3,}/.test(it.str) && /[^_\s]/.test(it.str));
     out.texts.push({
       width: viewport.width,
       height: viewport.height,
       items,
       charWidth: needsWidths ? await glyphWidths(pdfjs, page) : undefined,
-      rules: await extractRules(pdfjs, page, transform),
+      rules: { ...(await extractRules(pdfjs, page, transform)), ...(sideways.length ? { sideways } : {}) },
       ...(widgets.length ? { widgets: widgets.map((w) => w.rect) } : {}),
       ...(images.length ? { images } : {}),
       ...(inks.length ? { inks } : {}),

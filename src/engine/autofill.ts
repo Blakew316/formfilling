@@ -164,7 +164,8 @@ function shaped(detail: Detail | undefined, profile: Profile, shortState = false
  * the saved detail its caption and section ask for. '' for someone else's blank, a signature, initials or a tick.
  */
 export function savedValueFor(field: Field, profile: Profile, more: SavedMore = {}): string {
-  if (field.otherParty) return '';
+  // A table's rows list other people and places: the signer's own details never go in them.
+  if (field.otherParty || field.tableRow) return '';
   return rememberedFor(field, more.answers) || shaped(detailFor(field, more.fields), profile, field.shortState);
 }
 

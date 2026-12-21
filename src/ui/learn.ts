@@ -52,7 +52,7 @@ export function learnedFrom({ fields, items, profile, answers, isOthers, today, 
   const byKey = new Map<DetailKey, { field: Field; text: string }[]>();
   const asked: { field: Field; text: string }[] = [];
   for (const field of fields) {
-    if (field.filled || field.otherParty || field.shared || isOthers(field)) continue;
+    if (field.filled || field.otherParty || field.tableRow || field.shared || isOthers(field)) continue;
     if (field.kind === 'signature' || field.kind === 'initials' || field.kind === 'check') continue;
     const text = answerOn(field, items)?.text.trim();
     if (!text || text.includes('\n') || text.length > MAX_ANSWER_LENGTH) continue;
