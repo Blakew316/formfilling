@@ -1,6 +1,6 @@
 # Handoff: Suit Up
 
-_Updated 2026-12-21 evening, after the "Do it all" batch (see "Done Dec 21 (evening)" below). Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = 70ca568 "Home Screen widget…". Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
+_Updated 2026-12-21 evening, after the "Do it all" batch (see "Done Dec 21 (evening)" below). Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = the merge commits after 00c97c8 (see "Done Dec 21 (night)"). Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
 
 ## Goal
 Make the app work on **any PDF it gets**: fillable, printed or scanned. Every blank should be found and named by the words printed next to it, then filled from his saved details where that fits. Step by step should walk every blank, and each answer should land inside its own blank. His Dec 20 screenshots are the acceptance test: glowing rectangles titled "Blank", no way to tell where you are on the page, no way to tell what you are typing into or where it goes.
@@ -19,6 +19,13 @@ Make the app work on **any PDF it gets**: fillable, printed or scanned. Every bl
 - Ask before any work he did not ask for.
 - Why: the Dec 20–21 session ran 11 hours and wrote about 15.7M output tokens, 80% of them in 37 review and verify agents (Ultracode made every task a multi-agent workflow). He stopped it.
 
+## Done Dec 21 (night): the five branches merged
+He chose "Merge with counts": merge the two items left from the nine, with one run of the reference-form counts. Nothing else was run (no vitest, scorer, walks or export check); `npx tsc --noEmit` is clean.
+- **First, alone** (61b2b60, deployed before the merges): `src/ui/storePlaces.ts`. Once per device (localStorage `suitup.placesStored`), after the library loads, every saved document that names blanks without valid places is opened with that page's detection, laid out as at opening, and stored with its places through `putDoc(…, { quiet: true })` (its date and the sync left alone). Open, protected, unreadable or meanwhile changed documents are skipped. If a device got the merged page before running this, it runs with the new detection: no worse than opening the document.
+- **g3** merged as is. **d3** merged; d3 had moved the option helpers to `src/engine/optionWords.ts`, `sentenceRest` stays in checkboxes.ts. **d2** merged up to 168e16a: its last commit b217567 (blankNames.ts, captions in other languages) was marked unfinished and is left out. **d1** merged, with its Auto-fill defect fixed: a table's rows (several cells under one heading) carry `Field.tableRow`; `savedValueFor` returns nothing for them and `learnedFrom` skips them (before, the never-fill mark was bypassed by the saved-details lookup). **g2** merged and fitted to the full-screen list: `GuideList` takes `forms` (FormRows) so a form field's row types into the form's values (`typedPatch`), ticks with `tickPatch`, picks options (buttons, or a select past 4 options of one answer) with `pickPatch`, and signs as a printed blank does. The app's Sign button still places printed signatures only; a signature field counts in "left", so Fill takes him to it.
+- Reference counts (the only check run): Rental 100 → 101, Rental-signed 57 → 58. On both, 7 wide table rows are the same rows with boxes about 1 pt different (d1 measures the drawn cell), the "Pets?" row is now titled "Describe", and one more row is found under "Please Include Any Other…". A1, Addendum, G-1 and Reseller were not available.
+- Still open from the reviews, not looked at: d1's duplicates, first-pass cutoffs, phantom blanks and garbage titles on held-out forms, open-sided table columns; g2's option labels, placeholder dropdowns and radio groups counted as blanks, signature-kind text fields, DWC-1 asking for its signature twice, titles, and whether the download keeps every answer in the PDF's own fields. Recall after the merges is not measured.
+
 ## Done Dec 21 (evening): "Do it all"
 He asked for ideas, got nine and said "Do it all". Then the no-testing rule above came in, so none of this was tested: `npx tsc --noEmit` is clean, nothing else ran. Swift is not compiled in the container; the Mac build is its first compile. Commits 6232b96..70ca568.
 1. **Document screen** (`native/SuitUp/Views/DocumentScreen.swift`): one button over the tool capsule goes "Fill · N left" (opens Step by step), "Sign · N places", "Send" (share). Sign (`AppModel.sign` → web `sign` → `Workspace.autofill('ink')`) asks for the signature and initials once, then places every signature, initials and each date within 40 pt of one on the same page. The doc status posts `unsigned`. Files are named "Name – signed.pdf" or "Name – filled.pdf" (`src/ui/output.ts`; the expectation in `tests/sign.test.ts` was changed to match and not run).
@@ -29,7 +36,7 @@ He asked for ideas, got nine and said "Do it all". Then the no-testing rule abov
 6. **Home Screen widget** (`native/SuitUpWidget/`, `native/project-widget.yml`, `native/SuitUp/Platform/WidgetShelf.swift`): "Continue: title · N left" opens the document (`suitup://open/<id>`); the medium size adds Scan (`suitup://scan`). It needs the App Group `group.com.blakew316.suitup`, so it builds only from its own spec (`SUITUP_SPEC=project-widget.yml`); the main build does not include it and cannot break on it.
 7. **`native/scripts/publish.sh`**: uploads `native/out/install` to the install site; on a rejected sign-in it runs `netlify login --new` and tries again, then opens the folder and the Deploys page for a drag.
 
-Not done from the nine: find more blanks (merge d1/d2/d3) and fillable PDFs' own fields (g2 + g3). They change detection and export, and the reference counts must be run once for them; his call.
+The two left from the nine (find more blanks; fillable PDFs' own fields) were merged that night: see above.
 
 ## Done Dec 21: fill a part of the form per screen
 He said the UI never visibly changed and chose "Whole flow" (every screen from opening a PDF to sending, each on his phone as it is done). First screen redone: filling.
@@ -117,7 +124,7 @@ Checks:
    - A blank left empty on purpose that one session does not find can lose its mark in that session where its stored place overlaps a neighbour also left empty.
    - A parked answer stays parked until its blank is found again. `carryOver` (a form reused for a new document) drops answers whose blank is not found.
 
-## Unfinished branches, saved as `memory/unmerged/wf-*.patch`
+## Branches, saved as `memory/unmerged/wf-*.patch` (merged Dec 21 night, d2 without b217567)
 All five were cut from 513cc2b, which has the same tree as 88e4444. Each patch was checked: applying it to 88e4444 rebuilds the branch's exact tree. Restore them with:
 ```bash
 for b in d1 d2 d3 g2 g3; do git worktree add -q ../wt-$b -b wf/$b 88e4444 && git -C ../wt-$b am -q "$PWD/memory/unmerged/wf-$b.patch"; done
@@ -133,7 +140,7 @@ To run tests in a worktree, give it `node_modules` (`ln -s "$PWD/node_modules" .
 | g3 | One glide for the phone sheet and the docked card. 2 commits, +607/−155. | clean | Verified. |
 
 ## Next step
-**First:** he builds 70ca568 or later on the Mac (main build, then `native/scripts/publish.sh`; the widget build is optional) and checks the Sign button, search, the license scan and a scan read by Apple's recognizer. Fix what the first Swift compile turns up. Then ask whether to do the two items left from the nine (find more blanks; fillable PDFs' own fields). The Mac steps are under Open threads.
+**First:** he builds 00c97c8 or later on the Mac (main build, then `native/scripts/publish.sh`; the widget build is optional) and checks the Sign button, search, the license scan and a scan read by Apple's recognizer. Fix what the first Swift compile turns up. The merged branches reach his phone through the web page by themselves. Then ask what he sees on a fillable PDF and on the rental application. The Mac steps are under Open threads.
 
 **Stage 2 (about 4 h):** store places for stored documents that have none (see Not done, 4) and ship that alone. Then merge d3; fix d1's defects (the Auto-fill one first), then merge it; merge d2. Ship.
 
