@@ -16,6 +16,7 @@ struct DetailsForm: View {
     @Environment(AppModel.self) private var model
     let showsTitle: Bool
     @State private var draft = Profile()
+    @State private var scanningLicense = false
 
     var body: some View {
         Form {
@@ -25,6 +26,17 @@ struct DetailsForm: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+            }
+            if LicenseScanner.isAvailable {
+                Section {
+                    Button {
+                        scanningLicense = true
+                    } label: {
+                        Label("Scan driver license", systemImage: "person.text.rectangle")
+                            .foregroundStyle(Palette.cyan)
+                    }
+                }
+                .listRowBackground(Palette.card)
             }
             ForEach(DetailCatalog.parts) { part in
                 Section {
@@ -60,6 +72,16 @@ struct DetailsForm: View {
         .onChange(of: draft) { _, next in
             model.setProfile(next)
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $scanningLicense) {
+            LicenseScanSheet { license in
+                var next = draft
+                let changed = next.fill(from: license)
+                draft = next
+                model.show(changed == 0 ? "Nothing new on the license" : changed == 1 ? "Filled 1 detail from the license" : "Filled \(changed) details from the license")
+            }
+        }
+        #endif
     }
 
     /// One saved detail, by its key.
