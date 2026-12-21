@@ -26,6 +26,8 @@ final class WebController: NSObject, WKNavigationDelegate {
         let proxy = MessageProxy()
         let content = WKUserContentController()
         content.add(proxy, name: "suitup")
+        // What this build of the app can do for the page: read scans with Apple's text recognition (TextReader.swift).
+        content.addUserScript(WKUserScript(source: "window.suitupCaps = ['vision'];", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         SelfTest.install(in: content)
         let config = WKWebViewConfiguration()
         config.userContentController = content

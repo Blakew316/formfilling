@@ -269,6 +269,11 @@ final class AppModel {
             Exporter.shareLink(url, title: title)
         case .print(let data):
             Exporter.printPDF(data, title: doc?.title ?? "Suit Up")
+        case .ocr(let id, let line, let data):
+            Task {
+                let words = await TextReader.words(pgm: data, line: line)
+                web.call("ocrDone", [id, words])
+            }
         case .haptic(let style):
             if style == "success" { successTick += 1 } else { selectTick += 1 }
         case .toast(let text):

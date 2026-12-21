@@ -183,6 +183,8 @@ enum BridgeMessage: Sendable {
     case sync(SyncMessage)
     /// Documents and templates for Handoff, Siri and Shortcuts (Shortcuts.swift), once the library has loaded.
     case shortcuts(ShortcutLists)
+    /// A scanned page's picture to read with Apple's text recognition (TextReader.swift); answered with ocrDone.
+    case ocr(id: String, line: Bool, data: Data)
 
     private struct Head: Decodable { let type: String }
     private struct Library: Decodable { let docs: [DocSummary] }
@@ -192,9 +194,10 @@ enum BridgeMessage: Sendable {
     private struct Style: Decodable { let style: String }
     private struct Progress: Decodable { let text: String? }
     private struct Link: Decodable { let url: String; let title: String? }
+    private struct Read: Decodable { let id: String; let mode: String? }
 
     /// Types whose PDF bytes come through LocalServer after the message (postBytes in src/native/bridge.ts).
-    static let uploadTypes: Set<String> = ["share", "print", "syncPdf"]
+    static let uploadTypes: Set<String> = ["share", "print", "syncPdf", "ocr"]
 
     /// Parses a WKScriptMessage body. Returns nil for anything malformed or unknown.
     init?(body: Any) {
@@ -231,6 +234,10 @@ enum BridgeMessage: Sendable {
             case "print":
                 guard let blob else { return nil }
                 self = .print(blob)
+            case "ocr":
+                guard let blob else { return nil }
+                let read = try decoder.decode(Read.self, from: data)
+                self = .ocr(id: read.id, line: read.mode == "line", data: blob)
             case "haptic":
                 self = .haptic(try decoder.decode(Style.self, from: data).style)
             case "toast":

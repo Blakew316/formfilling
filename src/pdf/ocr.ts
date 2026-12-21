@@ -10,6 +10,8 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { createWorker, OEM, type Worker } from 'tesseract.js';
 import type { Raster } from '../engine/raster';
 import { loadFile, loadPage, scanKey, storePage } from '../state/scanCache';
+import type { OcrWord } from '../engine/ocrLayout';
+import { appReadsText, readWithApp } from '../native/bridge';
 import { analysePage, release, renderPage, wordsOf, type MakeCanvas, type Recognize, type ScanPage } from './scan';
 
 const assets = new URL('./ocr/', document.baseURI).href;
@@ -154,6 +156,16 @@ export async function readScans(
   const width = concurrency(todo.length);
   // Recognisers start on the first page that needs one, so pages found in the cache cost no download.
   const pool = new Pool(width);
+  // In the app, Apple's text recognition reads the pages; tesseract only if the app cannot.
+  const recognize: Recognize = appReadsText()
+    ? async (pgm, mode) => {
+        try {
+          return JSON.parse(await readWithApp(pgm, mode)) as OcrWord[];
+        } catch {
+          return pool.recognize(pgm, mode);
+        }
+      }
+    : pool.recognize;
   const drawing = oneAtATime();
   const keys = new Map<number, string>();
   const draw = async (page: PDFPageProxy) => {
@@ -173,7 +185,7 @@ export async function readScans(
       if (key === unless) return release(rendered);
       let found = await loadPage(key);
       if (found) release(rendered);
-      else found = await analysePage(rendered, makeCanvas, pool.recognize);
+      else found = await analysePage(rendered, makeCanvas, recognize);
       keys.set(i, key);
       out.set(i, found);
       await storePage(fileKey, i, key, found);
