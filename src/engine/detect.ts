@@ -33,6 +33,12 @@ export interface PageText {
   /** Pictures drawn on the page. One sitting on a blank's line is ink already there, such as a signature. */
   images?: Rect[];
   /**
+   * Writing drawn or typed onto the page itself: pen strokes and Ink annotations (a signature drawn in another
+   * app or with this app's pen) and FreeText annotations (another app's text tool). Like a picture, one sitting
+   * on a blank's line is an answer already there.
+   */
+  inks?: Rect[];
+  /**
    * Set for scanned pages: the text and rules were read from a straightened copy of a scan that
    * is turned by this angle (radians), so found blanks are turned back onto the page as shown.
    */
@@ -103,8 +109,8 @@ function overlapsWidget(r: Rect, widgets: Rect[]): boolean {
 }
 
 /**
- * True when a picture already sits across the blank's writing line: a signature or initials put there
- * before. Page-sized pictures (a scan, a background) say nothing about one blank, and checkboxes are
+ * True when a picture or drawn ink already sits across the blank's writing line: a signature or initials put
+ * there before. Page-sized pictures (a scan, a background) say nothing about one blank, and checkboxes are
  * left alone because forms often draw the empty square itself as a picture.
  */
 function inked(f: Candidate, images: Rect[], page: PageText): boolean {
@@ -284,7 +290,8 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
   nameChecks(fields, pieces);
   const images = page.images ?? [];
-  for (const f of fields) if (images.length && inked(f, images, page)) f.filled = true;
+  const marks = [...images, ...(page.inks ?? [])];
+  for (const f of fields) if (marks.length && inked(f, marks, page)) f.filled = true;
   // Where the PDF has its own form field over a printed blank, the form field is the place to write.
   const widgets = page.widgets ?? [];
   for (const f of open) if (!f.filled && f.kind !== 'signature' && f.kind !== 'initials') runOn(f, textRight, segments, fields, page.rules, [...widgets, ...images]);

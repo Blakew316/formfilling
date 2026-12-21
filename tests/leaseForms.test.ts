@@ -6,7 +6,7 @@
  * "to" by what it goes on from, twins by the part of the document they are in).
  */
 import { describe, expect, it } from 'vitest';
-import { isOthersFor, ownerOf } from '../src/engine/autofill';
+import { isOthersFor, ownerOf, planAutofill } from '../src/engine/autofill';
 import { batchTargets } from '../src/engine/batch';
 import { calmCaps } from '../src/engine/classify';
 import { detectFields, type PageText } from '../src/engine/detect';
@@ -298,6 +298,72 @@ describe('who signs or initials a line', () => {
     const steps = stepsOf(found).map((f) => f.id);
     expect(steps).toContain(second.id);
     expect(steps).toContain(date.id);
+  });
+
+  it('takes the first line still open in a stack as the signer’s where the line above it is already signed', () => {
+    // The pet agreement's foot once the first tenant has signed and sent it on: the signer is the next tenant.
+    const rows = [500, 536, 572, 608];
+    const stack = signPage([...rows.slice(0, 2).map((y) => signLine('Landlord', 29, y, 312)), ...rows.map((y) => signLine('Tenant', 320, y, 594))]);
+    const found = detectFields([{ ...stack, images: [{ x: 334, y: 482, w: 150, h: 22 }] }]);
+    const [[signed, signedDate], mine, ...theirs] = rows.map((y) => onRow(found.fields, y).filter((f) => f.rect.x > 316));
+    expect(signed).toMatchObject({ kind: 'signature', filled: true });
+    expect(mine.map((f) => [f.kind, f.confidence, !!f.otherParty, ownerOf(f, found.blocks, EMPTY_PROFILE)])).toEqual([
+      ['signature', 'auto', false, 'me'],
+      ['date', 'auto', false, 'me'],
+    ]);
+    for (const f of theirs.flat()) expect(ownerOf(f, found.blocks, EMPTY_PROFILE), `${f.kind} at ${f.baseline}`).toBe('other');
+    // The date on the line already signed goes with that signature: it is left to whoever signed it.
+    expect(signedDate).toMatchObject({ kind: 'date', otherParty: true });
+    expect(stepsOf(found).map((f) => f.id)).toEqual(mine.map((f) => f.id));
+    const plan = planAutofill({ fields: found.fields, blocks: found.blocks, profile: EMPTY_PROFILE, today: new Date(2026, 5, 1), filled: new Set(), hasSignature: true, hasInitials: true });
+    expect(plan.map((a) => a.field.id)).toEqual(mine.map((f) => f.id));
+    // Sent to the landlord, the first tenant's date is offered like the other tenants' lines, not picked for him.
+    const { preset } = sendCandidates({ ...found, widgets: [] }, { items: [], formValues: {} }, EMPTY_PROFILE);
+    expect([...preset].sort()).toEqual(found.fields.filter((f) => f.rect.x < 316).map((f) => f.id).sort());
+  });
+
+  it('leaves the rows under a line already signed in a stack to whoever signed it', () => {
+    // Each tenant signs and prints their name under it; the first has done both.
+    const rows = [500, 560, 620, 680];
+    const lines = rows.flatMap((y) => [signLine('Tenant', 320, y, 594), { words: [word('Printed Name', 322, y + 38, 8)], rule: rule(320, 594, y + 28) }]);
+    const found = detectFields([{ ...signPage(lines), images: [{ x: 334, y: 482, w: 150, h: 22 }] }]);
+    const [firstName, ownName] = rows.slice(0, 2).map((y) => onRow(found.fields, y + 28)[0]);
+    expect([firstName.kind, ownName.kind]).toEqual(['fullName', 'fullName']);
+    expect(ownerOf(firstName, found.blocks, EMPTY_PROFILE)).toBe('other');
+    expect(ownerOf(ownName, found.blocks, EMPTY_PROFILE)).toBe('me');
+    const steps = stepsOf(found).map((f) => f.id);
+    expect(steps).toContain(ownName.id);
+    expect(steps).not.toContain(firstName.id);
+  });
+
+  it('leaves a line signed further down a stack, and the rows under it, to whoever signed it', () => {
+    // The second tenant signed and printed their name first; the first line is still open.
+    const rows = [500, 560, 620, 680];
+    const lines = rows.flatMap((y) => [signLine('Tenant', 320, y, 594), { words: [word('Printed Name', 322, y + 38, 8)], rule: rule(320, 594, y + 28) }]);
+    const found = detectFields([{ ...signPage(lines), images: [{ x: 334, y: 542, w: 150, h: 22 }] }]);
+    const [own, signed] = rows.slice(0, 2).map((y) => onRow(found.fields, y));
+    const [ownName, signedName] = rows.slice(0, 2).map((y) => onRow(found.fields, y + 28)[0]);
+    expect(signed[0]).toMatchObject({ kind: 'signature', filled: true });
+    expect([...own, ownName].map((f) => [f.kind, ownerOf(f, found.blocks, EMPTY_PROFILE)])).toEqual([
+      ['signature', 'me'],
+      ['date', 'me'],
+      ['fullName', 'me'],
+    ]);
+    expect([signed[1], signedName].map((f) => ownerOf(f, found.blocks, EMPTY_PROFILE))).toEqual(['other', 'other']);
+    const steps = stepsOf(found).map((f) => f.id);
+    expect(steps).toEqual(expect.arrayContaining([...own, ownName].map((f) => f.id)));
+    expect(steps).not.toEqual(expect.arrayContaining([signed[1].id]));
+    expect(steps).not.toEqual(expect.arrayContaining([signedName.id]));
+  });
+
+  it('leaves the dates on a stack every tenant has signed as they were: nothing tells whose they are', () => {
+    // The landlord countersigning, or a tenant opening the signed copy again to date it.
+    const rows = [500, 536, 572, 608];
+    const signed = { ...signPage(rows.map((y) => signLine('Tenant', 320, y, 594))), images: rows.map((y) => ({ x: 334, y: y - 18, w: 150, h: 22 })) };
+    const found = detectFields([signed]);
+    const dates = rows.map((y) => onRow(found.fields, y)[1]);
+    expect(rows.map((y) => onRow(found.fields, y)[0].filled)).toEqual([true, true, true, true]);
+    expect(dates.map((f) => [f.kind, !!f.otherParty])).toEqual(rows.map(() => ['date', false]));
   });
 
   it('leaves a line captioned only "Signature" set right under the signer’s own to the next signer', () => {

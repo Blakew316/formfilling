@@ -14,6 +14,7 @@ interface ScanFrame {
   height: number;
   widgets?: Rect[];
   images?: Rect[];
+  inks?: Rect[];
   skew?: number;
   turn?: Turn;
 }
@@ -27,7 +28,7 @@ function turnRect(r: Rect, w: number, h: number, turn: Turn): Rect {
 
 /**
  * The page as detection sees it. For a scan read turned upright: the upright copy's size (a quarter
- * turn swaps width and height) and the page's pictures and form fields moved into that copy's frame.
+ * turn swaps width and height) and the page's pictures, ink and form fields moved into that copy's frame.
  */
 export function uprightPage<P extends ScanFrame>(page: P): P {
   const turn = page.turn ?? 0;
@@ -41,6 +42,7 @@ export function uprightPage<P extends ScanFrame>(page: P): P {
     height: quarter ? page.width : page.height,
     ...(page.widgets && { widgets: turnAll(page.widgets) }),
     ...(page.images && { images: turnAll(page.images) }),
+    ...(page.inks && { inks: turnAll(page.inks) }),
   };
 }
 

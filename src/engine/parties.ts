@@ -186,15 +186,22 @@ export function markParties(fields: Candidate[], pieces: Piece[], lines: HLine[]
   // signed for Landlord …: By ____ Printed Name ____ Firm Name ____"), as is another party's own signature line.
   for (const group of groups.values()) if (group.some((f) => f.kind === 'signature' || f.kind === 'initials')) for (const f of group) f.otherParty = true;
   for (const f of read) if ((f.kind === 'signature' || f.kind === 'initials') && f.others && COUNTERPARTY.test(f.caption ?? '')) f.otherParty = true;
-  // One role's lines: the first is the signer's, the rest are offered at most.
+  // One role's lines: the first still open is the signer's, the rest are offered at most. A line already signed
+  // counts for no one: it stays as it is, heading its own block (src/engine/layout.ts buildBlocks), its signer's.
   const roles = new Map<string, Candidate[]>();
   for (const f of read.filter((o) => (o.kind === 'signature' || o.kind === 'initials') && o.confidence === 'auto' && o.caption)) {
     const key = `${f.kind}|${f.caption!.toLowerCase()}`;
     roles.set(key, [...(roles.get(key) ?? []), f]);
   }
+  /** Lines of a role already signed by someone else while one of its lines is still open for the signer. */
+  const signed = new Set<Candidate>();
   for (const group of roles.values()) {
     group.sort((a, b) => a.baseline - b.baseline || a.rect.x - b.rect.x);
-    for (const f of group.slice(1)) f.confidence = 'suggest';
+    const mine = group.find((f) => !f.filled);
+    for (const f of group) {
+      if (mine && f.filled) signed.add(f);
+      if (f !== mine && !f.filled) f.confidence = 'suggest';
+    }
   }
   setAside(fields, rows, lines, width);
   // Among a role's signature lines still open and no one else's already, one printed for the next signer
@@ -211,6 +218,8 @@ export function markParties(fields: Candidate[], pieces: Piece[], lines: HLine[]
     const sig = read.find((s) => onLine(s) && d.rect.x - (s.rect.x + s.rect.w) < 12);
     if (sig?.otherParty) d.otherParty = true;
     if (sig?.coSigner) d.coSigner = true;
+    // The date on another signer's line already signed is left for them to fill.
+    if (sig && signed.has(sig)) d.otherParty = d.coSigner = true;
     if (sig && d.confidence === 'auto' && sig.confidence !== 'auto') {
       d.confidence = 'suggest';
       if (sig.others) d.others = true;
@@ -225,7 +234,7 @@ export function markParties(fields: Candidate[], pieces: Piece[], lines: HLine[]
 
 /**
  * "by Tenants: ____, ____" where the first is already initialed: the first one still open is the signer's to
- * fill, and only the blanks after that one are the other signers'.
+ * fill, as the first of the row would be, and only the blanks after that one are the other signers'.
  */
 function handBack(read: Candidate[]): void {
   for (const f of read) {
@@ -235,6 +244,9 @@ function handBack(read: Candidate[]): void {
     if (before) continue;
     delete f.otherParty;
     delete f.coSigner;
+    let first = f.joins;
+    while (first.joins) first = first.joins;
+    f.confidence = first.confidence;
   }
 }
 

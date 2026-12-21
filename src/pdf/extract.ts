@@ -37,22 +37,36 @@ const SCAN_MAX_CHARS = 200;
 /** Share of the page a picture must cover for it to count as a scan. */
 const SCAN_MIN_COVER = 0.5;
 
+/** Path commands inside constructPath data (pdf.js DrawOPS). */
+const MOVE = 0, LINE = 1, CURVE = 2, QUAD = 3, CLOSE = 4;
+
+/** What is drawn on a page besides its text and rules, in page units (src/engine/detect.ts PageText images, inks). */
+interface Marks {
+  images: Rect[];
+  inks: Rect[];
+}
+
 /**
- * Where pictures are drawn on the page, in page units: scanned pages, logos, and ink such as a
- * signature already placed on a line. Pictures inside annotations (a stamped signature) count too.
+ * Where pictures and hand-drawn ink are on the page. Pictures: scanned pages, logos, and ink such as a
+ * signature already placed on a line as a picture, also inside annotations (a stamped signature). Ink: a path
+ * drawn the way a hand writes (pen strokes, a signature drawn in another app or with this app's pen, an Ink
+ * annotation), told by inkBox from the lines, boxes and round shapes a form prints. Only Ink annotations
+ * (`inkAnnotations`, by id) are read for drawn ink: a note's icon or a stamp's frame is no one's writing.
  */
-async function imageRects(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Promise<Rect[]> {
+async function marksOn(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix, inkAnnotations: Set<string>): Promise<Marks> {
   const paints = new Set([
     pdfjs.OPS.paintImageXObject,
     pdfjs.OPS.paintInlineImageXObject,
     pdfjs.OPS.paintImageMaskXObject,
     pdfjs.OPS.paintImageXObjectRepeat,
   ]);
-  const out: Rect[] = [];
+  const out: Marks = { images: [], inks: [] };
   try {
     const ops = await page.getOperatorList();
     const stack: Matrix[] = [];
     let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+    // The annotations being drawn, innermost last, and whether each is one whose paths are ink.
+    const annotations: boolean[] = [];
     const asMatrix = (m: unknown): Matrix | null => (Array.isArray(m) || ArrayBuffer.isView(m) ? (Array.from(m as ArrayLike<number>) as Matrix) : null);
     for (let i = 0; i < ops.fnArray.length; i++) {
       const fn = ops.fnArray[i];
@@ -68,11 +82,14 @@ async function imageRects(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Promi
       else if (fn === pdfjs.OPS.beginAnnotation) {
         // An annotation's appearance is drawn from the page's own space, placed by its two matrices.
         stack.push(ctm);
+        annotations.push(inkAnnotations.has(String(args[0])));
         const t = asMatrix(args[2]);
         const m = asMatrix(args[3]);
         ctm = t && m ? multiply(t, m) : [1, 0, 0, 1, 0, 0];
-      } else if (fn === pdfjs.OPS.endAnnotation) ctm = stack.pop() ?? ctm;
-      else if (paints.has(fn)) {
+      } else if (fn === pdfjs.OPS.endAnnotation) {
+        ctm = stack.pop() ?? ctm;
+        annotations.pop();
+      } else if (paints.has(fn)) {
         // Images are drawn into the unit square of the current transform.
         const m = multiply(view, ctm);
         const pts = [applyMatrix(m, 0, 0), applyMatrix(m, 1, 0), applyMatrix(m, 0, 1), applyMatrix(m, 1, 1)];
@@ -80,13 +97,64 @@ async function imageRects(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Promi
         const ys = pts.map((p) => p[1]);
         const x = Math.min(...xs);
         const y = Math.min(...ys);
-        out.push({ x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y });
+        out.images.push({ x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y });
+      } else if (fn === pdfjs.OPS.constructPath && args[0] !== pdfjs.OPS.endPath && (!annotations.length || annotations[annotations.length - 1])) {
+        // A path ended without painting (a clip region) draws nothing.
+        const raw = Array.isArray(args[1]) ? args[1][0] : args[1];
+        const ink = raw && typeof raw.length === 'number' ? inkBox(Array.from(raw as ArrayLike<number>), multiply(view, ctm)) : null;
+        if (ink) out.inks.push(ink);
       }
     }
   } catch {
-    // Unreadable drawing commands: treat as no picture, so the page is handled as a normal page.
+    // Unreadable drawing commands: treat as nothing drawn, so the page is handled as a normal page.
   }
   return out;
+}
+
+/** How often a path turns up and down before it reads as handwriting: a box, a ring or a tick turns twice at most. */
+const INK_TURNS = 4;
+
+/**
+ * The box on the page of a path drawn the way a hand writes, or null for what a form prints: a path of level
+ * and upright lines only (a rule, a box, a table), or one that turns up and down fewer than INK_TURNS times (a
+ * rounded frame, a ring, a tick, a sign-here X). Ink is at least 10 pt wide and 4 pt tall, so a row of dots
+ * printed as a leader is not ink either. `m` takes the path's points to the page.
+ */
+function inkBox(data: number[], m: Matrix): Rect | null {
+  let shaped = false;
+  let turns = 0;
+  let heading = 0;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  let last: [number, number] | null = null;
+  // One point of the path, taken to the page: where it reaches, and whether the path turns up or down there.
+  const reach = (x: number, y: number) => {
+    const p = applyMatrix(m, x, y);
+    [x0, y0, x1, y1] = [Math.min(x0, p[0]), Math.min(y0, p[1]), Math.max(x1, p[0]), Math.max(y1, p[1])];
+    const dy = last ? p[1] - last[1] : 0;
+    if (Math.abs(dy) >= 0.25) {
+      if (heading && Math.sign(dy) !== heading) turns++;
+      heading = Math.sign(dy);
+    }
+    const from = last;
+    last = p;
+    return from;
+  };
+  for (let k = 0; k < data.length; ) {
+    const op = data[k++];
+    if (op === MOVE || op === LINE) {
+      const from = reach(data[k], data[k + 1]);
+      k += 2;
+      if (op === LINE && from && Math.abs(last![0] - from[0]) > 0.1 && Math.abs(last![1] - from[1]) > 0.1) shaped = true;
+    } else if (op === CURVE || op === QUAD) {
+      const n = op === CURVE ? 3 : 2;
+      for (let j = 0; j < n; j++) reach(data[k + 2 * j], data[k + 2 * j + 1]);
+      k += 2 * n;
+      shaped = true;
+    } else if (op !== CLOSE) break;
+  }
+  const w = x1 - x0;
+  const h = y1 - y0;
+  return shaped && turns >= INK_TURNS && w >= 10 && h >= 4 ? { x: x0, y: y0, w, h } : null;
 }
 
 /** Share of the page covered by pictures. */
@@ -123,9 +191,6 @@ async function glyphWidths(pdfjs: PdfJs, page: PDFPageProxy): Promise<CharWidthL
   }
   return (fontName, ch) => table.get(fontName)?.get(ch);
 }
-
-/** Path commands inside constructPath data (pdf.js DrawOPS). */
-const MOVE = 0, LINE = 1, CURVE = 2, QUAD = 3, CLOSE = 4;
 
 /**
  * Collects horizontal and vertical lines and small squares from the page's drawing commands.
@@ -230,7 +295,10 @@ function extractText(pdfjs: PdfJs, runs: readonly unknown[], transform: Matrix):
 }
 
 interface WidgetAnnotation {
+  id?: string;
   subtype?: string;
+  /** A FreeText annotation's words, as pdf.js reads them from its appearance. */
+  textContent?: string[];
   fieldType?: string;
   fieldName?: string;
   fieldValue?: unknown;
@@ -342,16 +410,26 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
     const shown = page.getViewport({ scale: 1 });
     const content = await page.getTextContent();
     const counts = turnCounts(content.items, shown.transform as Matrix);
-    let images = await imageRects(pdfjs, page, shown.transform as Matrix);
+    const annotations = (await page.getAnnotations()) as WidgetAnnotation[];
+    const inkAnnotations = new Set(annotations.flatMap((a) => (a.subtype === 'Ink' && a.id ? [a.id] : [])));
+    let marks = await marksOn(pdfjs, page, shown.transform as Matrix, inkAnnotations);
     let turn = turnedByHand.has(i) ? 0 : chooseTurn(counts);
     // A scan is read by text recognition as the file shows it (src/pdf/ocr.ts): only a page with text enough of its own turns.
-    if (turn && counts[turn] < SCAN_MAX_CHARS && imageCover(images, shown.width * shown.height) >= SCAN_MIN_COVER) turn = 0;
+    if (turn && counts[turn] < SCAN_MAX_CHARS && imageCover(marks.images, shown.width * shown.height) >= SCAN_MIN_COVER) turn = 0;
     const viewport = turn ? viewportOf(page, 1, turn) : shown;
     const transform = viewport.transform as Matrix;
-    if (turn) images = await imageRects(pdfjs, page, transform);
+    if (turn) marks = await marksOn(pdfjs, page, transform, inkAnnotations);
+    const { images } = marks;
     out.pages.push({ index: i, width: viewport.width, height: viewport.height, viewTransform: transform, ...(turn ? { turn } : {}) });
 
-    const annotations = (await page.getAnnotations()) as WidgetAnnotation[];
+    // Words typed onto the page with another app's text tool, left there as an annotation, are writing too.
+    const inks = [...marks.inks];
+    for (const a of annotations) {
+      if (a.subtype !== 'FreeText' || !(a.textContent ?? []).join('').trim()) continue;
+      const [x1, y1] = applyMatrix(transform, a.rect[0], a.rect[1]);
+      const [x2, y2] = applyMatrix(transform, a.rect[2], a.rect[3]);
+      inks.push({ x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) });
+    }
     const widgets: FormWidget[] = [];
     for (const a of annotations) {
       if (a.subtype !== 'Widget') continue;
@@ -374,6 +452,7 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
       rules: await extractRules(pdfjs, page, transform),
       ...(widgets.length ? { widgets: widgets.map((w) => w.rect) } : {}),
       ...(images.length ? { images } : {}),
+      ...(inks.length ? { inks } : {}),
     });
     const chars = items.reduce((n, it) => n + (it.fontSize >= 3 ? it.str.replace(/\s+/g, '').length : 0), 0);
     if (!turn && chars < SCAN_MAX_CHARS && imageCover(images, viewport.width * viewport.height) >= SCAN_MIN_COVER) out.scanPages.push(i);
