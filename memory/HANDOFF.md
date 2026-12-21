@@ -1,16 +1,52 @@
 # Handoff: Suit Up
 
-_Updated 2026-12-20. Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = 98f1368; the commit that adds this folder changes nothing else. Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
+_Updated 2026-12-21, after Stage 1. Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = bd9f056; the commit after it changes only this folder. Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
 
 ## Goal
 Make the app work on **any PDF it gets**: fillable, printed or scanned. Every blank should be found and named by the words printed next to it, then filled from his saved details where that fits. Step by step should walk every blank, and each answer should land inside its own blank. His Dec 20 screenshots are the acceptance test: glowing rectangles titled "Blank", no way to tell where you are on the page, no way to tell what you are typing into or where it goes.
 
 ## Live now
-- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`), built from 98f1368.
-- iPhone: https://suitup-app.netlify.app (site `2c508025-ed74-4994-9e05-fd6eefcc1377`), build 261220.1810 from 98f1368. Mac: https://suitup-app.netlify.app/Suit-Up-mac.zip
+- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves bd9f056 (deploy `6b28c26d29a0189c8746e0a8`, Dec 21).
+- iPhone: https://suitup-app.netlify.app (site `2c508025-ed74-4994-9e05-fd6eefcc1377`). Build 261221.0513 from bd9f056, built on his Mac on Dec 21 (deploy `6b28c25210d37ff1cd162cd0`). Mac: https://suitup-app.netlify.app/Suit-Up-mac.zip
 - The native app shows the web build inside a web view, so web changes reach his phone only through a new build on the Mac.
 
-## Done (shipped in 98f1368)
+## How to work (his rules, Dec 21)
+- Do what he asked, get it onto his phone and show him. Nothing comes before that.
+- Run the checks once, at the end, not after every fix.
+- No review agents, workflows or mutation tests unless he asks for them.
+- Ask before any work he did not ask for.
+- Why: the Dec 20–21 session ran 11 hours and wrote about 15.7M output tokens, 80% of them in 37 review and verify agents (Ultracode made every task a multi-agent workflow). He stopped it.
+
+## Done in Stage 1 (98f1368 → bd9f056)
+1. **Another signer's lines are no longer his steps.** Where a form prints several lines for one role ("Tenant / Tenant / Tenant / Tenant", "by Tenants: ____, ____"), the first open one is his. The others and the dates on them are left out of Step by step, Auto-fill, the batch sheet and the check before export, and Sign signs only his. They stay on the page, tappable, and are offered to a signing partner in Send.
+   - The fix is in detection, not in the `guideSteps` filter the last handoff named: Sign, Auto-fill, batch and export all read the same mark (`otherParty` + `coSigner`, set in `src/engine/parties.ts` and `ruleBlanks.ts`).
+   - A line is the next signer's only where the page shows it: right under the line before it in its column (2.5 to 72 pt), or beside it under a caption that names who signs, with nothing printed between the two but captions. Words that lead up to a line on its own row (a clause, a party's name, a heading) keep it his. A line already signed counts for no one.
+   - Not covered: lines captioned for a co-applicant, spouse or guarantor still come up as steps.
+2. **A typed answer goes in its own blank only.** It is also written in the blanks that repeat that blank on other pages (a running header or footer: same `repeatKey`, within 90 pt of the top or bottom edge), and nowhere else. Mobile/Pager after Home Phone is its own step and starts with the phone just saved (`spreadTo`, `learnsFrom` in `src/engine/autofill.ts`; `EDGE` in `detect.ts`).
+3. **wf/s1 is merged** (b7281c4): saved answers stay with their blanks when detection gives the blanks other ids. Five independent reviewers and their verifiers went over the merge; what they confirmed is fixed in aa19217:
+   - A stored document keeps the place of every blank it names (`places`) and a stamp of what those places were told for (`placesFor`). An older build that edits the document leaves the stamp stale, and the places are then ignored rather than trusted.
+   - An answer or a blank left empty whose blank this session does not find is kept, out of the steps, under an id no blank carries (`p{page}-x{n}`), with its stored place (`Content.parked`). It binds again in a session that finds the blank.
+   - Blanks left empty on purpose stay left empty across renumbering, a blank read as two, and two blanks read as one.
+   - Text typed loose on an empty blank counts as that blank's answer when the document is opened, where it ends inside the blank. Text that runs on past the blank's end stays loose and is exported at the size it was typed (6ece143).
+   - Signed copies, synced copies and page edits (delete, move, turn) keep the places. A merge of copies of two different files takes no places from the copy whose file is not kept (e946f9a).
+   - An answer moved or sized by hand stays with its own blank while that blank is found where it was, though it now lies across another (e946f9a).
+   - Signature ink counts only for the blank whose line it crosses: a session that misses the signature line no longer gives the signature to the printed-name line under it, as on the W-8BEN (b567ae9).
+   - A tick nudged off its box stays with that box when a document saved without places is opened (ee7d028).
+   - Loose text counts for the blank whose line it sits on, not the line under it (9279708).
+   - When two copies are merged, blanks are told apart by place (3a5784e).
+4. **Auto-fill keeps the blanks left empty on purpose** (02ffd37, `withFilled` in `src/state/editor.ts`). The defect was older than this stage.
+5. **A co-signer's marks count as filled** (b62210f). Pen strokes (a drawn path with at least 4 turns, at least 10 × 4 pt), Ink annotations and FreeText annotations on a blank's line count as an answer already there. In a stack of lines for one role, the first line still open is his; a line already signed heads its own block, and its date is left to its signer. Initials handed back from a joined blank auto-fill like the first blank. `inkBox` in `src/pdf/extract.ts` walks the points one by one: a spread over about 150k points throws.
+6. **The ghost tab on iPhone** (bd9f056). The page navigator and Step by step sat under the app's glass top bar. The background GeometryReader in `native/SuitUp/Views/DocumentScreen.swift` ignored the safe area, so it read zero insets and the app told the page 56 pt instead of 100. It now keeps to the safe area, and on touch screens `src/native/native.css` keeps `--app-top` at least safe area + 56 pt (`--app-bottom` at least safe area + 72 pt), so a wrong inset from the app cannot put them under the bar again. In Chromium with an iPhone X safe area both sit at 108 px. He has not confirmed it on his phone yet.
+
+Checks:
+- On b62210f: tsc clean; vitest 59 files, 1008 tests pass. bd9f056 changes only CSS and Swift.
+- Reference counts: Rental 100, Rental-signed 57. A1, Addendum, G-1 and Reseller were not uploaded to this session, so they were not run. Detection finds the same blanks, with the same ids and boxes, on all 75 test forms as 98f1368; 14 steps are gone (the other signers' lines) and 26 titles changed (rows numbered where a body line used to be taken for a running header).
+- Scorer in this container, recall / precision %: ALL 52.5 / 91.5, fillable 43.5 / 85.3, printed 71.5 / 97.2, texas 97.5 / 98.7, scan 26.2 / 93.6. Identical on 98f1368 and b567ae9: Stage 1 finds no new blanks. Steps 3566 → 3557.
+- iPhone WebKit walks, every step: TXR-v18 159 steps, Rental 98, the lease stand-in 196 (with Sign: 196 filled). 0 problems, 0 errors.
+- Every exported answer sits inside its own blank: TXR-v18 118/118, Rental 92/92, lease 152/152.
+- The reference counts, census, scorer, walks and export checks were last run before b62210f. b62210f changes how signed lines are read, so run them again before Stage 2.
+
+## Done earlier (shipped in 98f1368)
 - Step by step keeps the page in view and rings each blank where it sits. It lights the blank's printed caption and titles each step with the printed words, so steps read "Move-in Date" or "Repairs or treatments · line 1" instead of "Blank".
 - Detection:
   - finds blanks on drawn-line lease forms (TXR);
@@ -19,56 +55,56 @@ Make the app work on **any PDF it gets**: fillable, printed or scanned. Every bl
   - leaves room for the printed caption beside a fillable PDF's field;
   - reads a scanned form's lines and boxes the way it reads the original, and turns sideways scans upright;
   - stops calling blank IRS forms signed, and explains XFA forms.
-- Checks on this tree:
-  - tsc: clean.
-  - vitest: 56 files, 858 tests pass.
-  - Reference counts: A1 0, Addendum 25, G-1 0, Rental-signed 57, Rental 100, Reseller 34.
-  - Scorer, recall / precision %: ALL 52.3 / 91.5, fillable 43.5 / 85.3, printed 68.7 / 96.2, texas 100 / 100, scan 26.2 / 93.6.
 - History was rewritten once over 573fb2c..98f1368 to add missing commit trailers. The trees are unchanged. Old SHAs in old notes map like this: 513cc2b→88e4444, c2af8ff→7749015, 61f9fed→f3529de, 183d600→98f1368.
 
 ## Not done
-1. **Detection still misses about half of all blanks.** Recall is 52% overall: 44% on fillable forms and 26% on scans. The work that improves this sits in six unmerged branches (see the next section), and none of it has been verified end to end.
-2. **Problems QA found in the shipped build:**
-   - On TXR-2007, the co-tenant's signature, initials and date lines are asked as his own steps, and Sign signs all four. Cause: the step filter in `src/ui/guideSteps.ts` ignores confidence `'suggest'`.
-   - A phone answer is copied into a second phone blank (Home → Mobile/Pager), and that blank then drops out of Step by step. Cause: the `commitText` path in `src/ui/Workspace.tsx`, around lines 475–640.
+1. **Detection still misses about half of all blanks.** Recall is 52% overall: 44% on fillable forms and 26% on scans. The work that improves this sits in five unmerged branches (see the next section), and none of it has been verified end to end.
+2. **Problems QA found that are still open:**
    - TXR-2007's Yes/No steps are titled with lowercase fragments, and the question they answer is off screen.
-   - Running headers are asked again on every page.
+   - Running headers: on TXR-v18 the header is now asked once and its repeats are filled from it. Not rechecked on other forms. A name in a running header with nothing saved still costs one extra step.
    - The v22 emergency-contact block has no context.
    - Lone checkboxes are titled "Sign" or "Has".
    - Back throws away text he typed.
-   - On wide lines the ring runs past the right edge.
-3. **Live risk.** Field ids are positional, so documents saved before 98f1368 can reopen with answers under the wrong blanks. wf/s1 fixes this. Until it ships, he should not reopen and export old saved documents.
+   - On wide lines the ring runs past the right edge. On the lease's signature rows the date blank runs about 16 pt past the printed line.
+   - Wide initials ink overhangs a short initials blank.
+3. **Defects the reviews found that are older than Stage 1 and were left for separate work** (queued as task suggestions in the app on Dec 20):
+   - Copies of a repeated answer go stale when the first one is edited or cleared.
+   - A saved detail is not corrected after he retypes it, and is offered where the blank is about someone else.
+   - Pressing a repeat while the first answer is still being typed can write the answer twice.
+   - `commitText` in `src/ui/Workspace.tsx` has no test (no DOM in the test setup). A reviewer suggested pulling the decision out as a pure `typedAnswer`.
+4. **Limits of reopening that are known and accepted for now:**
+   - A document last saved before this update has no stored places, and neither has one stored with places and edited since on a build that keeps none (the iPhone app until it is rebuilt): its stamp no longer matches. It reopens by its ids, mended by where its answers sit (`src/ui/blankIds.ts`). That is exact while detection gives the same ids as the build that saved it, which holds today. After a detection change it cannot place a blank left empty, or an answer dragged far from its blank, beyond the last answer that still sits on its blank. **So before Stage 2 changes detection, store places for every stored document that has none** (open with today's detection, `relayout`, `withPlaces`, save), and let that reach his devices first.
+   - Stored answers are laid out again at the first edit, not at open. A signed copy stored with places keeps the other party's sizes until an edit.
+   - Loose text is tied to a blank on open only, not when another window's change arrives.
+   - Two devices whose detections give one id to different blanks can merge an answer onto the wrong one. Places prevent it once both copies were saved by this build.
+   - A blank left empty on purpose that one session does not find can lose its mark in that session where its stored place overlaps a neighbour also left empty.
+   - A parked answer stays parked until its blank is found again. `carryOver` (a form reused for a new document) drops answers whose blank is not found.
 
 ## Unfinished branches, saved as `memory/unmerged/wf-*.patch`
-All six branches were cut from 513cc2b, which has the same tree as 88e4444. Each patch was checked: applying it to 88e4444 rebuilds the branch's exact tree. Restore them with:
+All five were cut from 513cc2b, which has the same tree as 88e4444. Each patch was checked: applying it to 88e4444 rebuilds the branch's exact tree. Restore them with:
 ```bash
-for b in d1 d2 d3 g2 g3 s1; do git worktree add -q ../wt-$b -b wf/$b 88e4444 && git -C ../wt-$b am -q "$PWD/memory/unmerged/wf-$b.patch"; done
+for b in d1 d2 d3 g2 g3; do git worktree add -q ../wt-$b -b wf/$b 88e4444 && git -C ../wt-$b am -q "$PWD/memory/unmerged/wf-$b.patch"; done
 ```
-To run tests in a worktree, give it `node_modules` (`ln -s "$PWD/node_modules" ../wt-$b/`). "Merge" below is a test merge into 98f1368.
+To run tests in a worktree, give it `node_modules` (`ln -s "$PWD/node_modules" ../wt-$b/`). "Merge" below is a test merge (`git merge-tree --write-tree --name-only HEAD wf/$b`) worked out before b62210f, which also touches `extract.ts` and `detect.ts`: test again.
 
 | Branch | What it does | Merge | State |
 |---|---|---|---|
 | d1 | Boxes and table cells: names each cell by its column header and row label, reads captions on any side, splits merged boxes. 2 commits, +2055/−88. | conflict in `src/pdf/extract.ts` | Claims ALL 80.7 / 95.1; not verified. Must fix first: **Auto-fill writes his details into other people's cells.** Also: duplicates (label + cell, cms1500 shaded rows, ny-mv82); first-pass cutoffs (h<8, centred caption); phantom blanks and garbage titles on held-out forms; outer table columns with an open side (pr-rental-mmi); row numbers, captions and kinds. |
-| d2 | Printed lines: captions left, above or under; a "Label:" with room after it; IRS arrow rows; fillable fields named from nearby printed words. The last commit is unfinished: `blankNames.ts` and captions in other languages. 6 commits. | conflicts in `src/engine/detect.ts`, `src/pdf/openDocument.ts` | Not verified. The last commit type-checks; nothing else was run. |
+| d2 | Printed lines: captions left, above or under; a "Label:" with room after it; IRS arrow rows; fillable fields named from nearby printed words. The last commit is unfinished: `blankNames.ts` and captions in other languages. 6 commits. | conflicts in `src/engine/detect.ts`, `src/ui/openDocument.ts` | Not verified. The last commit type-checks; nothing else was run. |
 | d3 | Checkboxes: symbol-font glyphs, squares drawn as four strokes, drawn circles, sections for option groups. 4 commits, +1632/−52. | clean | Still unchecked: scorer, held-out forms, code review, browser. |
 | g2 | Makes a fillable PDF's own fields steps in Step by step. 1 commit, +2641/−163. | conflicts in App, extract, PageView, Sidebar, Workspace, guideQuestion | To fix: option labels; placeholder dropdowns and radio groups counted as blanks; signature-kind text fields; DWC-1 asks for its signature twice; titles. **Export must keep the values in the PDF's own fields.** |
 | g3 | One glide for the phone sheet and the docked card. 2 commits, +607/−155. | clean | Verified. |
-| s1 | Rebinds saved answers to blanks by their place on the page when detection renumbers the blanks. 2 commits, +1047/−111. | conflicts in App, editor, sync, Batch, Workspace, batchRun, relayout, useOtherWindow, usePages | Its own checks passed. No independent review yet. |
 
 ## Next step
-**Stage 1 (about 2.5 h), then ship:**
-- Fix the co-tenant steps (the `'suggest'` confidence in guideSteps).
-- Fix the phone copy (Workspace `commitText`).
-- Merge wf/s1.
-- Ship web and iPhone.
+**First:** ask him whether the ghost tab is gone on Build 261221.0513 and what in the flow feels wrong. On Dec 21 he asked for the UI flow to be made much better. Do that before Stage 2, and get each fix onto his phone as it lands. The Mac steps are under Open threads.
 
-**Stage 2 (about 4 h):** merge d3; fix d1's defects (the Auto-fill one first), then merge it; merge d2. Ship.
+**Stage 2 (about 4 h):** store places for stored documents that have none (see Not done, 4) and ship that alone. Then merge d3; fix d1's defects (the Auto-fill one first), then merge it; merge d2. Ship.
 
 **Stage 3 (about 3 h):** g2 with its export fixed, then g3. Ship.
 
 **Gates for every merge:**
-- tsc is clean and all vitest tests pass.
-- The reference counts above hold; if one changes, explain why.
+- tsc is clean (`npx tsc --noEmit`) and all vitest tests pass.
+- The reference counts hold (A1 0, Addendum 25, G-1 0, Rental-signed 57, Rental 100, Reseller 34); if one changes, explain why.
 - Scorer recall goes up and precision does not go down.
 - Held-out forms get looked at.
 - Every exported answer sits inside its own blank.
@@ -78,43 +114,67 @@ Show him screenshots of real results before saying something is fixed.
 
 ## Open threads / gotchas
 - **His working style:** act, don't ask; no filler words. Keep the JARVIS HUD and Liquid Glass look. No header bar; keep the light/dark switch; don't make controls bigger. Ask only when the answer changes what gets built, and give options.
-- **Usage limit:** subagents and workflows are blocked until Dec 23, 11:00 UTC. Do the work directly.
-- **Reference PDFs:** they were uploads to the old session, so he must upload them again:
-  - the Dejavoo reseller agreement
-  - the IPOSPAYS addendum
-  - Schedule G-1
-  - the A1 price list
-  - the rental application, blank and signed
+- **Workflows and review agents:** only when he asks (see How to work).
+- **Reference PDFs:** uploads belong to one session, so he must attach them again each time:
+  - the rental application, blank and signed (attached on Dec 20: one blank, three filled or signed copies);
+  - the Dejavoo reseller agreement, the IPOSPAYS addendum, Schedule G-1 and the A1 price list (not attached since the first session).
 
-  The signed rental application holds a real person's data. Never copy it out of the scratch folder, paste its contents, or screenshot it. His own TXR printing isn't available; TXR-v18 is the closest match.
+  The filled and signed rental applications hold a real person's data. Never copy them out of the scratch folder, paste their contents, or screenshot them. Test names: `Rental.pdf` is the blank one (100 blanks); `Rental-signed.pdf` is the upload named `…-signed.pdf` (57); the other two are kept as `Rental-signed-b.pdf` and `Rental-b.pdf` for the census only.
+- **Texas forms** are public copies found on the web; his own TXR printing isn't available. TXR-v18 is the closest match.
+
+  | Test name | Source |
+  |---|---|
+  | TXR-v18 | `https://img1.wsimg.com/blobby/go/0b95d661-c122-4591-8b43-b11d598793b1/downloads/Texas%20Rental%20Application%20PDF%20free.pdf?ver=1663008216322` |
+  | TXR-v22 | `https://tbpms.s3-us-west-2.amazonaws.com/c160/LeaseApplication.pdf` |
+  | TXR-v24 | `https://photos.harstatic.com/294049801/supplement/pdf-1.pdf?ts=2024-07-02T11:29:06.830` |
+  | TXR-v26 | `https://irp.cdn-website.com/9266a115/files/uploaded/2026+Residential+Lease+Application.pdf` |
+  | TXR-2007 | A stand-in: pages 1 to 4 of `https://www.gurneyking.com/wp-content/uploads/WPL/8/att_Lease-Application.pdf`, then the pet agreement `https://rollingwoodmanagement.com/user/pages/docs/Pet%20Agreement%20Sample.pdf` (TAR-2004, the page with four Tenant lines). Joined with `memory/tools/stage1/merge.mjs`. It scores 93.4 / 96.5 against the TXR-2007 labels, not 100. |
+  | TXR-2007-clean | The stand-in without the pet agreement's SAMPLE stamp, for browser walks: `python3 -I memory/tools/stage1/unstamp.py TXR-2007.pdf TXR-2007-clean.pdf /Im2 5,6`. |
+- **Test set:** `pr-med-racgp` is gone from its address; the scorer prints one ERROR line for it and the numbers above are without it.
 - **Netlify:** deploy with the Netlify MCP `deploy-site` operation (siteId). It returns a one-time `npx -y @netlify/mcp@latest … --proxy-path …` command. Never commit or paste that token.
   - Web: run the command from a clean `git archive <sha>` export; Netlify builds it remotely.
   - Install site: run it on the Mac from `native/out/install`.
 - **Mac (BlakesMacStudio):**
   - The repo is at `/Users/blake/Developer/formfilling`, but the attached folder is `~/Developer/Woodrufffamily`. Start every command with `cd /Users/blake/Developer/formfilling &&` and use literal values, not shell variables.
+  - A cloud session sees the Mac only while the Claude desktop app there offers the folder (Settings, Claude Code, Remote Control). On Dec 20 evening no folder was offered, so the build could not be started from the cloud.
   - Each command asks him for approval. Background commands there never notify you.
-  - The Mac gets code only through git. Fetch the branch, then show him the full sha, the raw diff and the protected-path diff. Get his yes naming the sha before any checkout. Never `git pull`.
-  - Build with `SUITUP_SKIP_SELFTEST=1 native/scripts/build.sh https://suitup-app.netlify.app`. Output goes to `native/out/install`: ipa, manifest.plist, Suit-Up-mac.zip, version.json. Then deploy that folder to the install site.
+  - The Mac gets code only through git. Fetch the branch, then show him the full sha, the raw diff and the protected-path diff (`native`, `package.json`, `package-lock.json`, `vite.config.ts`, `netlify.toml`, `netlify`, `index.html`, `public`; 98f1368..bd9f056 touches only `native/SuitUp/Views/DocumentScreen.swift`, in bd9f056). Get his yes naming the sha before any checkout. Never `git pull`.
+  - Build with `SUITUP_SKIP_SELFTEST=1 native/scripts/build.sh https://suitup-app.netlify.app`. Output goes to `native/out/install`: ipa, manifest.plist, Suit-Up-mac.zip, version.json. Then deploy that folder to the install site: drop it on https://app.netlify.com/sites/2c508025-ed74-4994-9e05-fd6eefcc1377/deploys, or run `npx -y netlify-cli deploy --prod --dir native/out/install --site 2c508025-ed74-4994-9e05-fd6eefcc1377`. On Dec 21 a drop landed on the web app's site and replaced the web app until it was redeployed.
   - Never print or copy the App Store Connect key.
-  - Right now the Mac sits detached at 98f1368, with an untracked `native/out-build.log`.
+  - Right now the Mac sits detached at bd9f056, with Build 261221.0513 in `native/out/install`.
 - **GitHub:** use `gh api` REST only; GraphQL is refused. Push only to `claude/zealous-fermi-742kwk`. Use the commit trailers your own session gives you.
 
 ## Key files
 - Detection:
-  - `src/engine/`: detect.ts (entry point), grid.ts, ruleBlanks.ts, classify.ts, titles.ts, parties.ts, orient.ts, scanFrame.ts
-  - `src/pdf/`: extract.ts, openDocument.ts, scan.ts, ocr.ts
+  - `src/engine/`: detect.ts (entry point), grid.ts, ruleBlanks.ts, classify.ts, titles.ts, parties.ts (whose line is whose), autofill.ts (what a typed answer is also written in), orient.ts, scanFrame.ts
+  - `src/pdf/`: extract.ts, scan.ts, ocr.ts; `src/ui/openDocument.ts`
 - Step by step: `src/ui/` Guide.tsx, GuideSpot.tsx, useGuideStage.ts, guideStage.ts, guideSteps.ts, guideQuestion.ts, printedLines.ts, guideHooks.ts, plus Workspace.tsx.
-- Native: `native/scripts/build.sh`, `native/project.yml`.
-- `memory/unmerged/`: the six branch patches.
+- Reopening a stored document:
+  - `src/state/places.ts`: what is stored with the content (`withPlaces`, `stampOf`, `hasPlaces`), blanks left empty (`skippedAt`), merges (`mergedPlaces`), page edits (`remapParked`).
+  - `src/ui/rebind.ts`: binds each stored answer to the blank it sits on; parks what finds no blank.
+  - `src/ui/blankIds.ts`: how ids moved, for documents stored without places.
+  - `src/ui/relayout.ts`: `relayout` (open), `alignSaved` (turned pages), `looseAnswers`.
+  - `src/state/editor.ts` (`Content.places`, `placesFor`, `parked`, `withFilled`), `src/state/print.ts` (the stamp's fingerprint), `src/state/sync.ts`, `src/sign/flow.ts` (`signedCopy`), `src/ui/usePages.ts`, `src/ui/useOtherWindow.ts`.
+  - Tests: `tests/rebind.test.ts`, `tests/places.test.ts`, `tests/editing.test.ts`, `tests/otherWindow.test.ts`; `tests/leaseForms.test.ts` and `tests/spread.test.ts` for items 1 and 2.
+- Native: `native/scripts/build.sh`, `native/project.yml`; `native/SuitUp/Views/DocumentScreen.swift` (the insets the page gets); `src/native/native.css` and `src/styles/guide.css` (`--app-top`, `--app-bottom`).
+- `memory/unmerged/`: the five branch patches.
 - `memory/tools/` holds the test tools. tsconfig, vitest and the build ignore `memory/`.
-  - `local/*.test.ts`: the old `tests/local` scripts. Copy them into `tests/local/` (gitignored) to run them:
+  - `local/*.test.ts`: the old `tests/local` scripts. Copy them into `tests/local/` (gitignored) to run them, and take them out before `npx tsc --noEmit`, which compiles that folder too:
     - `score.test.ts`: recall and precision on the test set.
-    - `refcheck.test.ts`: reference document counts against `baseline/<name>.json`.
-    - `detect_json`, `guide_dump`, `page_dump`: dumps.
+    - `refcheck.test.ts`: reference document counts against `baseline/<name>.json` (`ONLY=Rental npx vitest run tests/local/refcheck.test.ts --silent=false`).
+    - `detect_json`, `guide_dump`, `page_dump`: dumps. `detect_json` over a folder of forms is the census (`PDFS=a.pdf:b.pdf OUT=<dir>`).
+    - `inside_export.test.ts`: after a walk with `--export`, checks that every typed answer sits inside its own blank in the downloaded PDF (`WALK=<walk json> PDF=<source pdf>`).
     - `corpus_*`: build the test set.
-  - `walk.cjs`: walks every step in Chromium or WebKit.
+  - `walk.cjs`: walks every step in Chromium or WebKit: `node walk.cjs <chromium|webkit|webkit-native> <name> <pdf> [--export] [--profile] [--sign] [--shot=1,23] [--port=5344]`. `--sign` saves a signature and presses Sign or Initial; `--shot` saves iPhone screenshots of those steps.
   - `shot.cjs`: iPhone screenshots of steps.
   - `serve.mts`: a local stand-in for `netlify dev`.
+  - `stage1/`: this stage's helpers. Their paths name that session's scratch folder; change `S=` and `OLD=` first.
+    - `walks.sh <suffix>`: the four WebKit walks with exports, on the build served at port 5344.
+    - `sync_census.sh <outdir>` and `census_diff.py <a> <b>`: detect every form in `$OLD/census-in` and compare two runs (steps lost and gained, titles changed).
+    - `mutate.py <file> <old> <new> -- <vitest args>`: makes one change, runs the tests, restores the file, and says whether a test caught it.
+    - `before_after.py`: stacks two exports of the lease's signature block for a before/after picture.
+    - `merge.mjs`, `unstamp.py`: build the TXR-2007 stand-in.
+    - `candidates/`: patches the verifiers wrote for defects left open (see Not done, 3). Not applied, not reviewed.
   - `corpus/`:
     - `sources.tsv`: 70 public forms, slug → URL. Five slugs list a second URL; use the first one that works.
     - Scripts: fetch.sh, pipeline.sh, classify.py, assemble.py, mkpdf.cjs and others.
@@ -135,7 +195,7 @@ while IFS=$'\t' read -r slug url; do [ -f $OLD/corpus/raw/$slug/form.pdf ] && co
      - First render the pages with `pdftoppm -r 200 -gray -png flat/<slug>.pdf work/scanpng/<slug>/p`.
      - Then run it with `ROOT=$OLD/corpus SLUGS=a,b`.
    - Read each script's header for its inputs.
-2. **TXR forms:** put TXR-2007/v18/v22/v24/v26 in `$OLD/forms` and `$OLD/testdocs`. They have to be found on the web again; the only source in the logs was a broker copy of TXR 2003 version 1-5 at transitionspropertieselpaso.com.
+2. **TXR forms:** fetch them from the table under Open threads into `$OLD/forms` and `$OLD/testdocs` as TXR-2007/v18/v22/v24/v26.pdf, and build the TXR-2007 stand-in.
 3. **Reference PDFs:** save them as `$OLD/testdocs/{A1,Addendum,G-1,Rental-signed,Rental,Reseller}.pdf`.
 4. **refcheck baselines:** make `$OLD/baseline/<name>.json` from 98f1368:
    ```bash
@@ -146,4 +206,10 @@ while IFS=$'\t' read -r slug url; do [ -f $OLD/corpus/raw/$slug/form.pdf ] && co
    OUT=$OLD/corpus/score-base npx vitest run tests/local/score.test.ts --silent=false
    ```
    Run it first on 98f1368. Add `BASE=$OLD/corpus/score-base` to later runs to compare against it.
-   - If the baseline doesn't come out at ALL 52.3 / 91.5, some form's PDF changed upstream (IRS forms change every year). Drop or relabel that form before trusting any comparison.
+   - With these Texas copies and without pr-med-racgp the baseline comes out at ALL 52.5 / 91.5. If it doesn't, some form's PDF changed upstream (IRS forms change every year). Drop or relabel that form before trusting any comparison.
+6. **WebKit for the iPhone walks** is not in the container. Install it into a folder of its own, then pass that folder to the walks:
+   ```bash
+   PLAYWRIGHT_BROWSERS_PATH=$S/pw node /opt/node-tools/node_modules/playwright/cli.js install webkit
+   PLAYWRIGHT_BROWSERS_PATH=$S/pw node /opt/node-tools/node_modules/playwright/cli.js install-deps webkit
+   ```
+   Serve a build for the walks with `npm run build` in a clean `git archive <sha>` export, then `npx vite preview --port 5344 --strictPort --host 127.0.0.1`.
