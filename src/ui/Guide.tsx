@@ -17,9 +17,11 @@
  * a tap it is up at once. It rides on a phone's keyboard, follows a drag down on its top edge, and goes back
  * down when closed. It is a dialog that leaves the page usable, so it does not dim it.
  *
- * Full screen (the default, and remembered): the steps take the whole screen and the page is hidden, since each
- * blank is asked for by name; the button beside Close shows the page above the sheet again. At the end of a pass
- * the answers Auto-fill does not give yet are saved for it (src/ui/learn.ts) unless that is turned off there.
+ * Full screen (the default, and remembered): the page is hidden, since each blank is asked for by name, and the
+ * pass goes a part of the form at a time, its blanks listed together on one screen (src/ui/GuideList.tsx, put on
+ * screens by src/ui/guideScreens.ts); the button beside Close shows the page above the sheet again, a blank at a
+ * time. At the end of a pass the answers Auto-fill does not give yet are saved for it (src/ui/learn.ts) unless that
+ * is turned off there.
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
@@ -33,10 +35,12 @@ import { checkForField, formatContext, textsForField } from './fill';
 import { learnedFrom } from './learn';
 import { evenLines, isLong, spills } from './fit';
 import { GuideEnd } from './GuideEnd';
+import { GuideList, type GuideListHandle } from './GuideList';
+import { guideScreens, type GuideScreen } from './guideScreens';
 import { NO_FOCUS, type GuideFocusStore } from './guideFocus';
 import { haptic, pageDrawn, useDragToClose, usePrinted, useVisibleArea } from './guideHooks';
 import { useSheetResize } from './useSheetResize';
-import { aheadFrom, answerWord, calmSection, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepTitle, yesNoPartner } from './guideSteps';
+import { aheadFrom, answerOn, answerWord, calmSection, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepTitle, yesNoPartner } from './guideSteps';
 import { Icon } from './Icons';
 import { withInk } from './inkColor';
 import { keepFocus } from './press';
@@ -122,6 +126,11 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   fullNow.current = full;
   /** At the end of the pass: save the answers for Auto-fill as the guide goes. */
   const [saveOn, setSaveOn] = useState(true);
+  /** Full screen: the pass on screens of a part of the form each, made as that view starts and kept for the pass. */
+  const [plan, setPlan] = useState<{ screens: GuideScreen[]; at: number } | null>(null);
+  const planNow = useRef(plan);
+  planNow.current = plan;
+  const list = useRef<GuideListHandle>(null);
   const root = useRef<HTMLDivElement>(null);
   const stageArea = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -149,6 +158,16 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   }, [steps, done, pass.from, byId]);
   const spot = guideSpot(ahead, done, pass.at);
   const field = spot.id ? (byId.get(spot.id) ?? null) : null;
+  // Full screen: the pass's blanks, gone through and ahead, on screens, from the one with the step shown.
+  if (full && !plan) {
+    const screens = guideScreens([...done, ...ahead].flatMap((id) => byId.get(id) ?? []), doc.fields);
+    const at = field ? screens.findIndex((sc) => sc.cards.some((c) => c.ids.includes(field.id))) : screens.length;
+    setPlan({ screens, at: Math.max(0, at) });
+  }
+  const listing = full ? plan : null;
+  const screen = listing?.screens[listing.at] ?? null;
+  /** The end of the pass: past the last screen, or the last step. */
+  const ended = listing ? !screen : !field;
   const typed = !!field && isTyped(field.kind);
   const existing = field ? items.find((it) => it.fieldId === field.id) : undefined;
   const partner = field ? yesNoPartner(field, doc.fields) : null;
@@ -214,6 +233,14 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
     focusStore.set(shown);
   }, [full, focusStore]);
   const toggleView = useCallback(() => {
+    list.current?.keep();
+    // To the page: the pass goes on a blank at a time from the screen shown.
+    const shown = fullNow.current ? planNow.current : null;
+    if (shown) {
+      const gone = shown.screens.slice(0, shown.at).flatMap((sc) => sc.cards.flatMap((c) => c.ids));
+      setPass((p) => ({ ...p, done: gone, at: gone.length, from: null }));
+    }
+    setPlan(null);
     setFull((was) => {
       try {
         localStorage.setItem(VIEW_KEY, was ? 'page' : 'full');
@@ -282,25 +309,34 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
     go(f.id);
   }, [go, leaveEmpty, setSkipped]);
 
-  const tick = useCallback(
-    (on: boolean) => {
-      const { field: f, existing: had } = now.current;
-      if (!f) return;
+  const itemsNow = useRef(items);
+  itemsNow.current = items;
+  /** Ticks a lone checkbox, or clears it, leaving it one the person leaves empty. */
+  const tickFor = useCallback(
+    (f: Field, on: boolean) => {
       // fillField ticks an empty checkbox and unticks a ticked one, as a tap on the page does.
-      if (on !== !!had) fillField(f);
+      if (on !== filledIds(itemsNow.current).has(f.id)) fillField(f);
       if (on) unskip(f.id);
       else leaveEmpty([f.id]);
       setSkipped(f.id, false);
+    },
+    [fillField, leaveEmpty, setSkipped, unskip],
+  );
+  const tick = useCallback(
+    (on: boolean) => {
+      const f = now.current.field;
+      if (!f) return;
+      tickFor(f, on);
       go(f.id);
     },
-    [fillField, go, leaveEmpty, setSkipped, unskip],
+    [go, tickFor],
   );
 
   /** Answers a printed Yes / No question: ticks the one box and clears the other, as one change. */
-  const choose = useCallback(
-    (yes: boolean) => {
-      const { field: f, partner: other } = now.current;
-      if (!f || !other) return;
+  const chooseFor = useCallback(
+    (f: Field, yes: boolean) => {
+      const other = yesNoPartner(f, doc.fields);
+      if (!other) return;
       const target = (answerWord(f) === 'yes') === yes ? f : other;
       const rest = target === f ? other : f;
       dispatch({
@@ -313,25 +349,79 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
         },
       });
       setSkipped(f.id, false);
+    },
+    [dispatch, doc.fields, saved.inkColor, setSkipped],
+  );
+  const choose = useCallback(
+    (yes: boolean) => {
+      const { field: f, partner: other } = now.current;
+      if (!f || !other) return;
+      chooseFor(f, yes);
       go(f.id);
     },
-    [dispatch, go, saved.inkColor, setSkipped],
+    [chooseFor, go],
   );
 
+  /** Signs or initials a blank, asking for the ink first when none is saved; `then` once it is placed. */
+  const signFor = useCallback(
+    (f: Field, then?: () => void) => {
+      if (f.kind !== 'signature' && f.kind !== 'initials') return;
+      const role: ImageItem['role'] = f.kind;
+      // Saved ink is placed (and on the blanks that repeat it) by fillField, as a tap on the page places it.
+      const place = () => {
+        fillField(f);
+        unskip(f.id);
+        setSkipped(f.id, false);
+        then?.();
+      };
+      if (saved[role]) place();
+      else requestInk(role, place);
+    },
+    [fillField, requestInk, saved, setSkipped, unskip],
+  );
   const sign = useCallback(() => {
     const f = now.current.field;
-    if (!f || (f.kind !== 'signature' && f.kind !== 'initials')) return;
-    const role: ImageItem['role'] = f.kind;
-    // Saved ink is placed (and on the blanks that repeat it) by fillField, as a tap on the page places it.
-    const place = () => {
-      fillField(f);
-      unskip(f.id);
-      setSkipped(f.id, false);
-      go(f.id);
-    };
-    if (saved[role]) place();
-    else requestInk(role, place);
-  }, [fillField, go, requestInk, saved, setSkipped, unskip]);
+    if (f) signFor(f, () => go(f.id));
+  }, [go, signFor]);
+
+  /** A screen's rows its Next passes unanswered: left empty, as Skip leaves a step; a box left unticked is not counted as skipped. */
+  const passOver = useCallback(
+    (rows: Field[]) => {
+      const ids: string[] = [];
+      for (const f of rows) {
+        const other = f.kind === 'check' ? yesNoPartner(f, doc.fields) : null;
+        ids.push(f.id, ...(other ? [other.id] : []));
+        if (f.kind !== 'check' || other) setSkipped(f.id, true);
+      }
+      leaveEmpty(ids);
+    },
+    [doc.fields, leaveEmpty, setSkipped],
+  );
+  const removeInkFor = useCallback(
+    (f: Field) => dispatch({ type: 'edit', select: null, update: (c) => ({ ...c, items: c.items.filter((it) => !(it.fieldId === f.id && it.type === 'image')) }) }),
+    [dispatch],
+  );
+  /** On from the screen shown, whose blanks are then ones gone through. */
+  const listNext = useCallback(() => {
+    const p = planNow.current;
+    if (!p) return;
+    const ids = p.screens[p.at]?.cards.flatMap((c) => c.ids) ?? [];
+    haptic('select');
+    setDir(1);
+    setPass((was) => {
+      const seen = new Set(was.done);
+      const done = [...was.done, ...ids.filter((id) => !seen.has(id))];
+      return { ...was, done, at: done.length, from: null };
+    });
+    setPlan({ ...p, at: Math.min(p.screens.length, p.at + 1) });
+  }, []);
+  const listBack = useCallback(() => {
+    const p = planNow.current;
+    if (!p || p.at === 0) return;
+    list.current?.keep();
+    setDir(-1);
+    setPlan({ ...p, at: p.at - 1 });
+  }, []);
 
   const next = useCallback(() => {
     const { field: f, existing: had, partner: other, value: text, warned: said } = now.current;
@@ -363,7 +453,14 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   }, [answer, go, setSkipped, skip, state.present.items, tick]);
 
   const back = useCallback(() => move(() => setPass((p) => ({ ...p, at: Math.max(0, Math.min(p.at, p.done.length) - 1) })), -1), [move]);
-  const again = useCallback(() => move(() => setPass({ done: [], at: 0, only: now.current.skips, from: null })), [move]);
+  const again = useCallback(
+    () =>
+      move(() => {
+        setPass({ done: [], at: 0, only: now.current.skips, from: null });
+        setPlan(null);
+      }),
+    [move],
+  );
 
   /**
    * A blank tapped on the page becomes the step shown: a step gone through is gone back to; one ahead is asked
@@ -416,10 +513,10 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   /** The answers to save for Auto-fill, worked out at the end of the pass only. */
   const learned = useMemo(
     () =>
-      field
-        ? null
-        : learnedFrom({ fields: doc.fields, items, profile: saved.profile, answers: saved.answers, isOthers, today: new Date(), now: Date.now() }),
-    [field, doc.fields, items, saved.profile, saved.answers, isOthers],
+      ended
+        ? learnedFrom({ fields: doc.fields, items, profile: saved.profile, answers: saved.answers, isOthers, today: new Date(), now: Date.now() })
+        : null,
+    [ended, doc.fields, items, saved.profile, saved.answers, isOthers],
   );
   const learnNow = useRef({ learned, saveOn });
   learnNow.current = { learned, saveOn };
@@ -433,6 +530,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   }, [notify, saved.answers, saved.profile, updateSaved]);
   const close = useCallback(() => {
     if (going.current) return;
+    list.current?.keep();
     keepTyped();
     keepLearned();
     leave(onClose);
@@ -459,8 +557,9 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   useImperativeHandle(
     ref,
     () => ({
-      next: () => latest.current.next(),
-      focus: () => latest.current.focusStep(),
+      // Full screen, a part of the form at a time: Next goes on to the next box, and no box takes focus as it opens.
+      next: () => (fullNow.current && planNow.current ? list.current?.next() : latest.current.next()),
+      focus: () => (fullNow.current && planNow.current ? undefined : latest.current.focusStep()),
       goTo: (id: string) => latest.current.goTo(id),
       stage: () => latest.current.stage(),
     }),
@@ -487,8 +586,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
 
   // The end of the pass: a firmer tap.
   useEffect(() => {
-    if (!field && pass.done.length) haptic('success');
-  }, [field, pass.done.length]);
+    if (ended && pass.done.length) haptic('success');
+  }, [ended, pass.done.length]);
 
   const dragHandlers = useDragToClose(sheet, close);
 
@@ -500,7 +599,14 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
     return filled.has(id) || (!!other && filled.has(other.id));
   }).length;
   const skippedLeft = skips.filter((id) => !filled.has(id)).length;
-  const share = field ? (spot.position - 1) / Math.max(1, spot.total) : 1;
+  const share = listing ? listing.at / Math.max(1, listing.screens.length) : field ? (spot.position - 1) / Math.max(1, spot.total) : 1;
+  const chip = listing ? screen?.page : field?.page;
+  /** A typed row's box starts with its answer, else what Auto-fill has for it. */
+  const valueOf = (f: Field) => prefill(f, items, saved.profile, new Date(), ctx, { answers: saved.answers, fields: doc.fields });
+  const longOf = (f: Field) => {
+    const had = answerOn(f, items);
+    return !!had && isLong(had, f, pageWidthOf(f.page));
+  };
   const ticked = field?.kind === 'check' && !!existing;
   const yesOn = !!field && !!partner && filled.has((answerWord(field) === 'yes' ? field : partner).id);
   const noOn = !!field && !!partner && filled.has((answerWord(field) === 'no' ? field : partner).id);
@@ -527,7 +633,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   const caption = !field ? '' : field.kind === 'check' ? (partner ? '' : printed.question) : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';
 
   return (
-    <div ref={root} className={`guide is-${phase}${entered ? ' is-entered' : ''}${auto ? ' is-auto' : ''}${full ? ' is-full' : ''}`}>
+    <div ref={root} className={`guide is-${phase}${entered ? ' is-entered' : ''}${auto ? ' is-auto' : ''}${full ? ' is-full' : ''}${screen ? ' is-list' : ''}`}>
       <div className="guide-dock">
         {/* The page shows through here, above the sheet; useGuideStage brings each step's blank into it. */}
         <div ref={stageArea} className="guide-stage" />
@@ -535,9 +641,13 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
           <div className="guide-top" {...dragHandlers}>
             <span className="guide-grip" aria-hidden="true" />
             <span className="guide-count" aria-live="polite">
-              {field ? `${spot.position} of ${spot.total}` : `${spot.total} of ${spot.total}`}
+              {listing
+                ? `${Math.min(listing.at + 1, listing.screens.length)} of ${listing.screens.length}`
+                : field
+                  ? `${spot.position} of ${spot.total}`
+                  : `${spot.total} of ${spot.total}`}
             </span>
-            {field && <span className="guide-page">P{field.page + 1}</span>}
+            {chip !== undefined && <span className="guide-page">P{chip + 1}</span>}
             <button type="button" className={`icon-button guide-view${full ? '' : ' is-on'}`} aria-label="Show page" aria-pressed={!full} onClick={toggleView}>
               <Icon name="pages" />
             </button>
@@ -548,7 +658,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
           <div className="guide-bar" aria-hidden="true">
             <span style={{ transform: `scaleX(${share})` }} />
           </div>
-          {field && (
+          {!listing && field && (
             <div key={field.id} className={`guide-step ${dir > 0 ? 'is-fwd' : 'is-back'}`}>
               {caption && <p className="guide-caption">{caption}</p>}
               <h2 id="guide-label" className={`guide-label${label.length > 34 ? ' is-long' : ''}`}>
@@ -559,7 +669,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
           {/* The one box for every typed step: kept mounted (hidden on other steps) so focus, and a phone's keyboard, carry over. */}
           <input
             ref={input}
-            hidden={!typed}
+            hidden={!typed || !!listing}
             className={`guide-input${long ? ' is-long' : ''}`}
             type="text"
             aria-labelledby="guide-label"
@@ -578,12 +688,12 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
               next();
             }}
           />
-          {long && (
+          {long && !listing && (
             <p className="guide-note" role="alert">
               Too long to fit. Shorten it.
             </p>
           )}
-          {field && partner && (
+          {!listing && field && partner && (
             <div className="guide-choice">
               <button ref={primary} type="button" className={`button button-quiet guide-big${yesOn ? ' is-on' : ''}`} aria-pressed={yesOn} onClick={() => choose(true)}>
                 Yes
@@ -593,7 +703,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
               </button>
             </div>
           )}
-          {field?.kind === 'check' && !partner && (
+          {!listing && field?.kind === 'check' && !partner && (
             <div className="guide-choice">
               <button ref={primary} type="button" className={`button button-quiet guide-big${ticked ? ' is-on' : ''}`} aria-pressed={ticked} onClick={() => tick(true)}>
                 <Icon name="check" size={22} />
@@ -604,7 +714,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
               </button>
             </div>
           )}
-          {field &&
+          {!listing &&
+            field &&
             (field.kind === 'signature' || field.kind === 'initials') &&
             (ink ? (
               <div className="guide-ink">
@@ -619,19 +730,55 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
                 {field.kind === 'initials' ? 'Initial' : 'Sign'}
               </button>
             ))}
-          {field ? (
-            <div className="guide-nav">
-              <button type="button" className="button button-quiet" disabled={spot.position <= 1} onClick={back}>
-                <Icon name="back" size={18} />
-                Back
-              </button>
-              <button type="button" className="button button-quiet" onClick={skip}>
-                Skip
-              </button>
-              <button ref={nextButton} type="button" className="button button-ink" onClick={next}>
-                Next
-              </button>
-            </div>
+          {listing && screen && (
+            <>
+              <h2 key={`title-${listing.at}`} className={`glist-title ${dir > 0 ? 'is-fwd' : 'is-back'}`}>
+                {screen.title}
+              </h2>
+              <GuideList
+                key={listing.at}
+                ref={list}
+                screen={screen}
+                dir={dir}
+                fields={doc.fields}
+                byId={byId}
+                items={items}
+                valueOf={valueOf}
+                longOf={longOf}
+                write={answer}
+                choose={chooseFor}
+                tick={tickFor}
+                sign={signFor}
+                removeInk={removeInkFor}
+                passOver={passOver}
+                onNext={listNext}
+              />
+              <div className="guide-nav glist-nav">
+                <button type="button" className="button button-quiet" disabled={listing.at === 0} onClick={listBack}>
+                  <Icon name="back" size={18} />
+                  Back
+                </button>
+                <button ref={nextButton} type="button" className="button button-ink" onClick={() => list.current?.advance()}>
+                  Next
+                </button>
+              </div>
+            </>
+          )}
+          {!ended ? (
+            !listing && (
+              <div className="guide-nav">
+                <button type="button" className="button button-quiet" disabled={spot.position <= 1} onClick={back}>
+                  <Icon name="back" size={18} />
+                  Back
+                </button>
+                <button type="button" className="button button-quiet" onClick={skip}>
+                  Skip
+                </button>
+                <button ref={nextButton} type="button" className="button button-ink" onClick={next}>
+                  Next
+                </button>
+              </div>
+            )
           ) : (
             <GuideEnd
               primary={primary}
@@ -647,7 +794,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
                 keepLearned();
                 leave(onClose);
               }}
-              onBack={done.length > 0 ? back : undefined}
+              onBack={listing ? (listing.screens.length ? listBack : undefined) : done.length > 0 ? back : undefined}
               save={learned?.count ? { count: learned.count, on: saveOn, set: setSaveOn } : undefined}
             />
           )}

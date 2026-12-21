@@ -508,7 +508,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       // Only the signer's own answers describe the signer: the other party's are never learned, nor one a
       // saved detail does not answer (a landlord's phone, a previous address).
       const key = learnsFrom(field, doc.blocks, sv.profile);
-      if (key) updateSaved({ profile: { ...sv.profile, [key]: text } });
+      if (key) {
+        const profile = { ...sv.profile, [key]: text };
+        updateSaved({ profile });
+        // A screen of Step by step settles several answers at once: the next learns on top of this one.
+        live.current = { ...live.current, saved: { ...live.current.saved, profile } };
+      }
       const taken = new Set(s.present.items.map((it) => it.fieldId));
       const copies = laying(spreadTo(field, { fields: doc.fields, blocks: doc.blocks, profile: sv.profile, taken }), text, ctx);
       if (!copies.items.length) return;

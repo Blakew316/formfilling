@@ -19,6 +19,13 @@ Make the app work on **any PDF it gets**: fillable, printed or scanned. Every bl
 - Ask before any work he did not ask for.
 - Why: the Dec 20–21 session ran 11 hours and wrote about 15.7M output tokens, 80% of them in 37 review and verify agents (Ultracode made every task a multi-agent workflow). He stopped it.
 
+## Done Dec 21: fill a part of the form per screen
+He said the UI never visibly changed and chose "Whole flow" (every screen from opening a PDF to sending, each on his phone as it is done). First screen redone: filling.
+- Full-screen Step by step now shows a part of the form per screen, its blanks listed on cards under their headings (iOS grouped-list look in the HUD theme), instead of one blank per screen: TXR-v18 goes from 161 steps to 15 screens. Rows: a typed box (starts with the answer or Auto-fill's value), Yes / No segments, a tick, or Sign. Return goes to the next box; Next writes the screen (Auto-fill values included) and leaves unanswered rows empty, as Skip did. The page-icon button still switches to the page, a blank at a time, from the screen shown.
+- `src/ui/guideScreens.ts` (grouping, `rowLabel`), `src/ui/GuideList.tsx` (the screen), `src/ui/Guide.tsx` (`plan` state, per-row `chooseFor`/`tickFor`/`signFor`/`passOver`, list nav), `.glist*` in `src/styles/guide.css`. Tests: `tests/guideScreens.test.ts`.
+- `Workspace.commitText` now updates `live.current.saved` after learning a detail, so several answers settled at once (a screen's Next) all learn.
+- Next in the flow: library, document screen, sign, send. Native screens need Mac builds; batch them.
+
 ## Done Dec 21: sectioned details, full-screen Step by step, save answers at the finish
 He asked (Dec 21, screenshot of the native Auto-fill sheet) for many more saved details sorted by section, Step by step full screen with the PDF hidden, and a checkbox at the finish that saves the answers for Auto-fill "like Apple passwords".
 - `src/engine/details.ts`: `DETAIL_SECTIONS` (Personal, Contact, Home address, Work, Work address, Previous address, Emergency contact, Vehicle; 46 new keys in `src/engine/profile.ts`). `detailOf`/`detailFor` read a blank's caption and section (an emergency contact's phone, the employer's phone, a second vehicle gets nothing). `detailText` builds lines from several details. Answers remembered by question: `questionKey` (section|caption), `rememberedFor`, `cleanAnswers` (newest 600).

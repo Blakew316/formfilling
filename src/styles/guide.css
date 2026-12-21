@@ -162,6 +162,51 @@
 .guide.is-full .guide-nav { margin-top: auto; }
 .guide.is-full .guide-end { margin: auto 0; }
 
+/* Full screen, a part of the form at a time (src/ui/GuideList.tsx): the screen's title, then its blanks listed on
+   cards under their headings, scrolling between the top bar and Back / Next. A typed row is its name, small, over
+   its box (20px, so iOS does not zoom in), lit while it is typed in; a Yes / No question, a box to tick and a
+   signature keep their control on the right. */
+.guide.is-list .guide-sheet { overflow: hidden; }
+.glist-title {
+  flex: none; margin-top: 4px;
+  font-family: var(--hud); font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: 0.02em; color: var(--ink);
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.glist {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin: 0 -16px; padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 20px;
+}
+.glist.is-fwd, .glist-title.is-fwd { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.glist.is-back, .glist-title.is-back { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.glist-group { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.glist-heading { padding: 0 4px; font-family: var(--hud); font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--steel); }
+.glist-card { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--tint); box-shadow: inset 0 0 0 1px var(--hair-strong); }
+.glist-row { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; text-align: left; transition: background 0.15s; }
+.glist-row + .glist-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--hair); }
+.glist-label { font-size: 14px; line-height: 1.25; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.glist-input { width: 100%; height: 34px; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; font: 500 20px/1.2 var(--font); color: var(--ink); }
+.glist-row.is-typed:focus-within { background: var(--reactor-soft); }
+.glist-row.is-typed:focus-within .glist-label { color: var(--reactor-ink); }
+.glist-row.is-long, .glist-row.is-long:focus-within { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.glist-note { font-size: 14px; font-weight: 600; color: var(--danger); }
+.glist-row:is(.is-choice, .is-check, .is-ink) { flex-direction: row; align-items: center; gap: 12px; min-height: 58px; }
+.glist-row:is(.is-choice, .is-check, .is-ink) .glist-label { flex: 1; min-width: 0; font-size: 17px; font-weight: 520; color: var(--ink); }
+button.glist-row { width: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.glist-row:active { background: var(--tint-on); }
+.glist-seg { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; background: var(--hair); }
+.glist-seg button { min-width: 56px; height: 38px; padding: 0 10px; border: 0; border-radius: 9px; background: none; font: 650 16px/1 var(--font); color: var(--ink-2); cursor: pointer; }
+.glist-seg button.is-on { color: var(--reactor-ink); background: var(--tint-on); box-shadow: inset 0 0 0 1.5px var(--reactor), 0 0 12px var(--glow); }
+.glist-box {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  border: 1.5px solid var(--hair-strong); color: transparent; transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.glist-row.is-on .glist-box { background: var(--reactor); border-color: var(--reactor); color: #fff; box-shadow: 0 0 12px var(--glow); }
+.glist-sign { flex: none; height: 42px; padding: 0 16px; gap: 8px; font-size: 16px; }
+.glist-ink { flex: none; display: flex; align-items: center; gap: 4px; height: 46px; max-width: 62%; padding: 4px 2px 4px 10px; border-radius: 12px; background: #fff; }
+.glist-ink img { min-width: 0; height: 100%; object-fit: contain; object-position: left center; }
+.glist-ink .link { flex: none; margin: 0; padding: 8px; color: #06729c; }
+.guide-nav.glist-nav { grid-template-columns: 1fr 2fr; margin-top: 0; }
+
 /* Wider screens: a card docked at the bottom of what is visible, under the pages and clear of the panels beside
    them (useGuideStage sets --guide-l and --guide-r), with the page above it. A phone on its side keeps the sheet. */
 @media (min-width: 601px) and (min-height: 500px) {
@@ -192,6 +237,8 @@
   .guide.is-full.is-out .guide-sheet { transform: translateY(12px) scale(0.98); }
   .guide.is-full .guide-nav { margin-top: 12px; }
   .guide.is-full .guide-end { margin: 0; }
+  .guide.is-full.is-list .guide-sheet { height: min(880px, 100%); }
+  .glist { margin: 0 -26px; padding: 4px 26px 20px; }
 }
 
 /* In the app its own bars step aside while the guide is up (DocumentScreen), so the sheet has the screen. */
