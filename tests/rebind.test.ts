@@ -945,6 +945,100 @@ describe('how near an answer must be to a blank to be its answer', () => {
   });
 });
 
+describe('two copies edited at once on devices that read the page differently, merged', () => {
+  const lines: [string, number, number, number][] = [
+    ['Name:', 36, 100, 300],
+    ['Phone:', 36, 130, 300],
+    ['Email:', 36, 160, 300],
+    ['Address:', 36, 190, 400],
+    ['City:', 36, 220, 300],
+    ['ZIP:', 36, 250, 300],
+  ];
+  const all = ruled(lines);
+  /** The page as a device reads it that misses one line: the lines after it numbered one lower. */
+  const missing = (caption: string) => ruled(lines.filter(([c]) => c !== `${caption}:`));
+  const at = (fields: Field[], caption: string) => fields.find((f) => f.caption === caption)!;
+  const answer = (fields: Field[], caption: string, text: string, id: string): Item => ({ ...textsForField(at(fields, caption), text)[0], id });
+  /** A session on a device that reads `fields`: the stored copy opened, `add` answered, `skip` left empty, stored again. */
+  const session = (stored: Content, fields: Field[], add: Item[], skip: string[] = []): Content => {
+    const open = relayout(stored, fields);
+    const skipped = [...(open.skipped ?? []), ...skip.map((c) => at(fields, c).id)];
+    return withPlaces({ ...open, items: [...open.items, ...add], ...(skipped.length && { skipped }) }, fields);
+  };
+  const doc = (content: Content, updatedAt: number): SyncDoc => ({ id: 'd', name: 'D.pdf', pages: 1, createdAt: 1, updatedAt, filled: 0, signed: false, pdf: 'a'.repeat(64), content });
+  /** Merged on either device, in either order of saving: what a session that finds every blank opens. */
+  const everyMerge = (base: Content, x: Content, y: Content): Content[] =>
+    [
+      [2, 3],
+      [3, 2],
+    ].flatMap(([xAt, yAt]) => [mergeDocs(baseOf(doc(base, 1)), doc(x, xAt), doc(y, yAt)), mergeDocs(baseOf(doc(base, 1)), doc(y, yAt), doc(x, xAt))].map((m) => relayout(m.content, all)));
+  const label = (caption: string) => at(all, caption).label;
+
+  it('keeps every answer where one device misses a line the other answered', () => {
+    const noEmail = missing('Email');
+    const first = withPlaces({ items: [answer(all, 'Name', 'Jordan Ellison', 'name'), answer(all, 'Email', 'jordan@example.com', 'mail')], formValues: {} }, all);
+    const base = session(first, noEmail, [answer(noEmail, 'City', 'Austin', 'city')]);
+    // The device that misses the email line answers the address line, which it numbers as the other numbers Email.
+    const x = session(base, noEmail, [answer(noEmail, 'Address', '12 Oak Street', 'addr')]);
+    const y = session(base, all, [answer(all, 'Phone', '512-555-0100', 'phone')]);
+    for (const open of everyMerge(base, x, y)) {
+      expect(shown(open, all)).toEqual({ [label('Name')]: 'Jordan Ellison', [label('Phone')]: '512-555-0100', [label('Email')]: 'jordan@example.com', [label('Address')]: '12 Oak Street', [label('City')]: 'Austin' });
+    }
+    // The same with the address nudged by hand: it is found by the place stored for it, not by where it sits.
+    const nudged = { ...answer(noEmail, 'Address', '12 Oak Street', 'addr'), placed: 'user' } as TextItem;
+    const moved = session(base, noEmail, [{ ...nudged, x: nudged.x + 3 }]);
+    for (const open of everyMerge(base, moved, y)) {
+      expect(shown(open, all)).toEqual({ [label('Name')]: 'Jordan Ellison', [label('Phone')]: '512-555-0100', [label('Email')]: 'jordan@example.com', [label('Address')]: '12 Oak Street', [label('City')]: 'Austin' });
+    }
+  });
+
+  it('keeps both blanks left empty where each device leaves one empty under the same number', () => {
+    const noEmail = missing('Email');
+    const first = withPlaces({ items: [answer(all, 'Name', 'Jordan Ellison', 'name')], formValues: {} }, all);
+    // The address line for one device, the email line for the other.
+    const x = session(first, noEmail, [], ['Address']);
+    const y = session(first, all, [], ['Email']);
+    expect(x.skipped).toEqual(y.skipped);
+    for (const open of everyMerge(first, x, y)) expect(skippedLabels(open, all)).toEqual([label('Email'), label('Address')].sort());
+  });
+
+  it('keeps every answer where each device misses a different line and keeps its answer aside under the same name', () => {
+    const first = withPlaces({ items: [answer(all, 'Name', 'Jordan Ellison', 'name'), answer(all, 'Email', 'jordan@example.com', 'mail'), answer(all, 'City', 'Austin', 'city')], formValues: {} }, all);
+    const [noEmail, noCity] = [missing('Email'), missing('City')];
+    const x = session(first, noEmail, [answer(noEmail, 'Address', '12 Oak Street', 'addr')]);
+    const y = session(first, noCity, [answer(noCity, 'Phone', '512-555-0100', 'phone')]);
+    expect(x.items.find((it) => it.id === 'mail')!.fieldId).toBe(y.items.find((it) => it.id === 'city')!.fieldId);
+    for (const open of everyMerge(first, x, y)) {
+      expect(shown(open, all)).toEqual({ [label('Name')]: 'Jordan Ellison', [label('Phone')]: '512-555-0100', [label('Email')]: 'jordan@example.com', [label('Address')]: '12 Oak Street', [label('City')]: 'Austin' });
+    }
+  });
+
+  it('keeps a blank left empty on one device apart from the answer the other gives a blank of the same number', () => {
+    const noEmail = missing('Email');
+    const first = withPlaces({ items: [answer(all, 'Name', 'Jordan Ellison', 'name'), answer(all, 'Email', 'jordan@example.com', 'mail')], formValues: {} }, all);
+    const base = session(first, noEmail, [answer(noEmail, 'City', 'Austin', 'city')]);
+    const x = session(base, noEmail, [], ['Address']);
+    const y = session(base, all, [answer(all, 'Phone', '512-555-0100', 'phone')]);
+    for (const open of everyMerge(base, x, y)) {
+      expect(shown(open, all)).toEqual({ [label('Name')]: 'Jordan Ellison', [label('Phone')]: '512-555-0100', [label('Email')]: 'jordan@example.com', [label('City')]: 'Austin' });
+      expect(skippedLabels(open, all)).toEqual([label('Address')]);
+    }
+  });
+
+  it('keeps only the later answer where both devices answer one blank under different numbers', () => {
+    const noEmail = missing('Email');
+    const first = withPlaces({ items: [answer(all, 'Name', 'Jordan Ellison', 'name')], formValues: {} }, all);
+    const x = session(first, noEmail, [answer(noEmail, 'City', 'Austin', 'x-city')]);
+    const y = session(first, all, [answer(all, 'City', 'Dallas', 'y-city')]);
+    expect(at(noEmail, 'City').id).not.toBe(at(all, 'City').id);
+    // The first two merges have the other device's copy saved later, the last two this one's.
+    everyMerge(first, x, y).forEach((open, n) => {
+      expect(shown(open, all)).toEqual({ [label('Name')]: 'Jordan Ellison', [label('City')]: n < 2 ? 'Dallas' : 'Austin' });
+      expect(open.items).toHaveLength(2);
+    });
+  });
+});
+
 describe('two stored copies merged, one of them stored before places were kept', () => {
   it('keeps a blank left empty on that copy when the merged document is opened', () => {
     const fields = ruled([

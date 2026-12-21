@@ -6,6 +6,7 @@
  */
 import type { PageSource } from '../engine/pages';
 import type { Field, Rect } from '../engine/types';
+import { PARKED } from '../ui/blankIds';
 import type { BlankPlace, Content } from './editor';
 import { fingerprint } from './print';
 
@@ -115,6 +116,9 @@ export function remapParked(parked: Record<string, BlankPlace> | undefined, plan
 
 const area = (r: Rect) => Math.max(0, r.w) * Math.max(0, r.h);
 
+/** What matching a stored place to a blank reads of the blank. */
+type Blank = Pick<Field, 'page' | 'kind' | 'rect'>;
+
 /** The area two boxes share. */
 function overlap(a: Rect, b: Rect): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
@@ -128,12 +132,12 @@ const middle = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 const holds = (r: Rect, p: { x: number; y: number }, pad = 0) => p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad;
 
 /** Checkboxes and boxes with no area are matched by their middles: a square a few points off shares little area with its old self. */
-function sameBox(place: BlankPlace, field: Field): boolean {
+function sameBox(place: BlankPlace, field: Blank): boolean {
   return holds(place, middle(field.rect), 2) || holds(field.rect, middle(place), 2);
 }
 
 /** A blank of the stored place's sort (checkbox or not) on its page. */
-const sameSort = (place: BlankPlace, field: Field) => field.page === place.page && (field.kind === 'check') === !!place.check;
+const sameSort = (place: BlankPlace, field: Blank) => field.page === place.page && (field.kind === 'check') === !!place.check;
 
 /**
  * How much `field` is the blank stored at `place`, higher for more alike; null when it is not that blank at all.
@@ -141,7 +145,7 @@ const sameSort = (place: BlankPlace, field: Field) => field.page === place.page 
  * (a checkbox: one's middle lies in the other). So a blank read since as two is either half, and one read since
  * together with its neighbour is the whole.
  */
-export function likeness(place: BlankPlace, field: Field): number | null {
+export function likeness(place: BlankPlace, field: Blank): number | null {
   if (!sameSort(place, field)) return null;
   if (place.check || !area(place) || !area(field.rect)) {
     if (!sameBox(place, field)) return null;
@@ -234,21 +238,55 @@ export function skippedAt(place: BlankPlace, all: readonly BlankPlace[], fields:
   return out.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
 }
 
+/** True when two stored places are one blank: read alike, or read since as two or together with a neighbour (likeness). */
+export function samePlace(a: BlankPlace, b: BlankPlace): boolean {
+  return likeness(a, { page: b.page, kind: b.check ? 'check' : 'unknown', rect: b }) !== null;
+}
+
+/** A blank as one copy of a document names it: its id there, and its place where the copy stores one. */
+export interface Named {
+  id: string;
+  place?: BlankPlace;
+}
+
+/**
+ * The ids a merge of two copies gives the blanks they name (src/state/sync.ts mergeDocs), each blank told by
+ * its place. Each device numbers the blanks it reads, so two copies can give one id to two blanks: the first
+ * blank named by an id keeps it, and another named by it after takes one no copy uses (`taken`), of the sort no
+ * blank is found as (src/ui/blankIds.ts PARKED). Without a place to tell, an id is one blank. `placeOf` gives
+ * the place of each id given.
+ */
+export function mergeNames(taken: Iterable<string>): { name: (blank: Named) => string; placeOf: (id: string) => BlankPlace | undefined } {
+  const given = new Map<string, BlankPlace | undefined>();
+  const used = new Set(taken);
+  const name = ({ id, place }: Named): string => {
+    const held = given.get(id);
+    if (!place || !held || samePlace(held, place)) {
+      if (!held) given.set(id, place);
+      return id;
+    }
+    let n = 0;
+    while (used.has(`p${place.page}-${PARKED}${n}`) || given.has(`p${place.page}-${PARKED}${n}`)) n++;
+    const fresh = `p${place.page}-${PARKED}${n}`;
+    given.set(fresh, place);
+    return fresh;
+  };
+  return { name, placeOf: (id) => given.get(id) };
+}
+
 /**
  * A merge of two copies with the places it keeps (src/state/sync.ts mergeDocs): each id the merged content
- * names takes its place from the copy its answer or skip came from (`fromLocal`), else from the other. Stored
- * copies keep them as stored places, where either copy has them: content stored before places were kept stays
- * without. Two copies as the editor holds them (src/ui/useOtherWindow.ts takeStored) keep the places they carry
- * for blanks their session did not find (Content.parked).
+ * names keeps the place `placeOf` gives it. Stored copies keep them as stored places where either copy had them
+ * (`stored`): content stored before places were kept stays without. Two copies as the editor holds them
+ * (src/ui/useOtherWindow.ts takeStored) keep the places they carry for blanks their session did not find
+ * (Content.parked).
  */
-export function mergedPlaces(merged: Content, local: Content, remote: Content, fromLocal: (id: string) => boolean): Content {
-  const mine = readPlaces(local);
-  const theirs = readPlaces(remote);
+export function mergedPlaces(merged: Content, placeOf: (id: string) => BlankPlace | undefined, stored: boolean): Content {
   const places: Record<string, BlankPlace> = {};
   for (const id of namedIds(merged)) {
-    const place = fromLocal(id) ? (mine.get(id) ?? theirs.get(id)) : (theirs.get(id) ?? mine.get(id));
+    const place = placeOf(id);
     if (place) places[id] = place;
   }
-  if (hasPlaces(local) || hasPlaces(remote)) return { ...merged, places, placesFor: stampOf(merged) };
+  if (stored) return { ...merged, places, placesFor: stampOf(merged) };
   return Object.keys(places).length ? { ...merged, parked: places } : merged;
 }
