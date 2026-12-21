@@ -31,6 +31,7 @@ import {
   type PDFObject,
 } from '@cantoo/pdf-lib';
 import { pruneFields } from './pageEdit';
+import { normalTurn } from './pages';
 import type { Item, PageInfo, Rect } from './types';
 
 /** An encoded picture of one page, the size of the page as displayed. */
@@ -43,6 +44,11 @@ export interface RedactedPage {
   index: number;
   /** Redaction boxes in page units (points from the displayed page's top-left). */
   boxes: Rect[];
+  /**
+   * The page's turn in the view (PageInfo.turn): the picture is drawn turned the same way, so the boxes fall where they
+   * were drawn, and the page is written with that turn undone (burnIn).
+   */
+  turn?: number;
 }
 
 /**
@@ -123,14 +129,15 @@ function dropUnreachable(context: PDFContext): void {
 }
 
 /**
- * Replaces each redacted page of `pdf` with its picture. `infos` gives every page's displayed size,
- * which becomes the new page's size (with no rotation: the picture is already upright).
+ * Replaces each redacted page of `pdf` with its picture. `infos` gives every page's displayed size, which becomes
+ * the new page's size. The picture is the page as the app showed it; a page the view turned (RedactedPage.turn) is
+ * given the turn back as its rotation, so other viewers show it the way the file showed it, like its other pages.
  */
 export async function burnIn(pdf: Uint8Array, pages: RedactedPage[], rasters: PageRaster[], infos: PageInfo[]): Promise<Uint8Array> {
   if (rasters.length !== pages.length) throw new Error('Redacted pages couldn’t be prepared.');
   const doc = await PDFDocument.load(pdf, { updateMetadata: false });
   const context = doc.context;
-  for (const [i, { index }] of pages.entries()) {
+  for (const [i, { index, turn }] of pages.entries()) {
     const page = doc.getPage(index);
     const info = infos[index];
     if (!page || !info) throw new Error('Redacted pages couldn’t be prepared.');
@@ -145,7 +152,7 @@ export async function burnIn(pdf: Uint8Array, pages: RedactedPage[], rasters: Pa
     node.set(PDFName.of('MediaBox'), box);
     // Set here rather than left out, so nothing inherited from the page tree applies.
     node.set(PDFName.of('CropBox'), box);
-    node.set(PDFName.of('Rotate'), PDFNumber.of(0));
+    node.set(PDFName.of('Rotate'), PDFNumber.of((360 - normalTurn(turn ?? 0)) % 360));
     node.set(PDFName.of('Resources'), context.obj({ XObject: { Im0: image.ref } }));
     const content = context.contentStream([
       pushGraphicsState(),

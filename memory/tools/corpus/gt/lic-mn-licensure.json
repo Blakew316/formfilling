@@ -1,0 +1,2333 @@
+{
+ "file": "lic-mn-licensure",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/lic-mn-licensure.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/lic-mn-licensure/form.pdf",
+ "blanks": [
+  {
+   "page": 2,
+   "rect": {
+    "x": 41.5,
+    "y": 104.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Type of License applying for",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LSW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 149,
+    "y": 104.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Type of License applying for",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LGSW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 275.3,
+    "y": 104.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Type of License applying for",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LISW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 418.3,
+    "y": 104.6,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Type of License applying for",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LICSW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 41.4,
+    "y": 145.7,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Basis for Licensure",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Examination"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 311.5,
+    "y": 145.7,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Basis for Licensure",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Endorsement"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 114.6,
+    "y": 406.8,
+    "w": 100.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "LICENSE NUMBER If applicable",
+   "tooltip": "Enter your license number if applicable.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 341.5,
+    "y": 407.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Current License Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LSW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 400,
+    "y": 407.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Current License Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LGSW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 464.2,
+    "y": 407.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Current License Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LISW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 523.1,
+    "y": 407.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Current License Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "LICSW"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 38.7,
+    "y": 458.3,
+    "w": 175.9,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "LAST NAME",
+   "tooltip": "Enter your legal last name.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 396.1,
+    "y": 458.3,
+    "w": 180.2,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "MIDDLE NAME",
+   "tooltip": "Enter your legal middle name.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 217.4,
+    "y": 458.5,
+    "w": 176.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "FIRST NAME",
+   "tooltip": "Enter your legal first name.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 136.7,
+    "y": 484.2,
+    "w": 438.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ALL PREVIOUS NAMES maiden alias former",
+   "tooltip": "Enter all previous names including but not limited to: maiden, alias, former names.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 158.7,
+    "y": 510,
+    "w": 416.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "SOCIAL SECURITY NUMBER required but nonpublic data",
+   "tooltip": "Enter your social security number. It is required, but non-public data.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 162.9,
+    "y": 535.7,
+    "w": 163.6,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "DATE OF BIRTH mmddyyyy optional",
+   "tooltip": "It is optional to enter your date of birth.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 403.2,
+    "y": 536.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "GENDER",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Female"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 506.6,
+    "y": 536.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "GENDER",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Male"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 127.2,
+    "y": 562.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "ETHNIC GROUP",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "African American"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 230.4,
+    "y": 562.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "ETHNIC GROUP",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Asian/Pacific Islander"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 396.3,
+    "y": 562.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "ETHNIC GROUP",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Hispanic"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 499.7,
+    "y": 562.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "ETHNIC GROUP",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 127.2,
+    "y": 587.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "ETHNIC GROUP",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Caucasian"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 230.4,
+    "y": 587.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "ETHNIC GROUP",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Native American/Alaskan Native"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 396.3,
+    "y": 587.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "ETHNIC GROUP",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Multi-Racial"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 113.9,
+    "y": 163.9,
+    "w": 384.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ADDRESS-PUBLIC required",
+   "tooltip": "Enter your public address which is required.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 513.7,
+    "y": 171.2,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Home"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 513.9,
+    "y": 184.1,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Business"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 404.8,
+    "y": 190.9,
+    "w": 93.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ZIP CODE-PUBLIC",
+   "tooltip": "Enter the zip code of your public mailing address.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 41.7,
+    "y": 191.3,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CITY-PUBLIC",
+   "tooltip": "Enter your public city.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 152.7,
+    "y": 191.3,
+    "w": 174.9,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "COUNTY-PUBLIC",
+   "tooltip": "Enter the county of your public mailing address.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 332.6,
+    "y": 191.3,
+    "w": 63,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "STATE-PUBLIC",
+   "tooltip": "Enter the state of your public mailing address.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 514.1,
+    "y": 197.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 40.8,
+    "y": 218,
+    "w": 457.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ADDRESS-MAILING if different from public",
+   "tooltip": "Enter your mailing address if different than your public address..",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 514,
+    "y": 224.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Mailing Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Home"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 514,
+    "y": 238.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Mailing Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Business"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 40.5,
+    "y": 245.4,
+    "w": 110.6,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CITY-MAILING",
+   "tooltip": "Enter the city of your mailing address, if different than your public address..",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 155.8,
+    "y": 245.4,
+    "w": 171.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "COUNTY-MAILING",
+   "tooltip": "Enter the county of your mailing address, if different than your public address..",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 332.7,
+    "y": 245.4,
+    "w": 66.9,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "STATE-MAILING",
+   "tooltip": "Enter the state of your mailing address, if different than your public address..",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 404.2,
+    "y": 245.4,
+    "w": 94.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ZIP CODE-MAILING",
+   "tooltip": "Enter your mailing zip code.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 514.1,
+    "y": 251.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Mailing Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 40.7,
+    "y": 272.2,
+    "w": 264.6,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "PUBLIC PHONE required",
+   "tooltip": "Enter your public phone number. This is a required field.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 381.1,
+    "y": 272.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Business"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 426.8,
+    "y": 272.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Home"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 463.3,
+    "y": 272.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Mobile"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 503.3,
+    "y": 272.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Fax"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 530.5,
+    "y": 272.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Public Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Oher"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 40.3,
+    "y": 297.8,
+    "w": 264.6,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "PRIMARY PHONE provide if DIFFERENT than public phone",
+   "tooltip": "Enter your primary phone number, if different than the public phone number.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 503.5,
+    "y": 298.1,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Primary Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Fax"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 530.7,
+    "y": 298.1,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Primary Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 380.8,
+    "y": 298.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Primary Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Business"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 426.8,
+    "y": 298.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Primary Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Home"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 463.7,
+    "y": 298.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Primary Phone Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Mobile"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 40.3,
+    "y": 328.2,
+    "w": 534.6,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "EMAIL ADDRESS classified as public data provide to receive license renewal notice",
+   "tooltip": "Enter your email address. This is classified as public data.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 39.9,
+    "y": 463.1,
+    "w": 265.1,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "UNDERGRADUATE SCHOOL",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 309.1,
+    "y": 463.1,
+    "w": 265.1,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "GRADUATE SCHOOL",
+   "tooltip": "Enter the school you attended for your graduate program.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 40.9,
+    "y": 488.8,
+    "w": 129.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "UNDERGRADUATE CITY",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 202.1,
+    "y": 488.8,
+    "w": 103,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "UNDERGRADUATE STATE",
+   "tooltip": "Enter the state of the undergraduate school you attended.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 310.1,
+    "y": 488.8,
+    "w": 129.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "GRADUATE CITY",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 471.3,
+    "y": 488.8,
+    "w": 103,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "GRADUATE STATE",
+   "tooltip": "Enter the city of the graduate school you attended.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 40.2,
+    "y": 514.4,
+    "w": 129.9,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "UNDERGRADUATE DEGREE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 206.6,
+    "y": 514.4,
+    "w": 98.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "UNDERGRADUATE MAJOR",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 309.4,
+    "y": 514.4,
+    "w": 129.9,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "GRADUATE DEGREE",
+   "tooltip": "Enter the undergraduate degree.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 475.9,
+    "y": 514.4,
+    "w": 98.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "GRADUATE MAJOR",
+   "tooltip": "Enter your graduate major.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 183.2,
+    "y": 540.1,
+    "w": 121.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "UNDERGRADUATE COMPLETION DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 452.5,
+    "y": 540.1,
+    "w": 121.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "GRADUATE COMPLETION DATE",
+   "tooltip": "Enter the date your graduate degree will be conferred or anticipated.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 117.2,
+    "y": 129.7,
+    "w": 457.6,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER NAME",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 40.3,
+    "y": 155.4,
+    "w": 264.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER POSITION",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 498.8,
+    "y": 155.4,
+    "w": 76,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER END DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 363.5,
+    "y": 155.8,
+    "w": 76,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER START DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 40.7,
+    "y": 181.1,
+    "w": 453.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER STREET ADDRESS",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 509.1,
+    "y": 187.9,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Employer 1 Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Home"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 509.1,
+    "y": 201.4,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Employer 1 Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Business"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 41.3,
+    "y": 208.6,
+    "w": 119.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER CITY",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 165.5,
+    "y": 208.6,
+    "w": 108.1,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER COUNTY",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 278.9,
+    "y": 208.6,
+    "w": 125.1,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER STATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 408.9,
+    "y": 208.6,
+    "w": 85.2,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-EMPLOYER ZIP CODE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 509.1,
+    "y": 215,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Employer 1 Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 117.2,
+    "y": 251.8,
+    "w": 457.6,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER NAME",
+   "tooltip": "Enter employer name, no acronyms.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 40.3,
+    "y": 277.5,
+    "w": 264.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER POSITION",
+   "tooltip": "Enter your position for employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 498.8,
+    "y": 277.5,
+    "w": 76,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER END DATE",
+   "tooltip": "Enter your end date for employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 363.5,
+    "y": 277.9,
+    "w": 76,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER START DATE",
+   "tooltip": "Enter start date for employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 40.7,
+    "y": 303.2,
+    "w": 453.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER STREET ADDRESS",
+   "tooltip": "Enter the street address for employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 509.3,
+    "y": 310.2,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Employer 2 Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Home"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 509.3,
+    "y": 323.3,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Employer 2 Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Business"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 41.3,
+    "y": 330.7,
+    "w": 119.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER CITY",
+   "tooltip": "Enter the city of employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 165.5,
+    "y": 330.7,
+    "w": 108.1,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER COUNTY",
+   "tooltip": "Enter the county of employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 278.9,
+    "y": 330.7,
+    "w": 125.1,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER STATE",
+   "tooltip": "Enter the state of employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 408.9,
+    "y": 330.7,
+    "w": 85.2,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-EMPLOYER ZIP CODE",
+   "tooltip": "Enter the zip code for employer two.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 509.3,
+    "y": 336.8,
+    "w": 9,
+    "h": 9
+   },
+   "kind": "radio",
+   "name": "Employer 2 Address Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 425.2,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q1-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 425.2,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q1-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 466.8,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q2-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 466.8,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q2-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 496.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q3-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 496.1,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q3-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 547.3,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q4-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 547.3,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q4-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 587.4,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q5-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 587.4,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q5-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 619.7,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q6-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 619.7,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q6-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 659.8,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q7-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 659.8,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q7-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 513.8,
+    "y": 692.5,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q8-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "YES"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 547.3,
+    "y": 692.5,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Q8-STANDARDS OF PRACTICE",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "NO"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 226.2,
+    "y": 464.5,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "DIAGNOSIS-Degree Program",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 314.4,
+    "y": 464.5,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "DIAGNOSIS-Other Higher Ed",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 402.2,
+    "y": 464.5,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "DIAGNOSIS-Continuing Education (CE)",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 489.6,
+    "y": 464.5,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "DIAGNOSIS-Total",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 226.2,
+    "y": 494.4,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TREATMENT PLANNING-Degree Program",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 314.4,
+    "y": 494.4,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TREATMENT PLANNING-Other Higher Ed",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 402.2,
+    "y": 494.4,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TREATMENT PLANNING-Continuing Education (CE)",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 489.6,
+    "y": 494.4,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TREATMENT PLANNING-Total",
+   "tooltip": "Enter total number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 226.2,
+    "y": 523.7,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CLINICAL INTERVENTION-Degree Program",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 314.4,
+    "y": 523.7,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CLINICAL INTERVENTION-Other Higher Ed",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 402.2,
+    "y": 523.7,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CLINICAL INTERVENTION-Continuing Education (CE)",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 489.6,
+    "y": 523.7,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CLINICAL INTERVENTION-Total",
+   "tooltip": "Enter total number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 226.2,
+    "y": 553,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "EVALUATION METHODS-Degree Program",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 314.4,
+    "y": 553,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "EVALUATION METHODS-Other Higher Ed",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 402.2,
+    "y": 553,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "EVALUATION METHODS-Continuing Education (CE)",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 489.6,
+    "y": 553,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "EVALUATION METHODS-Total",
+   "tooltip": "Enter total number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 489.6,
+    "y": 582,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ETHICS & CULTURE DIVERSITY-Total",
+   "tooltip": "Enter total number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 314.4,
+    "y": 582.4,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ETHICS & CULTURE DIVERSITY-Other Higher Ed",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 402.2,
+    "y": 582.4,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ETHICS & CULTURE DIVERSITY-Continuing Education (CE)",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 225.8,
+    "y": 582.8,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "ETHICS & CULTURE DIVERSITY-Degree Program",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 226.2,
+    "y": 610.9,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CULTURALLY SPECIFICE ASSESS/INTERVENTION-Degree Program",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 314.4,
+    "y": 610.9,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CULTURALLY SPECIFICE ASSESS/INTERVENTION-Other Higher Ed",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 402.2,
+    "y": 610.9,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CULTURALLY SPECIFICE ASSESS/INTERVENTION-Continuing Education (CE)",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 489.6,
+    "y": 610.9,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "CULTURALLY SPECIFICE ASSESS/INTERVENTION-Total",
+   "tooltip": "Enter total number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 226.2,
+    "y": 640.1,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TOTAL-Degree Program",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 314.4,
+    "y": 640.1,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TOTAL-Other Higher Ed",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 402.2,
+    "y": 640.1,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TOTAL-Continuing Education (CE)",
+   "tooltip": "Enter number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 489.6,
+    "y": 640.1,
+    "w": 85.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "TOTAL-Total",
+   "tooltip": "Enter total number of hours completed in this area.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 468.7,
+    "y": 167.9,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-LICENSE EXPIRATION DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 37.1,
+    "y": 168.1,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-LICENSE VERIFICATION STATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 144.9,
+    "y": 168.1,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-LICENSE TYPE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 360.9,
+    "y": 168.1,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-LICENSE ISSUE DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 253,
+    "y": 168.2,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "1-LICENSE NUMBER",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 37.1,
+    "y": 193.6,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-LICENSE VERIFICATION STATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 360.9,
+    "y": 193.7,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-LICENSE ISSUE DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 253,
+    "y": 193.8,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-LICENSE NUMBER",
+   "tooltip": "Enter license number.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 468.7,
+    "y": 193.8,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-LICENSE EXPIRATION DATE",
+   "tooltip": "Enter license issue date.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 144.9,
+    "y": 194.1,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "2-LICENSE TYPE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 253.4,
+    "y": 219.3,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "3-LICENSE NUMBER",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 468.7,
+    "y": 219.4,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "3-LICENSE EXPIRATION DATE",
+   "tooltip": "Enter license issue date.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 360.9,
+    "y": 219.5,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "3-LICENSE ISSUE DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 144.8,
+    "y": 219.7,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "3-LICENSE TYPE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 37.3,
+    "y": 219.8,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "3-LICENSE VERIFICATION STATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 37.3,
+    "y": 245,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "4-LICENSE VERIFICATION STATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 144.8,
+    "y": 245,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "4-LICENSE TYPE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 468.7,
+    "y": 245,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "4-LICENSE EXPIRATION DATE",
+   "tooltip": "Enter license issue date.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 253,
+    "y": 245.1,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "4-LICENSE NUMBER",
+   "tooltip": "Enter license number.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 360.2,
+    "y": 245.1,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "4-LICENSE ISSUE DATE",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 468.7,
+    "y": 270.4,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "5-LICENSE EXPIRATION DATE",
+   "tooltip": "Enter license issue date.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 37.3,
+    "y": 270.8,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "5-LICENSE VERIFICATION STATE",
+   "tooltip": "Enter state where license is held.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 144.8,
+    "y": 270.8,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "5-LICENSE TYPE",
+   "tooltip": "Enter the type of license held.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 253,
+    "y": 270.8,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "5-LICENSE NUMBER",
+   "tooltip": "Enter license number.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 360.9,
+    "y": 270.8,
+    "w": 105.8,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "5-LICENSE ISSUE DATE",
+   "tooltip": "Enter license issue date.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 153.1,
+    "y": 494,
+    "w": 250.3,
+    "h": 18
+   },
+   "kind": "signature",
+   "name": "SIGNATURE OF APPLICANT",
+   "tooltip": "Insert your signature.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 6,
+   "rect": {
+    "x": 406.6,
+    "y": 494.1,
+    "w": 167.3,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "DATE OF SIGNATURE_af_date",
+   "tooltip": "Enter today's date.",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ]
+}

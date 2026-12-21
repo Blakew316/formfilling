@@ -11,6 +11,7 @@ import type { Profile } from '../engine/profile';
 import type { ImageItem, Item } from '../engine/types';
 import { newId } from '../state/editor';
 import type { SavedInk } from '../state/storage';
+import { viewportOf } from '../pdf/orient';
 import type { OpenDocument } from './context';
 import { inkForField } from './fill';
 import { textWidth } from './textMetrics';
@@ -23,7 +24,7 @@ async function occupancy(doc: OpenDocument, index: number, items: Item[]): Promi
   const occ = new Occupancy(info.width, info.height);
   try {
     const page = await doc.proxy.getPage(index + 1);
-    const viewport = page.getViewport({ scale: SCALE });
+    const viewport = viewportOf(page, SCALE, info.turn);
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);

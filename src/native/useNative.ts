@@ -5,14 +5,14 @@
  */
 import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
-import { isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
-import { openBlanks } from '../engine/blanks';
-import { EMPTY_PROFILE } from '../engine/profile';
+import { ownerOf, planAutofill, planFormFill } from '../engine/autofill';
+import { EMPTY_PROFILE, type Profile } from '../engine/profile';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState, Tool } from '../state/editor';
 import { isSigned, listDocs, type SavedDocMeta } from '../state/library';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { setTheme } from '../state/theme';
+import { blanksLeft, myBlanks } from '../ui/blanksLeft';
 import type { OpenDocument } from '../ui/context';
 import { displayName, type FillAgainMode } from '../ui/Landing';
 import { fetchBlob, isNative, nativeProgress, post, run, useNativeActions, useNativePost } from './bridge';
@@ -93,7 +93,8 @@ export function useNativeApp(p: AppHooks): void {
     },
     setProfile: (json, seq) => {
       profileSeq = Math.max(profileSeq, Number(seq) || 0);
-      p.updateSaved({ profile: { ...EMPTY_PROFILE, ...(JSON.parse(json) as object) } });
+      // Details this build of the app does not list are kept (patchActive merges): it sends only the ones it knows.
+      p.updateSaved({ profile: JSON.parse(json) as Profile });
     },
     setInk: (role, json) => {
       if (role !== 'signature' && role !== 'initials') return;
@@ -102,7 +103,7 @@ export function useNativeApp(p: AppHooks): void {
     },
     clearDetails: () => {
       clearSaved();
-      p.updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null });
+      p.updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null, answers: undefined });
     },
     setTheme: (theme) => setTheme(theme === 'light' ? 'light' : 'dark'),
     password: (value) => p.answer(value ? value : null),
@@ -152,7 +153,8 @@ interface WorkspaceHooks {
   saved: Saved;
   toast: string | null;
   saving: boolean;
-  autofill: () => void;
+  /** Auto-fill; `ink` places only the person's signatures, initials and the dates on their lines. */
+  autofill: (only?: 'ink') => void;
   output: (mode: 'download' | 'print') => Promise<void>;
   close: () => Promise<void>;
   next: () => void;
@@ -171,6 +173,7 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
   useNativeActions({
     back: () => p.close(),
     autofill: () => p.autofill(),
+    sign: () => p.autofill('ink'),
     tool: (name) => {
       const tool = TOOLS.find((t) => t === name) ?? null;
       if ((tool === 'signature' || tool === 'initials') && !p.saved[tool]) {
@@ -190,17 +193,22 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
   });
 
   const { doc, state, saved } = p;
-  const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, saved.profile) !== 'other');
+  const mine = myBlanks(doc, saved.profile);
   // Only the app shows it; a browser does not measure every answer on every keystroke for nothing.
   const ready = useMemo(() => (isNative() ? readyCount(doc, state.present, saved) : 0), [doc, state.present, saved]);
   // Auto-fill stops to ask for a signature first; the app draws its own pad when this is true.
   const needsSignature =
     !saved.signature && doc.fields.some((f) => f.kind === 'signature' && f.confidence === 'auto' && ownerOf(f, doc.blocks, saved.profile) === 'me');
+  // Printed blanks and the PDF's own fields still empty; the Sign button places printed signatures only.
+  const open = blanksLeft(doc, state.present, saved.profile);
+  const inked = new Set(doc.fields.filter((f) => f.kind === 'signature' || f.kind === 'initials').map((f) => f.id));
   useNativePost('doc', {
     doc: {
       id: doc.id,
       title: displayName(doc.name),
-      left: openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
+      left: open.length,
+      // Of those, signatures and initials: the app's main button signs once only these are left.
+      unsigned: open.filter((b) => inked.has(b.id)).length,
       total: mine.length,
       ready,
       needsSignature,
@@ -217,7 +225,7 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
   useEffect(() => {
     if (!p.toast || !isNative()) return;
     post('toast', { text: p.toast });
-    if (p.toast.startsWith('Filled')) post('haptic', { style: 'success' });
+    if (/^(?:Filled|Signed) /.test(p.toast)) post('haptic', { style: 'success' });
   }, [p.toast]);
 }
 
@@ -242,6 +250,7 @@ export function readyCount(doc: OpenDocument, present: Content, saved: Saved): n
     filled: new Set(present.items.flatMap((it) => (it.fieldId ? [it.fieldId] : []))),
     hasSignature: !!saved.signature,
     hasInitials: !!saved.initials,
+    answers: saved.answers,
   });
   // An answer too long for its blank is written too, flagged (src/ui/fit.ts), so every planned blank counts.
   return plan.length + Object.keys(planFormFill(doc.widgets, present.formValues, saved.profile, today)).length;

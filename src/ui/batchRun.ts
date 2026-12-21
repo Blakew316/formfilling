@@ -8,11 +8,15 @@
  */
 import { shortForm } from '../engine/autofill';
 import { batchName, combinedValue, COMBINED, isPart, uniqueName, type PartKind, type Target } from '../engine/batch';
+import { widgetCounts } from '../engine/blanks';
+import { withTurns } from '../engine/pages';
 import { formatDate, type Profile } from '../engine/profile';
 import type { Field, FormWidget, Item, PageInfo } from '../engine/types';
 import { writeZip, type ZipEntry } from '../state/backup';
 import type { Content } from '../state/editor';
 import { createDoc, loadDoc, shareFile } from '../state/library';
+import { withPlaces } from '../state/places';
+import { emptyAfter, readSeal } from '../pdf/seal';
 import { formatContext, textsForField } from './fill';
 import { evenLines, isLong } from './fit';
 import { deliveredPdf, finishedPdf, outputName } from './output';
@@ -27,8 +31,11 @@ export interface BatchPlan {
   /** What every document starts with: nothing, the signer's own details, or the template as it is. */
   base: Content;
   profile: Profile;
-  /** The template's page sizes, so an answer running off the page counts as too long for its blank. */
-  pages?: readonly { width: number }[];
+  /**
+   * The template's pages as shown: their sizes, so an answer running off the page counts as too long for its blank,
+   * and their turns, which each row's content records (Content.turns).
+   */
+  pages?: readonly Pick<PageInfo, 'width' | 'turn'>[];
 }
 
 /** A cell as one line: line breaks inside a quoted cell become ", ", runs of spaces one space. */
@@ -142,7 +149,8 @@ function rowFill(plan: BatchPlan, row: string[]): { content: Content; from: Map<
   const items = evenLines([...kept, ...added], plan.targets.flatMap((t) => t.fields), pageWidthOf(plan), ctx);
   // Blanks the template leaves empty on purpose stay that way, unless a column has just filled one.
   const skipped = base.skipped?.filter((id) => !written.has(id));
-  return { content: skipped?.length ? { items, formValues, skipped } : { items, formValues }, from };
+  const content: Content = skipped?.length ? { items, formValues, skipped } : { items, formValues };
+  return { content: withTurns(content, plan.pages ?? []), from };
 }
 
 /**
@@ -196,17 +204,29 @@ export async function createBatch(job: {
   stopped?: () => boolean;
   /** Each document as it is written, so a failure part-way still reports the ones saved. */
   onCreated?: (id: string) => void;
+  /** The template as opened: whether it is signed, and its own fields, so each copy's tile counts those left empty. */
+  pdf?: Pick<BatchPdf, 'sealed' | 'widgets'>;
+  /** Every blank of the template, so each document is stored with the places of the blanks it names (src/state/places.ts). */
+  fields?: readonly Field[];
 }): Promise<string[]> {
-  const { template, rows, plan, nameColumn } = job;
-  // One copy of the PDF for the whole batch.
+  const { template, rows, plan, nameColumn, pdf } = job;
+  // One copy of the PDF for the whole batch, and one reading of its signatures (the opened template's, when given).
   const shared = await shareFile(template.bytes).catch(() => null);
+  const read = pdf ? undefined : await readSeal(template.bytes);
+  const sealed = pdf?.sealed ?? read?.sealed ?? false;
+  // The template's own fields, and those still empty in a copy holding `content`.
+  const fields = (content: Content) => {
+    if (pdf) return widgetCounts(pdf.widgets, content.formValues);
+    const widgetsLeft = read && emptyAfter(read, content.formValues);
+    return widgetsLeft === undefined ? undefined : { widgetsLeft };
+  };
   const names = new Set([...job.names].map((n) => n.toLowerCase()));
   const ids: string[] = [];
   for (let i = 0; i < rows.length; i++) {
     if (job.stopped?.()) break;
-    const content = rowContent(plan, rows[i]);
+    const content = withPlaces(rowContent(plan, rows[i]), job.fields ?? plan.targets.flatMap((t) => t.fields));
     const name = uniqueName(batchName(template.name, cellText(rows[i][nameColumn]), i), names);
-    const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared });
+    const id = await createDoc(name, template.bytes, template.pages, template.thumb, { locked: template.locked, content, shared, sealed, fields: fields(content) });
     ids.push(id);
     job.onCreated?.(id);
     job.onProgress?.(i + 1);
@@ -249,7 +269,7 @@ export async function zipBatch(
     if (opts.stopped?.()) return null;
     const record = await loadDoc(ids[i]);
     if (record) {
-      const content = relayout(record.content, pdf.fields);
+      const content = relayout(record.content, pdf.fields, pdf.pages);
       const data = await deliveredPdf('download', {
         bytes: record.bytes,
         pages: pdf.pages,
@@ -325,13 +345,17 @@ export function createPreviewer(report: { shot: (shot: PreviewShot) => void; fai
 export async function openPreview(template: { bytes: Uint8Array }, pdf: BatchPdf, content: Content, width = 900): Promise<PreviewDoc> {
   // Loaded here: the renderer needs a browser page, and the rest of this file runs in tests.
   const { pdfjs, renderThumb } = await import('../pdf/pdfjs');
-  const bytes = await finishedPdf(template.bytes, pdf.pages, relayout(content, pdf.fields), { password: pdf.password, widgets: pdf.widgets, fields: pdf.fields });
+  // Drawn as the document will be stored and opened: with its blanks' places, so exactly as it is (src/ui/relayout.ts).
+  const bytes = await finishedPdf(template.bytes, pdf.pages, relayout(withPlaces(content, pdf.fields), pdf.fields), { password: pdf.password, widgets: pdf.widgets, fields: pdf.fields });
   // The export is written unencrypted, so no password is needed to draw it.
   const assets = new URL('./pdfjs/', document.baseURI).href;
   const task = pdfjs.getDocument({ data: bytes, cMapUrl: `${assets}cmaps/`, standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/` });
   const proxy = await task.promise;
   return {
-    render: (page) => renderThumb(proxy, width, Math.min(page, proxy.numPages - 1) + 1),
+    render: (page) => {
+      const n = Math.min(page, proxy.numPages - 1);
+      return renderThumb(proxy, width, n + 1, pdf.pages[n]?.turn);
+    },
     close: () => void task.destroy(),
   };
 }

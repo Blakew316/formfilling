@@ -1,0 +1,364 @@
+{
+ "file": "irs-8822",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/irs-8822.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/irs-8822/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 57.6,
+    "y": 134,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page1[0].c1_1[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 566,
+    "y": 158,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page1[0].c1_2[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 57.6,
+    "y": 182,
+    "w": 8,
+    "h": 8
+   },
+   "kind": "check",
+   "name": "topmostSubform[0].Page1[0].c1_3[0]",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "1"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 158.4,
+    "y": 216,
+    "w": 165.6,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_1[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 446.4,
+    "y": 216,
+    "w": 129.6,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_2[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant",
+   "maxLength": 11
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 240,
+    "w": 403.2,
+    "h": 24
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_3[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 439.2,
+    "y": 240,
+    "w": 136.8,
+    "h": 24
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_4[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 11
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 276,
+    "w": 403.2,
+    "h": 24
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_5[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 439.2,
+    "y": 276,
+    "w": 136.8,
+    "h": 24
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_6[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant",
+   "maxLength": 11
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 312,
+    "w": 540,
+    "h": 24
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_7[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 348,
+    "w": 540,
+    "h": 24
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_8[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 390.7,
+    "w": 540,
+    "h": 17.3
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_9[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 418,
+    "w": 288,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_10[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 324,
+    "y": 418,
+    "w": 180,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_11[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 504,
+    "y": 418,
+    "w": 72,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_12[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 450,
+    "w": 540,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_13[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 478,
+    "w": 288,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_14[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 324,
+    "y": 478,
+    "w": 180,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_15[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 504,
+    "y": 478,
+    "w": 72,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_16[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 510,
+    "w": 540,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_17[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 36,
+    "y": 538,
+    "w": 288,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_18[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 324,
+    "y": 538,
+    "w": 180,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_19[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 504,
+    "y": 538,
+    "w": 72,
+    "h": 14
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_20[0]",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 288,
+    "y": 564,
+    "w": 288,
+    "h": 24
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_21[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 338.4,
+    "y": 636,
+    "w": 237.6,
+    "h": 12
+   },
+   "kind": "text",
+   "name": "topmostSubform[0].Page1[0].f1_22[0]",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  }
+ ]
+}

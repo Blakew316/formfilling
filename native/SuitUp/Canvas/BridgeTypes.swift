@@ -25,22 +25,92 @@ struct Ink: Codable, Equatable, Sendable {
     var aspect: Double
 }
 
-/// Mirrors Profile in src/engine/profile.ts. The web always sends every key.
+/// Mirrors Profile in src/engine/profile.ts: every saved detail is text, kept by its key, so details the web
+/// adds later come through without a change here. DetailCatalog (Views/DetailsScreen.swift) lists the ones
+/// the Details form shows, by section.
 struct Profile: Codable, Equatable, Sendable {
-    var fullName = ""
-    var company = ""
-    var title = ""
-    var email = ""
-    var phone = ""
-    var street = ""
-    var city = ""
-    var state = ""
-    var zip = ""
+    private var values: [String: String] = [:]
+
+    init() {}
+
+    subscript(key: String) -> String {
+        get { values[key] ?? "" }
+        set { values[key] = newValue }
+    }
+
+    var fullName: String {
+        get { self["fullName"] }
+        set { self["fullName"] = newValue }
+    }
+    var company: String {
+        get { self["company"] }
+        set { self["company"] = newValue }
+    }
+    var title: String {
+        get { self["title"] }
+        set { self["title"] = newValue }
+    }
+    var email: String {
+        get { self["email"] }
+        set { self["email"] = newValue }
+    }
+    var phone: String {
+        get { self["phone"] }
+        set { self["phone"] = newValue }
+    }
+    var street: String {
+        get { self["street"] }
+        set { self["street"] = newValue }
+    }
+    var city: String {
+        get { self["city"] }
+        set { self["city"] = newValue }
+    }
+    var state: String {
+        get { self["state"] }
+        set { self["state"] = newValue }
+    }
+    var zip: String {
+        get { self["zip"] }
+        set { self["zip"] = newValue }
+    }
     /// "long", "us" or "iso".
-    var dateFormat = "long"
+    var dateFormat: String {
+        get { values["dateFormat"] ?? "long" }
+        set { values["dateFormat"] = newValue }
+    }
 
     var isEmpty: Bool {
-        [fullName, company, title, email, phone, street, city, state, zip].allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+        values.allSatisfy { $0.key == "dateFormat" || $0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+
+        init(stringValue: String) {
+            self.stringValue = stringValue
+        }
+
+        init?(intValue: Int) {
+            return nil
+        }
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Key.self)
+        for key in container.allKeys {
+            if let value = try? container.decode(String.self, forKey: key) {
+                values[key.stringValue] = value
+            }
+        }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: Key.self)
+        for (key, value) in values {
+            try container.encode(value, forKey: Key(stringValue: key))
+        }
     }
 }
 
@@ -79,6 +149,8 @@ struct DocStatus: Decodable, Equatable, Sendable {
     var id: String
     var title: String
     var left: Int
+    /// Of `left`, the person's signatures and initials; nil from a page older than the Sign button.
+    var unsigned: Int?
     var total: Int
     /// Blanks Auto-fill would fill now.
     var ready: Int
@@ -111,6 +183,8 @@ enum BridgeMessage: Sendable {
     case sync(SyncMessage)
     /// Documents and templates for Handoff, Siri and Shortcuts (Shortcuts.swift), once the library has loaded.
     case shortcuts(ShortcutLists)
+    /// A scanned page's picture to read with Apple's text recognition (TextReader.swift); answered with ocrDone.
+    case ocr(id: String, line: Bool, data: Data)
 
     private struct Head: Decodable { let type: String }
     private struct Library: Decodable { let docs: [DocSummary] }
@@ -120,9 +194,10 @@ enum BridgeMessage: Sendable {
     private struct Style: Decodable { let style: String }
     private struct Progress: Decodable { let text: String? }
     private struct Link: Decodable { let url: String; let title: String? }
+    private struct Read: Decodable { let id: String; let mode: String? }
 
     /// Types whose PDF bytes come through LocalServer after the message (postBytes in src/native/bridge.ts).
-    static let uploadTypes: Set<String> = ["share", "print", "syncPdf"]
+    static let uploadTypes: Set<String> = ["share", "print", "syncPdf", "ocr"]
 
     /// Parses a WKScriptMessage body. Returns nil for anything malformed or unknown.
     init?(body: Any) {
@@ -159,6 +234,10 @@ enum BridgeMessage: Sendable {
             case "print":
                 guard let blob else { return nil }
                 self = .print(blob)
+            case "ocr":
+                guard let blob else { return nil }
+                let read = try decoder.decode(Read.self, from: data)
+                self = .ocr(id: read.id, line: read.mode == "line", data: blob)
             case "haptic":
                 self = .haptic(try decoder.decode(Style.self, from: data).style)
             case "toast":

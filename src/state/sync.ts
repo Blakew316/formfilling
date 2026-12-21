@@ -29,7 +29,11 @@
 import type { Item } from '../engine/types';
 import type { Content } from './editor';
 import { summarize, type LibraryChange, type SavedDoc, type SavedDocMeta } from './library';
+import { mergedPlaces, mergeNames, readPlaces, hasPlaces, samePlace, type Named } from './places';
+import { fingerprint } from './print';
 import { emptyEntry, isBlank, normalizeStore, type ProfileStore, type SignerProfile } from './profiles';
+
+export { fingerprint };
 
 /** A document as iCloud stores it (Sync/docs/<id>.json): everything but the PDF itself. */
 export interface SyncDoc extends SavedDocMeta {
@@ -152,8 +156,12 @@ export function readSyncDoc(raw: unknown): SyncDoc | null {
   if (v.locked === true) doc.locked = true;
   // Blanks left empty when the writer last counted (the library tile's "12 left"): only a count is kept.
   if (typeof v.left === 'number' && Number.isInteger(v.left) && v.left >= 0) doc.left = v.left;
-  // Whether the PDF arrived signed (a sealed copy): only true or false.
+  // The PDF's own fields, and those left empty, counted the same way.
+  if (typeof v.widgetsLeft === 'number' && Number.isInteger(v.widgetsLeft) && v.widgetsLeft >= 0) doc.widgetsLeft = v.widgetsLeft;
+  if (typeof v.widgets === 'number' && Number.isInteger(v.widgets) && v.widgets >= 0) doc.widgets = v.widgets;
+  // Whether the PDF arrived signed (a sealed copy): only true or false, and how that was decided only as a number.
   if (typeof v.sealed === 'boolean') doc.sealed = v.sealed;
+  if (typeof v.sealCheck === 'number' && Number.isInteger(v.sealCheck)) doc.sealCheck = v.sealCheck;
   if (Array.isArray(v.seen)) {
     const seen = v.seen.filter(isTime).slice(0, SENT + 1);
     if (seen.length) doc.seen = seen;
@@ -210,20 +218,6 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/** A 53-bit fingerprint of `text` (cyrb53) with its length. Tells copies apart; not a security measure. */
-export function fingerprint(text: string): string {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return `${text.length.toString(36)}.${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
-}
-
 const itemPrint = (item: Item) => fingerprint(canonical(item));
 const own = (record: Record<string, string>, key: string) => (Object.hasOwn(record, key) ? record[key] : undefined);
 
@@ -265,7 +259,9 @@ export function sameDoc(a: Pick<SyncDoc, 'name' | 'pdf' | 'content'>, b: Pick<Sy
  * - a change made on one side only is kept, including a deletion of something the other side left alone;
  * - deleted on one side and edited on the other keeps the edit;
  * - changed on both sides, the copy saved later wins (ties go the same way on every device);
- * - the same blank filled on both sides (new items with the same fieldId) keeps the later side's answer only.
+ * - the same blank filled on both sides keeps the later side's answer only. A blank is told by the place each copy
+ *   stores for its id, else by its id: each device numbers the blanks it reads, so one id can name two blanks, and
+ *   the blank named by it second then takes an id no copy uses (src/state/places.ts mergeNames).
  * The file (pages) is one value: changed on one side, it comes with its page count and preview. Changed on both
  * sides, or different with no base, items would land on the wrong pages, so the later copy wins whole.
  * Items keep iCloud's order, with ones only here after them. The caller sets updatedAt.
@@ -288,16 +284,23 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
     const item = side === 'local' ? l : side === 'remote' ? r : (r ?? l);
     if (item) picked.push({ item, side });
   }
-  const filledBy = new Map<string, Set<Side>>();
-  for (const { item, side } of picked) {
-    if (!item.fieldId || side === 'same') continue;
-    filledBy.set(item.fieldId, (filledBy.get(item.fieldId) ?? new Set<Side>()).add(side));
-  }
+  // Which blank an answer names, by the place its own copy stores for its id. Each device numbers the blanks it
+  // reads (src/ui/rebind.ts), so the copies can give one blank two ids and one id to two blanks.
+  const source = file === 'local' ? local : remote;
+  // A place is told on one file: where the copies' files differ, only the copy whose file is kept has places for
+  // the merged content, whose ids number that file's blanks.
+  const told = (doc: SyncDoc): Content => {
+    if (local.pdf === remote.pdf || doc === source) return doc.content;
+    const { places: _places, placesFor: _for, parked: _parked, ...bare } = doc.content;
+    return bare;
+  };
+  const [placesHere, placesThere] = [readPlaces(told(local)), readPlaces(told(remote))];
+  const named = (side: Side, id: string): Named => ({ id, place: side === 'local' ? placesHere.get(id) : side === 'remote' ? placesThere.get(id) : (placesThere.get(id) ?? placesHere.get(id)) });
+  const one = (a: Named, b: Named) => (a.place && b.place ? samePlace(a.place, b.place) : a.id === b.id);
+  const winner: Side = localLater ? 'local' : 'remote';
   const loser: Side = localLater ? 'remote' : 'local';
-  const items = picked
-    .filter(({ item, side }) => !(side === loser && item.fieldId && filledBy.get(item.fieldId)?.size === 2))
-    .map(({ item }) => item);
-
+  const answered = picked.flatMap(({ item, side }) => (side === winner && item.fieldId ? [named(side, item.fieldId)] : []));
+  const kept = picked.filter(({ item, side }) => !(side === loser && item.fieldId && answered.some((a) => one(a, named(side, item.fieldId!)))));
   const formValues: Record<string, string> = {};
   const lv = local.content.formValues;
   const rv = remote.content.formValues;
@@ -319,9 +322,34 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
     return side === 'local' ? ls.has(id) : side === 'remote' ? rs.has(id) : true;
   });
 
+  // Each id names one blank in the merged content: the blanks shared, then the later copy's, then the other's.
+  const ids = mergeNames([...local.content.items, ...remote.content.items].flatMap((it) => (it.fieldId ? [it.fieldId] : [])).concat([...ls, ...rs, ...placesHere.keys(), ...placesThere.keys()]));
+  const marks = skipped.flatMap((id): { side: Side; blank: Named }[] => {
+    const here = ls.has(id) ? named('local', id) : null;
+    const there = rs.has(id) ? named('remote', id) : null;
+    if (here && there && one(here, there)) return [{ side: 'same', blank: named('same', id) }];
+    return [...(here ? [{ side: 'local' as const, blank: here }] : []), ...(there ? [{ side: 'remote' as const, blank: there }] : [])];
+  });
+  const fieldIds = new Map<number, string>();
+  const marked: string[] = [];
+  for (const side of ['same', winner, loser] as const) {
+    kept.forEach(({ item, side: from }, index) => {
+      if (from === side && item.fieldId) fieldIds.set(index, ids.name(named(from, item.fieldId)));
+    });
+    for (const { side: from, blank } of marks) if (from === side) marked.push(ids.name(blank));
+  }
+  const items = kept.map(({ item }, index) => {
+    const id = fieldIds.get(index);
+    return id === undefined || id === item.fieldId ? item : ({ ...item, fieldId: id } as Item);
+  });
+  const skips = [...new Set(marked)];
+
   const name = pick(base?.name, local.name, remote.name, localLater) === 'local' ? local.name : remote.name;
-  const source = file === 'local' ? local : remote;
-  const content: Content = skipped.length ? { items, formValues, skipped } : { items, formValues };
+  // How the pages were turned in the view when items were placed (Content.turns) is a fact about the file, so it follows the file kept.
+  const turns = source.content.turns;
+  const merged: Content = { items, formValues, ...(skips.length > 0 && { skipped: skips }), ...(turns && { turns }) };
+  // Each blank keeps the place stored by the copy its answer or skip came from (src/state/places.ts).
+  const content = mergedPlaces(merged, ids.placeOf, hasPlaces(told(local)) || hasPlaces(told(remote)));
   const out: SyncDoc = {
     id: remote.id,
     name,
@@ -338,6 +366,7 @@ export function mergeDocs(base: SyncBase | null, local: SyncDoc, remote: SyncDoc
   if (source.locked) out.locked = true;
   // A fact about the file, so it follows the file kept.
   if (typeof source.sealed === 'boolean') out.sealed = source.sealed;
+  if (typeof source.sealCheck === 'number') out.sealCheck = source.sealCheck;
   return out;
 }
 

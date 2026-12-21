@@ -5,14 +5,15 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { ownerOf, planAutofill, planFormFill } from '../src/engine/autofill';
-import { classifyBlank, inSection } from '../src/engine/classify';
+import { ownerOf, planAutofill, planFormFill, spreadTo } from '../src/engine/autofill';
+import { classifyBlank, classifyLabel, inSection, thingNamed } from '../src/engine/classify';
 import { detectFields } from '../src/engine/detect';
 import { exportPdf } from '../src/engine/exportPdf';
 import { EMPTY_PROFILE, formatDate, initialsOf, valueFor, type Profile } from '../src/engine/profile';
 import { fitCells } from '../src/engine/template';
 import type { Field, Item, TextItem } from '../src/engine/types';
-import { extractDocument, hasSignatureSeal } from '../src/pdf/extract';
+import { extractDocument } from '../src/pdf/extract';
+import { hasSignatureSeal } from '../src/pdf/seal';
 import { buildSampleContract } from '../src/sample/sampleContract';
 import { relaidText, textsForField } from '../src/ui/fill';
 import { relayout } from '../src/ui/relayout';
@@ -245,7 +246,8 @@ describe('grid forms', () => {
     const ex = await read(await buildGridForm());
     const { fields } = detectFields(ex.texts);
     const auto = (label: string) => fields.filter((f) => f.label === label).map((f) => f.confidence);
-    expect(fields.find((f) => f.label === 'Birth Date')).toMatchObject({ kind: 'unknown', confidence: 'none' });
+    // A birth date keeps its kind for the date keyboard, but nothing saved answers it.
+    expect(fields.find((f) => f.label === 'Birth Date')).toMatchObject({ kind: 'date', confidence: 'none' });
     expect(fields.find((f) => f.label === 'Landlord Name')).toMatchObject({ confidence: 'none' });
     // Street address appears twice: the applicant's auto-fills, the previous address does not.
     const streets = fields.filter((f) => /street/i.test(f.label)).sort((a, b) => a.rect.y - b.rect.y);
@@ -408,7 +410,7 @@ describe('printed templates', async () => {
     const again = [...removed, ...textsForField(f, '(737) 555-0142')];
     expect(again).toHaveLength(1);
     expect(again[0].spans!.map((s) => s.text)).toEqual(['737', '555-0142']);
-    // Reopening re-lays it in place: still one item, same parts.
+    // Reopening leaves it as stored: still one item, same parts.
     const { items } = relayout({ items: again, formValues: {} }, fields);
     expect(items).toHaveLength(1);
     expect((items[0] as TextItem).spans!.map((s) => s.text)).toEqual(['737', '555-0142']);
@@ -511,18 +513,39 @@ async function buildLabelForm(): Promise<Uint8Array> {
 
 describe('someone else’s blanks', () => {
   it('reads labels about other people as theirs', () => {
-    expect(classifyBlank('Landlord Name:', '')).toMatchObject({ kind: 'unknown', confidence: 'none', label: 'Landlord Name', others: true });
-    expect(classifyBlank('Emergency Contact Phone:', '')).toMatchObject({ kind: 'unknown', confidence: 'none' });
-    expect(classifyBlank('Previous Address:', '')).toMatchObject({ kind: 'unknown', confidence: 'none' });
+    // The kind stays, for the keyboard and the format; 'none' keeps the signer's own details out.
+    expect(classifyBlank('Landlord Name:', '')).toMatchObject({ kind: 'fullName', confidence: 'none', label: 'Landlord Name', others: true });
+    expect(classifyBlank('Emergency Contact Phone:', '')).toMatchObject({ kind: 'phone', confidence: 'none' });
+    expect(classifyBlank('Previous Address:', '')).toMatchObject({ kind: 'address', confidence: 'none' });
     expect(classifyBlank('Witness Signature:', '')).toMatchObject({ kind: 'signature', confidence: 'suggest', label: 'Witness Signature' });
     expect(classifyBlank('Print Name:', '')).toMatchObject({ kind: 'fullName', confidence: 'auto' });
     expect(classifyBlank('Company Name:', '')).toMatchObject({ kind: 'company', confidence: 'auto' });
     expect(classifyBlank('Agent:', '')).toMatchObject({ kind: 'company', confidence: 'auto' });
     const phone = classifyBlank('Phone:', '');
-    expect(inSection(phone, 'EMERGENCY CONTACT')).toMatchObject({ kind: 'unknown', confidence: 'none' });
+    expect(inSection(phone, 'EMERGENCY CONTACT')).toMatchObject({ kind: 'phone', confidence: 'none', others: true });
     expect(inSection(phone, 'APPLICANT INFORMATION')).toBe(phone);
     // A heading that only contains a section word inside another word is not that section.
     expect(inSection(phone, 'NON-COMPETITION')).toBe(phone);
+  });
+
+  it('reads a thing’s name as plain text, not a person’s name', () => {
+    // No saved name is offered for a bank's or a pet's name, and nothing fills it.
+    expect(classifyBlank('Bank Name:', '')).toMatchObject({ kind: 'unknown', confidence: 'none', label: 'Bank Name', others: true });
+    expect(classifyBlank('Pet’s Name:', '')).toMatchObject({ kind: 'unknown', confidence: 'none', others: true });
+    expect(classifyBlank('Pet 2 Name:', '')).toMatchObject({ kind: 'unknown' });
+    // The owner of the name is the word before it: a property owner is a person.
+    expect(classifyBlank('Property Owner Name:', '')).toMatchObject({ kind: 'fullName' });
+    // A bare "Name" goes by the part of the form it sits in.
+    const name = classifyBlank('Name:', '');
+    expect(inSection(name, 'PET AUTHORIZATION AND PET DESCRIPTION')).toMatchObject({ kind: 'unknown', confidence: 'none', others: true });
+    expect(inSection(name, 'EMERGENCY CONTACT')).toMatchObject({ kind: 'fullName', confidence: 'none', others: true });
+    expect(thingNamed('fullName', 'Landlord Name', 'PETS')).toBe('fullName');
+    expect(thingNamed('phone', 'Bank Phone')).toBe('phone');
+  });
+
+  it('keeps a weight on the text keyboard, written with its unit', () => {
+    expect(classifyLabel('Weight:')).toBe('unknown');
+    expect(classifyLabel('Age:')).toBe('number');
   });
 
   it('auto-fills only the signer’s rows on an underscore form', async () => {
@@ -531,9 +554,9 @@ describe('someone else’s blanks', () => {
     const summary = fields.map((f) => `${f.label}:${f.kind}/${f.confidence}`);
     expect(summary).toEqual([
       'Name:fullName/auto', 'Phone:phone/auto', 'Address:address/auto',
-      'Emergency Contact Name:unknown/none', 'Emergency Contact Phone:unknown/none', 'Landlord Name:unknown/none', 'Landlord Phone:unknown/none',
-      'Previous Address:unknown/none', 'Employer Address:unknown/none', 'Bank Name:unknown/none', 'Witness Signature:signature/suggest',
-      'Name:unknown/none', 'Phone:unknown/none', 'Email:unknown/none',
+      'Emergency Contact Name:fullName/none', 'Emergency Contact Phone:phone/none', 'Landlord Name:fullName/none', 'Landlord Phone:phone/none',
+      'Previous Address:address/none', 'Employer Address:address/none', 'Bank Name:unknown/none', 'Witness Signature:signature/suggest',
+      'Name:fullName/none', 'Phone:phone/none', 'Email:email/none',
       'Signature:signature/auto', 'Date:date/auto',
     ]);
     const plan = planAutofill({ fields, blocks, profile: { ...profile, phone: '512-555-0100' }, today, filled: new Set(), hasSignature: true, hasInitials: false });
@@ -577,25 +600,45 @@ describe('printed blanks under form fields', () => {
 });
 
 describe('blanks repeated across pages', () => {
-  async function twoPages(first: string, second: string) {
+  /** Two pages with one captioned blank each at the same spot: `y` up from the foot of the page, in the header by default. */
+  async function twoPages(first: string, second: string, y = 750) {
     const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica);
     for (const label of [first, second]) {
       const page = doc.addPage([612, 792]);
-      page.drawText(label, { x: 72, y: 700, size: 11, font });
-      page.drawText('____________________', { x: 160, y: 700, size: 11, font });
-      page.drawText('Body text about the application.', { x: 72, y: 650, size: 11, font });
+      page.drawText(label, { x: 72, y, size: 11, font });
+      page.drawText('____________________', { x: 160, y, size: 11, font });
+      page.drawText('Body text about the application.', { x: 72, y: y - 50, size: 11, font });
     }
-    return detectFields((await read(await doc.save())).texts).fields;
+    return detectFields((await read(await doc.save())).texts);
   }
 
   it('links only blanks that ask the same thing, not every blank at the same spot', async () => {
-    const different = await twoPages('Print Name:', 'Date:');
+    const different = (await twoPages('Print Name:', 'Date:')).fields;
     expect(different.map((f) => f.kind)).toEqual(['fullName', 'date']);
     expect(different.every((f) => !f.repeatKey)).toBe(true);
-    const same = await twoPages('Print Name:', 'Print Name:');
+    const same = (await twoPages('Print Name:', 'Print Name:')).fields;
     expect(same[0].repeatKey).toBeTruthy();
     expect(same[1].repeatKey).toBe(same[0].repeatKey);
+  });
+
+  it('links a blank that recurs at the foot of the pages', async () => {
+    const { fields } = await twoPages('Print Name:', 'Print Name:', 60);
+    expect(fields.map((f) => f.kind)).toEqual(['fullName', 'fullName']);
+    expect(fields[0].repeatKey).toBeTruthy();
+    expect(fields[1].repeatKey).toBe(fields[0].repeatKey);
+  });
+
+  // A worksheet printed on two pages asks each page's line for its own figure (W-4 "1a", a room-by-room list).
+  it('does not link blanks set at the same spot down the body of two pages, though captioned alike', async () => {
+    const { fields } = await twoPages('Amount:', 'Amount:', 500);
+    expect(fields).toHaveLength(2);
+    expect(fields.every((f) => !f.repeatKey)).toBe(true);
+  });
+
+  it('writes an answer typed in one of them in that blank only', async () => {
+    const { fields, blocks } = await twoPages('Amount:', 'Amount:', 500);
+    expect(spreadTo(fields[0], { fields, blocks, profile: EMPTY_PROFILE, taken: new Set() })).toEqual([]);
   });
 });

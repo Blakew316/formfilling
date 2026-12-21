@@ -242,36 +242,40 @@ button:disabled { cursor: default; }
 .stage { flex: 1; min-height: 0; display: flex; }
 .pages { flex: 1; min-width: 0; overflow: auto; padding: 32px 24px 96px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; background: var(--desk) radial-gradient(ellipse 80% 50% at 50% 0%, var(--reactor-soft), transparent 70%) no-repeat; }
 /* Centred by auto margins, not align-items: a page zoomed wider than the view then starts at the left edge instead of past it, out of scroll reach. */
-.page { position: relative; flex: none; margin: 0 auto; background: #fff; border-radius: 2px; box-shadow: var(--sheet); touch-action: pan-x pan-y; }
+/* Paper stays paper in dark mode: the PDF's own checkboxes, lists and fields draw light, so an empty box never looks ticked. */
+.page { position: relative; flex: none; margin: 0 auto; background: #fff; border-radius: 2px; box-shadow: var(--sheet); touch-action: pan-x pan-y; color-scheme: light; }
 .page.is-placing { cursor: crosshair; }
 .page-sheet { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; }
 .page-sheet canvas { display: block; width: 100%; height: 100%; }
 .page-sheet canvas.is-new { animation: page-in 0.2s ease-out; }
 @keyframes page-in { from { opacity: 0; } }
 
-/* Blanks waiting to be filled carry the reactor light along their line. */
+/* Blanks waiting to be filled: one look for every blank of the person's, a faint tint over a fine line of the
+   reactor light. The other party's carry a grey hairline, a filled blank no mark, and a skipped one is dimmer
+   (below). A hover light only where there is a pointer to hover: on a touch screen it would stick after a tap. */
 .slot {
   position: absolute; display: flex; align-items: flex-start; padding: 1px 4px; border-radius: 3px 3px 0 0;
-  background: linear-gradient(180deg, rgba(22, 180, 232, 0.02), rgba(22, 180, 232, 0.14));
-  box-shadow: inset 0 -2px 0 #16b4e8; color: #0a78a3; font-size: 10px; font-weight: 640; line-height: 1.1; overflow: hidden;
+  background: linear-gradient(180deg, rgba(22, 180, 232, 0), rgba(22, 180, 232, 0.1));
+  box-shadow: inset 0 -1.5px 0 rgba(22, 180, 232, 0.85); color: #0a78a3; font-size: 10px; font-weight: 640; line-height: 1.1; overflow: hidden;
   transition: background 0.15s, box-shadow 0.15s, opacity 0.2s ease-out;
 }
 /* Until the page is drawn its blanks would float on white; they come in with the page instead. */
 .page.is-blank .slot { opacity: 0; transition: none; }
 .slot span { white-space: nowrap; }
-.slot:hover { background: linear-gradient(180deg, rgba(22, 180, 232, 0.08), rgba(22, 180, 232, 0.24)); box-shadow: inset 0 -2px 0 #16b4e8, 0 4px 14px rgba(22, 180, 232, 0.28); }
-.slot.is-optional { background: none; box-shadow: inset 0 -2px 0 rgba(22, 180, 232, 0.55); }
-.slot.is-optional:hover { background: rgba(22, 180, 232, 0.1); }
-.slot-check { padding: 0; border-radius: 2px; background: rgba(22, 180, 232, 0.16); box-shadow: inset 0 0 0 1.5px #16b4e8; }
-.slot-check.is-optional { outline: none; box-shadow: inset 0 0 0 1.5px #16b4e8; }
+.slot-check { padding: 0; border-radius: 2px; background: rgba(22, 180, 232, 0.08); box-shadow: inset 0 0 0 1px rgba(22, 180, 232, 0.85); }
 .slot-other { background: none; box-shadow: inset 0 -1px 0 rgba(107, 118, 134, 0.45); color: #6b7686; }
 .slot-other span { opacity: 0; }
-.slot-other:hover { background: rgba(107, 118, 134, 0.1); }
-.slot-other:hover span { opacity: 1; }
 .slot.is-pulsing { animation: pulse 1s var(--ease) 2; }
 /* Writing or ink already on the blank: not shown as empty, but still there to click and correct. */
 .slot.is-filled, .slot-check.is-filled { background: none; box-shadow: none; }
-.slot.is-filled:hover, .slot.is-filled:focus-visible { background: none; box-shadow: inset 0 0 0 1px rgba(22, 180, 232, 0.6); }
+.slot.is-filled:focus-visible { box-shadow: inset 0 0 0 1px rgba(22, 180, 232, 0.6); }
+@media (hover: hover) {
+  .slot:hover { background: linear-gradient(180deg, rgba(22, 180, 232, 0.04), rgba(22, 180, 232, 0.18)); box-shadow: inset 0 -2px 0 #16b4e8; }
+  .slot-check:hover { background: rgba(22, 180, 232, 0.16); box-shadow: inset 0 0 0 1.5px #16b4e8; }
+  .slot-other:hover { background: rgba(107, 118, 134, 0.1); box-shadow: inset 0 -1px 0 rgba(107, 118, 134, 0.45); }
+  .slot-other:hover span { opacity: 1; }
+  .slot.is-filled:hover { background: none; box-shadow: inset 0 0 0 1px rgba(22, 180, 232, 0.6); }
+}
 @keyframes pulse { 50% { box-shadow: inset 0 -2px 0 #16b4e8, 0 0 0 6px rgba(22, 180, 232, 0.25); } }
 
 .item { position: absolute; color: #0d0d12; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -437,6 +441,18 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .field { grid-column: span 2; display: block; }
 .field.is-half { grid-column: span 1; }
 .field span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 560; color: var(--ink-2); }
+/* Saved details by section (Sidebar): a row per section that opens to its fields. */
+.detail-group { border-top: 1px solid var(--hair); }
+.detail-group:last-of-type { border-bottom: 1px solid var(--hair); margin-bottom: 12px; }
+.detail-group > summary {
+  display: flex; align-items: center; gap: 8px; padding: 11px 2px; cursor: pointer; list-style: none;
+  font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.detail-group > summary::-webkit-details-marker { display: none; }
+.detail-group > summary::after { content: ''; width: 7px; height: 7px; margin: 0 4px 3px auto; border: solid var(--steel); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.15s; }
+.detail-group[open] > summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
+.detail-count { min-width: 18px; padding: 1px 6px; border-radius: 9px; background: var(--reactor-soft); color: var(--reactor-ink); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.detail-group > .details { padding: 2px 0 14px; }
 .notice { display: flex; gap: 10px; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-s); background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); font-size: 12.5px; line-height: 1.45; }
 .notice svg { flex: none; margin-top: 1px; }
 
@@ -555,7 +571,7 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 
 /* Check before export: a compact sheet listing the blanks still empty. A skipped blank stays on the page, dimmed. */
 .slot.is-skipped { opacity: 0.35; }
-.slot.is-skipped:hover { opacity: 1; }
+@media (hover: hover) { .slot.is-skipped:hover { opacity: 1; } }
 .blanks-list { max-height: min(52vh, 420px); margin: -4px -8px 0; padding: 0; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
 .blanks-list li { display: flex; align-items: center; gap: 2px; }
 .blanks-list li + li { border-top: 1px solid var(--hair); }
@@ -648,6 +664,12 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
     font-size: 13px; line-height: 1.25; text-align: center; animation-name: drop-row;
   }
   .workspace:has(.pagebar.is-open) > .toast { max-width: calc(100vw - min(232px, 78vw) - 18px - env(safe-area-inset-right)); }
+  /* A message longer than the row's two lines (Workspace's ROW_CHARS, such as the XFA form's) shows under the row
+     across the screen, where a hint shows, rather than as a narrow column over the page. */
+  .toast.is-long, .workspace:has(.pagebar.is-open) > .toast.is-long {
+    top: calc(62px + env(safe-area-inset-top)); left: 50%; right: auto; transform: translateX(-50%);
+    max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); animation-name: drop;
+  }
 }
 @keyframes drop-row { from { opacity: 0; transform: translateY(-8px); } }
 @media (max-width: 900px) {

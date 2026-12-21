@@ -1,7 +1,7 @@
 /**
  * Step by step (src/ui/guideSteps.ts): which blanks it asks for and in what order, where a pass stands as
- * steps are answered, skipped and gone back to, what a step's box starts with, the keyboard each blank
- * gets, and how much of the page a close-up shows.
+ * steps are answered, skipped, gone back to and tapped on the page, what a step is titled and its box starts
+ * with, and the keyboard each blank gets.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { isOthersFor } from '../src/engine/autofill';
@@ -11,7 +11,7 @@ import { formatContext, textsForField } from '../src/ui/fill';
 import { spills } from '../src/ui/fit';
 import { datePatternOf } from '../src/ui/format';
 import { relayout } from '../src/ui/relayout';
-import { MAX_CHECK_SCALE, MAX_CROP_SCALE, answerWord, cropRegion, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel, yesNoPartner } from '../src/ui/guideSteps';
+import { aheadFrom, answerWord, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepLabel, stepTitle, yesNoPartner } from '../src/ui/guideSteps';
 
 function field(id: string, page: number, y: number, kind: FieldKind = 'unknown', extra: Partial<Field> = {}): Field {
   return { id, page, rect: { x: 72, y, w: 160, h: 14 }, baseline: y + 12, fontSize: 11, kind, label: '', confidence: 'auto', source: 'underscore', ...extra };
@@ -111,6 +111,18 @@ describe('guide steps', () => {
     expect(stepLabel({ kind: 'lastName', label: 'Last Name' })).toBe('Last Name');
     expect(stepLabel({ kind: 'signature', label: 'Applicant' })).toBe('Signature');
     expect(stepLabel({ kind: 'date', label: ' ' })).toBe('Date');
+  });
+
+  it('titles a step by its whole printed caption, and tells two of the same name apart by their sections', () => {
+    const own = field('a', 0, 100, 'unknown', { label: 'Name', caption: 'Name of person to contact', section: 'Emergency Contact' });
+    expect(stepTitle(own, [own])).toBe('Name of person to contact');
+    const first = field('b', 0, 200, 'fullName', { label: 'Name', section: 'Applicant' });
+    const second = field('c', 0, 400, 'fullName', { label: 'Name', section: 'Co-Applicant' });
+    expect(stepTitle(first, [first, second])).toBe('Name · Applicant');
+    expect(stepTitle(second, [first, second])).toBe('Name · Co-Applicant');
+    // Alone, no section is added; with no caption or label the kind of blank names it.
+    expect(stepTitle(first, [first])).toBe('Name');
+    expect(stepTitle(field('d', 0, 500, 'date'), [])).toBe('Date');
   });
 });
 
@@ -250,53 +262,24 @@ describe('guide keyboard', () => {
   });
 });
 
-describe('guide close-up', () => {
-  const page = { width: 612, height: 792 };
-  const inside = (outer: { x: number; y: number; w: number; h: number }, inner: { x: number; y: number; w: number; h: number }) =>
-    inner.x >= outer.x - 1e-6 && inner.y >= outer.y - 1e-6 && inner.x + inner.w <= outer.x + outer.w + 1e-6 && inner.y + inner.h <= outer.y + outer.h + 1e-6;
+describe('a blank tapped on the page', () => {
+  const blanks = [field('a', 0, 100), field('b', 0, 200), field('c', 0, 300), field('d', 1, 100)];
+  const ids = (list: readonly Field[]) => list.map((f) => f.id);
 
-  it('shows a short blank whole with its caption, magnified no more than the limit', () => {
-    const f = field('a', 0, 300, 'unknown', { rect: { x: 200, y: 300, w: 60, h: 12 }, source: 'box' });
-    const { region, scale } = cropRegion(f, page, { w: 358, h: 168 });
-    expect(scale).toBe(MAX_CROP_SCALE);
-    expect(inside(region, f.rect)).toBe(true);
-    expect(region.w * scale).toBeCloseTo(358);
-    expect(region.h * scale).toBeCloseTo(168);
+  it('is asked for next, the blanks after it follow and the ones before come round at the end', () => {
+    expect(ids(aheadFrom(blanks, blanks[2]))).toEqual(['c', 'd', 'a', 'b']);
   });
 
-  it('magnifies a checkbox less, so the question beside it shows', () => {
-    const f = field('a', 0, 300, 'check', { rect: { x: 160, y: 300, w: 5, h: 5 }, source: 'box', fontSize: 5.3 });
-    const { region, scale } = cropRegion(f, page, { w: 358, h: 168 });
-    expect(scale).toBe(MAX_CHECK_SCALE);
-    expect(region.w).toBeGreaterThan(140);
-    expect(inside(region, f.rect)).toBe(true);
+  it('carries the pass on from where it was once it is answered and gone from the blanks ahead', () => {
+    const left = blanks.filter((f) => f.id !== 'c');
+    expect(ids(aheadFrom(left, blanks[2]))).toEqual(['d', 'a', 'b']);
+    // Nothing after it is left: the pass goes round to the start.
+    expect(ids(aheadFrom([blanks[0], blanks[1]], blanks[3]))).toEqual(['a', 'b']);
   });
 
-  it('keeps room to the left of a line for the caption printed before it', () => {
-    const f = field('a', 0, 300, 'unknown', { rect: { x: 200, y: 300, w: 120, h: 14 }, source: 'underscore' });
-    const { region } = cropRegion(f, page, { w: 358, h: 168 });
-    expect(region.x).toBeLessThanOrEqual(200 - 72 + 1e-6);
-    expect(inside(region, f.rect)).toBe(true);
-  });
-
-  it('shows a blank too wide to read whole from its left, at a readable size', () => {
-    const f = field('a', 0, 300, 'unknown', { rect: { x: 40, y: 300, w: 530, h: 14 }, source: 'box', fontSize: 10 });
-    const { region, scale } = cropRegion(f, page, { w: 358, h: 168 });
-    expect(scale * 10).toBeGreaterThanOrEqual(14 - 1e-6);
-    expect(region.x).toBeCloseTo(40 - 14);
-  });
-
-  it('stays on the page at its corners', () => {
-    const corner = field('a', 0, 2, 'unknown', { rect: { x: 2, y: 2, w: 30, h: 10 }, source: 'box' });
-    const end = field('b', 0, 780, 'unknown', { rect: { x: 580, y: 780, w: 30, h: 10 }, source: 'box' });
-    for (const f of [corner, end]) {
-      const { region } = cropRegion(f, page, { w: 358, h: 168 });
-      expect(region.x).toBeGreaterThanOrEqual(0);
-      expect(region.y).toBeGreaterThanOrEqual(0);
-      expect(region.x + region.w).toBeLessThanOrEqual(page.width + 1e-6);
-      expect(region.y + region.h).toBeLessThanOrEqual(page.height + 1e-6);
-      expect(inside(region, f.rect)).toBe(true);
-    }
+  it('leaves the order as it is without one, or at the first blank', () => {
+    expect(ids(aheadFrom(blanks, null))).toEqual(['a', 'b', 'c', 'd']);
+    expect(ids(aheadFrom(blanks, blanks[0]))).toEqual(['a', 'b', 'c', 'd']);
   });
 });
 

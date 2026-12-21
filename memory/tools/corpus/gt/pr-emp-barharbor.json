@@ -1,0 +1,3136 @@
+{
+ "file": "pr-emp-barharbor",
+ "family": "printed",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/pr-emp-barharbor/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Last Name / First Name / Middle Name (please include)",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 16.8,
+    "y": 201.3,
+    "w": 248.5,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 22.2,
+    "x2": 245.1,
+    "baseline": 199.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Telephone",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 265.3,
+    "y": 201.3,
+    "w": 144.0,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 270.6,
+    "x2": 313.7,
+    "baseline": 199.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Cell Phone",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 409.3,
+    "y": 201.3,
+    "w": 162.0,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 414.7,
+    "x2": 456.9,
+    "baseline": 199.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Please list all other names you are known by including aliases and nicknames",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 16.8,
+    "y": 227.0,
+    "w": 554.5,
+    "h": 16.3
+   },
+   "captionAt": {
+    "x1": 22.2,
+    "x2": 313.9,
+    "baseline": 225.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Street Address",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 16.8,
+    "y": 255.4,
+    "w": 176.0,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 22.2,
+    "x2": 81.2,
+    "baseline": 253.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 192.8,
+    "y": 255.4,
+    "w": 103.8,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 194.8,
+    "x2": 209.8,
+    "baseline": 253.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 296.6,
+    "y": 255.4,
+    "w": 56.1,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 298.6,
+    "x2": 317.9,
+    "baseline": 253.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "Zip Code",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 352.7,
+    "y": 255.4,
+    "w": 56.6,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 354.7,
+    "x2": 389.5,
+    "baseline": 253.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "email",
+   "caption": "E-Mail",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 409.3,
+    "y": 255.4,
+    "w": 162.0,
+    "h": 13.2
+   },
+   "captionAt": {
+    "x1": 414.7,
+    "x2": 440.7,
+    "baseline": 253.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Position applied for?",
+   "context": null,
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 16.8,
+    "y": 298.6,
+    "w": 158.4,
+    "h": 16.3
+   },
+   "captionAt": {
+    "x1": 22.2,
+    "x2": 104.7,
+    "baseline": 296.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Full-time",
+   "context": "Type of employment desired (check all that applies)",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 181.7,
+    "y": 302.0,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 194.4,
+    "x2": 229.3,
+    "baseline": 310.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Part-time",
+   "context": "Type of employment desired (check all that applies)",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 238.9,
+    "y": 302.0,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 251.7,
+    "x2": 288.4,
+    "baseline": 310.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Temporary",
+   "context": "Type of employment desired (check all that applies)",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 295.8,
+    "y": 302.0,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 308.4,
+    "x2": 351.5,
+    "baseline": 310.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Seasonal",
+   "context": "Type of employment desired (check all that applies)",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 359.4,
+    "y": 302.0,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 372.2,
+    "x2": 405.9,
+    "baseline": 310.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Internship",
+   "context": "Type of employment desired (check all that applies)",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 415.2,
+    "y": 302.0,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 428.0,
+    "x2": 468.1,
+    "baseline": 310.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "On Call",
+   "context": "Type of employment desired (check all that applies)",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 478.1,
+    "y": 302.0,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 490.9,
+    "x2": 519.1,
+    "baseline": 310.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "money",
+   "caption": "Desired Salary/Pay",
+   "context": null,
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 110.8,
+    "y": 315.4,
+    "w": 64.4,
+    "h": 25.8
+   },
+   "captionAt": {
+    "x1": 22.2,
+    "x2": 100.1,
+    "baseline": 326.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Are you currently employed?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 181.7,
+    "y": 330.3,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 194.4,
+    "x2": 208.6,
+    "baseline": 338.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Are you currently employed?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 215.3,
+    "y": 330.3,
+    "w": 8.8,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 226.8,
+    "x2": 238.3,
+    "baseline": 338.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "May we contact your current employer?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 316.8,
+    "y": 330.3,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 329.6,
+    "x2": 342.9,
+    "baseline": 338.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "May we contact your current employer?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 351.1,
+    "y": 330.3,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 363.9,
+    "x2": 375.4,
+    "baseline": 338.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Available Start Date?",
+   "context": null,
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 16.8,
+    "y": 354.4,
+    "w": 158.4,
+    "h": 30.0
+   },
+   "captionAt": {
+    "x1": 22.2,
+    "x2": 105.3,
+    "baseline": 352.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Times",
+   "context": null,
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 207.9,
+    "y": 368.0,
+    "w": 102.4,
+    "h": 16.4
+   },
+   "captionAt": {
+    "x1": 180.6,
+    "x2": 204.1,
+    "baseline": 379.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Are you willing to relocate?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 316.8,
+    "y": 367.8,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 331.5,
+    "x2": 344.0,
+    "baseline": 376.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Are you willing to relocate?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 351.8,
+    "y": 367.8,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 364.6,
+    "x2": 375.5,
+    "baseline": 376.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Website",
+   "context": "How were you referred?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 397.8,
+    "y": 356.2,
+    "w": 5.8,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.8,
+    "x2": 434.6,
+    "baseline": 362.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Friend",
+   "context": "How were you referred?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 461.9,
+    "y": 356.2,
+    "w": 5.8,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 471.0,
+    "x2": 494.9,
+    "baseline": 362.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Employee/Name",
+   "context": "How were you referred?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 397.8,
+    "y": 367.1,
+    "w": 5.8,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.8,
+    "x2": 467.5,
+    "baseline": 372.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Employee/Name",
+   "context": "How were you referred?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 471.3,
+    "y": 363.5,
+    "w": 100.0,
+    "h": 11.0
+   },
+   "captionAt": {
+    "x1": 406.8,
+    "x2": 467.5,
+    "baseline": 372.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Newspaper",
+   "context": "How were you referred?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 397.8,
+    "y": 378.0,
+    "w": 5.8,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.8,
+    "x2": 447.9,
+    "baseline": 383.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Other",
+   "context": "How were you referred?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 454.9,
+    "y": 378.0,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 463.9,
+    "x2": 484.5,
+    "baseline": 383.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Other",
+   "context": "How were you referred?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 488.1,
+    "y": 374.5,
+    "w": 83.2,
+    "h": 9.9
+   },
+   "captionAt": {
+    "x1": 463.9,
+    "x2": 484.5,
+    "baseline": 383.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Have you ever submitted an application with this hotel or its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 226.8,
+    "y": 389.8,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 241.5,
+    "x2": 254.8,
+    "baseline": 398.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Have you ever submitted an application with this hotel or its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 261.1,
+    "y": 389.8,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 273.9,
+    "x2": 285.4,
+    "baseline": 398.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "If yes, when?",
+   "context": "Have you ever submitted an application with this hotel or its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 346.3,
+    "y": 384.9,
+    "w": 62.1,
+    "h": 21.1
+   },
+   "captionAt": {
+    "x1": 293.1,
+    "x2": 344.8,
+    "baseline": 398.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Where?",
+   "context": "Have you ever submitted an application with this hotel or its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 443.2,
+    "y": 384.9,
+    "w": 128.1,
+    "h": 21.1
+   },
+   "captionAt": {
+    "x1": 410.4,
+    "x2": 441.7,
+    "baseline": 398.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Have you ever been employed by this hotel or any of its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 226.8,
+    "y": 411.4,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 241.5,
+    "x2": 254.8,
+    "baseline": 419.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Have you ever been employed by this hotel or any of its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 261.1,
+    "y": 411.4,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 273.9,
+    "x2": 285.4,
+    "baseline": 419.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "If yes, when?",
+   "context": "Have you ever been employed by this hotel or any of its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 346.3,
+    "y": 406.5,
+    "w": 62.1,
+    "h": 21.2
+   },
+   "captionAt": {
+    "x1": 293.1,
+    "x2": 344.8,
+    "baseline": 419.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Where?",
+   "context": "Have you ever been employed by this hotel or any of its affiliates?",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 443.2,
+    "y": 406.5,
+    "w": 128.1,
+    "h": 21.2
+   },
+   "captionAt": {
+    "x1": 410.4,
+    "x2": 441.7,
+    "baseline": 419.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "NAME OF SCHOOL",
+   "context": "High School",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 16.8,
+    "y": 484.8,
+    "w": 158.2,
+    "h": 20.1
+   },
+   "captionAt": {
+    "x1": 22.1,
+    "x2": 99.2,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "LOCATION: (City, State)",
+   "context": "High School",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 175.0,
+    "y": 468.9,
+    "w": 116.8,
+    "h": 36.0
+   },
+   "captionAt": {
+    "x1": 180.4,
+    "x2": 279.1,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "DID YOU GRADUATE? (High School)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 298.2,
+    "y": 473.2,
+    "w": 9.6,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 313.0,
+    "x2": 325.5,
+    "baseline": 484.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "DID YOU GRADUATE? (High School)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 333.3,
+    "y": 473.2,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 346.0,
+    "x2": 356.9,
+    "baseline": 484.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "OBTAINED GED?",
+   "context": "High School",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 356.8,
+    "y": 486.0,
+    "w": 33.7,
+    "h": 18.9
+   },
+   "captionAt": {
+    "x1": 298.0,
+    "x2": 355.3,
+    "baseline": 496.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "9",
+   "context": "CHECK YEAR COMPLETED? (High School)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 397.1,
+    "y": 482.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.2,
+    "x2": 410.8,
+    "baseline": 487.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "10",
+   "context": "CHECK YEAR COMPLETED? (High School)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 416.1,
+    "y": 482.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 425.2,
+    "x2": 434.6,
+    "baseline": 487.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "11",
+   "context": "CHECK YEAR COMPLETED? (High School)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 440.2,
+    "y": 482.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 449.4,
+    "x2": 458.7,
+    "baseline": 487.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "12",
+   "context": "CHECK YEAR COMPLETED? (High School)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 462.3,
+    "y": 482.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 471.4,
+    "x2": 480.8,
+    "baseline": 487.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MAJOR",
+   "context": "High School",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 489.5,
+    "y": 468.9,
+    "w": 82.5,
+    "h": 36.0
+   },
+   "captionAt": {
+    "x1": 494.9,
+    "x2": 525.4,
+    "baseline": 461.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "NAME OF SCHOOL",
+   "context": "Community College/Trade",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 16.8,
+    "y": 520.3,
+    "w": 158.2,
+    "h": 20.6
+   },
+   "captionAt": {
+    "x1": 22.1,
+    "x2": 99.2,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "LOCATION: (City, State)",
+   "context": "Community College/Trade",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 175.0,
+    "y": 504.9,
+    "w": 116.8,
+    "h": 36.0
+   },
+   "captionAt": {
+    "x1": 180.4,
+    "x2": 279.1,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "DID YOU GRADUATE? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 298.2,
+    "y": 509.2,
+    "w": 9.6,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 313.0,
+    "x2": 325.5,
+    "baseline": 519.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "DID YOU GRADUATE? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 333.3,
+    "y": 509.2,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 346.0,
+    "x2": 356.9,
+    "baseline": 519.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "DEGREE RECEIVED?",
+   "context": "Community College/Trade",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 368.4,
+    "y": 521.5,
+    "w": 22.1,
+    "h": 19.4
+   },
+   "captionAt": {
+    "x1": 297.5,
+    "x2": 366.9,
+    "baseline": 531.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "1",
+   "context": "CHECK YEAR COMPLETED? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 397.1,
+    "y": 518.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.3,
+    "x2": 411.3,
+    "baseline": 526.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "2",
+   "context": "CHECK YEAR COMPLETED? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 416.1,
+    "y": 518.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 425.4,
+    "x2": 430.3,
+    "baseline": 526.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "3",
+   "context": "CHECK YEAR COMPLETED? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 435.2,
+    "y": 518.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 444.4,
+    "x2": 449.4,
+    "baseline": 526.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "4",
+   "context": "CHECK YEAR COMPLETED? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 397.1,
+    "y": 530.7,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.3,
+    "x2": 411.3,
+    "baseline": 538.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "5",
+   "context": "CHECK YEAR COMPLETED? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 416.1,
+    "y": 530.7,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 425.4,
+    "x2": 430.3,
+    "baseline": 538.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "6",
+   "context": "CHECK YEAR COMPLETED? (Community College/Trade)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 435.2,
+    "y": 530.7,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 444.4,
+    "x2": 449.4,
+    "baseline": 538.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MAJOR",
+   "context": "Community College/Trade",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 489.5,
+    "y": 504.9,
+    "w": 82.5,
+    "h": 36.0
+   },
+   "captionAt": {
+    "x1": 494.9,
+    "x2": 525.4,
+    "baseline": 461.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "NAME OF SCHOOL",
+   "context": "College/University",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 16.8,
+    "y": 555.8,
+    "w": 158.2,
+    "h": 21.1
+   },
+   "captionAt": {
+    "x1": 22.1,
+    "x2": 99.2,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "LOCATION: (City, State)",
+   "context": "College/University",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 175.0,
+    "y": 540.9,
+    "w": 116.8,
+    "h": 36.0
+   },
+   "captionAt": {
+    "x1": 180.4,
+    "x2": 279.1,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "DID YOU GRADUATE? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 298.2,
+    "y": 545.2,
+    "w": 9.6,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 313.0,
+    "x2": 325.5,
+    "baseline": 555.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "DID YOU GRADUATE? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 333.3,
+    "y": 545.2,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 346.0,
+    "x2": 356.9,
+    "baseline": 555.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "DEGREE RECEIVED?",
+   "context": "College/University",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 368.4,
+    "y": 557.0,
+    "w": 22.1,
+    "h": 19.9
+   },
+   "captionAt": {
+    "x1": 297.5,
+    "x2": 366.9,
+    "baseline": 567.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "1",
+   "context": "CHECK YEAR COMPLETED? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 397.1,
+    "y": 554.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.3,
+    "x2": 411.3,
+    "baseline": 562.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "2",
+   "context": "CHECK YEAR COMPLETED? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 416.1,
+    "y": 554.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 425.4,
+    "x2": 430.3,
+    "baseline": 562.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "3",
+   "context": "CHECK YEAR COMPLETED? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 435.2,
+    "y": 554.2,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 444.4,
+    "x2": 449.4,
+    "baseline": 562.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "4",
+   "context": "CHECK YEAR COMPLETED? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 397.1,
+    "y": 566.7,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 406.3,
+    "x2": 411.3,
+    "baseline": 574.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "5",
+   "context": "CHECK YEAR COMPLETED? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 416.1,
+    "y": 566.7,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 425.4,
+    "x2": 430.3,
+    "baseline": 574.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "6",
+   "context": "CHECK YEAR COMPLETED? (College/University)",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 435.2,
+    "y": 566.7,
+    "w": 5.9,
+    "h": 5.9
+   },
+   "captionAt": {
+    "x1": 444.4,
+    "x2": 449.4,
+    "baseline": 574.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MAJOR",
+   "context": "College/University",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 489.5,
+    "y": 540.9,
+    "w": 82.5,
+    "h": 36.0
+   },
+   "captionAt": {
+    "x1": 494.9,
+    "x2": 525.4,
+    "baseline": 461.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "NAME OF SCHOOL",
+   "context": "Other Training /Certificates",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 16.8,
+    "y": 590.3,
+    "w": 158.2,
+    "h": 12.4
+   },
+   "captionAt": {
+    "x1": 22.1,
+    "x2": 99.2,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "LOCATION: (City, State)",
+   "context": "Other Training /Certificates",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 175.0,
+    "y": 576.9,
+    "w": 116.8,
+    "h": 25.8
+   },
+   "captionAt": {
+    "x1": 180.4,
+    "x2": 279.1,
+    "baseline": 462.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "TYPE CERTIFICATE?",
+   "context": "Other Training /Certificates",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 291.8,
+    "y": 590.3,
+    "w": 98.7,
+    "h": 12.4
+   },
+   "captionAt": {
+    "x1": 297.2,
+    "x2": 367.1,
+    "baseline": 588.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "CHECK YEAR COMPLETED?",
+   "context": "Other Training /Certificates",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 390.5,
+    "y": 576.9,
+    "w": 99.0,
+    "h": 25.8
+   },
+   "captionAt": {
+    "x1": 396.0,
+    "x2": 452.8,
+    "baseline": 464.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "MAJOR",
+   "context": "Other Training /Certificates",
+   "section": "EDUCATION",
+   "rect": {
+    "x": 489.5,
+    "y": 576.9,
+    "w": 82.5,
+    "h": 25.8
+   },
+   "captionAt": {
+    "x1": 494.9,
+    "x2": 525.4,
+    "baseline": 461.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Please list any specific office skills (typing/data entry speed), computer skills, languages and any type of machinery",
+   "context": null,
+   "section": "EDUCATION",
+   "rect": {
+    "x": 16.5,
+    "y": 616.7,
+    "w": 547.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 16.6,
+    "x2": 518.7,
+    "baseline": 614.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Are you at least 18 years of age?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 23.3,
+    "y": 662.3,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 37.9,
+    "x2": 51.2,
+    "baseline": 672.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Are you at least 18 years of age?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 59.6,
+    "y": 662.3,
+    "w": 9.6,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 72.4,
+    "x2": 83.9,
+    "baseline": 672.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Are you a citizen of the United States?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 346.9,
+    "y": 649.2,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 361.8,
+    "x2": 375.1,
+    "baseline": 659.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Are you a citizen of the United States?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 383.2,
+    "y": 649.2,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 396.1,
+    "x2": 407.6,
+    "baseline": 659.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "If no, are you authorized to work in the United States?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 412.4,
+    "y": 660.8,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 427.3,
+    "x2": 440.6,
+    "baseline": 670.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "If no, are you authorized to work in the United States?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 448.8,
+    "y": 660.8,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 461.6,
+    "x2": 473.1,
+    "baseline": 670.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Have you ever been convicted of a crime",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 192.2,
+    "y": 678.5,
+    "w": 9.4,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 204.8,
+    "x2": 216.7,
+    "baseline": 688.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Have you ever been convicted of a crime",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 224.1,
+    "y": 678.5,
+    "w": 9.4,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 236.7,
+    "x2": 247.9,
+    "baseline": 688.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "If YES, please describe",
+   "context": "Have you ever been convicted of a crime",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 350.8,
+    "y": 677.2,
+    "w": 216.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 258.5,
+    "x2": 349.6,
+    "baseline": 688.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Do you agree to participate in a drug screen if provided with a job offer contingent upon the results?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 99.2,
+    "y": 761.5,
+    "w": 9.6,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 113.8,
+    "x2": 126.3,
+    "baseline": 771.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Do you agree to participate in a drug screen if provided with a job offer contingent upon the results?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 133.1,
+    "y": 761.5,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 145.6,
+    "x2": 156.8,
+    "baseline": 771.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "If NO, please explain",
+   "context": "Do you agree to participate in a drug screen if provided with a job offer contingent upon the results?",
+   "section": "PERSONAL DATA",
+   "rect": {
+    "x": 256.3,
+    "y": 762.3,
+    "w": 288.0,
+    "h": 11.8
+   },
+   "captionAt": {
+    "x1": 165.0,
+    "x2": 248.2,
+    "baseline": 771.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "",
+   "context": null,
+   "section": "FOR COMPANY USE ONLY",
+   "rect": {
+    "x": 582.6,
+    "y": 316.4,
+    "w": 14.0,
+    "h": 195.1
+   },
+   "captionAt": null,
+   "who": "company"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "",
+   "context": null,
+   "section": "FOR COMPANY USE ONLY",
+   "rect": {
+    "x": 582.6,
+    "y": 528.9,
+    "w": 14.0,
+    "h": 209.7
+   },
+   "captionAt": null,
+   "who": "company"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Other than a non-compete agreement are you restricted by any previous employer's policies, practices, or agreements from working for our Company?",
+   "section": null,
+   "rect": {
+    "x": 109.6,
+    "y": 34.0,
+    "w": 9.4,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 124.1,
+    "x2": 136.6,
+    "baseline": 42.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "No",
+   "context": "Other than a non-compete agreement are you restricted by any previous employer's policies, practices, or agreements from working for our Company?",
+   "section": null,
+   "rect": {
+    "x": 143.4,
+    "y": 34.0,
+    "w": 9.5,
+    "h": 9.5
+   },
+   "captionAt": {
+    "x1": 156.5,
+    "x2": 166.8,
+    "baseline": 42.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "If YES, please explain",
+   "context": "Other than a non-compete agreement are you restricted by any previous employer's policies, practices, or agreements from working for our Company?",
+   "section": null,
+   "rect": {
+    "x": 266.3,
+    "y": 32.9,
+    "w": 284.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 176.6,
+    "x2": 264.4,
+    "baseline": 42.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Do you understand and agree to this policy as a term and condition of employment if hired by this employer?",
+   "section": null,
+   "rect": {
+    "x": 456.4,
+    "y": 71.8,
+    "w": 9.5,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 469.9,
+    "x2": 482.4,
+    "baseline": 79.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "check",
+   "caption": "No",
+   "context": "Do you understand and agree to this policy as a term and condition of employment if hired by this employer?",
+   "section": null,
+   "rect": {
+    "x": 488.4,
+    "y": 71.8,
+    "w": 9.4,
+    "h": 9.4
+   },
+   "captionAt": {
+    "x1": 501.8,
+    "x2": 512.1,
+    "baseline": 79.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "If NO please explain",
+   "context": "Do you understand and agree to this policy as a term and condition of employment if hired by this employer?",
+   "section": null,
+   "rect": {
+    "x": 121.9,
+    "y": 82.2,
+    "w": 432.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 32.1,
+    "x2": 115.6,
+    "baseline": 92.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Present or Most Recent Employer",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 152.3,
+    "w": 212.4,
+    "h": 12.9
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 175.3,
+    "baseline": 150.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "From: Mo/Yr",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 237.2,
+    "y": 152.3,
+    "w": 81.0,
+    "h": 12.9
+   },
+   "captionAt": {
+    "x1": 242.8,
+    "x2": 299.6,
+    "baseline": 150.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "To: Mo/Yr",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 318.2,
+    "y": 152.3,
+    "w": 72.1,
+    "h": 12.9
+   },
+   "captionAt": {
+    "x1": 323.8,
+    "x2": 368.2,
+    "baseline": 150.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Job Title - Start",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 152.3,
+    "w": 192.7,
+    "h": 12.9
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 464.6,
+    "baseline": 150.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "Street Address",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 176.7,
+    "w": 212.4,
+    "h": 13.1
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 93.7,
+    "baseline": 174.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Starting Salary/Hourly Wage",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 283.3,
+    "y": 197.1,
+    "w": 72.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 249.8,
+    "x2": 375.9,
+    "baseline": 175.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Job Title \u2013 Present/Termination",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 176.7,
+    "w": 192.7,
+    "h": 13.1
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 534.2,
+    "baseline": 174.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "city",
+   "caption": "City",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 201.3,
+    "w": 87.2,
+    "h": 13.0
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 47.2,
+    "baseline": 199.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "state",
+   "caption": "State",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 112.0,
+    "y": 201.3,
+    "w": 74.5,
+    "h": 13.0
+   },
+   "captionAt": {
+    "x1": 114.0,
+    "x2": 135.9,
+    "baseline": 199.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "zip",
+   "caption": "Zip",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 186.5,
+    "y": 201.3,
+    "w": 50.7,
+    "h": 13.0
+   },
+   "captionAt": {
+    "x1": 188.5,
+    "x2": 202.5,
+    "baseline": 199.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Reason for Leaving or Wanting to Leave",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 201.3,
+    "w": 192.7,
+    "h": 13.0
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 567.3,
+    "baseline": 199.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name of Supervisor",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 225.8,
+    "w": 104.0,
+    "h": 13.0
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 115.2,
+    "baseline": 223.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Telephone",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 128.8,
+    "y": 225.8,
+    "w": 108.4,
+    "h": 13.0
+   },
+   "captionAt": {
+    "x1": 130.8,
+    "x2": 175.1,
+    "baseline": 223.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Ending Salary/Hourly Wage",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 283.3,
+    "y": 243.1,
+    "w": 72.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 251.8,
+    "x2": 374.1,
+    "baseline": 224.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Major Responsibilities",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 225.8,
+    "w": 192.7,
+    "h": 13.0
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 491.4,
+    "baseline": 223.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Title",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 250.5,
+    "w": 117.5,
+    "h": 12.9
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 48.8,
+    "baseline": 248.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Department",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 142.3,
+    "y": 250.5,
+    "w": 94.9,
+    "h": 12.9
+   },
+   "captionAt": {
+    "x1": 144.3,
+    "x2": 195.2,
+    "baseline": 248.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Major Responsibilities",
+   "context": "Employer 1",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 238.8,
+    "w": 192.7,
+    "h": 24.6
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 491.4,
+    "baseline": 223.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "PLEASE EXPLAIN ANY GAPS IN EMPLOYMENT",
+   "context": null,
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 236.1,
+    "y": 265.9,
+    "w": 346.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 25.8,
+    "x2": 231.6,
+    "baseline": 275.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Employer",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 292.4,
+    "w": 212.4,
+    "h": 12.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 71.4,
+    "baseline": 290.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "From: Mo/Yr",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 237.2,
+    "y": 292.8,
+    "w": 81.0,
+    "h": 12.3
+   },
+   "captionAt": {
+    "x1": 242.8,
+    "x2": 299.6,
+    "baseline": 290.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "To: Mo/Yr",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 318.2,
+    "y": 292.8,
+    "w": 72.1,
+    "h": 12.3
+   },
+   "captionAt": {
+    "x1": 323.8,
+    "x2": 368.2,
+    "baseline": 290.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Job Title - Start",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 293.4,
+    "w": 192.7,
+    "h": 11.7
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 464.6,
+    "baseline": 291.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "Street Address",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 316.7,
+    "w": 212.4,
+    "h": 13.6
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 93.7,
+    "baseline": 314.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Starting Salary/Hourly Wage",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 283.3,
+    "y": 336.8,
+    "w": 72.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 249.8,
+    "x2": 375.9,
+    "baseline": 315.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Job Title \u2013 Present/Termination",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 317.6,
+    "w": 192.7,
+    "h": 12.7
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 534.2,
+    "baseline": 315.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "city",
+   "caption": "City",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 341.9,
+    "w": 87.2,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 47.2,
+    "baseline": 339.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "state",
+   "caption": "State",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 112.0,
+    "y": 341.9,
+    "w": 68.8,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 114.0,
+    "x2": 135.9,
+    "baseline": 339.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "zip",
+   "caption": "ZIP Code",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 180.8,
+    "y": 341.9,
+    "w": 56.4,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 182.8,
+    "x2": 221.7,
+    "baseline": 339.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Reason for Leaving or Wanting to Leave",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 342.8,
+    "w": 192.7,
+    "h": 12.8
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 567.3,
+    "baseline": 340.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name of Supervisor",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 368.1,
+    "w": 103.9,
+    "h": 12.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 115.2,
+    "baseline": 366.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Telephone",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 128.7,
+    "y": 368.1,
+    "w": 108.5,
+    "h": 12.7
+   },
+   "captionAt": {
+    "x1": 130.7,
+    "x2": 175.0,
+    "baseline": 366.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Ending Salary/Hourly Wage",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 283.3,
+    "y": 384.2,
+    "w": 72.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 251.8,
+    "x2": 374.1,
+    "baseline": 366.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Major Responsibilities",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 368.1,
+    "w": 192.7,
+    "h": 12.7
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 491.4,
+    "baseline": 366.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Title",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 393.3,
+    "w": 117.5,
+    "h": 12.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 48.8,
+    "baseline": 391.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Department",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 142.3,
+    "y": 393.3,
+    "w": 94.9,
+    "h": 12.7
+   },
+   "captionAt": {
+    "x1": 144.3,
+    "x2": 197.4,
+    "baseline": 391.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Major Responsibilities",
+   "context": "Employer 2",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 380.8,
+    "w": 192.7,
+    "h": 25.2
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 491.4,
+    "baseline": 366.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "PLEASE EXPLAIN ANY GAPS IN EMPLOYMENT",
+   "context": null,
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 235.4,
+    "y": 408.8,
+    "w": 347.3,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 25.1,
+    "x2": 230.9,
+    "baseline": 418.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Employer",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 434.9,
+    "w": 212.4,
+    "h": 13.1
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 71.4,
+    "baseline": 432.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "From: Mo/Yr",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 237.2,
+    "y": 434.6,
+    "w": 81.0,
+    "h": 13.4
+   },
+   "captionAt": {
+    "x1": 242.8,
+    "x2": 299.6,
+    "baseline": 432.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "To: Mo/Yr",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 318.2,
+    "y": 434.6,
+    "w": 72.1,
+    "h": 13.4
+   },
+   "captionAt": {
+    "x1": 323.8,
+    "x2": 368.2,
+    "baseline": 432.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Job Title - Start",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 434.9,
+    "w": 192.7,
+    "h": 13.1
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 464.6,
+    "baseline": 432.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "address",
+   "caption": "Street Address",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 459.5,
+    "w": 212.4,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 93.7,
+    "baseline": 457.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Starting Salary/Hourly Wage",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 283.3,
+    "y": 480.0,
+    "w": 72.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 249.8,
+    "x2": 375.9,
+    "baseline": 458.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Job Title \u2013 Present/Termination",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 459.5,
+    "w": 192.7,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 534.2,
+    "baseline": 457.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "city",
+   "caption": "City",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 484.7,
+    "w": 87.2,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 47.2,
+    "baseline": 482.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "state",
+   "caption": "State",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 112.0,
+    "y": 484.7,
+    "w": 68.8,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 114.0,
+    "x2": 135.9,
+    "baseline": 482.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "zip",
+   "caption": "ZIP Code",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 180.8,
+    "y": 484.7,
+    "w": 56.4,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 182.8,
+    "x2": 221.7,
+    "baseline": 482.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Reason for Leaving or Wanting to Leave",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 484.7,
+    "w": 192.7,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 567.3,
+    "baseline": 482.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "name",
+   "caption": "Name of Supervisor",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 509.9,
+    "w": 103.9,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 115.2,
+    "baseline": 507.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "phone",
+   "caption": "Telephone",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 128.7,
+    "y": 509.9,
+    "w": 108.5,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 130.7,
+    "x2": 175.0,
+    "baseline": 507.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "money",
+   "caption": "Ending Salary/Hourly Wage",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 283.3,
+    "y": 526.5,
+    "w": 72.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 251.8,
+    "x2": 374.1,
+    "baseline": 508.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Major Responsibilities",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 509.9,
+    "w": 192.7,
+    "h": 13.7
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 491.4,
+    "baseline": 507.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Title",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 24.8,
+    "y": 535.1,
+    "w": 117.5,
+    "h": 14.7
+   },
+   "captionAt": {
+    "x1": 30.4,
+    "x2": 48.8,
+    "baseline": 533.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "text",
+   "caption": "Department",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 142.3,
+    "y": 535.1,
+    "w": 94.9,
+    "h": 14.7
+   },
+   "captionAt": {
+    "x1": 144.3,
+    "x2": 197.4,
+    "baseline": 533.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "multiline",
+   "caption": "Major Responsibilities",
+   "context": "Employer 3",
+   "section": "WORK EXPERIENCE",
+   "rect": {
+    "x": 390.3,
+    "y": 523.6,
+    "w": 192.7,
+    "h": 26.2
+   },
+   "captionAt": {
+    "x1": 395.8,
+    "x2": 491.4,
+    "baseline": 507.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "signature",
+   "caption": "Applicant Signature",
+   "context": null,
+   "section": "PLEASE READ THE FOLLOWING STATEMENTS CAREFULLY BEFORE SIGNING THIS FORM",
+   "rect": {
+    "x": 70.2,
+    "y": 747.4,
+    "w": 219.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 70.0,
+    "x2": 169.3,
+    "baseline": 769.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "kind": "date",
+   "caption": "Date",
+   "context": null,
+   "section": "PLEASE READ THE FOLLOWING STATEMENTS CAREFULLY BEFORE SIGNING THIS FORM",
+   "rect": {
+    "x": 340.2,
+    "y": 747.4,
+    "w": 148.3,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 342.2,
+    "x2": 365.8,
+    "baseline": 769.9
+   },
+   "who": "applicant"
+  }
+ ],
+ "circleChoices": [
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "SUN",
+   "context": "Availability: Please Circle",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 179.1,
+    "y": 355.5,
+    "w": 19.4,
+    "h": 14.5
+   },
+   "captionAt": {
+    "x1": 180.6,
+    "x2": 197.0,
+    "baseline": 366.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "M",
+   "context": "Availability: Please Circle",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 203.6,
+    "y": 355.5,
+    "w": 10.4,
+    "h": 14.5
+   },
+   "captionAt": {
+    "x1": 205.1,
+    "x2": 212.5,
+    "baseline": 366.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "T",
+   "context": "Availability: Please Circle",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 218.7,
+    "y": 355.5,
+    "w": 8.4,
+    "h": 14.5
+   },
+   "captionAt": {
+    "x1": 220.2,
+    "x2": 225.6,
+    "baseline": 366.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "W",
+   "context": "Availability: Please Circle",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 231.9,
+    "y": 355.5,
+    "w": 11.3,
+    "h": 14.5
+   },
+   "captionAt": {
+    "x1": 233.4,
+    "x2": 241.7,
+    "baseline": 366.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "TH",
+   "context": "Availability: Please Circle",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 248.0,
+    "y": 355.5,
+    "w": 14.5,
+    "h": 14.5
+   },
+   "captionAt": {
+    "x1": 249.5,
+    "x2": 261.0,
+    "baseline": 366.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "F",
+   "context": "Availability: Please Circle",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 265.3,
+    "y": 355.5,
+    "w": 7.8,
+    "h": 14.5
+   },
+   "captionAt": {
+    "x1": 266.8,
+    "x2": 271.6,
+    "baseline": 366.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "SAT",
+   "context": "Availability: Please Circle",
+   "section": "EMPLOYMENT INTEREST",
+   "rect": {
+    "x": 278.0,
+    "y": 355.5,
+    "w": 18.4,
+    "h": 14.5
+   },
+   "captionAt": {
+    "x1": 279.5,
+    "x2": 294.9,
+    "baseline": 366.0
+   },
+   "who": "applicant"
+  }
+ ]
+}

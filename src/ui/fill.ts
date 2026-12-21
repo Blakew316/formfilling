@@ -135,7 +135,7 @@ function fitsSmallestOn(field: Field, text: string, pageWidth = Infinity): boole
  * (datePatternOf) and the page widths. Dates on blanks too short for a date written out are left out
  * of the style: this app writes those as numbers for want of room (conform), so they say nothing of the
  * person's style, and counted they would turn the document's other dates into numbers, depending on
- * the order things were filled in and again each time the document is reopened (src/ui/relayout.ts).
+ * the order things were filled in.
  */
 export function formatContext(items: readonly Item[], fields: readonly Field[], pageWidth?: (page: number) => number): FormatContext {
   const byId = new Map(fields.map((f) => [f.id, f]));
@@ -165,12 +165,17 @@ export function textsForField(field: Field, raw: string, ctx: FormatContext = {}
   return [(text && templated(field, text, ctx, cap)) || textForField(field, text, cap)];
 }
 
-/** True when an answer still sits where its blank put it, rather than where it was dragged. */
+/**
+ * True when an answer still sits where its blank put it, rather than where it was dragged: on the blank's own
+ * line, and a typed run at its start. An answer a stored document ties to a blank a line up or down (one stored
+ * before blanks' places were kept, src/ui/rebind.ts) is not laid out again onto that line.
+ */
 export function onBlank(field: Field, item: TextItem): boolean {
-  if (!item.spans) return Math.abs(item.x - textStart(field)) < 4;
   const base = item.y + item.fontSize * baselineRatio() + 1;
+  if (Math.abs(base - field.baseline) >= 4) return false;
+  if (!item.spans) return Math.abs(item.x - textStart(field)) < 4;
   const left = Math.min(field.rect.x, field.slots?.[0]?.x ?? Infinity) - 6;
-  return Math.abs(base - field.baseline) < 4 && item.x >= left && item.x <= field.rect.x + field.rect.w;
+  return item.x >= left && item.x <= field.rect.x + field.rect.w;
 }
 
 /** A tick on a checkbox blank, a little larger than the printed square so it reads as written in. */

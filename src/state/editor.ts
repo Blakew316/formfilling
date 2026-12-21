@@ -5,6 +5,7 @@
  * one undo step instead of hundreds.
  */
 import { useReducer } from 'react';
+import type { Turn } from '../engine/pages';
 import type { Item } from '../engine/types';
 
 export interface Content {
@@ -12,6 +13,52 @@ export interface Content {
   formValues: Record<string, string>;
   /** Detected blanks the person chose to leave empty; the check before export does not list them. */
   skipped?: string[];
+  /**
+   * Each page's turn in the view (PageInfo.turn) when the items were placed, in page order; absent when no page was
+   * turned, as in everything saved before pages were turned. alignContent (src/engine/pages.ts) moves items onto a
+   * page shown turned another way now.
+   */
+  turns?: Turn[];
+  /**
+   * Where each blank this content names (by an item's fieldId or in `skipped`) was when it was stored, by id.
+   * Blank ids count blanks in the order detection finds them, so an update to detection can give an id to
+   * another blank; reopening finds each blank again by its place (src/ui/rebind.ts). Written with every save
+   * (withPlaces) and left out of the editor's own content. Either way reopening shows content as it was stored;
+   * in content stored without it, two shapes only older editors wrote are mended (src/ui/relayout.ts).
+   */
+  places?: Record<string, BlankPlace>;
+  /**
+   * What `places` were told for (src/state/places.ts stampOf). A build that keeps no places hands them on as they
+   * were while it renames blanks; they are read only while this still matches the content.
+   */
+  placesFor?: string;
+  /**
+   * In the editor only: the stored places of blanks the content names that this session did not find, by the
+   * ids that stand for them here (src/ui/rebind.ts). Their answers and marks stay out of this session's steps,
+   * and the places are stored again with the rest (withPlaces), so a session that finds the blanks binds them.
+   */
+  parked?: Record<string, BlankPlace>;
+}
+
+/**
+ * A blank's page and box (page units, on the page as it was shown then: see `turns`) when the content naming it
+ * was stored; `check` marks a checkbox.
+ */
+export interface BlankPlace {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  check?: true;
+}
+
+/**
+ * The content with answers written and form values set. The rest of it stays: the blanks left empty on purpose
+ * and the places carried for blanks this session did not find.
+ */
+export function withFilled(content: Content, items: Item[], formValues: Content['formValues']): Content {
+  return { ...content, items, formValues: { ...content.formValues, ...formValues } };
 }
 
 export type Tool = 'text' | 'date' | 'check' | 'signature' | 'initials' | MarkupTool;

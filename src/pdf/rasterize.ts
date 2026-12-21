@@ -8,6 +8,7 @@
  * One page is in memory at a time.
  */
 import { mostlyFlat, redactScale, type PageRaster, type RedactedPage } from '../engine/redact';
+import { viewportOf } from './orient';
 import { assetOptions, pdfjs } from './pdfjs';
 
 /** Rows sampled to decide between PNG and JPEG. */
@@ -22,11 +23,11 @@ export async function rasterizePages(pdf: Uint8Array, pages: RedactedPage[]): Pr
   try {
     const proxy = await task.promise;
     const out: PageRaster[] = [];
-    for (const { index, boxes } of pages) {
+    for (const { index, boxes, turn } of pages) {
       const page = await proxy.getPage(index + 1);
-      const base = page.getViewport({ scale: 1 });
+      const base = viewportOf(page, 1, turn);
       const scale = redactScale(base.width, base.height);
-      const viewport = page.getViewport({ scale });
+      const viewport = viewportOf(page, scale, turn);
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(viewport.width));
       canvas.height = Math.max(1, Math.round(viewport.height));

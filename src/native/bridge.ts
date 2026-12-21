@@ -37,6 +37,8 @@ export const NATIVE_METHODS = [
   'printDoc',
   'back',
   'autofill',
+  // The app's Sign: signatures, initials and the dates on their lines in one pass
+  'sign',
   'tool',
   'exportPdf',
   'print',
@@ -58,6 +60,8 @@ export const NATIVE_METHODS = [
   'showSent',
   // PDF bytes: the token for an upload asked for with postBytes
   'blobToken',
+  // Apple's text recognition: the words of a scanned page sent with readWithApp
+  'ocrDone',
   // Send for signature (src/sign/SendDialog.tsx)
   'send',
   // iCloud sync (src/state/sync.ts)
@@ -233,3 +237,42 @@ export function nativePrint(bytes: Uint8Array): void {
 export function nativeProgress(text: string | null): void {
   post('progress', { text });
 }
+
+/** This build of the app reads scans with Apple's text recognition (native/SuitUp/Platform/TextReader.swift). */
+export function appReadsText(): boolean {
+  return isNative() && !!(window as { suitupCaps?: string[] }).suitupCaps?.includes('vision');
+}
+
+const reads = new Map<string, { resolve: (json: string) => void; timer: ReturnType<typeof setTimeout> }>();
+let readSeq = 0;
+
+/**
+ * The words of a grayscale PGM picture, read by the app with Apple's text recognition, as JSON (OcrWord[] in
+ * src/engine/ocrLayout.ts). Rejects when the app refuses the picture or does not answer within a minute.
+ */
+export async function readWithApp(pgm: Uint8Array, mode: 'page' | 'line'): Promise<string> {
+  const id = `r${++readSeq}`;
+  const answer = new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reads.delete(id);
+      reject(new Error('The app did not read the page.'));
+    }, 60_000);
+    reads.set(id, { resolve, timer });
+  });
+  try {
+    await postBytes('ocr', { id, mode }, pgm);
+  } catch (error) {
+    clearTimeout(reads.get(id)?.timer);
+    reads.delete(id);
+    throw error;
+  }
+  return answer;
+}
+
+actions.set('ocrDone', (id, json) => {
+  const read = reads.get(id);
+  if (!read) return;
+  reads.delete(id);
+  clearTimeout(read.timer);
+  read.resolve(json);
+});

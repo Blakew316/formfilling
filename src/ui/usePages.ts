@@ -9,13 +9,14 @@
  * reopens that file first, so placed items always land on the pages they were placed on.
  */
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type RefObject } from 'react';
-import { focusAfter, isIdentity, itemBox, planFor, remapItems, type PageOp } from '../engine/pages';
+import { filePlan, focusAfter, isIdentity, itemBox, planFor, remapItems, withTurns, type PageOp } from '../engine/pages';
 import { remapSkipped } from '../engine/blanks';
 import type { ImageItem } from '../engine/types';
 import type { Content, EditorAction, EditorState } from '../state/editor';
 import { replaceFile } from '../state/library';
+import { remapParked, withPlaces } from '../state/places';
 import type { Saved, SavedInk } from '../state/storage';
-import { hasSignatureSeal } from '../pdf/extract';
+import { readSeal } from '../pdf/seal';
 import type { OpenDocument } from './context';
 import { openDocument } from './openDocument';
 import { textWidth } from './textMetrics';
@@ -36,13 +37,13 @@ interface Options {
 
 const MAX_INSERT = 80 * 1024 * 1024;
 
-/** Confirmation for edits whose result is not obvious at a glance. */
-function describe(op: PageOp, insert?: Uint8Array): string | null {
+/** Confirmation for edits whose result is not obvious at a glance. `sealLost`: the inserted PDF was digitally signed. */
+function describe(op: PageOp, sealLost: boolean): string | null {
   if (op.type === 'delete') return op.pages.length === 1 ? `Page ${op.pages[0] + 1} deleted` : `${op.pages.length} pages deleted`;
   if (op.type === 'blank') return `Blank page added as page ${op.at + 1}`;
   if (op.type === 'insert') {
     const what = `Inserted ${op.count} ${op.count === 1 ? 'page' : 'pages'} at page ${op.at + 1}`;
-    return insert && hasSignatureSeal(insert) ? `${what} · its digital seal is not kept` : what;
+    return sealLost ? `${what} · its digital seal is not kept` : what;
   }
   return null;
 }
@@ -134,24 +135,26 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
 
   /**
    * Opens `bytes` as the document and, in the same render, applies `commit` to the editor; then stores
-   * the file and the content `commit` returns. `commit` returns null when the edit no longer applies.
+   * the file and the content `commit` returns, recording how the new file's pages are shown (Content.turns)
+   * and where the blanks it names are on them (Content.places).
+   * `commit` is given the new document and returns null when the edit no longer applies.
    */
   const swap = useCallback(
-    async (bytes: Uint8Array, commit: () => Content | null) => {
+    async (bytes: Uint8Array, commit: (next: OpenDocument) => Content | null) => {
       const old = docRef.current;
       const next = await openDocument(old.id, old.name, bytes);
       let thumb: string | undefined;
       try {
         const { renderThumb } = await import('../pdf/pdfjs');
-        thumb = await renderThumb(next.proxy);
+        thumb = await renderThumb(next.proxy, undefined, 1, next.pages[0]?.turn);
       } catch {
         // The library keeps its previous preview.
       }
-      const content = commit();
+      const content = commit(next);
       if (!content) return release(next);
       setDoc(next);
       release(old);
-      await replaceFile(old.id, bytes, content, next.pages.length, thumb);
+      await replaceFile(old.id, bytes, withPlaces(withTurns(content, next.pages), next.fields), next.pages.length, thumb, next.sealed);
     },
     [release, setDoc],
   );
@@ -197,9 +200,14 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
       if (isIdentity(plan, d.pages.length)) return;
       void guard(async () => {
         const { applyPagePlan } = await import('../engine/pageEdit');
-        const bytes = await applyPagePlan(d.bytes, plan, insert);
-        const move = (c: Content): Content => {
-          const after = { ...c, items: remapItems(c.items, plan, d.pages, (it) => itemBox(it, textWidth)), ...(c.skipped && { skipped: remapSkipped(c.skipped, plan) }) };
+        const bytes = await applyPagePlan(d.bytes, filePlan(plan, d.pages), insert);
+        // The new file's pages may be shown turned differently (a page turned by hand is shown as the file says).
+        const move = (c: Content, next: OpenDocument): Content => {
+          // Places carried for blanks this session did not find move with their pages too (src/state/places.ts).
+          const { parked: carried, ...rest } = c;
+          const parked = remapParked(carried, plan);
+          const moved = { ...rest, items: remapItems(c.items, plan, d.pages, (it) => itemBox(it, textWidth)), ...(c.skipped && { skipped: remapSkipped(c.skipped, plan) }), ...(parked && { parked }) };
+          const after = withTurns(moved, next.pages);
           revisions.current.set(c, d.bytes);
           revisions.current.set(after, bytes);
           return after;
@@ -207,13 +215,13 @@ export function usePages({ doc, setDoc, live, dispatch, scroller, flush, notify,
         const old = thumbs.current.get(d.bytes);
         if (old) thumbs.current.set(bytes, plan.map((p) => (p.from === 'doc' && p.turn === 0 ? old[p.index] : undefined)));
         focusNext.current = focusAfter(op, plan.length);
-        await swap(bytes, () => {
+        await swap(bytes, (next) => {
           const before = live.current.state.present;
-          const after = move(before);
-          dispatch({ type: 'edit', select: null, editing: null, update: (c) => (c === before ? after : move(c)) });
+          const after = move(before, next);
+          dispatch({ type: 'edit', select: null, editing: null, update: (c) => (c === before ? after : move(c, next)) });
           return after;
         });
-        const done = describe(op, insert);
+        const done = describe(op, !!insert && (await readSeal(insert)).sealed);
         if (done) notify(done);
       });
     },

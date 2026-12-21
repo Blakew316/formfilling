@@ -4,28 +4,20 @@
  * a tap on the layer, or Close in the sheet's top row, puts it away without reaching the page.
  */
 import type { ReactNode } from 'react';
-import { isOthersFor, ownerOf } from '../engine/autofill';
-import { openBlanks } from '../engine/blanks';
+import { DETAIL_SECTIONS } from '../engine/details';
 import type { DateFormat, Profile } from '../engine/profile';
 import { formatDate } from '../engine/profile';
 import type { Tool } from '../state/editor';
+import { blanksLeft, myBlanks } from './blanksLeft';
 import { useWorkspace } from './context';
 import { Icon, type IconName } from './Icons';
 import { ProfileSwitch } from './ProfileSwitch';
 import { MarkupTools } from './MarkupTools';
 import { useBackdrop } from './useBackdrop';
 
-const DETAILS: { key: keyof Omit<Profile, 'dateFormat'>; label: string; auto: string; half?: boolean; type?: string }[] = [
-  { key: 'fullName', label: 'Full name', auto: 'name' },
-  { key: 'company', label: 'Company', auto: 'organization' },
-  { key: 'title', label: 'Title', auto: 'organization-title' },
-  { key: 'email', label: 'Email', auto: 'email', type: 'email' },
-  { key: 'phone', label: 'Phone', auto: 'tel', type: 'tel' },
-  { key: 'street', label: 'Street', auto: 'address-line1' },
-  { key: 'city', label: 'City', auto: 'address-level2' },
-  { key: 'state', label: 'State', auto: 'address-level1', half: true },
-  { key: 'zip', label: 'ZIP', auto: 'postal-code', half: true },
-];
+
+/** Said for an XFA-only form (OpenDocument.xfaOnly): in the panel, and over the page where the panel is not in view. */
+export const XFA_LINE = 'XFA form: its fields can’t be read here. Print it to PDF in Adobe Reader, then open that file.';
 
 const TOOLS: { tool: Tool; label: string; icon: IconName }[] = [
   { tool: 'signature', label: 'Signature', icon: 'signature' },
@@ -52,10 +44,13 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
   const { doc, state, dispatch, saved, updateSaved, requestInk } = useWorkspace();
   const profile = saved.profile;
   const setProfile = (patch: Partial<Profile>) => updateSaved({ profile: { ...profile, ...patch } });
+  const answerCount = Object.keys(saved.answers ?? {}).length;
 
-  const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, profile) !== 'other');
+  const mine = myBlanks(doc, profile);
   // The same count the check before export lists: skipped blanks are not left.
-  const left = openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, profile) }).length;
+  const left = blanksLeft(doc, state.present, profile).length;
+  // Nothing to fill: the Text tool, then a tap where the words go (the hint at the bottom says so).
+  const none = mine.length === 0 && doc.widgets.length === 0;
   const today = new Date();
 
   const pick = (tool: Tool) => {
@@ -89,6 +84,12 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
             <p>Password-protected. Downloads keep the same password; prints don’t need it.</p>
           </div>
         )}
+        {doc.xfaOnly && (
+          <div className="notice">
+            <Icon name="alert" size={16} />
+            <p>{XFA_LINE}</p>
+          </div>
+        )}
 
         <section className="panel">
           <button className="button button-reactor button-wide" onClick={onAutofill}>
@@ -100,14 +101,28 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
               Step by step
             </button>
           )}
-          <p className="panel-status">
-            {mine.length === 0 && doc.widgets.length === 0 ? 'No blanks found' : left === 0 ? 'All blanks filled' : `${left} of ${mine.length} left`}
-            {left > 0 && (
-              <button className="link" onClick={onNext}>
-                Next
-              </button>
-            )}
-          </p>
+          {/* An XFA-only form says why above; any other page without blanks can still be written on. */}
+          {!doc.xfaOnly && (
+            <p className="panel-status">
+              {none ? 'No blanks found' : left === 0 ? 'All blanks filled' : `${left} of ${mine.length} left`}
+              {left > 0 && (
+                <button className="link" onClick={onNext}>
+                  Next
+                </button>
+              )}
+              {none && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    dispatch({ type: 'tool', tool: 'text' });
+                    onClose();
+                  }}
+                >
+                  Add text
+                </button>
+              )}
+            </p>
+          )}
         </section>
 
         <section className="panel">
@@ -146,13 +161,34 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
         <section className="panel">
           <h3>Details</h3>
           <ProfileSwitch />
+          {/* By section, as forms ask for them; the first is open. A closed section says how many it holds. */}
+          {DETAIL_SECTIONS.map((section, i) => {
+            const count = section.fields.filter((d) => profile[d.key].trim()).length;
+            return (
+              <details key={section.title} className="detail-group" open={i === 0 || undefined}>
+                <summary>
+                  {section.title}
+                  {count > 0 && <span className="detail-count">{count}</span>}
+                </summary>
+                <div className="details">
+                  {section.fields.map((d) => (
+                    <label key={d.key} className={`field${d.half ? ' is-half' : ''}`}>
+                      <span>{d.label}</span>
+                      <input
+                        className="input"
+                        type={d.input === 'email' ? 'email' : d.input === 'tel' ? 'tel' : 'text'}
+                        inputMode={d.input}
+                        autoComplete={d.auto ?? 'off'}
+                        value={profile[d.key]}
+                        onChange={(e) => setProfile({ [d.key]: e.target.value })}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </details>
+            );
+          })}
           <div className="details">
-            {DETAILS.map((d) => (
-              <label key={d.key} className={`field${d.half ? ' is-half' : ''}`}>
-                <span>{d.label}</span>
-                <input className="input" type={d.type ?? 'text'} autoComplete={d.auto} value={profile[d.key]} onChange={(e) => setProfile({ [d.key]: e.target.value })} />
-              </label>
-            ))}
             <label className="field">
               <span>Date style</span>
               <select className="input" value={profile.dateFormat} onChange={(e) => setProfile({ dateFormat: e.target.value as DateFormat })}>
@@ -165,7 +201,7 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
             </label>
           </div>
           <p className="panel-foot">
-            Saved on this device
+            Saved on this device{answerCount > 0 && ` · ${answerCount} answer${answerCount === 1 ? '' : 's'}`}
             <button className="link" onClick={onForget}>
               Clear
             </button>

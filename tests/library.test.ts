@@ -358,6 +358,34 @@ describe('library tile status', () => {
     expect(isSigned({ signed: false, sealed: true, left: 3 })).toBe(false);
     expect(isSigned({ signed: false, sealed: false, left: 0 })).toBe(false);
   });
+
+  it('says Signed for a signed form whose other fields stay empty, but not for a signature alone on a blank one', () => {
+    // A finished W-9: name, box, address, city and number in, signed; an individual leaves the form's other fields empty.
+    expect(tileStatus({ filled: 7, signed: true, left: 0, widgets: 20, widgetsLeft: 15 })).toEqual({ kind: 'signed', label: 'Signed' });
+    expect(isSigned({ signed: true, left: 0, widgets: 20, widgetsLeft: 15 })).toBe(true);
+    // Only a signature, on a W-9 none of whose fields holds anything.
+    expect(isSigned({ signed: true, left: 0, widgets: 20, widgetsLeft: 20 })).toBe(false);
+    expect(tileStatus({ filled: 1, signed: true, left: 0, widgets: 20, widgetsLeft: 20 }).kind).toBe('filled');
+    // Counted before the total was kept, or a PDF with no fields of its own: as before.
+    expect(tileStatus({ filled: 3, signed: true, left: 0, widgetsLeft: 4 })).toEqual({ kind: 'signed', label: 'Signed' });
+    expect(tileStatus({ filled: 3, signed: true, left: 0, widgets: 0, widgetsLeft: 0 })).toEqual({ kind: 'signed', label: 'Signed' });
+  });
+
+  it('says Filled once none of the person’s blanks is left, whatever fields of its own the PDF leaves empty', () => {
+    // A credit application with three of its 25 fields filled: Filled, as before its fields were counted.
+    expect(tileStatus({ filled: 3, signed: false, left: 0, widgets: 25, widgetsLeft: 22 })).toEqual({ kind: 'filled', label: 'Filled' });
+    expect(tileStatus({ filled: 3, signed: false, left: 0, widgetsLeft: 0 })).toEqual({ kind: 'filled', label: 'Filled' });
+    // A blank W-9: Reader-extended, not signed, nothing done.
+    expect(tileStatus({ filled: 0, signed: false, sealed: false, left: 0, widgets: 12, widgetsLeft: 12 })).toEqual({ kind: 'new', label: 'Not started' });
+  });
+
+  it('does not call a PDF that arrived signed Signed while fields of its own are empty', () => {
+    expect(tileStatus({ filled: 0, signed: false, sealed: true, left: 0, widgets: 3, widgetsLeft: 2 })).toEqual({ kind: 'new', label: 'Not started' });
+    expect(isSigned({ signed: false, sealed: true, widgetsLeft: 2 })).toBe(false);
+    expect(isSigned({ signed: false, sealed: true, widgets: 3, widgetsLeft: 0 })).toBe(true);
+    // Signed here too, with some of its fields filled: the signature placed here decides.
+    expect(isSigned({ signed: true, sealed: true, left: 0, widgets: 3, widgetsLeft: 2 })).toBe(true);
+  });
 });
 
 describe('fill again', () => {

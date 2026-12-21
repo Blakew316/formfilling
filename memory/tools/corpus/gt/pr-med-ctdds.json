@@ -1,0 +1,2705 @@
+{
+ "file": "pr-med-ctdds",
+ "family": "printed",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/pr-med-ctdds/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Name",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 73.1,
+    "y": 85.5,
+    "w": 192.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 68.5,
+    "baseline": 96.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "DOB",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 318.8,
+    "y": 85.5,
+    "w": 108.8,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 287.2,
+    "x2": 314.1,
+    "baseline": 96.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "DDS #",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 489.2,
+    "y": 85.5,
+    "w": 92.2,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 452.0,
+    "x2": 484.4,
+    "baseline": 96.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Are you under a physician's care now?",
+   "section": null,
+   "rect": {
+    "x": 343.9,
+    "y": 126.1,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 358.6,
+    "x2": 377.5,
+    "baseline": 135.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Are you under a physician's care now?",
+   "section": null,
+   "rect": {
+    "x": 393.5,
+    "y": 126.1,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 408.1,
+    "x2": 422.2,
+    "baseline": 135.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Are you under a physician's care now?",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 436.6,
+    "y": 123.9,
+    "w": 144.8,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 224.9,
+    "baseline": 135.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Have you ever been hospitalized or had a major operation?",
+   "section": null,
+   "rect": {
+    "x": 343.9,
+    "y": 151.9,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 358.6,
+    "x2": 377.5,
+    "baseline": 161.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Have you ever been hospitalized or had a major operation?",
+   "section": null,
+   "rect": {
+    "x": 393.5,
+    "y": 151.9,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 408.1,
+    "x2": 422.2,
+    "baseline": 161.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Have you ever been hospitalized or had a major operation?",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 436.6,
+    "y": 149.7,
+    "w": 144.8,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 324.7,
+    "baseline": 161.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Have you ever had a serious head or neck injury?",
+   "section": null,
+   "rect": {
+    "x": 343.9,
+    "y": 177.7,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 358.6,
+    "x2": 377.5,
+    "baseline": 186.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Have you ever had a serious head or neck injury?",
+   "section": null,
+   "rect": {
+    "x": 393.5,
+    "y": 177.7,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 408.1,
+    "x2": 422.2,
+    "baseline": 186.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Have you ever had a serious head or neck injury?",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 436.6,
+    "y": 175.5,
+    "w": 144.8,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 278.2,
+    "baseline": 186.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Are you taking any medications, pills or drugs?",
+   "section": null,
+   "rect": {
+    "x": 343.9,
+    "y": 203.5,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 358.6,
+    "x2": 377.5,
+    "baseline": 212.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Are you taking any medications, pills or drugs?",
+   "section": null,
+   "rect": {
+    "x": 393.5,
+    "y": 203.5,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 408.1,
+    "x2": 422.2,
+    "baseline": 212.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Are you taking any medications, pills or drugs?",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 436.6,
+    "y": 201.3,
+    "w": 144.8,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 263.5,
+    "baseline": 212.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Are you on a special diet?",
+   "section": null,
+   "rect": {
+    "x": 343.9,
+    "y": 229.3,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 358.6,
+    "x2": 377.5,
+    "baseline": 238.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Are you on a special diet?",
+   "section": null,
+   "rect": {
+    "x": 393.5,
+    "y": 229.3,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 408.1,
+    "x2": 422.2,
+    "baseline": 238.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Are you on a special diet?",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 436.6,
+    "y": 227.1,
+    "w": 144.8,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 162.6,
+    "baseline": 238.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Do you have any allergies?",
+   "section": null,
+   "rect": {
+    "x": 343.9,
+    "y": 255.1,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 358.6,
+    "x2": 377.5,
+    "baseline": 264.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Do you have any allergies?",
+   "section": null,
+   "rect": {
+    "x": 393.5,
+    "y": 255.1,
+    "w": 10.3,
+    "h": 10.3
+   },
+   "captionAt": {
+    "x1": 408.1,
+    "x2": 422.2,
+    "baseline": 264.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Do you have any allergies?",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 436.6,
+    "y": 252.9,
+    "w": 144.8,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 168.7,
+    "baseline": 264.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Other, if yes, please explain",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 179.3,
+    "y": 278.7,
+    "w": 402.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 171.7,
+    "baseline": 290.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "AIDS/HIV Positive",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "AIDS/HIV Positive",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Cerebral Palsy",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Cerebral Palsy",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Hemophilia",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Hemophilia",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Renal Dialysis",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Renal Dialysis",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 333.2,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 339.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Alzheimer's",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Alzheimer's",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Diabetes",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Diabetes",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Hepatitis A",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Hepatitis A",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Rheumatic Fever",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Rheumatic Fever",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 354.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 360.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Autism",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Autism",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Down Syndrome",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Down Syndrome",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Hepatitis B",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Hepatitis B",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Rheumatism",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Rheumatism",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 375.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 382.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Angina",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Angina",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Emphysema",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Emphysema",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "High B.P.",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "High B.P.",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Shingles",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Shingles",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 396.8,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 403.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Arthritis",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Arthritis",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Seizures/Epilepsy",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Seizures/Epilepsy",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Rash/Hives",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Rash/Hives",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Sickle Cell",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Sickle Cell",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 418.1,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 424.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Artificial Joint",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Artificial Joint",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Fainting Spells",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Fainting Spells",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Hypoglycemia",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Hypoglycemia",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Sinus Trouble",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Sinus Trouble",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 439.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 445.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Asthma",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Asthma",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Frequent Cough",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Frequent Cough",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Kidney Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Kidney Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Spina Bifida",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Spina Bifida",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 460.4,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 466.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Blood Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Blood Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Intellectual Disability",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Intellectual Disability",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Leukemia",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Leukemia",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Stomach Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Stomach Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 481.7,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 488.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Breathing Problem",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Breathing Problem",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Herpes",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Herpes",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Liver Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Liver Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Stroke",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Stroke",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 502.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 509.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Bruise Easily",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Bruise Easily",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Glaucoma",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Glaucoma",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Lung Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Lung Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Swelling of Limbs",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Swelling of Limbs",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 524.0,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 530.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Cancer",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Cancer",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Hay Fever",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Hay Fever",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Mitral Valve Prolapse",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Mitral Valve Prolapse",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Thyroid Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Thyroid Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 545.3,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 551.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Chemotherapy",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Chemotherapy",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Heart Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Heart Disease",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Pain in Jaw",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Pain in Jaw",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Tumors",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Tumors",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 566.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 572.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Chest Pain",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Chest Pain",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Heart Murmur",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Heart Murmur",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Psychiatric Care",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Psychiatric Care",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Ulcers",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Ulcers",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 587.6,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 594.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Cold Sores",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 109.1,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 117.2,
+    "x2": 131.1,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Cold Sores",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 138.7,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 149.2,
+    "x2": 159.4,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Radiation Treatment",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 246.7,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 254.9,
+    "x2": 268.7,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Radiation Treatment",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 276.4,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 286.8,
+    "x2": 297.0,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Weight Loss",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 384.5,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 392.6,
+    "x2": 406.5,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Weight Loss",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 414.1,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 424.6,
+    "x2": 434.8,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Yellow Jaundice",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 522.1,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 530.3,
+    "x2": 544.1,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Yellow Jaundice",
+   "section": "Do you have or have you had any of the following?",
+   "rect": {
+    "x": 551.8,
+    "y": 608.9,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 562.2,
+    "x2": 572.4,
+    "baseline": 615.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Have you every had any serious illness not listed above?",
+   "section": null,
+   "rect": {
+    "x": 266.2,
+    "y": 635.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 274.3,
+    "x2": 288.2,
+    "baseline": 641.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Have you every had any serious illness not listed above?",
+   "section": null,
+   "rect": {
+    "x": 295.9,
+    "y": 635.5,
+    "w": 7.0,
+    "h": 7.0
+   },
+   "captionAt": {
+    "x1": 306.4,
+    "x2": 318.8,
+    "baseline": 641.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "if Yes, please explain",
+   "context": "Have you every had any serious illness not listed above?",
+   "section": null,
+   "rect": {
+    "x": 405.0,
+    "y": 630.0,
+    "w": 176.4,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 321.1,
+    "x2": 398.7,
+    "baseline": 641.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "if Yes, please explain",
+   "context": "Have you every had any serious illness not listed above?",
+   "section": null,
+   "rect": {
+    "x": 29.9,
+    "y": 651.3,
+    "w": 551.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 321.1,
+    "x2": 398.7,
+    "baseline": 641.9
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "Comments",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 90.0,
+    "y": 682.8,
+    "w": 491.4,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 82.1,
+    "baseline": 694.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "multiline",
+   "caption": "Comments",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 29.9,
+    "y": 704.0,
+    "w": 551.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 82.1,
+    "baseline": 694.6
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "signature",
+   "caption": "Signature of Parent or Guardian",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 188.3,
+    "y": 746.0,
+    "w": 261.7,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 36.0,
+    "x2": 163.6,
+    "baseline": 757.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 489.8,
+    "y": 746.0,
+    "w": 91.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 463.6,
+    "x2": 485.1,
+    "baseline": 757.7
+   },
+   "who": "applicant"
+  }
+ ]
+}

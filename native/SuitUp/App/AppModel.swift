@@ -122,8 +122,12 @@ final class AppModel {
     let web = WebController()
     let cloud = CloudSync()
     private let server: LocalServer
+    /// Newer pages from the website (WebUpdate.swift).
+    private let pages: WebUpdate
 
     private(set) var ready = false
+    /// When the page in use was built (its web.json), for Settings; nil for a page without one.
+    private(set) var pageBuilt: String?
     private(set) var app = AppStatus(open: false, busy: false, error: nil, ask: nil)
     /// Shown under the busy indicator while a scan is read ("Reading scan… 2/3"), exactly as the page words it.
     private(set) var progress: String?
@@ -158,10 +162,15 @@ final class AppModel {
     @ObservationIgnored private var exportIntent = ExportIntent.share
     @ObservationIgnored private var theme = "dark"
     @ObservationIgnored private var insets: (top: Int, bottom: Int)?
+    /// A downloaded page waiting for a moment with no document open (servePendingPage).
+    @ObservationIgnored private var pendingPage: PageCopy?
 
     init() {
-        let root = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Web", isDirectory: true)
-        server = LocalServer(root: root)
+        let bundled = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Web", isDirectory: true)
+        let pages = WebUpdate(bundled: bundled)
+        self.pages = pages
+        server = LocalServer(root: pages.current.root)
+        pageBuilt = pages.current.manifest?.built
         web.onMessage = { [weak self] message in self?.handle(message) }
         IntentInbox.shared.connect { [weak self] request in self?.route(request) }
         cloud.connect(web)
@@ -177,6 +186,7 @@ final class AppModel {
             server.start()
             web.reloadIfNeeded()
             cloud.resume()
+            updatePage()
         case .background:
             #if os(iOS)
             // iOS suspends the socket in the background; release the port cleanly and bind again on return.
@@ -185,6 +195,28 @@ final class AppModel {
         default:
             break
         }
+    }
+
+    // MARK: Page updates
+
+    /// Looks for a newer page on the website and serves it once nothing is open.
+    private func updatePage() {
+        Task { @MainActor [weak self] in
+            guard let self, let page = await self.pages.checkIfDue() else { return }
+            self.pendingPage = page
+            self.servePendingPage()
+        }
+    }
+
+    /// Serves a downloaded page from a fresh load, only while no document, page dialog or password prompt is up:
+    /// what the page holds is saved, and the library shows over the reload.
+    private func servePendingPage() {
+        guard let page = pendingPage, ready, !app.open, !app.busy, app.modal != true, app.ask == nil else { return }
+        pendingPage = nil
+        server.setRoot(page.root)
+        pageBuilt = page.manifest?.built
+        web.load()
+        WebUpdate.prune(keeping: page.root)
     }
 
     // MARK: Messages from the page
@@ -205,6 +237,7 @@ final class AppModel {
             if let error = status.error, error != app.error { show(error) }
             if !status.busy { progress = nil }
             app = status
+            servePendingPage()
         case .doc(let status):
             if let status, status.sealed, status.id != doc?.id { show("Sealed PDF. Editing voids the seal.") }
             // An Export (⌘E) that ended at the page's blanks check sends no file; it must not turn a later Batch zip
@@ -213,6 +246,7 @@ final class AppModel {
             doc = status
         case .library(let list):
             docs = list
+            WidgetShelf.update(list)
         case .saved(let saved):
             // Ignore echoes of older edits while typing in Details. Before "ready" the page has had none of them (calls
             // wait until then): a reloaded page counts from zero and sends its stored details first, which must stand.
@@ -236,6 +270,11 @@ final class AppModel {
             Exporter.shareLink(url, title: title)
         case .print(let data):
             Exporter.printPDF(data, title: doc?.title ?? "Suit Up")
+        case .ocr(let id, let line, let data):
+            Task {
+                let words = await TextReader.words(pgm: data, line: line)
+                web.call("ocrDone", [id, words])
+            }
         case .haptic(let style):
             if style == "success" { successTick += 1 } else { selectTick += 1 }
         case .toast(let text):
@@ -262,6 +301,19 @@ final class AppModel {
     func open(url: URL) {
         guard let data = read(url) else { return }
         open(name: url.lastPathComponent, data: data)
+    }
+
+    /// The Home Screen widget's links: suitup://open/<id> reopens a document, suitup://scan starts a scan.
+    func openLink(_ url: URL) {
+        switch url.host() {
+        case "open":
+            let id = url.lastPathComponent
+            if !id.isEmpty, id != "/" { openSaved(id) }
+        case "scan":
+            if DocumentScanner.isAvailable { scanning = true }
+        default:
+            break
+        }
     }
 
     func pick(_ what: FilePick) {
@@ -378,6 +430,14 @@ final class AppModel {
         } else {
             web.call("autofill")
         }
+    }
+
+    /// Places the person's signatures and initials, and the dates on their lines, in one pass. The page asks for
+    /// the signature or initials first when one is not saved.
+    func sign() {
+        guard doc != nil else { return }
+        selectTick += 1
+        web.call("sign")
     }
 
     /// Selects a page tool; selecting the current one turns it off. Asks for the signature or initials first if missing.

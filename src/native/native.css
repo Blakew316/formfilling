@@ -21,10 +21,27 @@
   overscroll-behavior: none;
 }
 
+/*
+ * Where the app's floating controls end: --native-top and --native-bottom as the app reports them (bridge.ts).
+ * On iPhone and iPad never less than the safe area plus the room the controls take there (56 above, 72 below, as
+ * DocumentScreen.swift reserves): a report that is missing or short would put the page navigator and Step by step
+ * under the app's top bar. The Mac's controls are in its window toolbar; there the report stands as it is.
+ */
+.is-native {
+  --app-top: max(var(--native-top, env(safe-area-inset-top)), var(--app-top-floor, 0px));
+  --app-bottom: max(var(--native-bottom, env(safe-area-inset-bottom)), var(--app-bottom-floor, 0px));
+}
+@media (pointer: coarse) {
+  .is-native {
+    --app-top-floor: calc(env(safe-area-inset-top) + 56px);
+    --app-bottom-floor: calc(env(safe-area-inset-bottom) + 72px);
+  }
+}
+
 /* The canvas runs under the app's floating glass controls; pad the scroller so the first and last page clear them. */
 .is-native .pages {
-  padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 16px);
-  padding-bottom: calc(var(--native-bottom, env(safe-area-inset-bottom)) + 24px);
+  padding-top: calc(var(--app-top) + 16px);
+  padding-bottom: calc(var(--app-bottom) + 24px);
   padding-left: max(8px, env(safe-area-inset-left));
   padding-right: max(8px, env(safe-area-inset-right));
 }
@@ -32,16 +49,16 @@
 /* The page rail stays (page tools have no native twin); keep it clear of the app's top controls. */
 @media (min-width: 901px) {
   .is-native .pages { padding-left: 96px; padding-right: 16px; }
-  .is-native .pagebar { top: calc(var(--native-top, 0px) + 14px); bottom: calc(var(--native-bottom, 0px) + 14px); }
+  .is-native .pagebar { top: calc(var(--app-top) + 14px); bottom: calc(var(--app-bottom) + 14px); }
 }
 @media (max-width: 900px) {
   /* Phones: the page navigator floats below the app's top controls, and the first page starts below it. */
-  .is-native .pages { padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 60px); }
-  .is-native .pagebar { top: calc(var(--native-top, env(safe-area-inset-top)) + 8px); }
+  .is-native .pages { padding-top: calc(var(--app-top) + 60px); }
+  .is-native .pagebar { top: calc(var(--app-top) + 8px); }
   /* Open, the page drawer runs the screen's height, its head and foot clear of the app's top and bottom controls. */
   .is-native .pagebar.is-open { top: 0; bottom: 0; }
-  .is-native .pagebar.is-open .pagebar-head { padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 12px); }
-  .is-native .pagebar.is-open .pagebar-foot { padding-bottom: calc(var(--native-bottom, env(safe-area-inset-bottom)) + 14px); }
+  .is-native .pagebar.is-open .pagebar-head { padding-top: calc(var(--app-top) + 12px); }
+  .is-native .pagebar.is-open .pagebar-foot { padding-bottom: calc(var(--app-bottom) + 14px); }
 }
 
 /*
@@ -52,8 +69,8 @@
  */
 .is-native .scrim {
   grid-template-rows: minmax(0, 1fr);
-  padding-top: calc(var(--native-top, env(safe-area-inset-top)) + 16px);
-  padding-bottom: calc(var(--native-bottom, env(safe-area-inset-bottom)) + 16px);
+  padding-top: calc(var(--app-top) + 16px);
+  padding-bottom: calc(var(--app-bottom) + 16px);
 }
 .is-native .scrim > .dialog { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
 /* Only those lists give up height: anything else that clips (a long file name, the sent list) would be cut off instead. */
@@ -65,6 +82,6 @@
 }
 @media (max-width: 600px) {
   /* Phones: a sheet rises from the bottom edge, under the app's bottom controls, its content padded clear of them. */
-  .is-native .scrim-sheet { padding: calc(var(--native-top, env(safe-area-inset-top)) + 8px) 0 0; }
-  .is-native .scrim-sheet .dialog { padding-bottom: calc(20px + var(--native-bottom, env(safe-area-inset-bottom))); }
+  .is-native .scrim-sheet { padding: calc(var(--app-top) + 8px) 0 0; }
+  .is-native .scrim-sheet .dialog { padding-bottom: calc(20px + var(--app-bottom)); }
 }

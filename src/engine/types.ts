@@ -23,6 +23,11 @@ export interface PageInfo {
   height: number;
   /** Maps PDF user space to page units; captured from the viewer so export and display always agree. */
   viewTransform: Matrix;
+  /**
+   * Clockwise turn the app adds to the file's own rotation so the page's text reads upright (src/pdf/orient.ts).
+   * In the view only: every render of the page uses it, and the file keeps its rotation.
+   */
+  turn?: 90 | 180 | 270;
 }
 
 /** One run of text as the viewer reports it; `y` is the baseline. */
@@ -45,6 +50,29 @@ export interface Rules {
   boxes: Rect[];
   /** Other small rectangles (up to 30pt a side), typically comb boxes that take one character each. */
   cells?: Rect[];
+  /** Text set on its side, such as a narrow column's heading; read only to name the cells it sits in. */
+  sideways?: SidewaysText[];
+  /**
+   * Filled areas in drawing order (a later one paints over an earlier one), only on pages with a dark fill:
+   * an area last painted dark (a black section band, a grey heading cell) is ink, not paper to write on.
+   */
+  fills?: Fill[];
+}
+
+/** A filled area of the page and whether it is dark enough that nothing is written on it. */
+export interface Fill {
+  rect: Rect;
+  dark: boolean;
+}
+
+/** A run of text turned a quarter turn (see src/engine/sideways.ts). */
+export interface SidewaysText {
+  text: string;
+  /** Where its letters sit on the page. */
+  rect: Rect;
+  fontSize: number;
+  /** Reads up the page (its first line is the leftmost); otherwise down the page (its first line is the rightmost). */
+  up: boolean;
 }
 
 /** Advance width of one character in a given font, in any unit that is consistent per font. */
@@ -69,6 +97,14 @@ export type FieldKind =
   | 'signature'
   | 'initials'
   | 'check'
+  /** A Social Security number. */
+  | 'ssn'
+  /** A driver license or ID number. */
+  | 'license'
+  /** An amount of money, often printed after a "$". */
+  | 'money'
+  /** A count or measure: an age, a weight, a number of months. */
+  | 'number'
   | 'unknown';
 
 /** `auto` is filled by Auto-fill, `suggest` is a guess the person accepts with one click, `none` has no guess. */
@@ -138,9 +174,44 @@ export interface Field {
    * answer), but nothing writes into it on its own and it is not listed as empty.
    */
   filled?: boolean;
+  /**
+   * Printed for someone else to fill in: a block set aside "For Landlord's Use", a "Received on" stamp,
+   * another party's signature line and the lines of its block, a co-signer's line under the signer's own
+   * ("Tenant", "Tenant") and the date on it. Shown and tappable like any blank, but left out of Step by
+   * step, Auto-fill, the batch sheet and the check before export.
+   */
+  otherParty?: boolean;
+  /**
+   * Set with otherParty on another signer's line of the signer's own role ("Tenant", "Tenant") and on the date
+   * on it. Still one of the rows when repeated rows are numbered, so what is left to fill on its row keeps its
+   * name ("Title · Authorized Signature 2"), and no line of the other side of the agreement: offered to a
+   * signing partner, never picked for them.
+   */
+  coSigner?: boolean;
+  /**
+   * One of several cells under one heading: a table's rows (occupants, references, past landlords). Asked like
+   * any blank, but never filled with the signer's saved details or answers, and never saved from.
+   */
+  tableRow?: boolean;
+  /**
+   * The printed words that name the blank, whole ("Move-in Date", "Driver License No. and State"), for the
+   * guide's title; absent when nothing printed names it. `label` stays the short name autofill and captions use.
+   */
+  caption?: string;
+  /** Where those printed words sit on the page, in the units of `rect`, so the guide can show them with the blank. */
+  captionRect?: Rect;
+  /**
+   * For a checkbox that is one of the choices set in a sentence ("Applicant ❑ has ❑ has not viewed the Property"),
+   * the words the sentence goes on with after the last choice ("viewed the Property"), so the guide can say each
+   * choice whole ("Has not viewed the Property").
+   */
+  rest?: string;
+  /** The heading or row the blank sits under ("Co-Applicant", "Previous Address"), told when its caption repeats. */
+  section?: string;
 }
 
-export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select';
+/** A form field's type; 'signature' is a signature field (/Sig), signed with the app's own ink, never typed in. */
+export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select' | 'signature';
 
 /** An interactive form field that the PDF itself defines. */
 export interface FormWidget {
@@ -169,6 +240,16 @@ export interface FormWidget {
   borderColor?: string;
   borderWidth?: number;
   background?: string;
+  /**
+   * The words printed on the page that name this field, whole ("Name (as shown on your income tax return)"),
+   * read from the page text around the widget; absent when nothing printed names it. Step by step titles the
+   * field with it, ahead of the tooltip (`label`) and the field's name.
+   */
+  caption?: string;
+  /** Where those printed words sit on the page, in the units of `rect`, so the guide can frame them with the field. */
+  captionRect?: Rect;
+  /** The heading or row the field sits under ("Part II", "Co-applicant"), told when its caption repeats. */
+  section?: string;
 }
 
 export interface TextItem {

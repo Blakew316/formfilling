@@ -1,0 +1,736 @@
+{
+ "file": "intake-smartsheet",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/intake-smartsheet.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/intake-smartsheet/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 25.5,
+    "y": 94.4,
+    "w": 323.6,
+    "h": 31.8
+   },
+   "kind": "text",
+   "name": "Text1",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 352.7,
+    "y": 97,
+    "w": 322.9,
+    "h": 28.8
+   },
+   "kind": "text",
+   "name": "MMDDYY",
+   "tooltip": "MM/DD/YY",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 26.5,
+    "y": 151.7,
+    "w": 325.7,
+    "h": 32.9
+   },
+   "kind": "text",
+   "name": "Text2",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 351.2,
+    "y": 151.7,
+    "w": 325.7,
+    "h": 34
+   },
+   "kind": "text",
+   "name": "Text3",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 220,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "FULL NAME",
+   "tooltip": "FULL NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 220,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "HOME ADDRESS",
+   "tooltip": "HOME ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 249.6,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "PRIMARY PHONE NUMBER",
+   "tooltip": "PRIMARY PHONE NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 249.6,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "HOME ADDRESS_2",
+   "tooltip": "HOME ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 279.4,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "SECONDARY PHONE NUMBER",
+   "tooltip": "SECONDARY PHONE NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 279.4,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "HOME ADDRESS_3",
+   "tooltip": "HOME ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 309,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "EMAIL ADDRESS",
+   "tooltip": "EMAIL ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 309,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "WORK ADDRESS",
+   "tooltip": "WORK ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 338.7,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "SOCIAL SECURITY NUMBER",
+   "tooltip": "SOCIAL SECURITY NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 338.7,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "WORK ADDRESS_2",
+   "tooltip": "WORK ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 368.3,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "MMDDYY_2",
+   "tooltip": "MM/DD/YY",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 368.3,
+    "w": 214.3,
+    "h": 27.7
+   },
+   "kind": "text",
+   "name": "WORK ADDRESS_3",
+   "tooltip": "WORK ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 27.2,
+    "y": 453.5,
+    "w": 648.1,
+    "h": 67
+   },
+   "kind": "multiline",
+   "name": "Descr",
+   "tooltip": "Descr",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 27.2,
+    "y": 543.3,
+    "w": 648.1,
+    "h": 67
+   },
+   "kind": "multiline",
+   "name": "When d",
+   "tooltip": "When d",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 27.2,
+    "y": 633.1,
+    "w": 648.1,
+    "h": 66.8
+   },
+   "kind": "multiline",
+   "name": "What are your health goals for today",
+   "tooltip": "What are your health goals for today",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.5,
+    "y": 736.3,
+    "w": 214.3,
+    "h": 27.6
+   },
+   "kind": "text",
+   "name": "Text4",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 736.6,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "INSURANCE CARRIER NAME",
+   "tooltip": "INSURANCE CARRIER NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 765.3,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "NAME OF INSURED",
+   "tooltip": "NAME OF INSURED",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 765.3,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "MMDDYYGROUP NUMBER",
+   "tooltip": "MM/DD/YY_GROUP NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 135.6,
+    "y": 793.9,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "SUBSCRIBER ID",
+   "tooltip": "SUBSCRIBER ID",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 461.3,
+    "y": 793.9,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "signature",
+   "name": "MMDDYYPATIENTS SIGNATURE",
+   "tooltip": "MM/DD/YY_PATIENT'S SIGNATURE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 61.2,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "FULL NAME_2",
+   "tooltip": "FULL NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 461.3,
+    "y": 61.2,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "RELATIONSHIP",
+   "tooltip": "RELATIONSHIP",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 89.9,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "HOME PHONE",
+   "tooltip": "HOME PHONE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 461.3,
+    "y": 89.9,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "CELL PHONE",
+   "tooltip": "CELL PHONE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 118.6,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "WORK PHONE",
+   "tooltip": "WORK PHONE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 461.3,
+    "y": 118.6,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "EMAIL ADDRESS_2",
+   "tooltip": "EMAIL ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 27.6,
+    "y": 201.6,
+    "w": 104,
+    "h": 26.5
+   },
+   "kind": "text",
+   "name": "Text5",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 26.5,
+    "y": 233.4,
+    "w": 106.1,
+    "h": 25.5
+   },
+   "kind": "text",
+   "name": "Text6",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 27.2,
+    "y": 289,
+    "w": 648.1,
+    "h": 67
+   },
+   "kind": "multiline",
+   "name": "PRIMARY CARE",
+   "tooltip": "PRIMARY CARE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 357.9,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "PRIMARY CARE PHYSICIAN",
+   "tooltip": "PRIMARY CARE PHYSICIAN",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 386.5,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "PHONE NUMBER",
+   "tooltip": "PHONE NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 415.2,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "OFFICE ADDRESS",
+   "tooltip": "OFFICE ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 462.4,
+    "y": 476.3,
+    "w": 213.2,
+    "h": 28.9
+   },
+   "kind": "text",
+   "name": "MMDDYY_3",
+   "tooltip": "MM/DD/YY",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 478.5,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "PAYEE",
+   "tooltip": "PAYEE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 507.1,
+    "w": 214.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "RECEIPT NUMBER",
+   "tooltip": "RECEIPT NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 460.4,
+    "y": 507.1,
+    "w": 216.7,
+    "h": 33.1
+   },
+   "kind": "text",
+   "name": "AMOUNT PAID",
+   "tooltip": "AMOUNT PAID",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 535.8,
+    "w": 540,
+    "h": 26.9
+   },
+   "kind": "text",
+   "name": "PAYMENT METHOD",
+   "tooltip": "PAYMENT METHOD",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 135.6,
+    "y": 564.6,
+    "w": 214.3,
+    "h": 26.2
+   },
+   "kind": "text",
+   "name": "RECEIVED FROM",
+   "tooltip": "RECEIVED FROM",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 461.3,
+    "y": 564.6,
+    "w": 214.3,
+    "h": 26.2
+   },
+   "kind": "text",
+   "name": "RECEIVED BY",
+   "tooltip": "RECEIVED BY",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 460.3,
+    "y": 622,
+    "w": 215.3,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "MMDDYY_4",
+   "tooltip": "MM/DD/YY",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 460.5,
+    "y": 647.2,
+    "w": 214.3,
+    "h": 31.8
+   },
+   "kind": "text",
+   "name": "Text10",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 25.5,
+    "y": 650.4,
+    "w": 108.2,
+    "h": 24.4
+   },
+   "kind": "text",
+   "name": "Text7",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 133.7,
+    "y": 651.5,
+    "w": 108.2,
+    "h": 23.3
+   },
+   "kind": "text",
+   "name": "Text8",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 241.9,
+    "y": 652.5,
+    "w": 107.2,
+    "h": 23.3
+   },
+   "kind": "text",
+   "name": "Text9",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 461.5,
+    "y": 679.6,
+    "w": 213.8,
+    "h": 55.2
+   },
+   "kind": "multiline",
+   "name": "MMDDYYADDITIONAL PAYMENT NOTES",
+   "tooltip": "MM/DD/YY_ADDITIONAL PAYMENT NOTES",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 27,
+    "y": 708,
+    "w": 322.9,
+    "h": 26.8
+   },
+   "kind": "text",
+   "name": "DESCRIPTION OF SERVICESRow1",
+   "tooltip": "DESCRIPTION OF SERVICES_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 27.2,
+    "y": 61.5,
+    "w": 648.1,
+    "h": 58.2
+   },
+   "kind": "multiline",
+   "name": "ADDITIONAL NOTES",
+   "tooltip": "ADDITIONAL NOTES",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ]
+}

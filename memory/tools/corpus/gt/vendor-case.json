@@ -1,0 +1,1339 @@
+{
+ "file": "vendor-case",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/vendor-case.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/vendor-case/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 171.5,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box4",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 187.2,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box5",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 202.9,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box6",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 251.9,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box7",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 267.5,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box8",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 283.1,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box9",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 298.7,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box10",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 314.3,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box11",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 30.8,
+    "y": 329.9,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "check",
+   "name": "Check Box12",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 65.4,
+    "y": 78.9,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Check One",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice1"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 292.3,
+    "y": 78.9,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Check One",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice2"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 65.4,
+    "y": 104.4,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "check",
+   "name": "Check Box22",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 65.4,
+    "y": 117.5,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "check",
+   "name": "Check Box23",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 53.9,
+    "y": 150,
+    "w": 528.4,
+    "h": 21.2
+   },
+   "kind": "text",
+   "name": "NAME as registered with the IRS",
+   "tooltip": "NAME (as registered with the IRS)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 53.9,
+    "y": 178.9,
+    "w": 528.4,
+    "h": 21.1
+   },
+   "kind": "text",
+   "name": "TRADE NAME / DBA",
+   "tooltip": "TRADE NAME/DBA",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 52.9,
+    "y": 216.4,
+    "w": 265,
+    "h": 21
+   },
+   "kind": "text",
+   "name": "Remittance Address",
+   "tooltip": "REMITTANCE ADDRESS (number, street, and apt or suite no) (attach additional page if your company has multiple remittance addresses you would like added)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 317.5,
+    "y": 216.4,
+    "w": 265,
+    "h": 21
+   },
+   "kind": "text",
+   "name": "PRIMARY HEADQUARTERS ADDRESS",
+   "tooltip": "PRIMARY HEADQUARTERS ADDRESS (Required if different from remittance address)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 52.9,
+    "y": 243,
+    "w": 265,
+    "h": 21
+   },
+   "kind": "text",
+   "name": "CITY STATE and ZIP4 CODE",
+   "tooltip": "CITY, STATE, and ZIP+4 CODE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 317.3,
+    "y": 243,
+    "w": 265,
+    "h": 21
+   },
+   "kind": "text",
+   "name": "CITY STATE and ZIP4 CODE_2",
+   "tooltip": "CITY, STATE, and ZIP+4 CODE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 52.9,
+    "y": 271.7,
+    "w": 265,
+    "h": 21
+   },
+   "kind": "text",
+   "name": "PHONE",
+   "tooltip": "PHONE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 317.3,
+    "y": 271.7,
+    "w": 265,
+    "h": 21
+   },
+   "kind": "text",
+   "name": "EMAIL",
+   "tooltip": "EMAIL",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 62,
+    "y": 307.1,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice3"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 315.1,
+    "y": 307.4,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice7"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 62,
+    "y": 319.6,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice4"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 315.1,
+    "y": 319.6,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice11"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 315.1,
+    "y": 331.9,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice8"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 62,
+    "y": 332.1,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice5"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 315.1,
+    "y": 344.1,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice10"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 62,
+    "y": 344.6,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice6"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 169.5,
+    "y": 348.9,
+    "w": 143.5,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Other, Please Specify",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 315.1,
+    "y": 356.3,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice9"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 62,
+    "y": 357.1,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice3"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 62,
+    "y": 369.7,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice12"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 62,
+    "y": 382.2,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "Tax Classification",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice13"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 519.1,
+    "y": 428.8,
+    "w": 45.5,
+    "h": 10
+   },
+   "kind": "text",
+   "name": "EXEMPT PAYEE CODE if any",
+   "tooltip": "EXEMPT PAYEE CODE (if any",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 394.3,
+    "y": 429.1,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "check",
+   "name": "Check Box20",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 244.1,
+    "y": 437,
+    "w": 143.3,
+    "h": 21.4
+   },
+   "kind": "text",
+   "name": "EMPLOYER IDENTIFICATION NUMBER",
+   "tooltip": "EMPLOYER IDENTIFICATION NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 63.6,
+    "y": 437.4,
+    "w": 146.8,
+    "h": 20.6
+   },
+   "kind": "text",
+   "name": "SOCIAL SECURITY NUMBER",
+   "tooltip": "SOCIAL SECURITY NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 394.3,
+    "y": 440.7,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "check",
+   "name": "Check Box21",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 459.1,
+    "y": 450.7,
+    "w": 58,
+    "h": 10
+   },
+   "kind": "text",
+   "name": "CODE if any",
+   "tooltip": "CODE (if any",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 53.9,
+    "y": 666.1,
+    "w": 202.4,
+    "h": 19.4
+   },
+   "kind": "signature",
+   "name": "Signature6",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 260.4,
+    "y": 666.1,
+    "w": 321.8,
+    "h": 19.3
+   },
+   "kind": "text",
+   "name": "DATE",
+   "tooltip": "DATE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 53.8,
+    "y": 693.1,
+    "w": 204.8,
+    "h": 19.3
+   },
+   "kind": "text",
+   "name": "PRINT NAME",
+   "tooltip": "PRINT NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 260.4,
+    "y": 693.1,
+    "w": 321.8,
+    "h": 19.3
+   },
+   "kind": "text",
+   "name": "TITLE",
+   "tooltip": "TITLE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.8,
+    "y": 88.8,
+    "w": 170.6,
+    "h": 21.6
+   },
+   "kind": "text",
+   "name": "CWRU CONTACT NAME",
+   "tooltip": "",
+   "visual": "box",
+   "who": "requester"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 230.9,
+    "y": 88.8,
+    "w": 170.6,
+    "h": 21.6
+   },
+   "kind": "text",
+   "name": "CWRU DEPARTMENT",
+   "tooltip": "CWRU DEPARTMENT",
+   "visual": "box",
+   "who": "requester"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 407.9,
+    "y": 88.8,
+    "w": 170.6,
+    "h": 21.6
+   },
+   "kind": "text",
+   "name": "CWRU EMAIL",
+   "tooltip": "",
+   "visual": "box",
+   "who": "requester"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 59.4,
+    "y": 150.3,
+    "w": 12.2,
+    "h": 12.2
+   },
+   "kind": "radio",
+   "name": "COI-1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice1"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 91,
+    "y": 150.3,
+    "w": 12.2,
+    "h": 12.2
+   },
+   "kind": "radio",
+   "name": "COI-1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice2"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 59.4,
+    "y": 186,
+    "w": 12.2,
+    "h": 12.2
+   },
+   "kind": "radio",
+   "name": "COI-2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice3"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 91,
+    "y": 186,
+    "w": 12.2,
+    "h": 12.2
+   },
+   "kind": "radio",
+   "name": "COI-2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice4"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 60.7,
+    "y": 233.5,
+    "w": 482.5,
+    "h": 22
+   },
+   "kind": "multiline",
+   "name": "Explain the nature of the potential conflict of interest",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.1,
+    "y": 267.1,
+    "w": 216,
+    "h": 23.6
+   },
+   "kind": "signature",
+   "name": "Signature5",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 324.6,
+    "y": 267.2,
+    "w": 216,
+    "h": 21.6
+   },
+   "kind": "text",
+   "name": "DATE_2",
+   "tooltip": "DATE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.6,
+    "y": 297.4,
+    "w": 216,
+    "h": 21.6
+   },
+   "kind": "text",
+   "name": "SUPPLIER PRINT NAME",
+   "tooltip": "SUPPLIER PRINT NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 324.6,
+    "y": 297.4,
+    "w": 216,
+    "h": 21.6
+   },
+   "kind": "text",
+   "name": "SUPPLIER SIGNATORYS TITLE",
+   "tooltip": "SUPPLIER SIGNATORY\u2019S TITLE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 62,
+    "y": 372.2,
+    "w": 12.2,
+    "h": 12.2
+   },
+   "kind": "radio",
+   "name": "Payment Options",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice1"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 58.5,
+    "y": 416.7,
+    "w": 122.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "AMEX - Name",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 188.5,
+    "y": 416.7,
+    "w": 122.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "AMEX - Title",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 318.5,
+    "y": 416.7,
+    "w": 122.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "AMEX - Email",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 448.6,
+    "y": 416.7,
+    "w": 122.4,
+    "h": 18
+   },
+   "kind": "text",
+   "name": "AMEX - Phone",
+   "tooltip": "",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 62.9,
+    "y": 434.6,
+    "w": 12.2,
+    "h": 12.2
+   },
+   "kind": "radio",
+   "name": "Payment Options",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice2"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 62.9,
+    "y": 446.8,
+    "w": 12.2,
+    "h": 12.2
+   },
+   "kind": "radio",
+   "name": "Payment Options",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice4"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 54.1,
+    "y": 470.5,
+    "w": 529.3,
+    "h": 26.8
+   },
+   "kind": "multiline",
+   "name": "For Companys and Independent Contractors describe Suppliers primary goods or services to be provided to CWRU",
+   "tooltip": "For Company\u2019s and Independent Contractors, describe Supplier\u2019s primary goods or services to be provided to CWRU.",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 88.7,
+    "y": 513.8,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "radio",
+   "name": "Gov Class-1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice4"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 53.4,
+    "y": 514.4,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "radio",
+   "name": "Gov Class-1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice3"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 54.7,
+    "y": 564.2,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "radio",
+   "name": "Gov Class-2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice5"
+  },
+  {
+   "page": 3,
+   "rect": {
+    "x": 88.7,
+    "y": 564.2,
+    "w": 14.4,
+    "h": 14.4
+   },
+   "kind": "radio",
+   "name": "Gov Class-2",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice6"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 185.7,
+    "y": 64.1,
+    "w": 10.8,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "ACH Form Purpose",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice3"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 307.4,
+    "y": 64.1,
+    "w": 10.1,
+    "h": 10.8
+   },
+   "kind": "radio",
+   "name": "ACH Form Purpose",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice4"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 100.2,
+    "w": 518.5,
+    "h": 22.6
+   },
+   "kind": "text",
+   "name": "PAYEECOMPANY NAME",
+   "tooltip": "PAYEE/COMPANY NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 130.9,
+    "w": 518.5,
+    "h": 22.6
+   },
+   "kind": "text",
+   "name": "ADDRESS_3",
+   "tooltip": "ADDRESS",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 161.6,
+    "w": 518.5,
+    "h": 22.6
+   },
+   "kind": "text",
+   "name": "CITY STATE and ZIP4 CODE_3",
+   "tooltip": "CITY, STATE, and ZIP+4 CODE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 240.8,
+    "y": 202.2,
+    "w": 143,
+    "h": 22.7
+   },
+   "kind": "text",
+   "name": "EMPLOYER IDENTIFICATION NUMBER_2",
+   "tooltip": "EMPLOYER IDENTIFICATION NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 60.4,
+    "y": 202.7,
+    "w": 146.5,
+    "h": 22.4
+   },
+   "kind": "text",
+   "name": "SOCIAL SECURITY NUMBER_2",
+   "tooltip": "SOCIAL SECURITY NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 240.1,
+    "w": 253.1,
+    "h": 22.7
+   },
+   "kind": "text",
+   "name": "ACCOUNTS RECEIVEABLE PAYMENT RECEIVING CONTACT NAME",
+   "tooltip": "ACCOUNTS RECEIVEABLE (PAYMENT RECEIVING) CONTACT NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 305.6,
+    "y": 240.1,
+    "w": 263.4,
+    "h": 22.7
+   },
+   "kind": "text",
+   "name": "ACCOUNTS RECEIVABLE PAYMENT RECEIVING CONTACT PHONE",
+   "tooltip": "ACCOUNTS RECEIVABLE (PAYMENT RECEIVING) CONTACT PHONE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 271,
+    "w": 518.5,
+    "h": 22.6
+   },
+   "kind": "text",
+   "name": "BUSINESS EMAIL ADDRESS for payment notification",
+   "tooltip": "BUSINESS EMAIL ADDRESS (for payment notification)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 390.2,
+    "y": 294.6,
+    "w": 179.2,
+    "h": 11.8
+   },
+   "kind": "text",
+   "name": "PREVIOUS BANKING INFORMATION REQUIRED IF REQUESTING AN ACCOUNT CHANGE",
+   "tooltip": "PREVIOUS BANKING INFORMATION (REQUIRED IF REQUESTING AN ACCOUNT CHANGE)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 314.5,
+    "w": 518.5,
+    "h": 22.7
+   },
+   "kind": "text",
+   "name": "DEPOSITORY INSTITUTION NAME",
+   "tooltip": "DEPOSITORY INSTITUTION NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 345.4,
+    "w": 253.1,
+    "h": 22.6
+   },
+   "kind": "text",
+   "name": "TRANSIT ROUTING NUMBER",
+   "tooltip": "TRANSIT ROUTING NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 305.6,
+    "y": 345.4,
+    "w": 263.4,
+    "h": 22.6
+   },
+   "kind": "text",
+   "name": "ACCOUNT NUMBER",
+   "tooltip": "ACCOUNT NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 388.9,
+    "w": 518.5,
+    "h": 22.6
+   },
+   "kind": "text",
+   "name": "DEPOSITORY INSTITUTION NAME_2",
+   "tooltip": "DEPOSITORY INSTITUTION NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 50.5,
+    "y": 419.6,
+    "w": 253.1,
+    "h": 22.7
+   },
+   "kind": "text",
+   "name": "TRANSIT ROUTING NUMBER_2",
+   "tooltip": "TRANSIT ROUTING NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 305.6,
+    "y": 419.6,
+    "w": 263.4,
+    "h": 22.7
+   },
+   "kind": "text",
+   "name": "ACCOUNT NUMBER_2",
+   "tooltip": "ACCOUNT NUMBER",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 211.3,
+    "y": 448.4,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Account Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice2"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 132.8,
+    "y": 449,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "radio",
+   "name": "Account Type",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Choice1"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 55,
+    "y": 487.6,
+    "w": 18,
+    "h": 18
+   },
+   "kind": "check",
+   "name": "Check Box17",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 305.5,
+    "y": 620.9,
+    "w": 263.5,
+    "h": 22.7
+   },
+   "kind": "text",
+   "name": "DATE_3",
+   "tooltip": "DATE",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 53.4,
+    "y": 621.6,
+    "w": 247.4,
+    "h": 21.5
+   },
+   "kind": "signature",
+   "name": "Signature1",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 53.6,
+    "y": 651.5,
+    "w": 250.1,
+    "h": 22.4
+   },
+   "kind": "text",
+   "name": "PRINT NAME_3",
+   "tooltip": "PRINT NAME",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 5,
+   "rect": {
+    "x": 305.5,
+    "y": 651.5,
+    "w": 263.5,
+    "h": 22.4
+   },
+   "kind": "text",
+   "name": "TITLE_3",
+   "tooltip": "TITLE",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ]
+}

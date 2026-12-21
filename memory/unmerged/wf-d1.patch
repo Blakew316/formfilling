@@ -1,0 +1,2464 @@
+From 67b9eb7452ec22151d31588322fc26bd1c1342ef Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 14:26:01 +0000
+Subject: [PATCH 1/2] Read headings set on their side and dark bands from the
+ page's drawing
+
+Extraction now keeps text turned a quarter turn (a narrow column's
+heading) and, on pages with a dark fill, the filled areas in the order
+they are painted. Table cells can then be named by a sideways heading,
+and a grey or black band is never offered as a place to write. Only true
+rectangles count as fills or comb boxes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XvREvcXg6xhgZ3sephxmwA
+---
+ src/engine/sideways.ts | 28 +++++++++++++
+ src/engine/types.ts    | 23 +++++++++++
+ src/pdf/extract.ts     | 89 +++++++++++++++++++++++++++++++++++-------
+ 3 files changed, 125 insertions(+), 15 deletions(-)
+ create mode 100644 src/engine/sideways.ts
+
+diff --git a/src/engine/sideways.ts b/src/engine/sideways.ts
+new file mode 100644
+index 0000000..caefb1a
+--- /dev/null
++++ b/src/engine/sideways.ts
+@@ -0,0 +1,28 @@
++/**
++ * Text set on its side: a table's column headings turned a quarter turn to fit a narrow column
++ * ("WORKER LAST NAME" reading upward over a payroll column). Such text is never a blank someone types
++ * on, so the text model leaves it out, but it names the cells under it; tableCells.ts reads it as a
++ * cell's words.
++ */
++import type { Rect, SidewaysText } from './types';
++
++/**
++ * The run's box on the page and how it reads, from its transform in page units (pdf.js's
++ * `Util.transform(viewport, item.transform)`), its text and its advance width. Null for upright,
++ * upside-down or slanted text: only a quarter turn either way counts.
++ */
++export function sidewaysRun(m: readonly number[], str: string, width: number): SidewaysText | null {
++  const text = str.replace(/\s+/g, ' ').trim();
++  if (!text || width <= 0 || Math.abs(m[0]) > 0.01 || Math.abs(m[3]) > 0.01) return null;
++  const size = Math.hypot(m[2], m[3]);
++  if (size < 3) return null;
++  // The baseline runs up the page (y falls as the text goes on) with the letters' tops to the left, or
++  // down the page with their tops to the right.
++  const up = m[1] < 0 && m[2] < 0;
++  const down = m[1] > 0 && m[2] > 0;
++  if (!up && !down) return null;
++  const rect: Rect = up
++    ? { x: m[4] - size * 0.8, y: m[5] - width, w: size, h: width }
++    : { x: m[4] - size * 0.2, y: m[5], w: size, h: width };
++  return { text, rect, fontSize: size, up };
++}
+diff --git a/src/engine/types.ts b/src/engine/types.ts
+index 0f1141c..d282138 100644
+--- a/src/engine/types.ts
++++ b/src/engine/types.ts
+@@ -45,6 +45,29 @@ export interface Rules {
+   boxes: Rect[];
+   /** Other small rectangles (up to 30pt a side), typically comb boxes that take one character each. */
+   cells?: Rect[];
++  /** Text set on its side, such as a narrow column's heading; read only to name the cells it sits in. */
++  sideways?: SidewaysText[];
++  /**
++   * Filled areas in drawing order (a later one paints over an earlier one), only on pages with a dark fill:
++   * an area last painted dark (a black section band, a grey heading cell) is ink, not paper to write on.
++   */
++  fills?: Fill[];
++}
++
++/** A filled area of the page and whether it is dark enough that nothing is written on it. */
++export interface Fill {
++  rect: Rect;
++  dark: boolean;
++}
++
++/** A run of text turned a quarter turn (see src/engine/sideways.ts). */
++export interface SidewaysText {
++  text: string;
++  /** Where its letters sit on the page. */
++  rect: Rect;
++  fontSize: number;
++  /** Reads up the page (its first line is the leftmost); otherwise down the page (its first line is the rightmost). */
++  up: boolean;
+ }
+ 
+ /** Advance width of one character in a given font, in any unit that is consistent per font. */
+diff --git a/src/pdf/extract.ts b/src/pdf/extract.ts
+index a3e9ce0..f9475f2 100644
+--- a/src/pdf/extract.ts
++++ b/src/pdf/extract.ts
+@@ -10,7 +10,8 @@ import { classifyBlank } from '../engine/classify';
+ import type { PageText } from '../engine/detect';
+ import { joinChoice, toExportValue } from '../engine/choice';
+ import { applyMatrix, multiply } from '../engine/geometry';
+-import type { CharWidthLookup, FormWidget, Matrix, PageInfo, RawTextItem, Rect, Rules } from '../engine/types';
++import { sidewaysRun } from '../engine/sideways';
++import type { CharWidthLookup, Fill, FormWidget, Matrix, PageInfo, RawTextItem, Rect, Rules, SidewaysText } from '../engine/types';
+ 
+ type PdfJs = typeof import('pdfjs-dist');
+ 
+@@ -124,10 +125,18 @@ const MOVE = 0, LINE = 1, CURVE = 2, QUAD = 3, CLOSE = 4;
+  */
+ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Promise<Rules> {
+   const rules: Rules = { h: [], v: [], boxes: [] };
++  const fills: Fill[] = [];
+   try {
+     const ops = await page.getOperatorList();
+     const stack: Matrix[] = [];
+     let ctm: Matrix = [1, 0, 0, 1, 0, 0];
++    // The fill colour (graphics state, saved and restored with the transform); null when not a plain colour.
++    const colours: { colour: string | null; alpha: number }[] = [];
++    let colour: string | null = '#000000';
++    let alpha = 1;
++    const FILLS = new Set([pdfjs.OPS.fill, pdfjs.OPS.eoFill, pdfjs.OPS.fillStroke, pdfjs.OPS.eoFillStroke, pdfjs.OPS.closeFillStroke, pdfjs.OPS.closeEOFillStroke]);
++    // The rectangles of the path being built, to record it as a filled area once it is painted.
++    let subpaths: Rect[] = [];
+     const addBox = (pts: [number, number][]) => {
+       const m = multiply(view, ctm);
+       const tp = pts.map(([x, y]) => applyMatrix(m, x, y));
+@@ -135,15 +144,16 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
+       const ys = tp.map((p) => p[1]);
+       const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
+       const w = x2 - x1, h = y2 - y1;
++      // Every point a corner of its box: a rectangle, not a curved shape (logo lettering) or a bevel's edge.
++      const corners = tp.length >= 4 && tp.every(([x, y]) => Math.min(Math.abs(x - x1), Math.abs(x - x2)) < 0.5 && Math.min(Math.abs(y - y1), Math.abs(y - y2)) < 0.5);
++      if (corners) subpaths.push({ x: x1, y: y1, w, h });
+       // Short vertical strokes count too: comb boxes are often ticks standing on a line.
+       if (w <= 2.5 && h > 3) rules.v.push({ x: (x1 + x2) / 2, y1, y2 });
+       else if (h <= 2.5 && w > 6) rules.h.push({ y: (y1 + y2) / 2, x1, x2 });
+       else if (w >= 4 && w <= 14 && h >= 4 && h <= 14 && Math.abs(w - h) < 2.5) rules.boxes.push({ x: x1, y: y1, w, h });
+       else {
+-        // Other small rectangles are usually comb boxes (one character each). Every corner must be a
+-        // corner of the box, so curved shapes such as logo lettering are not mistaken for one.
+-        const corners = tp.every(([x, y]) => Math.min(Math.abs(x - x1), Math.abs(x - x2)) < 0.5 && Math.min(Math.abs(y - y1), Math.abs(y - y2)) < 0.5);
+-        if (corners && tp.length >= 4 && w >= 4 && h >= 4 && w <= 30 && h <= 30) (rules.cells ??= []).push({ x: x1, y: y1, w, h });
++        // Other small rectangles are usually comb boxes (one character each).
++        if (corners && w >= 4 && h >= 4 && w <= 30 && h <= 30) (rules.cells ??= []).push({ x: x1, y: y1, w, h });
+         if (w > 14 && h > 6 && w < 2000) {
+           rules.h.push({ y: y1, x1, x2 }, { y: y2, x1, x2 });
+           rules.v.push({ x: x1, y1, y2 }, { x: x2, y1, y2 });
+@@ -153,14 +163,25 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
+     for (let i = 0; i < ops.fnArray.length; i++) {
+       const fn = ops.fnArray[i];
+       const args = ops.argsArray[i];
+-      if (fn === pdfjs.OPS.save) stack.push(ctm);
+-      else if (fn === pdfjs.OPS.restore) ctm = stack.pop() ?? ctm;
+-      else if (fn === pdfjs.OPS.transform) ctm = multiply(ctm, args as Matrix);
+-      else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
++      if (fn === pdfjs.OPS.save) {
+         stack.push(ctm);
++        colours.push({ colour, alpha });
++      } else if (fn === pdfjs.OPS.restore) {
++        ctm = stack.pop() ?? ctm;
++        ({ colour, alpha } = colours.pop() ?? { colour, alpha });
++      } else if (fn === pdfjs.OPS.transform) ctm = multiply(ctm, args as Matrix);
++      else if (fn === pdfjs.OPS.setFillRGBColor) colour = typeof args[0] === 'string' ? args[0] : null;
++      else if (fn === pdfjs.OPS.setFillColorN || fn === pdfjs.OPS.setFillTransparent) colour = null;
++      else if (fn === pdfjs.OPS.setGState && Array.isArray(args[0])) {
++        for (const entry of args[0] as unknown[]) if (Array.isArray(entry) && entry[0] === 'ca' && typeof entry[1] === 'number') alpha = entry[1];
++      } else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
++        stack.push(ctm);
++        colours.push({ colour, alpha });
+         if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) ctm = multiply(ctm, Array.from(args[0] as ArrayLike<number>) as Matrix);
+-      } else if (fn === pdfjs.OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
+-      else if (fn === pdfjs.OPS.constructPath) {
++      } else if (fn === pdfjs.OPS.paintFormXObjectEnd) {
++        ctm = stack.pop() ?? ctm;
++        ({ colour, alpha } = colours.pop() ?? { colour, alpha });
++      } else if (fn === pdfjs.OPS.constructPath) {
+         // A path ended without painting (a clip region) draws nothing: it is never a line on the page.
+         if (args[0] === pdfjs.OPS.endPath) continue;
+         const raw = Array.isArray(args[1]) ? args[1][0] : args[1];
+@@ -187,15 +208,48 @@ async function extractRules(pdfjs: PdfJs, page: PDFPageProxy, view: Matrix): Pro
+           else break;
+         }
+         flush();
++        if (FILLS.has(args[0]) && colour) recordFill(fills, subpaths, colour, alpha);
++        subpaths = [];
+       }
+     }
+   } catch {
+     // Without line data, grid detection is simply skipped.
+   }
++  const dark = fills.findIndex((f) => f.dark);
++  if (dark >= 0) {
++    // Light fills matter only where they paint over a dark one (a white box on a grey band).
++    const kept = fills.slice(dark).filter((f, i, all) => f.dark || all.slice(0, i).some((d) => d.dark && overlap(d.rect, f.rect)));
++    rules.fills = kept.slice(0, 4000);
++  }
+   return rules;
+ }
+ 
+-async function extractText(pdfjs: PdfJs, page: PDFPageProxy, transform: Matrix): Promise<RawTextItem[]> {
++/** True when two rectangles share some area. */
++function overlap(a: Rect, b: Rect): boolean {
++  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
++}
++
++/**
++ * Records a painted path's areas: each of its boxes big enough to hold writing, as dark when its colour is
++ * (luminance under 0.8 on white paper, after its opacity: grey bands and black headings, not light tints).
++ * A box holding another of the same path is a frame drawn round a hole, not a filled area, and neither is
++ * recorded.
++ */
++function recordFill(fills: Fill[], boxes: Rect[], colour: string, alpha: number): void {
++  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);
++  if (!m) return;
++  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16) / 255);
++  const dark = 1 - alpha * (1 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) < 0.8;
++  const inside = (p: Rect, q: Rect) => p !== q && p.x >= q.x - 0.5 && p.y >= q.y - 0.5 && p.x + p.w <= q.x + q.w + 0.5 && p.y + p.h <= q.y + q.h + 0.5;
++  for (const box of boxes) {
++    if (box.w <= 6 || box.h <= 6) continue;
++    if (boxes.some((o) => inside(o, box) || inside(box, o))) continue;
++    fills.push({ rect: box, dark });
++  }
++}
++
++/** The page's upright text runs; text turned on its side goes to `sideways` when given, to name the cells it heads. */
++async function extractText(pdfjs: PdfJs, page: PDFPageProxy, transform: Matrix, sideways?: SidewaysText[]): Promise<RawTextItem[]> {
+   const content = await page.getTextContent();
+   const items: RawTextItem[] = [];
+   for (const it of content.items) {
+@@ -205,7 +259,11 @@ async function extractText(pdfjs: PdfJs, page: PDFPageProxy, transform: Matrix):
+     // (faux-italic) text still counts: its baseline runs level and only its strokes lean, so its size
+     // is its height alone.
+     const slant = Math.abs(m[2]) > 0.01;
+-    if (Math.abs(m[1]) > 0.01 || m[0] <= 0 || (slant && Math.abs(m[2]) > Math.abs(m[3]) * 0.35)) continue;
++    if (Math.abs(m[1]) > 0.01 || m[0] <= 0 || (slant && Math.abs(m[2]) > Math.abs(m[3]) * 0.35)) {
++      const run = sideways && sidewaysRun(m, it.str, it.width);
++      if (run) sideways.push(run);
++      continue;
++    }
+     items.push({
+       str: it.str,
+       x: m[4],
+@@ -315,7 +373,8 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
+     }
+     out.widgets.push(...widgets);
+ 
+-    const items = await extractText(pdfjs, page, transform);
++    const sideways: SidewaysText[] = [];
++    const items = await extractText(pdfjs, page, transform, sideways);
+     const needsWidths = items.some((it) => /_{3,}/.test(it.str) && /[^_\s]/.test(it.str));
+     const images = await imageRects(pdfjs, page, transform);
+     out.texts.push({
+@@ -323,7 +382,7 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
+       height: viewport.height,
+       items,
+       charWidth: needsWidths ? await glyphWidths(pdfjs, page) : undefined,
+-      rules: await extractRules(pdfjs, page, transform),
++      rules: { ...(await extractRules(pdfjs, page, transform)), ...(sideways.length ? { sideways } : {}) },
+       ...(widgets.length ? { widgets: widgets.map((w) => w.rect) } : {}),
+       ...(images.length ? { images } : {}),
+     });
+
+From 1f05ffbc33113de95d0f45254798dcb402633643 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 14:26:54 +0000
+Subject: [PATCH 2/2] Find every box and table cell once, where it is, named by
+ its printed words
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+An empty table cell is named by its column's heading and its row's
+label, and numbered when the heading repeats; a box by the caption
+beside, over or under it, or by what the paragraph over it asks for.
+A writing line run across several cells splits into those cells, and
+empty cells that are no blanks are left alone: a table's corner, the
+office's part, dark bands, the thin strip under a row's label, and the
+gaps in a table of printed text. A payroll grid now reads "Days of work
+week · 3", "Dates · 3" and "Hours worked each day · 1 · ST · 3".
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XvREvcXg6xhgZ3sephxmwA
+---
+ src/engine/answerText.ts  |  58 ++++++
+ src/engine/boxCaptions.ts | 116 ++++++++++++
+ src/engine/cellFit.ts     |  84 +++++++++
+ src/engine/cellText.ts    |  73 ++++++++
+ src/engine/cellTree.ts    |  86 +++++++++
+ src/engine/cellWords.ts   | 163 ++++++++++++++++
+ src/engine/cells.ts       | 127 +++++++++++++
+ src/engine/grid.ts        | 159 ++++++++--------
+ src/engine/setAside.ts    |  84 +++++++++
+ src/engine/tableCells.ts  | 383 ++++++++++++++++++++++++++++++++++++++
+ tests/cellParts.test.ts   | 288 ++++++++++++++++++++++++++++
+ tests/tableCells.test.ts  | 382 +++++++++++++++++++++++++++++++++++++
+ 12 files changed, 1930 insertions(+), 73 deletions(-)
+ create mode 100644 src/engine/answerText.ts
+ create mode 100644 src/engine/boxCaptions.ts
+ create mode 100644 src/engine/cellFit.ts
+ create mode 100644 src/engine/cellText.ts
+ create mode 100644 src/engine/cellTree.ts
+ create mode 100644 src/engine/cellWords.ts
+ create mode 100644 src/engine/cells.ts
+ create mode 100644 src/engine/setAside.ts
+ create mode 100644 src/engine/tableCells.ts
+ create mode 100644 tests/cellParts.test.ts
+ create mode 100644 tests/tableCells.test.ts
+
+diff --git a/src/engine/answerText.ts b/src/engine/answerText.ts
+new file mode 100644
+index 0000000..68da847
+--- /dev/null
++++ b/src/engine/answerText.ts
+@@ -0,0 +1,58 @@
++/**
++ * Text someone wrote in as an answer on a filled-in form, told apart from the printed words, so that
++ * captions, labels and headings are only ever read from the printed text. Used by grid.ts and, through
++ * writtenAnswers, by detect.ts for titles.
++ */
++import type { Candidate } from './detect';
++import { mergeH } from './cells';
++import type { Segment } from './textModel';
++import type { Rules } from './types';
++
++type HLine = Rules['h'][number];
++
++/** Captions are small; section titles and body text are larger. */
++export const CAPTION_MAX = 9.5;
++/** The tallest ruled row whose printed caption heads an answer written on its bottom line. */
++const ROW_MAX = 40;
++/** Printed marks that are not words: a "$" before an amount, the slashes of a date. */
++export const DECORATION = /^[\s$()\-/.:#]*$/;
++
++/**
++ * Text someone wrote in as an answer, which is never a caption or a heading: writing over a blank
++ * already found written on, or a line sitting on a ruled row's bottom line under that row's printed
++ * caption, set in a font the caption does not use (how a filled-in application carries its answers).
++ * Printed text under a caption, such as "Yes No" under a question or a table's second header line,
++ * shares the form's fonts and stays printed text.
++ */
++export function answerText(segments: Segment[], hs: HLine[], existing: Candidate[]): Set<Segment> {
++  const out = new Set<Segment>();
++  const filled = existing.filter((f) => f.filled);
++  for (const s of segments) {
++    if (s.text.includes('_') || DECORATION.test(s.text)) continue;
++    const over = filled.some((f) => s.left < f.rect.x + f.rect.w && s.right > f.rect.x && s.baseline >= f.rect.y && s.baseline <= f.rect.y + f.rect.h + 1);
++    // On the row's bottom line, below a caption printed in the same row in other type.
++    const bottom = hs.some((l) => l.x1 <= s.left + 2 && l.x2 >= s.right - 2 && l.y >= s.baseline - 1 && l.y - s.baseline <= s.fontSize * 0.6);
++    // The row's top line: a ruled row is a few lines tall, so a rule far up the page is not this row's top.
++    const top = bottom ? hs.filter((l) => l.x1 <= s.left + 2 && l.x2 >= s.left + 4 && l.y < s.baseline - s.fontSize * 0.6 && s.baseline - l.y <= ROW_MAX).sort((a, b) => b.y - a.y)[0] : undefined;
++    const underCaption =
++      !!top &&
++      segments.some(
++        (p) =>
++          p !== s &&
++          p.fontSize <= CAPTION_MAX &&
++          !DECORATION.test(p.text) &&
++          p.baseline > top.y + 1 &&
++          p.baseline < s.baseline - s.fontSize * 0.6 &&
++          p.left < s.right &&
++          p.right > s.left &&
++          !p.fonts.some((f) => s.fonts.includes(f)),
++      );
++    if (over || underCaption) out.add(s);
++  }
++  return out;
++}
++
++/** The answers already written in on a page (see answerText), which titles never read as a heading. */
++export function writtenAnswers(rules: Rules | undefined, segments: Segment[], existing: Candidate[]): Set<Segment> {
++  return answerText(segments, rules ? mergeH(rules.h) : [], existing);
++}
+diff --git a/src/engine/boxCaptions.ts b/src/engine/boxCaptions.ts
+new file mode 100644
+index 0000000..236b93c
+--- /dev/null
++++ b/src/engine/boxCaptions.ts
+@@ -0,0 +1,116 @@
++/**
++ * The printed words that name a box from outside any other cell: the nearest run before it on its row,
++ * the lines right over it, else the line right under it. Split from tableCells.ts so both stay small.
++ *
++ * A long paragraph over a box is not its caption, unless it ends in a colon: then it asks for what goes in
++ * the box, and its last sentence, cut to the thing asked for, names it ("…consider the following repairs
++ * or treatments should Applicant and Landlord enter into a lease:" names "repairs or treatments"). The
++ * words under such a box start what follows it and never name it.
++ */
++import { named, phrase, reading, runs, wordX, wordY, type Word } from './cellWords';
++import type { Unit } from './cellTree';
++import { tidyCaption } from './rowText';
++
++/** Where a caption is printed: in the cell over it, the cell before it, or just over, before, under or after its box. */
++export type CaptionFrom = 'header' | 'label' | 'above' | 'left' | 'under' | 'right';
++
++/** Words that name a blank, where they are printed, and whether they head several columns. */
++export interface Caption {
++  words: Word[];
++  from: CaptionFrom;
++  spanning: boolean;
++}
++
++/** What outsideCaption reads: the page's cells, the words in no cell, and each cell's siblings. */
++export interface CaptionPage {
++  units: Unit[];
++  free: Word[];
++  siblings: (u: Unit) => Unit[];
++}
++
++const right = (r: { x: number; w: number }) => r.x + r.w;
++const bottom = (r: { y: number; h: number }) => r.y + r.h;
++/** A word that ends a sentence: a full stop after a word of some length (not "No." or an initial), or ? or !. */
++const SENTENCE_END = /(?:\p{L}{4,}|\d)[.]["”’)]*$|[?!]["”’)]*$/u;
++
++/**
++ * The words of a paragraph's last sentence, when the paragraph ends in a colon: cut to what the sentence
++ * asks for when tidyCaption finds it among them, else the whole sentence. Null when the paragraph does not
++ * end in a colon or no words are left.
++ */
++export function askedFor(paragraph: Word[]): Word[] | null {
++  const ws = reading(paragraph);
++  if (!ws.length || !/:$/.test(ws[ws.length - 1].text)) return null;
++  let start = 0;
++  for (let i = ws.length - 2; i >= 0; i--) {
++    if (SENTENCE_END.test(ws[i].text)) {
++      start = i + 1;
++      break;
++    }
++  }
++  const sentence = ws.slice(start);
++  const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
++  const asked = tidyCaption(phrase(sentence)).text.split(/\s+/).map(bare).filter(Boolean);
++  for (let i = 0; asked.length && i + asked.length <= sentence.length; i++) {
++    if (asked.every((t, j) => bare(sentence[i + j].text) === t)) return sentence.slice(i, i + asked.length);
++  }
++  return named(sentence) ? sentence : null;
++}
++
++/** Reads the caption printed outside a box's own cell, for every box of one page. */
++export function outsideCaption({ units, free, siblings }: CaptionPage) {
++  return (u: Unit, only?: 'above'): Caption | null => {
++    const pool = (u.parent ? u.parent.words : free).filter((w) => !w.answer && !w.mark && w.up === undefined);
++    const r = u.box;
++    if (!only) {
++      // Before it on its row, the nearest run of words, unless another cell stands between.
++      const rowY = (w: Word) => wordY(w) >= r.y - 1 && wordY(w) <= bottom(r) + 1;
++      const left = runs(pool.filter((w) => rowY(w) && w.x1 <= r.x + 2 && r.x - w.x1 < 160)).filter(named);
++      const nearest = left.sort((a, b) => Math.max(...b.map((w) => w.x1)) - Math.max(...a.map((w) => w.x1)))[0];
++      if (nearest) {
++        const end = Math.max(...nearest.map((w) => w.x1));
++        const between = siblings(u).some((s) => s !== u && s.frame.x >= end - 1 && right(s.frame) <= r.x + 1 && s.frame.y < bottom(r) && bottom(s.frame) > r.y);
++        if (!between) return { words: nearest, from: 'left', spanning: false };
++      }
++    }
++    // Just over its top edge: the nearest line with words over the box, and lines stacked right over those words.
++    const overlapping = (w: Word, x0: number, x1: number) => w.x1 > x0 && w.x0 < x1;
++    const over = runs(pool.filter((w) => w.baseline <= r.y + 1 && r.y - w.baseline < 14)).filter((run) => named(run) && run.some((w) => overlapping(w, r.x - 2, right(r) + 2)));
++    if (over.length) {
++      const lowest = Math.max(...over.map((run) => run[0].baseline));
++      let chosen = over.filter((run) => Math.abs(run[0].baseline - lowest) < 2).flat();
++      for (;;) {
++        const x0 = Math.min(...chosen.map((w) => w.x0));
++        const x1 = Math.max(...chosen.map((w) => w.x1));
++        const top = Math.min(...chosen.map((w) => w.baseline));
++        const next = runs(pool.filter((w) => w.baseline < top - 2 && top - w.baseline < w.fontSize * 1.7)).filter((run) => named(run) && run.some((w) => overlapping(w, x0, x1)));
++        if (!next.length) break;
++        const line = Math.max(...next.map((run) => run[0].baseline));
++        chosen = [...next.filter((run) => Math.abs(run[0].baseline - line) < 2).flat(), ...chosen];
++      }
++      const width = Math.max(...chosen.map((w) => w.x1)) - Math.min(...chosen.map((w) => w.x0));
++      // The end of a paragraph over a box is not its caption; a heading kept within its column's width can be
++      // long, and over a narrow column runs to several short lines.
++      const lines = new Set(chosen.map((w) => Math.round(w.baseline))).size;
++      const fits = width <= Math.max(r.w, u.frame.w) + 12;
++      if ((lines <= 3 && chosen.length <= 12) || (fits && lines <= 6 && chosen.length <= 20)) return { words: chosen, from: 'above', spanning: width > Math.max(r.w, u.frame.w) * 1.6 + 6 };
++      // A paragraph ending in a colon asks for what goes in a box standing on its own under it (over a
++      // table, it introduces the table, whose cells are named by their headings).
++      const alone = !siblings(u).some((s) => s !== u && s.frame.y < bottom(r) - 2 && bottom(s.frame) > r.y + 2);
++      if (alone && /:$/.test(reading(chosen).slice(-1)[0].text)) {
++        const asked = askedFor(chosen);
++        return asked ? { words: asked, from: 'above', spanning: false } : null;
++      }
++    }
++    if (only) return null;
++    // Just under its bottom edge, when no box follows right under those words (they would be that box's caption).
++    const under = pool.filter((w) => w.y0 >= bottom(r) - 1 && w.y0 - bottom(r) < 8 && wordX(w) >= r.x - 2 && wordX(w) <= right(r) + 2);
++    if (named(under)) {
++      const line = Math.min(...under.map((w) => w.baseline));
++      const words = under.filter((w) => Math.abs(w.baseline - line) < 2);
++      const next = units.some((s) => s !== u && s.box.y > line && s.box.y - line < 10 && s.box.x < right(r) && right(s.box) > r.x);
++      if (!next) return { words, from: 'under', spanning: false };
++    }
++    return null;
++  };
++}
+diff --git a/src/engine/cellFit.ts b/src/engine/cellFit.ts
+new file mode 100644
+index 0000000..cf04e62
+--- /dev/null
++++ b/src/engine/cellFit.ts
+@@ -0,0 +1,84 @@
++/**
++ * How a page's table cells (tableCells.ts) fit with the blanks other passes found: which earlier finds
++ * give way to the cells that place them better, and which rows of small boxes are a table's cells rather
++ * than a comb's. Kept apart from grid.ts so both stay small.
++ */
++import type { Candidate } from './detect';
++import type { CellBlank } from './tableCells';
++import type { Rect } from './types';
++
++/** How much of `c` a blank covers: at least half its width and 40% of the smaller height. */
++function covers(f: Rect, c: Rect): boolean {
++  const h = Math.min(f.x + f.w, c.x + c.w) - Math.max(f.x, c.x);
++  const v = Math.min(f.y + f.h, c.y + c.h) - Math.max(f.y, c.y);
++  return h >= c.w * 0.5 && v >= Math.min(f.h, c.h) * 0.4;
++}
++
++/** True when the blank lies across the edge of a cell: well into it, but running past it on a side. */
++function across(f: Rect, c: Rect): boolean {
++  const h = Math.min(f.x + f.w, c.x + c.w) - Math.max(f.x, c.x);
++  const v = Math.min(f.y + f.h, c.y + c.h) - Math.max(f.y, c.y);
++  return h >= 8 && v >= Math.min(f.h, c.h) * 0.4;
++}
++
++/**
++ * Blanks found earlier that the page's empty cells place better give way to them, taken out of `existing`
++ * (the page's blanks so far, changed in place) and `out`:
++ *  - a line or cell blank running into two or more empty cells is those cells read as one (a row of a table
++ *    taken as one writing line), or a line laid across a cell's edge;
++ *  - a writing line found in an empty box, or a "Label:" blank run into one, is the box itself;
++ *  - a strip found under a caption that names the empty cell beside it (the caption sits in a cell of its
++ *    own, left of the box), or labels the row of cells beside it with only a thin strip left under it, is
++ *    not a blank: the caption names those.
++ */
++export function splitMerged(existing: Candidate[], out: Candidate[], cells: CellBlank[]): void {
++  const meet = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
++  const gives = (f: Candidate) => {
++    if (f.slots || f.filled) return false;
++    if ((f.source === 'line' || f.source === 'cell' || f.source === 'label') && cells.filter((c) => across(f.rect, c.box)).length >= 2) return true;
++    if ((f.source === 'line' || f.source === 'label') && cells.some((c) => covers(f.rect, c.box))) return true;
++    // The caption names the cell beside it, or labels the row of cells beside it and leaves only a thin
++    // strip under it (a row's label with room under it for an answer, a school's name, stays a blank).
++    const names = (c: CellBlank) => (c.from === 'label' && meet(c.captionRect, f.captionRect!)) || (!!c.rowLabelRect && f.rect.h <= 10 && meet(c.rowLabelRect, f.captionRect!));
++    return f.source === 'cell' && !!f.captionRect && cells.some((c) => names(c) && !meet(c.box, f.rect));
++  };
++  for (const list of [existing, out]) {
++    const keep = list.filter((f) => !gives(f));
++    if (keep.length !== list.length) list.splice(0, list.length, ...keep);
++  }
++}
++
++/**
++ * Rows of small boxes stacked edge to edge into a grid (hours by the day under each worker, a week's
++ * dates over them): each box is a cell of a table, not one character of a comb. A real comb (an account
++ * number, a date written one digit a box) is a single row, or rows of many boxes. `drawn` are the page's
++ * drawn boxes: a row of them on a comb, box for box, makes a grid too (a row the comb finder passed over
++ * because other rectangles are drawn among its boxes).
++ */
++export function gridRows<T extends { rect: Rect; slots: { x: number; w: number; boxes?: { x: number; w: number }[] }[] }>(
++  combs: T[],
++  drawn: Rect[] = [],
++): Set<T> {
++  const count = (c: T) => c.slots.reduce((n, s) => n + (s.boxes?.length ?? 1), 0);
++  /** A drawn box of the comb's height right over, or right under, every one of its boxes. */
++  const boxedRow = (c: T) => {
++    const cells = c.slots.flatMap((s) => s.boxes ?? [s]);
++    const row = (at: (r: Rect) => boolean) =>
++      cells.every((b) => drawn.some((r) => at(r) && Math.abs(r.x - b.x) <= 1.5 && Math.abs(r.w - b.w) <= 1.5 && Math.abs(r.h - c.rect.h) <= c.rect.h * 0.4));
++    return row((r) => Math.abs(r.y + r.h - c.rect.y) <= 3) || row((r) => Math.abs(r.y - (c.rect.y + c.rect.h)) <= 3);
++  };
++  const out = new Set<T>();
++  for (const c of combs) {
++    if (count(c) > 8) continue;
++    const stacked = combs.some(
++      (d) =>
++        d !== c &&
++        count(d) === count(c) &&
++        Math.abs(d.rect.x - c.rect.x) <= 1.5 &&
++        Math.abs(d.rect.w - c.rect.w) <= 1.5 &&
++        (Math.abs(d.rect.y - (c.rect.y + c.rect.h)) <= 3 || Math.abs(c.rect.y - (d.rect.y + d.rect.h)) <= 3),
++    );
++    if (stacked || boxedRow(c)) out.add(c);
++  }
++  return out;
++}
+diff --git a/src/engine/cellText.ts b/src/engine/cellText.ts
+new file mode 100644
+index 0000000..7ee5763
+--- /dev/null
++++ b/src/engine/cellText.ts
+@@ -0,0 +1,73 @@
++/**
++ * Printed text read inside a page's ruled cells, for grid.ts's captioned cells: a caption run on into the
++ * next cell is cut at the rule between them, and a row of a table of printed text (an "if… then…" chart)
++ * is told apart from a form's row, so the space a short cell leaves beside a long one is not a blank.
++ */
++import { clip } from './cellWords';
++import type { Segment } from './textModel';
++import type { Rules } from './types';
++
++/**
++ * A caption run on past a cell's side into the next cell ("STATE  8. RESERVED FOR NUCC USE"), cut at each
++ * rule it crosses: one caption per cell.
++ */
++export function cutAtRules(s: Segment, vs: Rules['v']): Segment[] {
++  const cuts = vs.filter((v) => v.x > s.left + 1 && v.x < s.right - 1 && v.y1 <= s.baseline - s.fontSize * 0.7 && v.y2 >= s.baseline - 1).map((v) => v.x);
++  if (!cuts.length) return [s];
++  const edges = [s.left - 1, ...cuts.sort((a, b) => a - b), s.right + 1];
++  const out: Segment[] = [];
++  for (let i = 1; i < edges.length; i++) {
++    const p = clip(s, edges[i - 1], edges[i]);
++    const a = p ? p.text.search(/\S/) : -1;
++    if (!p || a < 0) continue;
++    const b = p.text.trimEnd().length - 1;
++    out.push({ ...p, text: p.text.slice(a, b + 1), x0: p.x0.slice(a, b + 1), x1: p.x1.slice(a, b + 1), left: p.x0[a], right: p.x1[b] });
++  }
++  return out;
++}
++
++/**
++ * Words that read on as running text rather than name a blank: the end of a sentence (a full stop after a
++ * word, not "No."), a list's bullet, leader dots leading on to the next column, or a lower-case start.
++ */
++const RUNNING = /(?:\p{L}{4,}|\d)\.[\d¹²³⁴⁵⁶⁷⁸⁹⁰]*["”’)]*$|^[•▪●◦‣]\s*|(?:\.\s?){3}$|…$|^\p{Ll}/u;
++
++/** A captioned cell's row: the cell's sides, and the rules over and under the row with their extent. */
++export interface CellRow {
++  left: number;
++  right: number;
++  top: number;
++  bottom: number;
++  /** Where the row's rules start and end across the page: the table's width. */
++  x1: number;
++  x2: number;
++}
++
++/**
++ * True when a caption heads a cell of a table of printed text: it reads on as text, and beside it in the
++ * same row another cell holds more lines of text, from the row's top rule down to its bottom one, so the
++ * row is as tall as that text and the space under the caption is only what is left over.
++ * A form's row of captioned cells has captions at the top of each cell and room under all of them.
++ */
++export function textRow(seg: Segment, row: CellRow, segments: Segment[]): boolean {
++  if (!RUNNING.test(seg.text.trim())) return false;
++  const inRow = (s: Segment) => s !== seg && s.baseline > row.top + 1 && s.baseline <= row.bottom + 1;
++  // The caption's own lines: it and any printed over it in its cell.
++  const own = new Set([seg, ...segments.filter((s) => inRow(s) && s.baseline < seg.baseline - 2 && s.left < row.right && s.right > row.left)].map((s) => Math.round(s.baseline))).size;
++  // The other cells' lines in the row, within the table, grouped by where their lines start (a bullet's
++  // first line starts a little right of the lines under it).
++  const beside = segments.filter((s) => inRow(s) && s.left >= row.x1 - 2 && s.right <= row.x2 + 2 && (s.left >= row.right - 2 || s.right <= row.left + 2));
++  const columns: Segment[][] = [];
++  for (const s of beside) {
++    const col = columns.find((c) => Math.abs(c[0].left - s.left) <= 12);
++    if (col) col.push(s);
++    else columns.push([s]);
++  }
++  return columns.some((col) => {
++    const lines = new Set(col.map((s) => Math.round(s.baseline))).size;
++    const first = Math.min(...col.map((s) => s.baseline));
++    const last = Math.max(...col.map((s) => s.baseline));
++    const size = Math.max(...col.map((s) => s.fontSize));
++    return lines >= 2 && lines > own && first - row.top <= size * 2.2 && row.bottom - last <= size * 2;
++  });
++}
+diff --git a/src/engine/cellTree.ts b/src/engine/cellTree.ts
+new file mode 100644
+index 0000000..acb85c5
+--- /dev/null
++++ b/src/engine/cellTree.ts
+@@ -0,0 +1,86 @@
++/**
++ * A page's closed cells as a tree, each holding the words printed in it: the shape tableCells.ts reads to
++ * tell a table's headings, labels and empty cells apart. A cell drawn inside another (a white box on a
++ * band) is that cell's kid; a cell holding nothing but one other cell is one cell drawn twice, and one whose
++ * cells inside hold only words (a heading with each line boxed) holds those words itself.
++ */
++import { wordX, wordY, type Word } from './cellWords';
++import { within } from './cells';
++import type { Rect } from './types';
++
++/** One cell of the grid, with cells drawn round it on their own (a band behind a white box) folded into it. */
++export interface Unit {
++  /** The outermost outline: where it meets its neighbours. */
++  frame: Rect;
++  /** The innermost outline: where the answer goes. */
++  box: Rect;
++  words: Word[];
++  kids: Unit[];
++  parent?: Unit;
++}
++
++/**
++ * How wide a gap between two cells may be and still have them meet: the space between double rules, or
++ * between a form field's box and the table cell it is drawn in. A narrower strip is never a cell.
++ */
++export const GAP = 6;
++/** A sign-here mark printed where the signature starts. */
++export const SIGN = /^[xX\u2717\u00d7]$/;
++
++const inRect = (x: number, y: number, r: Rect, pad = 0.5) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
++
++/**
++ * The page's cells (cells.ts findCells) as a tree: each with the cells drawn inside it and the words
++ * printed in it but in none of those. Words in no cell are `free`.
++ */
++export function buildUnits(found: Rect[], words: Word[]): { units: Unit[]; free: Word[] } {
++  const cells = found.filter((c) => c.w >= GAP && c.h >= GAP).sort((a, b) => a.w * a.h - b.w * b.h);
++  const units: Unit[] = cells.map((c) => ({ frame: c, box: c, words: [], kids: [] }));
++  for (let i = 0; i < units.length; i++) {
++    for (let j = i + 1; j < units.length; j++) {
++      if (within(units[i].frame, units[j].frame)) {
++        units[i].parent = units[j];
++        units[j].kids.push(units[i]);
++        break;
++      }
++    }
++  }
++  const free: Word[] = [];
++  for (const w of words) {
++    const x = wordX(w);
++    const y = wordY(w);
++    // The smallest cell holding the word's middle (cells are sorted smallest first).
++    const home = units.find((u) => inRect(x, y, u.frame));
++    if (home) home.words.push(w);
++    else free.push(w);
++  }
++  // A sign-here "X" alone at the start of a wide cell marks where to sign: the cell is still empty.
++  for (const u of units) {
++    const printed = u.words.filter((w) => !w.answer);
++    const w = printed[0];
++    if (printed.length !== 1 || !SIGN.test(w.text) || w.x0 - u.frame.x > u.frame.w * 0.3 || u.frame.w < (w.x1 - w.x0) * 6) continue;
++    u.words = u.words.map((x) => (x === w ? { ...w, mark: true } : x));
++  }
++  // A cell holding nothing but one other cell is that cell drawn twice (a white box on a band, an outline
++  // round a fill): one unit, met by its neighbours at the outer outline and written in at the inner.
++  const gone = new Set<Unit>();
++  for (const u of units) {
++    if (u.kids.length !== 1 || u.words.length) continue;
++    const kid = u.kids[0];
++    kid.frame = u.frame;
++    kid.parent = u.parent;
++    if (u.parent) u.parent.kids = u.parent.kids.map((k) => (k === u ? kid : k));
++    gone.add(u);
++  }
++  // A cell whose cells inside all hold words and nothing else is a heading with each of its lines boxed
++  // ("HOURS WORKED" over "EACH DAY"): one cell holding those words, which head the column under it.
++  for (const u of units) {
++    if (gone.has(u) || u.kids.length < 2 || !u.kids.every((k) => !k.kids.length && k.words.some((w) => !w.answer))) continue;
++    for (const k of u.kids) {
++      u.words.push(...k.words);
++      gone.add(k);
++    }
++    u.kids = [];
++  }
++  return { units: units.filter((u) => !gone.has(u)), free };
++}
+diff --git a/src/engine/cellWords.ts b/src/engine/cellWords.ts
+new file mode 100644
+index 0000000..7f574ac
+--- /dev/null
++++ b/src/engine/cellWords.ts
+@@ -0,0 +1,163 @@
++/**
++ * The words of a page as tableCells.ts reads them to name boxes and table cells: each word with its box,
++ * upright or set on its side, joined back into captions in reading order. Kept apart from the table logic
++ * so both stay small.
++ */
++import type { Segment } from './textModel';
++import type { Rect, SidewaysText } from './types';
++
++/** A word printed on the page with its box: upright (from a text segment) or on its side. */
++export interface Word {
++  text: string;
++  x0: number;
++  x1: number;
++  y0: number;
++  y1: number;
++  /** Upright words: the baseline; words on their side: the bottom of their box. */
++  baseline: number;
++  fontSize: number;
++  /** The segment an upright word comes from; words of one segment sit side by side. */
++  seg?: Segment;
++  /** Words on their side: whether they read up the page. */
++  up?: boolean;
++  /** Written in as an answer: it fills a cell but never names one. */
++  answer: boolean;
++  /** A sign-here "X" printed at the start of an otherwise empty cell: it marks the blank, it does not name it. */
++  mark?: boolean;
++}
++
++/** Printed marks that leave a cell empty: a "$" before an amount, the slashes of a date. */
++export const DECORATION = /^[\s$()\-/.:#%,*]*$/;
++
++/** Every word of the page's text, split at spaces, plus each run set on its side as one word. */
++export function pageWords(segments: Segment[], sideways: SidewaysText[] = [], answers: Set<Segment> = new Set()): Word[] {
++  const out: Word[] = [];
++  for (const seg of segments) {
++    for (const m of seg.text.matchAll(/\S+/g)) {
++      const a = m.index;
++      const b = a + m[0].length - 1;
++      const x0 = seg.x0[a];
++      const x1 = seg.x1[b];
++      if (x0 === undefined || x1 === undefined) continue;
++      out.push({ text: m[0], x0, x1, y0: seg.baseline - seg.fontSize * 0.8, y1: seg.baseline + seg.fontSize * 0.2, baseline: seg.baseline, fontSize: seg.fontSize, seg, answer: answers.has(seg) });
++    }
++  }
++  for (const s of sideways) {
++    out.push({ text: s.text, x0: s.rect.x, x1: s.rect.x + s.rect.w, y0: s.rect.y, y1: s.rect.y + s.rect.h, baseline: s.rect.y + s.rect.h, fontSize: s.fontSize, up: s.up, answer: false });
++  }
++  return out;
++}
++
++/** The middle of a word across the page. */
++export const wordX = (w: Word) => (w.x0 + w.x1) / 2;
++/** The middle of a word down the page: an upright word's letters sit just over its baseline. */
++export const wordY = (w: Word) => (w.up === undefined ? w.baseline - w.fontSize * 0.3 : (w.y0 + w.y1) / 2);
++/** True when some printed word (not an answer or a sign-here mark) has a letter or digit: the words name something. */
++export const named = (words: Word[]) => words.some((w) => !w.answer && !w.mark && /[\p{L}\p{N}]/u.test(w.text));
++/** True when some word is more than decoration: the cell has something in it. */
++export const content = (words: Word[]) => words.some((w) => !w.mark && !DECORATION.test(w.text));
++
++/** The words in reading order: lines top to bottom, each left to right; words on their side line by line. */
++export function reading(words: Word[]): Word[] {
++  const upright = words.filter((w) => w.up === undefined).sort((a, b) => a.baseline - b.baseline || a.x0 - b.x0);
++  const lines: Word[][] = [];
++  for (const w of upright) {
++    const line = lines[lines.length - 1];
++    if (line && Math.abs(line[0].baseline - w.baseline) <= Math.max(2, w.fontSize * 0.3)) line.push(w);
++    else lines.push([w]);
++  }
++  const side = words.filter((w) => w.up !== undefined).sort((a, b) => (a.up ? a.x0 - b.x0 : b.x0 - a.x0) || a.y0 - b.y0);
++  return [...lines.flatMap((l) => l.sort((a, b) => a.x0 - b.x0)), ...side];
++}
++
++/** The words as one caption, with leader dots and a closing colon left off. */
++export function phrase(words: Word[]): string {
++  return reading(words)
++    .map((w) => w.text)
++    .join(' ')
++    .replace(/(?:\s*[.…_]{2,}\s*)+/g, ' ')
++    .replace(/\s+/g, ' ')
++    .replace(/[\s:*]+$/, '')
++    .trim();
++}
++
++/**
++ * The halves of a heading that names the two rows of cells under it, "(TOP) DAYS OF WORK WEEK (BOTTOM)
++ * DATES": the top row's words and the bottom row's. Null for any other heading.
++ */
++export function topBottom(words: Word[]): [Word[], Word[]] | null {
++  const ws = reading(words);
++  const mark = (w: Word, side: string) => new RegExp(`^\\(?${side}\\)?:?$`, 'i').test(w.text);
++  if (!ws.length || !mark(ws[0], 'top')) return null;
++  const at = ws.findIndex((w) => mark(w, 'bottom'));
++  const halves: [Word[], Word[]] = [ws.slice(1, at), ws.slice(at + 1)];
++  return at > 1 && named(halves[0]) && named(halves[1]) ? halves : null;
++}
++
++/**
++ * A header's heading without the note printed under it in other type: "Condition Upon Arrival" over
++ * "Note condition, including existing damage and wear and tear." The lines from the top set in the first
++ * line's type, when the lines under them in other type run to a note (five words or more, or a sentence);
++ * otherwise all the words, so "Date of birth" keeps the "(mm/dd/yyyy)" printed under it.
++ */
++export function headingLines(words: Word[]): Word[] {
++  const ws = reading(words);
++  if (ws.some((w) => !w.seg)) return words;
++  const lines: Word[][] = [];
++  for (const w of ws) {
++    const line = lines[lines.length - 1];
++    if (line && Math.abs(line[0].baseline - w.baseline) <= 2) line.push(w);
++    else lines.push([w]);
++  }
++  const type = new Set(lines[0].flatMap((w) => w.seg!.fonts));
++  let n = 1;
++  while (n < lines.length && lines[n].every((w) => w.seg!.fonts.every((f) => type.has(f)))) n++;
++  const note = lines.slice(n).flat();
++  if (!note.length || (note.length < 5 && !note.some((w) => /\p{L}{4,}\.$/u.test(w.text)))) return words;
++  return lines.slice(0, n).flat();
++}
++
++/** The box round some words. */
++export function boxOf(words: Word[]): Rect {
++  const x = Math.min(...words.map((w) => w.x0));
++  const y = Math.min(...words.map((w) => w.y0));
++  return { x, y, w: Math.max(...words.map((w) => w.x1)) - x, h: Math.max(...words.map((w) => w.y1)) - y };
++}
++
++/** Upright words grouped into runs that sit close on one line (a gap of about a letter's width or more parts them). */
++export function runs(words: Word[]): Word[][] {
++  const lines: Word[][] = [];
++  for (const w of words.filter((x) => x.up === undefined).sort((a, b) => a.baseline - b.baseline)) {
++    const line = lines.find((l) => Math.abs(l[0].baseline - w.baseline) <= 2);
++    if (line) line.push(w);
++    else lines.push([w]);
++  }
++  const out: Word[][] = [];
++  for (const line of lines) {
++    let run: Word[] = [];
++    for (const w of line.sort((a, b) => a.x0 - b.x0)) {
++      const last = run[run.length - 1];
++      if (last && w.x0 - last.x1 > Math.max(6, w.fontSize * 0.9)) {
++        out.push(run);
++        run = [];
++      }
++      run.push(w);
++    }
++    if (run.length) out.push(run);
++  }
++  return out;
++}
++
++/** The slice of a segment whose characters sit between x0 and x1, or null when none do. */
++export function clip(seg: Segment, x0: number, x1: number): Segment | null {
++  let a = -1;
++  let b = -1;
++  for (let i = 0; i < seg.text.length; i++) {
++    const mid = (seg.x0[i] + seg.x1[i]) / 2;
++    if (mid < x0 || mid > x1) continue;
++    if (a < 0) a = i;
++    b = i;
++  }
++  if (a < 0) return null;
++  return { ...seg, text: seg.text.slice(a, b + 1), x0: seg.x0.slice(a, b + 1), x1: seg.x1.slice(a, b + 1), left: seg.x0[a], right: seg.x1[b] };
++}
+diff --git a/src/engine/cells.ts b/src/engine/cells.ts
+new file mode 100644
+index 0000000..a406831
+--- /dev/null
++++ b/src/engine/cells.ts
+@@ -0,0 +1,127 @@
++/**
++ * The closed cells of a page's drawn grid: rectangles with a rule on each side, found from the page's
++ * horizontal and vertical rules (src/pdf/extract.ts), however the PDF drew them: one rectangle per cell,
++ * strokes shared between neighbours, or a table's long rules crossing each other. Used by tableCells.ts
++ * to find the boxes and table cells a person writes in.
++ *
++ * A cell is the smallest rectangle closed by rules that run its whole side: a rule that stops part way
++ * across (an underline under a caption, a tick) does not split it. Cells can sit inside one another (a
++ * white box drawn on a shaded band); tableCells.ts sorts those out.
++ */
++import type { Rect, Rules } from './types';
++
++type HLine = Rules['h'][number];
++type VLine = Rules['v'][number];
++
++/** How far apart a rule's end and the rule it meets may be drawn and still close a corner. */
++const MEET = 2.5;
++/** The narrowest side a cell can have: a narrower strip is the gap between double rules. */
++const MIN_SIDE = 4;
++
++/** Joins collinear pieces of a drawn horizontal line into one (cells usually draw their borders separately). */
++export function mergeH(lines: HLine[]): HLine[] {
++  const sorted = [...lines].sort((a, b) => a.y - b.y || a.x1 - b.x1);
++  const out: HLine[] = [];
++  for (const l of sorted) {
++    const last = out.find((o) => Math.abs(o.y - l.y) < 1 && l.x1 <= o.x2 + 2 && l.x2 >= o.x1 - 2);
++    if (last) {
++      last.x1 = Math.min(last.x1, l.x1);
++      last.x2 = Math.max(last.x2, l.x2);
++    } else out.push({ ...l });
++  }
++  return out;
++}
++
++/** Joins collinear pieces of a drawn vertical line into one. */
++export function mergeV(lines: VLine[]): VLine[] {
++  const sorted = [...lines].sort((a, b) => a.x - b.x || a.y1 - b.y1);
++  const out: VLine[] = [];
++  for (const l of sorted) {
++    const last = out.find((o) => Math.abs(o.x - l.x) < 1 && l.y1 <= o.y2 + 2 && l.y2 >= o.y1 - 2);
++    if (last) {
++      last.y1 = Math.min(last.y1, l.y1);
++      last.y2 = Math.max(last.y2, l.y2);
++    } else out.push({ ...l });
++  }
++  return out;
++}
++
++/** Every closed cell, top to bottom and left to right. `hs` and `vs` are the page's rules with collinear pieces joined (mergeH, mergeV). */
++export function findCells(hs: HLine[], vs: VLine[]): Rect[] {
++  const H = hs.filter((l) => l.x2 - l.x1 >= MIN_SIDE).sort((a, b) => a.y - b.y || a.x1 - b.x1);
++  const V = vs.filter((l) => l.y2 - l.y1 >= MIN_SIDE).sort((a, b) => a.x - b.x || a.y1 - b.y1);
++  const ys = H.map((l) => l.y);
++  const out: Rect[] = [];
++  for (const top of H) {
++    // Rules going down from the top rule, left to right; two drawn on top of each other count once.
++    const down: VLine[] = [];
++    for (const v of V) {
++      if (v.x < top.x1 - MEET || v.x > top.x2 + MEET || v.y1 > top.y + MEET || v.y2 < top.y + MIN_SIDE) continue;
++      const last = down[down.length - 1];
++      if (last && v.x - last.x < 1) {
++        if (v.y2 > last.y2) down[down.length - 1] = v;
++      } else down.push(v);
++    }
++    const from = lowerBound(ys, top.y + MIN_SIDE);
++    for (let i = 0; i < down.length; i++) {
++      const left = down[i];
++      for (let j = i + 1; j < down.length; j++) {
++        const right = down[j];
++        if (right.x - left.x < MIN_SIDE) continue;
++        const reach = Math.min(left.y2, right.y2) + MEET;
++        let bottom: HLine | undefined;
++        for (let k = from; k < H.length && H[k].y <= reach; k++) {
++          const b = H[k];
++          if (b.x1 <= left.x + MEET && b.x2 >= right.x - MEET) {
++            bottom = b;
++            break;
++          }
++        }
++        if (bottom) {
++          out.push({ x: left.x, y: top.y, w: right.x - left.x, h: bottom.y - top.y });
++          break;
++        }
++        // The left rule stops before anything closes the cell: no cell starts at it under this top.
++        if (right.y2 >= left.y2) break;
++      }
++    }
++  }
++  return distinct(out);
++}
++
++/** The first index whose value is at least `v` in an ascending list. */
++function lowerBound(sorted: number[], v: number): number {
++  let lo = 0;
++  let hi = sorted.length;
++  while (lo < hi) {
++    const mid = (lo + hi) >> 1;
++    if (sorted[mid] < v) lo = mid + 1;
++    else hi = mid;
++  }
++  return lo;
++}
++
++/** One of each cell: the same rectangle drawn twice (an outline and a fill) is kept once, the larger. */
++function distinct(cells: Rect[]): Rect[] {
++  const out: Rect[] = [];
++  for (const c of cells.sort((a, b) => b.w * b.h - a.w * a.h)) {
++    const same = out.some((o) => Math.abs(o.x - c.x) <= 2 && Math.abs(o.y - c.y) <= 2 && Math.abs(o.x + o.w - c.x - c.w) <= 2 && Math.abs(o.y + o.h - c.y - c.h) <= 2);
++    if (!same) out.push(c);
++  }
++  return out.sort((a, b) => a.y - b.y || a.x - b.x);
++}
++
++/**
++ * True when `inner` lies inside `outer` (to within a point) and is smaller: a box drawn within a cell or
++ * band, however little room it leaves (a form field's white box drawn just inside its table cell).
++ */
++export function within(inner: Rect, outer: Rect): boolean {
++  return (
++    inner !== outer &&
++    inner.x >= outer.x - 1 &&
++    inner.y >= outer.y - 1 &&
++    inner.x + inner.w <= outer.x + outer.w + 1 &&
++    inner.y + inner.h <= outer.y + outer.h + 1 &&
++    inner.w * inner.h < outer.w * outer.h
++  );
++}
+diff --git a/src/engine/grid.ts b/src/engine/grid.ts
+index 1c2850e..cda4754 100644
+--- a/src/engine/grid.ts
++++ b/src/engine/grid.ts
+@@ -15,44 +15,20 @@ import { captionLabel, classifyBlank, isTodayDate, kindLabel, OTHER_SECTION, thi
+ import type { Candidate } from './detect';
+ import { NOT_SIGNER, OWN_KINDS } from './naming';
+ import { tidyCaption } from './rowText';
++import { answerText, CAPTION_MAX, DECORATION, writtenAnswers } from './answerText';
++import { gridRows, splitMerged } from './cellFit';
++import { cutAtRules, textRow } from './cellText';
++import { findCells, mergeH, mergeV } from './cells';
++import { inArea, OFFICE, officeAreas, shaded } from './setAside';
++import { pageWords, tableCells, type CellBlank } from './tableCells';
+ import { cellTemplate, findCombs, marksIn } from './template';
+ import type { Segment } from './textModel';
+ import type { Confidence, FieldKind, Rect, Rules } from './types';
+ 
+ type HLine = Rules['h'][number];
+-type VLine = Rules['v'][number];
+ 
+-/** Captions are small; section titles and body text are larger. */
+-const CAPTION_MAX = 9.5;
+-const DECORATION = /^[\s$()\-/.:#]*$/;
+ 
+-/** Joins collinear pieces (cells usually draw their borders separately) into whole lines. */
+-/** Joins collinear pieces of a drawn horizontal line into one. */
+-export function mergeH(lines: HLine[]): HLine[] {
+-  const sorted = [...lines].sort((a, b) => a.y - b.y || a.x1 - b.x1);
+-  const out: HLine[] = [];
+-  for (const l of sorted) {
+-    const last = out.find((o) => Math.abs(o.y - l.y) < 1 && l.x1 <= o.x2 + 2 && l.x2 >= o.x1 - 2);
+-    if (last) {
+-      last.x1 = Math.min(last.x1, l.x1);
+-      last.x2 = Math.max(last.x2, l.x2);
+-    } else out.push({ ...l });
+-  }
+-  return out;
+-}
+-
+-function mergeV(lines: VLine[]): VLine[] {
+-  const sorted = [...lines].sort((a, b) => a.x - b.x || a.y1 - b.y1);
+-  const out: VLine[] = [];
+-  for (const l of sorted) {
+-    const last = out.find((o) => Math.abs(o.x - l.x) < 1 && l.y1 <= o.y2 + 2 && l.y2 >= o.y1 - 2);
+-    if (last) {
+-      last.y1 = Math.min(last.y1, l.y1);
+-      last.y2 = Math.max(last.y2, l.y2);
+-    } else out.push({ ...l });
+-  }
+-  return out;
+-}
++export { mergeH, writtenAnswers };
+ 
+ function overlaps(a: Rect, b: Rect): boolean {
+   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+@@ -75,42 +51,15 @@ function judge(caption: string, section: string): { kind: FieldKind; confidence:
+ }
+ 
+ /**
+- * Text someone wrote in as an answer, which is never a caption or a heading: writing over a blank
+- * already found written on, or a line sitting on a ruled row's bottom line under that row's printed
+- * caption, set in a font the caption does not use (how a filled-in application carries its answers).
+- * Printed text under a caption, such as "Yes No" under a question or a table's second header line,
+- * shares the form's fonts and stays printed text.
++ * Kind and confidence for a table cell. A table's heading names what its column holds, but in a table of
++ * people's details ("Name", "Phone" down the side, "Applicant" and "Co-applicant" across the top) the
++ * row's label is what the cell asks for, so the label decides when only it names a kind.
+  */
+-function answerText(segments: Segment[], hs: HLine[], existing: Candidate[]): Set<Segment> {
+-  const out = new Set<Segment>();
+-  const filled = existing.filter((f) => f.filled);
+-  for (const s of segments) {
+-    if (s.text.includes('_') || DECORATION.test(s.text)) continue;
+-    const over = filled.some((f) => s.left < f.rect.x + f.rect.w && s.right > f.rect.x && s.baseline >= f.rect.y && s.baseline <= f.rect.y + f.rect.h + 1);
+-    // On the row's bottom line, below a caption printed in the same row in other type.
+-    const bottom = hs.some((l) => l.x1 <= s.left + 2 && l.x2 >= s.right - 2 && l.y >= s.baseline - 1 && l.y - s.baseline <= s.fontSize * 0.6);
+-    const top = bottom ? hs.filter((l) => l.x1 <= s.left + 2 && l.x2 >= s.left + 4 && l.y < s.baseline - s.fontSize * 0.6).sort((a, b) => b.y - a.y)[0] : undefined;
+-    const underCaption =
+-      !!top &&
+-      segments.some(
+-        (p) =>
+-          p !== s &&
+-          p.fontSize <= CAPTION_MAX &&
+-          !DECORATION.test(p.text) &&
+-          p.baseline > top.y + 1 &&
+-          p.baseline < s.baseline - s.fontSize * 0.6 &&
+-          p.left < s.right &&
+-          p.right > s.left &&
+-          !p.fonts.some((f) => s.fonts.includes(f)),
+-      );
+-    if (over || underCaption) out.add(s);
+-  }
+-  return out;
+-}
+-
+-/** The answers already written in on a page (see answerText), which titles never read as a heading. */
+-export function writtenAnswers(rules: Rules | undefined, segments: Segment[], existing: Candidate[]): Set<Segment> {
+-  return answerText(segments, rules ? mergeH(rules.h) : [], existing);
++function cellJudge(c: CellBlank, section: string): { kind: FieldKind; confidence: Confidence; label: string } {
++  const j = judge(c.caption, section);
++  if (j.kind !== 'unknown' || !c.rowLabel) return j;
++  const byRow = judge(c.rowLabel, section);
++  return byRow.kind === 'unknown' ? j : { ...byRow, confidence: 'none' };
+ }
+ 
+ /**
+@@ -137,7 +86,10 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+   if (!rules || (!rules.h.length && !rules.boxes.length && !rules.cells?.length)) return [];
+   const allH = mergeH(rules.h);
+   const allV = mergeV(rules.v);
+-  const combs = findCombs(rules, segments, allH, allV);
++  const found = findCombs(rules, segments, allH, allV);
++  // Boxes stacked into a grid are table cells (read below), not combs.
++  const gridded = gridRows(found, [...rules.boxes, ...(rules.cells ?? [])]);
++  const combs = found.filter((c) => !gridded.has(c));
+   // A comb's own outline is not a cell border.
+   const inComb = (x1: number, x2: number, y1: number, y2: number) =>
+     combs.some((c) => x1 >= c.rect.x - 2 && x2 <= c.rect.x + c.rect.w + 2 && y1 >= c.rect.y - 1.5 && y2 <= c.rect.y + c.rect.h + 1.5);
+@@ -149,10 +101,22 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+   // Captions, labels and headings are read from printed text only; answers already written in are skipped.
+   const answers = answerText(segments, hs, existing);
+   const printed = segments.filter((s) => !answers.has(s));
+-  const sectionOf = (seg: Segment) =>
++  const sectionAt = (y: number) =>
+     printed
+-      .filter((s) => s.fontSize >= 10 && s.baseline < seg.baseline && seg.baseline - s.baseline < 400)
++      .filter((s) => s.fontSize >= 10 && s.baseline < y && y - s.baseline < 400)
+       .sort((a, b) => b.baseline - a.baseline)[0]?.text ?? '';
++  const sectionOf = (seg: Segment) => sectionAt(seg.baseline);
++  // Set aside for the office: in a box or table headed "OFFICE USE ONLY", or under such a heading printed
++  // over it with no other heading between.
++  const cells = findCells(allH, allV);
++  const office = officeAreas(cells, printed);
++  const forOffice = (r: Rect) =>
++    inArea(r, office) ||
++    OFFICE.test(
++      printed
++        .filter((s) => s.fontSize >= 10 && s.baseline < r.y + 2 && r.y - s.baseline < 250 && s.left < r.x + r.w && s.right > r.x)
++        .sort((a, b) => b.baseline - a.baseline)[0]?.text ?? '',
++    );
+   const textIn = (r: Rect, except?: Segment) =>
+     segments.filter(
+       (s) =>
+@@ -168,7 +132,8 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+     return caption && /\p{L}/u.test(caption) ? { caption, captionRect: { x: at.left, y: at.baseline - at.fontSize * 0.8, w: at.right - at.left, h: at.fontSize } } : {};
+   };
+   const push = (rect: Rect, baseline: number, fontSize: number, kind: FieldKind, confidence: Confidence, label: string, source: Candidate['source'], before: string, at?: Segment) => {
+-    if (taken(rect)) return;
++    // Nothing is written on a band painted dark (a tick box drawn on one still takes a tick), or in the office's part.
++    if (taken(rect) || (kind !== 'check' && shaded(rect, rules.fills)) || forOffice(rect)) return;
+     out.push({
+       ...captioned(at),
+       id: `p${pageIndex}-g${n++}`,
+@@ -188,7 +153,8 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+   };
+ 
+   // 1. Cells headed by a caption: the answer goes in the space under the caption.
+-  const captions = printed.filter((s) => s.fontSize <= CAPTION_MAX && !s.text.includes('_') && !DECORATION.test(s.text) && s.text.trim().length <= 90);
++  const cut = printed.flatMap((s) => cutAtRules(s, vs));
++  const captions = cut.filter((s) => s.fontSize <= CAPTION_MAX && !s.text.includes('_') && !DECORATION.test(s.text) && s.text.trim().length <= 90);
+   // Rows where a name or contact cell already holds an answer: someone's details are written there.
+   const takenRows: { top: number; bottom: number }[] = [];
+   const rowOf = new Map<Candidate, { top: number; bottom: number }>();
+@@ -210,6 +176,10 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+       ...rowmates.filter((s) => s.left >= seg.right).map((s) => s.left - 4),
+     );
+     if (/:\s*$/.test(seg.text) && bottom.y - seg.baseline > 30) continue;
++    if (OFFICE.test(seg.text)) continue;
++    // A caption set in the middle of its cell is a label or a heading over the cells around it; a cell
++    // that takes the answer prints its caption at its top left.
++    if (seg.left - left > 15 && Math.abs((seg.left + seg.right) / 2 - (left + right) / 2) < (right - left) * 0.12) continue;
+     const cell: Rect = { x: left, y: seg.baseline, w: right - left, h: bottom.y - seg.baseline };
+     const inside = textIn(cell, seg);
+     if (inside.some((s) => !DECORATION.test(s.text))) {
+@@ -222,7 +192,9 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+     const prefixEnds = deco.flatMap((d) => [...d.text].flatMap((ch, i) => ('$#'.includes(ch) ? [d.x1[i] + 3] : [])));
+     const startX = Math.max(left + 1, seg.left - 2, ...prefixEnds);
+     const rect: Rect = { x: startX, y: seg.baseline + 1.5, w: right - 3 - startX, h: bottom.y - 1 - (seg.baseline + 1.5) };
+-    if (rect.w < 14 || rect.h < 6) continue;
++    // Under 8pt is the strip left under a caption in a cell that only names the box beside it; the space a
++    // short cell of a table of printed text leaves beside a long one is not a blank either.
++    if (rect.w < 14 || rect.h < 8 || textRow(seg, { left, right, top: top.y, bottom: bottom.y, x1: bottom.x1, x2: bottom.x2 }, cut)) continue;
+     const j = judge(seg.text, sectionOf(seg));
+     const fontSize = Math.min(10, Math.max(6.5, rect.h * 0.82));
+     push(rect, bottom.y - Math.max(2.2, rect.h * 0.16), fontSize, j.kind, j.confidence, j.label, 'cell', seg.text, seg);
+@@ -249,6 +221,7 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+ 
+   // Tables in contracts and price lists also have captioned cells; only a page with several reads as a form.
+   if (out.length < 4) out.length = 0;
++  const isForm = out.some((f) => f.source === 'cell');
+ 
+   // Comb boxes take one character each. A comb inside a captioned cell or on a "Label:" blank is
+   // that blank's template; any other comb is a blank of its own, named by the words beside it.
+@@ -291,6 +264,47 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+     }
+   }
+ 
++  // Table cells and boxes: an empty cell named by its column's heading and its row's label, or by the
++  // caption printed beside it (tableCells.ts).
++  const cellBlanks = tableCells({
++    cells,
++    squares: [...rules.boxes, ...(rules.cells ?? [])],
++    combs: combs.map((c) => c.rect),
++    words: pageWords(segments, rules.sideways, answers),
++    segments,
++    form: isForm,
++    fills: rules.fills,
++  });
++  splitMerged(existing, out, cellBlanks);
++  for (const c of cellBlanks) {
++    const r = c.box;
++    if (c.tick) {
++      push(r, r.y + r.h, r.h, 'check', 'none', captionLabel(c.caption), 'box', c.caption);
++      const added = out[out.length - 1];
++      if (added?.rect === r) Object.assign(added, { caption: c.caption, captionRect: c.captionRect });
++      continue;
++    }
++    const startX = c.start;
++    const end = r.x + r.w - 2;
++    const rect: Rect = { x: startX, y: r.y + 1.5, w: end - startX, h: r.h - 3 };
++    if (rect.w < 6 || rect.h < 5) continue;
++    const j = cellJudge(c, sectionAt(r.y));
++    const fontSize = Math.min(10, Math.max(6.5, rect.h * 0.82));
++    push(rect, r.y + r.h - Math.max(2.2, rect.h * 0.16), fontSize, j.kind, c.repeated ? 'none' : j.confidence, j.label, 'cell', c.caption);
++    const added = out[out.length - 1];
++    if (added?.rect !== rect) continue;
++    Object.assign(added, { caption: c.caption, captionRect: c.captionRect, ...(c.section ? { section: c.section } : {}) });
++    const mark = c.inside.map((d) => d.text).join('').match(/[$#]/);
++    if (mark) added.prefix = mark[0];
++    added.dateHint = dateHintIn(c.caption);
++    if (/^st\.?$/i.test(c.caption)) added.shortState = true;
++    const template = cellTemplate(marksIn(c.inside), startX, end);
++    if (template) {
++      added.slots = template.slots;
++      added.marks = template.marks;
++    }
++  }
++
+   // 2. Free-standing lines with their caption underneath: "(Signed/Applicant)   Date".
+   for (const seg of captions) {
+     const capTop = seg.baseline - seg.fontSize;
+@@ -309,7 +323,6 @@ export function detectGridFields(rules: Rules | undefined, segments: Segment[],
+   }
+ 
+   // 3. Empty ruled bands (writing lines under a caption such as "List all occupants"), on form pages only.
+-  const isForm = out.some((f) => f.source === 'cell');
+   const wide = !isForm ? [] : hs.filter((l) => l.x2 - l.x1 >= 150).sort((a, b) => a.y - b.y);
+   for (let i = 0; i < wide.length; i++) {
+     const a = wide[i];
+diff --git a/src/engine/setAside.ts b/src/engine/setAside.ts
+new file mode 100644
+index 0000000..baf71d3
+--- /dev/null
++++ b/src/engine/setAside.ts
+@@ -0,0 +1,84 @@
++/**
++ * Parts of a page the person filling it leaves alone, so no blank is placed there: areas set aside for
++ * the office ("OFFICE USE ONLY") and areas painted dark (a heading band, a blacked-out cell). grid.ts and
++ * tableCells.ts skip what falls in them.
++ */
++import type { Fill, Rect } from './types';
++
++/**
++ * Words that set a cell, column or area aside for the office ("OFFICE USE ONLY", "RESERVED FOR NUCC USE",
++ * "Do not write in this space"), which the person filling the form leaves alone. A box "reserved for local
++ * use" is the filer's to fill when the payer asks.
++ */
++export const OFFICE = /\b(?:office|official|staff|agency|internal|department)(?:al)?\s+use\b|\bdo\s+not\s+(?:write|use|fill)\b|\bfor\s+office\b|\breserved\s+for\s+(?!local\b)/i;
++/** The same as a heading over an area, never an instruction such as "Do not use correction fluid". */
++const OFFICE_HEADING = /\b(?:office|official|staff|agency|internal|department)(?:al)?\s+use\b|\bfor\s+office\b|\bdo\s+not\s+write\s+(?:in|below|on)\s+this\b/i;
++/** How far apart a cell's top and the bottom of the cell over it may be and still be one table. */
++const GAP = 6;
++
++/** True when the last fill painted over most of the box, over its middle, is dark. */
++export function shaded(r: Rect, fills: Fill[] = []): boolean {
++  const x = r.x + r.w / 2;
++  const y = r.y + r.h / 2;
++  for (let i = fills.length - 1; i >= 0; i--) {
++    const f = fills[i].rect;
++    if (x < f.x || x > f.x + f.w || y < f.y || y > f.y + f.h) continue;
++    const w = Math.min(r.x + r.w, f.x + f.w) - Math.max(r.x, f.x);
++    const h = Math.min(r.y + r.h, f.y + f.h) - Math.max(r.y, f.y);
++    if (w * h >= r.w * r.h * 0.6) return fills[i].dark;
++  }
++  return false;
++}
++
++/** A printed line of text, as officeAreas reads it (a textModel Segment fits). */
++export interface PrintedLine {
++  text: string;
++  left: number;
++  right: number;
++  baseline: number;
++  fontSize: number;
++}
++
++const inside = (x: number, y: number, r: Rect) => x >= r.x - 0.5 && x <= r.x + r.w + 0.5 && y >= r.y - 0.5 && y <= r.y + r.h + 0.5;
++const middle = (l: PrintedLine): [number, number] => [(l.left + l.right) / 2, l.baseline - l.fontSize * 0.3];
++
++/**
++ * The areas under an office heading printed in a cell: the whole box when the heading is one of the
++ * things printed in it, or, when the heading sits alone in a band over a table, the table's cells under the
++ * band down to the next band titled otherwise. `cells` are the page's closed cells (cells.ts findCells).
++ */
++export function officeAreas(cells: Rect[], lines: PrintedLine[]): Rect[] {
++  const out: Rect[] = [];
++  for (const l of lines) {
++    if (l.text.trim().length > 40 || !OFFICE_HEADING.test(l.text)) continue;
++    const home = cells.filter((c) => inside(...middle(l), c)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
++    if (!home) continue;
++    const others = lines.filter((o) => o !== l && !OFFICE_HEADING.test(o.text) && inside(...middle(o), home));
++    if (others.length || home.h > l.fontSize * 2.5 + 6) {
++      out.push(home);
++      continue;
++    }
++    // A band over a table: down through the cells that meet it, row by row, within its width.
++    const titled = (c: Rect) =>
++      c.w >= home.w * 0.8 && lines.some((o) => !OFFICE_HEADING.test(o.text) && inside(...middle(o), c) && c.h <= o.fontSize * 2.5 + 6);
++    const taken = [home];
++    for (let grew = true; grew; ) {
++      grew = false;
++      for (const c of cells) {
++        if (taken.includes(c) || c.y < home.y || c.x < home.x - 2 || c.x + c.w > home.x + home.w + 2) continue;
++        if (!taken.some((t) => Math.abs(c.y - (t.y + t.h)) <= GAP && c.x < t.x + t.w && t.x < c.x + c.w) || titled(c)) continue;
++        taken.push(c);
++        grew = true;
++      }
++    }
++    const x = Math.min(...taken.map((t) => t.x));
++    const y = Math.min(...taken.map((t) => t.y));
++    out.push({ x, y, w: Math.max(...taken.map((t) => t.x + t.w)) - x, h: Math.max(...taken.map((t) => t.y + t.h)) - y });
++  }
++  return out;
++}
++
++/** True when the middle of `r` lies in one of the areas. */
++export function inArea(r: Rect, areas: Rect[]): boolean {
++  return areas.some((a) => inside(r.x + r.w / 2, r.y + r.h / 2, a));
++}
+diff --git a/src/engine/tableCells.ts b/src/engine/tableCells.ts
+new file mode 100644
+index 0000000..a534283
+--- /dev/null
++++ b/src/engine/tableCells.ts
+@@ -0,0 +1,383 @@
++/**
++ * The boxes and table cells a person writes in, each named by its printed words: a table's empty cell
++ * by its column's heading and its row's label ("Date of service" on row "2"), a box by the caption in the
++ * cell beside it, or by the words printed just over, before or under it. Works from the page's closed
++ * cells (cells.ts) and its words, upright or on their side (sideways.ts), so it reads the same however the
++ * PDF drew the grid. grid.ts turns what it finds into blanks.
++ *
++ * A cell is only a blank when it is empty and something printed names it: an empty cell no words name
++ * (a spacer column, a shaded corner) is left alone, so no blank is ever titled "Blank".
++ */
++import { boxOf, clip, content, headingLines, named, pageWords, phrase, runs, topBottom, wordY, type Word } from './cellWords';
++import { outsideCaption, type Caption, type CaptionFrom } from './boxCaptions';
++import { buildUnits, GAP, SIGN, type Unit } from './cellTree';
++import { within } from './cells';
++import { OFFICE, shaded } from './setAside';
++import type { Segment } from './textModel';
++import type { Fill, Rect } from './types';
++
++export { pageWords, type Word };
++
++/** A cell someone writes in, with the printed words that name it. */
++export interface CellBlank {
++  /** The cell's drawn box. */
++  box: Rect;
++  /** Where the answer starts: past a "$", "#" or sign-here "X" printed at the start of the cell. */
++  start: number;
++  caption: string;
++  captionRect: Rect;
++  /** Its row's label or number, and its place under a heading over several columns, when its caption repeats. */
++  section: string;
++  /** The label of its row, when the caption is its column's heading: what grid.ts weighs the heading against. */
++  rowLabel?: string;
++  /** Where its row's label is printed, in the cell that starts its row. */
++  rowLabelRect?: Rect;
++  /** One of several blanks under one heading: a table's rows, never filled with the signer's own details. */
++  repeated: boolean;
++  /** Where the caption is printed: in the cell over it, the cell before it, or just over, before, under or after its box. */
++  from: CaptionFrom;
++  /** A square drawn for a tick, named by the option printed right after it. */
++  tick?: boolean;
++  /** Decoration printed in the cell ("$", "/  /"), clipped to it, for the blank's template. */
++  inside: Segment[];
++}
++
++/** How far apart two drawn edges may be and still be one shared edge. */
++const EDGE = 2.5;
++/** Words that mark a table's sample row, which shows how to fill it in and names nothing. */
++const SAMPLE = /^(?:example|examples|e\.g\.?|sample|ex\.)[:.]?$/i;
++/** A caption longer than this is instructions, not the name of a blank. */
++const MAX_CAPTION = 140;
++/**
++ * Small words that never name a blank on their own ("or" printed between two boxes). Words that join a
++ * blank to the one before it ("from ___ to ___", "at ___") do, as the guide reads them.
++ */
++const FILLER = /^(?:or|of|the|a|an|in|by|for|with|if|is|be|per)$/i;
++
++const cx = (r: Rect) => r.x + r.w / 2;
++const cy = (r: Rect) => r.y + r.h / 2;
++const right = (r: Rect) => r.x + r.w;
++const bottom = (r: Rect) => r.y + r.h;
++
++/** Positions in order, with those within GAP of each other counted once: a table's columns or rows. */
++function clusters(xs: number[]): number[] {
++  const out: number[] = [];
++  for (const x of [...xs].sort((a, b) => a - b)) if (!out.length || x - out[out.length - 1] > GAP) out.push(x);
++  return out;
++}
++
++export interface TableInput {
++  /** The page's closed cells (cells.ts findCells). */
++  cells: Rect[];
++  /** Small squares and comb boxes drawn on the page (Rules.boxes and Rules.cells). */
++  squares: Rect[];
++  /** Comb boxes that take one character each: their cells are a comb's, not blanks of their own. */
++  combs: Rect[];
++  words: Word[];
++  segments: Segment[];
++  /** The page already reads as a form (captioned cells found on it): a few empty cells among many captions are its blanks. */
++  form?: boolean;
++  /** The page's filled areas (Rules.fills): a cell painted dark is a band or heading, not paper to write on. */
++  fills?: Fill[];
++}
++
++/** Every empty cell of the page's grids that printed words name. */
++export function tableCells({ cells, squares, combs, words, segments, form, fills }: TableInput): CellBlank[] {
++  const { units, free } = buildUnits(cells, words);
++  if (!units.length) return [];
++  const byParent = new Map<Unit | undefined, Unit[]>();
++  for (const u of units) byParent.set(u.parent, [...(byParent.get(u.parent) ?? []), u]);
++  const siblings = (u: Unit) => byParent.get(u.parent) ?? [];
++  const area = (u: Unit) => u.frame.w * u.frame.h;
++  /** Nothing printed in it and nothing drawn in it: a blank, or a gap in a table. */
++  const empty = (u: Unit) => !u.kids.length && !content(u.words);
++  const tickBox = (r: Rect) => r.w <= 20 && r.h <= 20 && Math.abs(r.w - r.h) <= 3;
++  /** One of a row of such cells meeting edge to edge: a cell of a grid (hours by the day), not a tick box. */
++  const gridCell = (u: Unit) =>
++    siblings(u).some((s) => s !== u && empty(s) && sameRow(s.frame, u.frame) && (Math.abs(right(s.frame) - u.frame.x) <= EDGE || Math.abs(right(u.frame) - s.frame.x) <= EDGE));
++  /** The option printed right after a square too big for the page's squares, on its row, in its cell or the next. */
++  const tick = (u: Unit): Word[] | null => {
++    const r = u.box;
++    if (!tickBox(r) || r.w <= 14 || r.h <= 14 || gridCell(u)) return null;
++    const next = after(u, cy(u.frame));
++    const pool = [...(u.parent ? u.parent.words : free), ...(next && sameRow(next.frame, u.frame, GAP) ? next.words : [])];
++    const row = pool.filter((w) => !w.answer && w.up === undefined && wordY(w) >= r.y - 1 && wordY(w) <= bottom(r) + 1 && w.x0 >= right(r) - 1);
++    const first = runs(row).sort((a, b) => a[0].x0 - b[0].x0)[0];
++    if (!first || first[0].x0 - right(r) >= 12 || !named(first)) return null;
++    // A box heading a paragraph, or a long instruction, is a checklist's reminder of what to enclose.
++    const end = Math.max(...first.map((w) => w.y1));
++    const under = pool.filter((w) => w.y0 >= end - 1 && w.y0 - end < first[0].fontSize * 2.2 && w.x1 > r.x && w.x0 < Math.max(...first.map((x) => x.x1)) + 20);
++    return first.length > 10 || under.length >= 4 ? null : first;
++  };
++  const sameColumn = (a: Rect, b: Rect, tol = EDGE) => Math.abs(a.x - b.x) <= tol && Math.abs(right(a) - right(b)) <= tol;
++  const sameRow = (a: Rect, b: Rect, tol = EDGE) => Math.abs(a.y - b.y) <= tol && Math.abs(bottom(a) - bottom(b)) <= tol;
++  /** The neighbour among `cands` that meets the cell: one sharing its edge first, then the smallest. */
++  const meeting = (cands: Unit[], gap: (s: Unit) => number) =>
++    cands.filter((s) => gap(s) <= GAP).sort((a, b) => Number(gap(a) > EDGE) - Number(gap(b) > EDGE) || area(a) - area(b))[0];
++  const spans = (s: Unit, x: number) => s.frame.x - 1 <= x && right(s.frame) + 1 >= x;
++  const spansY = (s: Unit, y: number) => s.frame.y - 1 <= y && bottom(s.frame) + 1 >= y;
++  /** How much of the smaller of two cells the other covers. */
++  const overlapShare = (a: Rect, b: Rect) =>
++    (Math.max(0, Math.min(right(a), right(b)) - Math.max(a.x, b.x)) * Math.max(0, Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y))) /
++    Math.min(a.w * a.h, b.w * b.h);
++  const above = (u: Unit, x: number) =>
++    meeting(siblings(u).filter((s) => s !== u && bottom(s.frame) <= u.frame.y + EDGE && spans(s, x)), (s) => u.frame.y - bottom(s.frame));
++  const below = (u: Unit, x: number) =>
++    meeting(siblings(u).filter((s) => s !== u && s.frame.y >= bottom(u.frame) - EDGE && spans(s, x)), (s) => s.frame.y - bottom(u.frame));
++  const before = (u: Unit, y: number) =>
++    meeting(siblings(u).filter((s) => s !== u && right(s.frame) <= u.frame.x + EDGE && spansY(s, y)), (s) => u.frame.x - right(s.frame));
++  const after = (u: Unit, y: number) =>
++    meeting(siblings(u).filter((s) => s !== u && s.frame.x >= right(u.frame) - EDGE && spansY(s, y)), (s) => s.frame.x - right(u.frame));
++  /** A row that only shows how to fill the table in ("Example: John Smith …"). */
++  const sampleRow = (u: Unit) => siblings(u).some((s) => sameRow(s.frame, u.frame) && s.words.some((w) => !w.answer && SAMPLE.test(w.text)));
++  const printedWords = (u: Unit) => u.words.filter((w) => !w.answer && !w.mark);
++
++  /**
++   * A thin row of cells laid over a taller row ruled the same way, such as a claim form's shaded line over
++   * each service line: one strip for notes across the columns, not a cell of each.
++   */
++  const band = (u: Unit): boolean => {
++    const r = u.frame;
++    if (r.h > 11) return false;
++    const row = siblings(u).filter((s) => sameRow(s.frame, r) && empty(s));
++    if (row.length < 3) return false;
++    const under = siblings(u).filter((s) => Math.abs(s.frame.y - bottom(r)) <= EDGE && s.frame.h >= r.h * 1.25);
++    return row.filter((c) => under.some((s) => sameColumn(s.frame, c.frame))).length >= 3;
++  };
++
++  // Which cells take an answer: empty, big enough to write in, not a comb's box or a tick box on its own.
++  const blank = (u: Unit) => {
++    const r = u.box;
++    if (!empty(u) || r.w < 10 || r.h < 9 || r.w * r.h > 250000) return false;
++    // A strip far taller than it is wide is the gap between two columns, not a place to write.
++    if (r.w < 20 && r.h > r.w * 3) return false;
++    if (band(u) || shaded(r, fills)) return false;
++    if (combs.some((c) => r.x < right(c) && c.x < right(r) && r.y < bottom(c) && c.y < bottom(r))) return false;
++    // A box drawn in the cell (a tick box beside its label) makes it a label's; a fill laid in from the cell's
++    // own top or bottom edge is the cell's paint.
++    const onEdge = (s: Rect) => Math.abs(s.y - r.y) <= 2 || Math.abs(bottom(s) - bottom(r)) <= 2;
++    if (squares.some((s) => within(s, r) && s.w * s.h < r.w * r.h * 0.5 && !onEdge(s))) return false;
++    if (u.words.some((w) => w.answer)) return false;
++    // An empty outline laid over a cell with words, a little apart from it, is that cell drawn twice.
++    if (siblings(u).some((s) => s !== u && named(s.words) && overlapShare(s.frame, u.frame) >= 0.6)) return false;
++    // A small square in a row of such cells is a cell of a grid; on its own, a tick box: one too big for the
++    // page's squares (Rules.boxes) is named by its option here, a smaller one is the check boxes' to find.
++    if (tickBox(r) && !gridCell(u)) return !!tick(u) || r.w > 16 || r.h > 16;
++    return true;
++  };
++  const blanks = units.filter(blank);
++
++  /** Up the column through its empty cells to the cell that heads it, and the topmost empty cell passed. */
++  const head = (u: Unit): { header?: Unit; top: Unit } => {
++    let cur = u;
++    // The column's extent: the cell's own, or that of the cell holding its box once the walk leaves it.
++    let col = u.frame;
++    const x = cx(u.frame);
++    for (;;) {
++      const a = above(cur, x);
++      if (!a) {
++        // Out of the top of an unnamed cell holding a column of boxes (two rows' boxes in one tall cell): on up from it.
++        const p = cur.parent;
++        if (p && !named(p.words) && p.kids.every((k) => k.frame.x < right(cur.frame) && cur.frame.x < right(k.frame))) {
++          cur = p;
++          col = p.frame;
++          continue;
++        }
++        return { top: cur };
++      }
++      if (named(a.words) && !sampleRow(a)) return { header: a, top: cur };
++      // Pass up through the column's other cells (filled in, empty, a sample, or one split in two), never into
++      // a cell that mostly lies over other columns.
++      const shared = Math.min(right(a.frame), right(col)) - Math.max(a.frame.x, col.x);
++      if (shared < Math.min(a.frame.w, col.w) * 0.6 || a.frame.w > col.w * 1.6 + 6) return { top: cur };
++      if (a.kids.length) {
++        // A cell holding boxes of its own: on up through its lowest box in this column, if it has one.
++        const k = a.kids.filter((c) => spans(c, x)).sort((p, q) => bottom(q.frame) - bottom(p.frame))[0];
++        if (!k || k.kids.length || named(k.words)) return { top: cur };
++        cur = k;
++        continue;
++      }
++      cur = a;
++    }
++  };
++  /** Back along the row through its empty cells to the cell that labels it, and whether it is right beside. */
++  const label = (u: Unit): { label?: Unit; next: boolean } => {
++    let cur = u;
++    const y = cy(u.frame);
++    for (;;) {
++      let b = before(cur, y);
++      if (!b) return { next: false };
++      // A label's own outline drawn over an empty cell of the row, a little apart from it: the words label the row.
++      if (!named(b.words)) b = siblings(cur).find((s) => named(s.words) && spansY(s, y) && right(s.frame) <= cur.frame.x + GAP && overlapShare(s.frame, b!.frame) >= 0.6) ?? b;
++      // Words set on their side in a cell taller than the row head the column under them, or a group of rows.
++      if (named(b.words) && !sameRow(b.frame, u.frame, GAP) && printedWords(b).every((w) => w.up !== undefined)) return { next: false };
++      // A cell with a box of its own drawn in it ("EIN: [   ]") names that box, not the cell after it.
++      if (named(b.words)) return b.kids.length ? { next: false } : { label: b, next: cur === u };
++      if (b.kids.length || !sameRow(b.frame, u.frame, GAP)) return { next: false };
++      cur = b;
++    }
++  };
++  /**
++   * A cell with its caption at its top and room under it for the answer: a blank of its own (grid.ts reads
++   * those), which names the row it is in but not the cell after it.
++   */
++  const captioned = (u: Unit): boolean => {
++    const ws = printedWords(u).filter((w) => w.up === undefined);
++    if (!ws.length) return false;
++    const top = Math.min(...ws.map((w) => w.y0));
++    return top - u.frame.y <= 4 && bottom(u.frame) - Math.max(...ws.map((w) => w.y1)) >= 8;
++  };
++  /** A narrow empty cell after a much wider empty one: the space left at the end of a row, not a blank. */
++  const spacer = (u: Unit): boolean => {
++    if (u.frame.w >= 30) return false;
++    const b = before(u, cy(u.frame));
++    return !!b && empty(b) && b.frame.w >= u.frame.w * 3;
++  };
++  /** The empty corner of a table: left of its column headings and over its row labels. */
++  const corner = (u: Unit): boolean => {
++    const r = after(u, cy(u.frame));
++    const d = below(u, cx(u.frame));
++    return !!r && !!d && named(r.words) && named(d.words) && sameRow(r.frame, u.frame, GAP) && sameColumn(d.frame, u.frame, GAP);
++  };
++
++  /**
++   * A header's words for one column under it: all of them over a column of its own; over several, the run
++   * printed over this one. Null when the words name a box drawn in the header cell itself, not the column.
++   */
++  const headerWords = (h: Unit, col: Rect): { words: Word[]; spanning: boolean } | null => {
++    let ws = printedWords(h);
++    if (h.kids.length) {
++      // Words printed under the cells drawn inside the header (a heading under a row of date boxes) head the
++      // column; words beside or over a box drawn in the cell are that box's own caption.
++      const kidsBottom = Math.max(...h.kids.map((k) => bottom(k.frame)));
++      const under = ws.filter((w) => w.y0 >= kidsBottom - 1);
++      if (!named(under)) return null;
++      ws = under;
++    }
++    if (h.frame.w <= col.w * 1.6 + 6) return { words: headingLines(ws), spanning: false };
++    const own = runs(ws).filter((r) => {
++      const x0 = Math.min(...r.map((w) => w.x0));
++      const x1 = Math.max(...r.map((w) => w.x1));
++      return x0 >= col.x - 6 && x1 <= right(col) + 6 && named(r);
++    });
++    if (own.length) {
++      // The run nearest the column, with any run stacked right over it in the column.
++      const lowest = Math.max(...own.map((r) => r[0].baseline));
++      return { words: own.filter((r) => lowest - r[0].baseline < r[0].fontSize * 2.6).flat(), spanning: false };
++    }
++    return { words: ws, spanning: true };
++  };
++
++  /** Printed words just over, before or under a box, outside any other cell: in the cell holding it, or on the page. */
++  const outside = outsideCaption({ units, free, siblings });
++
++  // Name every blank, keeping what heads it, to number a table's rows and columns afterwards.
++  interface Named extends Caption {
++    u: Unit;
++    /** What heads its column: the header cell, or the first word of the heading printed over the column. */
++    group?: object;
++    label?: string;
++    labelRect?: Rect;
++  }
++  const done: Named[] = [];
++  /** Words that can name a blank: some letters, not instructions, not the office's, not "or" or a sign-here "X". */
++  const nameable = (ws: Word[]) => {
++    const c = phrase(ws);
++    if (!/\p{L}/u.test(c) || c.length > MAX_CAPTION || OFFICE.test(c) || SIGN.test(c)) return false;
++    return !c.split(/\s+/).every((t) => !/\p{L}/u.test(t) || FILLER.test(t.replace(/[^\p{L}\p{N}]/gu, '')));
++  };
++  for (const u of blanks) {
++    const option = tick(u);
++    if (option) {
++      done.push({ u, words: option, from: 'right', spanning: false });
++      continue;
++    }
++    const { header, top } = head(u);
++    // A column the office fills in, whether its heading is in a cell or printed over the table.
++    const heading = header ? printedWords(header) : (outside(top, 'above')?.words ?? []);
++    if (OFFICE.test(phrase(heading))) continue;
++    const side = label(u);
++    const rowLabel = side.label && nameable(printedWords(side.label)) ? phrase(printedWords(side.label)) : undefined;
++    const labelRect = rowLabel ? boxOf(printedWords(side.label!)) : undefined;
++    let use: Named | null = null;
++    // The empty corner of a table, under a title over the whole table if anything.
++    if (!side.next && (!header || header.frame.w > u.frame.w * 1.6 + 6) && corner(u)) continue;
++    if (header) {
++      // A heading that also runs over the row's label is a section's title over a form's rows, not the column's.
++      const overLabel = side.label && header.frame.x <= cx(side.label.frame) && right(header.frame) >= cx(side.label.frame);
++      const hw = overLabel ? null : headerWords(header, u.frame);
++      if (hw && nameable(hw.words)) use = { u, words: hw.words, from: 'header', spanning: hw.spanning, group: header, label: rowLabel, labelRect };
++    }
++    // The label before it, or before the row's empty cells it follows ("17a. [qualifier] [number]"), unless it
++    // is the narrow space left at the end of a row after a wide cell.
++    if (!use && side.label && (side.next || !spacer(u)) && !captioned(side.label) && nameable(printedWords(side.label))) use = { u, words: printedWords(side.label), from: 'label', spanning: false };
++    if (!use) {
++      // Its own caption beside it, else the words over its column's top cell.
++      const own = outside(u);
++      if (own && nameable(own.words) && (top === u || own.from === 'left')) use = { u, ...own, group: own.from === 'above' ? own.words[0] : undefined, label: rowLabel, labelRect };
++      else if (top !== u) {
++        const t = outside(top, 'above');
++        if (t && nameable(t.words)) use = { u, ...t, from: 'header', group: t.words[0], label: rowLabel, labelRect };
++      }
++    }
++    if (use) done.push(use);
++  }
++
++  // A table of printed facts (a price list, a schedule of terms) has an empty cell here and there; a form's
++  // cells are largely empty ones and the captions that name them.
++  const worded = units.filter((u) => named(u.words)).length;
++  if (!form && done.length < 6 && done.length < (worded + done.length) * 0.25) return [];
++
++  // Blanks under one heading are a table's column: told apart by their row's label, else their row's number.
++  const column = new Map<object, Named[]>();
++  for (const d of done) if (d.group) column.set(d.group, [...(column.get(d.group) ?? []), d]);
++  const out: CellBlank[] = [];
++  for (const d of done) {
++    const mates = d.group ? (column.get(d.group) ?? []) : [];
++    const parts: string[] = [];
++    let words = d.words;
++    if (d.spanning) {
++      // A heading over several columns: which of its columns, counted from the left.
++      const xs = clusters(mates.map((m) => cx(m.u.frame)));
++      if (xs.length > 1) parts.push(String(xs.findIndex((x) => Math.abs(x - cx(d.u.frame)) <= GAP) + 1));
++    }
++    let rowLabel = d.from === 'header' ? d.label : undefined;
++    if (d.label && d.from === 'header') {
++      // A label printed on every group of rows ("ST" and "OT" under each worker) is counted too; it tells
++      // which entry of the group the row is, not what is written in it.
++      const same = mates.filter((m) => m.label === d.label && Math.abs(cx(m.u.frame) - cx(d.u.frame)) <= GAP).sort((a, b) => a.u.frame.y - b.u.frame.y);
++      parts.unshift(same.length > 1 ? `${same.indexOf(d) + 1} · ${d.label}` : d.label);
++      if (same.length > 1) rowLabel = undefined;
++    } else {
++      // Otherwise the table's row, counted down the rows that have blanks under the heading, unless the
++      // heading names its two rows ("(TOP) DAYS OF WORK WEEK (BOTTOM) DATES").
++      const rows = clusters(mates.map((m) => m.u.frame.y));
++      const row = rows.findIndex((y) => Math.abs(y - d.u.frame.y) <= GAP);
++      const halves = rows.length === 2 ? topBottom(d.words) : null;
++      if (halves) words = halves[row];
++      else if (rows.length > 1) parts.unshift(String(row + 1));
++    }
++    const r = d.u.box;
++    const inside = segments
++      .filter((s) => s.baseline > r.y + 1 && s.baseline - s.fontSize * 0.7 < bottom(r) && s.left < right(r) && s.right > r.x)
++      .map((s) => clip(s, r.x, right(r)))
++      .filter((s): s is Segment => !!s);
++    // A printed "$" or "#" at the start of the cell, or a sign-here "X", pushes the answer past it.
++    const prefixEnds = inside.flatMap((s) => [...s.text].flatMap((ch, i) => ('$#'.includes(ch) && s.x0[i] < r.x + 40 ? [s.x1[i] + 3] : [])));
++    const marks = d.u.words.filter((w) => w.mark).map((w) => w.x1 + 3);
++    out.push({
++      box: r,
++      start: Math.max(r.x + 2, ...prefixEnds, ...marks),
++      caption: phrase(words),
++      captionRect: boxOf(words),
++      section: parts.join(' · '),
++      rowLabel,
++      ...(d.labelRect ? { rowLabelRect: d.labelRect } : {}),
++      repeated: mates.length > 1,
++      from: d.from,
++      ...(d.from === 'right' ? { tick: true } : {}),
++      inside: inside.filter((s) => !SIGN.test(s.text.trim())),
++    });
++  }
++  return out;
++}
+diff --git a/tests/cellParts.test.ts b/tests/cellParts.test.ts
+new file mode 100644
+index 0000000..9dd3800
+--- /dev/null
++++ b/tests/cellParts.test.ts
+@@ -0,0 +1,288 @@
++/**
++ * The parts table cells are read from: closed cells found from a page's rules, words joined back into
++ * captions, text set on its side, the parts of a page set aside (painted dark, or the office's), which earlier
++ * finds give way to cells, and the drawing read from a real PDF (filled areas and sideways headings).
++ */
++import { describe, expect, it } from 'vitest';
++import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
++import { askedFor } from '../src/engine/boxCaptions';
++import { gridRows, splitMerged } from '../src/engine/cellFit';
++import { phrase, runs, type Word } from '../src/engine/cellWords';
++import { findCells, mergeH, mergeV, within } from '../src/engine/cells';
++import type { Candidate } from '../src/engine/detect';
++import { inArea, OFFICE, officeAreas, shaded } from '../src/engine/setAside';
++import { sidewaysRun } from '../src/engine/sideways';
++import { pageWords, tableCells, type CellBlank } from '../src/engine/tableCells';
++import { buildSegments } from '../src/engine/textModel';
++import { word } from './fixtures/pageText';
++import type { Rect } from '../src/engine/types';
++import { extractDocument } from '../src/pdf/extract';
++
++/** A word at x on a baseline, about as wide as its letters. */
++const w = (text: string, x: number, baseline: number, size = 8): Word => ({
++  text,
++  x0: x,
++  x1: x + text.length * size * 0.5,
++  y0: baseline - size * 0.8,
++  y1: baseline + size * 0.2,
++  baseline,
++  fontSize: size,
++  answer: false,
++});
++
++describe('closed cells', () => {
++  it('finds each cell of a ruled table, however the rules were drawn', () => {
++    // A two-by-two table drawn as long rules crossing, with one rule in two pieces.
++    const hs = mergeH([
++      { x1: 0, x2: 50, y: 0 },
++      { x1: 50, x2: 100, y: 0 },
++      { x1: 0, x2: 100, y: 20 },
++      { x1: 0, x2: 100, y: 40 },
++    ]);
++    const vs = mergeV([
++      { x: 0, y1: 0, y2: 40 },
++      { x: 60, y1: 0, y2: 40 },
++      { x: 100, y1: 0, y2: 40 },
++    ]);
++    expect(hs).toHaveLength(3);
++    expect(findCells(hs, vs)).toEqual([
++      { x: 0, y: 0, w: 60, h: 20 },
++      { x: 60, y: 0, w: 40, h: 20 },
++      { x: 0, y: 20, w: 60, h: 20 },
++      { x: 60, y: 20, w: 40, h: 20 },
++    ]);
++  });
++
++  it('does not split a cell at a rule that stops part way across it', () => {
++    const hs = [
++      { x1: 0, x2: 100, y: 0 },
++      { x1: 10, x2: 50, y: 10 },
++      { x1: 0, x2: 100, y: 30 },
++    ];
++    const vs = [
++      { x: 0, y1: 0, y2: 30 },
++      { x: 100, y1: 0, y2: 30 },
++    ];
++    expect(findCells(hs, vs)).toEqual([{ x: 0, y: 0, w: 100, h: 30 }]);
++  });
++
++  it('sees a box drawn just inside its cell as inside it', () => {
++    const cell = { x: 0, y: 0, w: 100, h: 20 };
++    expect(within({ x: 0.5, y: 0.5, w: 99, h: 19 }, cell)).toBe(true);
++    expect(within({ x: 2, y: 2, w: 40, h: 16 }, cell)).toBe(true);
++    expect(within(cell, cell)).toBe(false);
++    expect(within({ x: 50, y: 0, w: 60, h: 20 }, cell)).toBe(false);
++  });
++});
++
++describe('words joined into captions', () => {
++  it('reads lines top to bottom and parts a line at a wide gap', () => {
++    const ws = [w('birth', 30, 20), w('Date', 0, 10), w('of', 20, 10), w('Zip', 120, 10)];
++    expect(phrase(ws)).toBe('Date of Zip birth');
++    expect(runs(ws).map((r) => r.map((x) => x.text).join(' '))).toEqual(['Date of', 'Zip', 'birth']);
++  });
++
++  it('drops leader dots and a closing colon', () => {
++    expect(phrase([w('Name', 0, 10), w('.......:', 30, 10)])).toBe('Name');
++  });
++
++  it('reads what a paragraph ending in a colon asks for from its last sentence', () => {
++    const line = (text: string, baseline: number) => {
++      let x = 0;
++      return text.split(' ').map((t) => {
++        const word = w(t, x, baseline);
++        x = word.x1 + 3;
++        return word;
++      });
++    };
++    const asks = [...line('No warranties are made. Applicant requests Landlord consider', 10), ...line('the following repairs or treatments should we sign a lease:', 20)];
++    expect(askedFor(asks)?.map((x) => x.text)).toEqual(['repairs', 'or', 'treatments']);
++    expect(askedFor(line('Soc. Sec. No. Describe other income wanted:', 10))?.map((x) => x.text).join(' ')).toBe('Soc. Sec. No. Describe other income wanted:');
++    // A paragraph that does not end in a colon asks for nothing.
++    expect(askedFor(line('The deposit is refundable as the lease provides.', 10))).toBeNull();
++  });
++});
++
++describe('text set on its side', () => {
++  it('reads a run turned up the page and one turned down it', () => {
++    const up = sidewaysRun([0, -8, -8, 0, 100, 300], ' WORKER  NAME ', 60)!;
++    expect(up.up).toBe(true);
++    expect(up.text).toBe('WORKER NAME');
++    expect(up.rect).toEqual({ x: 93.6, y: 240, w: 8, h: 60 });
++    const down = sidewaysRun([0, 8, 8, 0, 100, 300], 'HOURS', 30)!;
++    expect(down.up).toBe(false);
++    expect(down.rect).toEqual({ x: 98.4, y: 300, w: 8, h: 30 });
++  });
++
++  it('leaves upright, upside-down and slanted text alone', () => {
++    expect(sidewaysRun([8, 0, 0, 8, 0, 0], 'Name', 20)).toBeNull();
++    expect(sidewaysRun([-8, 0, 0, -8, 0, 0], 'Name', 20)).toBeNull();
++    expect(sidewaysRun([0, -8, 8, 0, 0, 0], 'Name', 20)).toBeNull();
++  });
++});
++
++describe('parts of a page set aside', () => {
++  it('takes the last fill over most of a box as what it is painted', () => {
++    const fills = [
++      { rect: { x: 0, y: 0, w: 300, h: 40 }, dark: true },
++      { rect: { x: 100, y: 10, w: 150, h: 20 }, dark: false },
++    ];
++    // On the dark band; in the white box painted over it; across the box's edge (no fill covers most of it).
++    expect(shaded({ x: 10, y: 10, w: 60, h: 20 }, fills)).toBe(true);
++    expect(shaded({ x: 105, y: 12, w: 140, h: 16 }, fills)).toBe(false);
++    expect(shaded({ x: 260, y: 30, w: 100, h: 40 }, fills)).toBe(false);
++    expect(shaded({ x: 10, y: 10, w: 60, h: 20 })).toBe(false);
++  });
++
++  it('knows the office’s words, but not a box reserved for local use', () => {
++    expect(OFFICE.test('FOR OFFICE USE ONLY')).toBe(true);
++    expect(OFFICE.test('8. RESERVED FOR NUCC USE')).toBe(true);
++    expect(OFFICE.test('10d. RESERVED FOR LOCAL USE')).toBe(false);
++    expect(OFFICE.test('Office address')).toBe(false);
++  });
++
++  it('sets aside the table under an office band, down to the next band titled otherwise', () => {
++    const band = { x: 0, y: 0, w: 300, h: 12 };
++    const office = [band, { x: 0, y: 12, w: 150, h: 20 }, { x: 150, y: 12, w: 150, h: 20 }, { x: 0, y: 32, w: 300, h: 20 }];
++    const next = [{ x: 0, y: 52, w: 300, h: 12 }, { x: 0, y: 64, w: 300, h: 20 }];
++    const line = (text: string, x: number, baseline: number) => ({ text, left: x, right: x + text.length * 4, baseline, fontSize: 8 });
++    const areas = officeAreas([...office, ...next], [line('OFFICE USE ONLY', 110, 9), line('SECTION 2', 120, 61)]);
++    expect(areas).toEqual([{ x: 0, y: 0, w: 300, h: 52 }]);
++    expect(inArea({ x: 160, y: 14, w: 100, h: 16 }, areas)).toBe(true);
++    expect(inArea({ x: 10, y: 66, w: 100, h: 16 }, areas)).toBe(false);
++  });
++
++  it('sets aside the whole box an office heading is printed in among other words', () => {
++    const box = { x: 400, y: 20, w: 180, h: 120 };
++    const kid = { x: 520, y: 30, w: 50, h: 30 };
++    const line = (text: string, x: number, baseline: number) => ({ text, left: x, right: x + text.length * 4, baseline, fontSize: 8 });
++    const areas = officeAreas([box, kid], [line('Office Use Only', 440, 32), line('Batch', 410, 60)]);
++    expect(areas).toEqual([box]);
++    expect(inArea(kid, areas)).toBe(true);
++  });
++});
++
++describe('finds that give way to cells', () => {
++  const cell = (box: Rect, from: CellBlank['from'] = 'header', captionRect: Rect = { x: 0, y: 0, w: 1, h: 1 }): CellBlank => ({
++    box,
++    start: box.x + 2,
++    caption: 'x',
++    captionRect,
++    section: '',
++    repeated: false,
++    from,
++    inside: [],
++  });
++  const found = (rect: Rect, source: Candidate['source'], extra: Partial<Candidate> = {}) => ({ rect, source, ...extra }) as Candidate;
++
++  it('drops a writing line run across two cells, and one found in an empty box', () => {
++    const cells = [cell({ x: 0, y: 0, w: 100, h: 20 }), cell({ x: 100, y: 0, w: 100, h: 20 })];
++    const existing = [found({ x: 10, y: 4, w: 180, h: 14 }, 'line'), found({ x: 300, y: 4, w: 80, h: 14 }, 'line')];
++    const out = [found({ x: 5, y: 5, w: 80, h: 12 }, 'label')];
++    splitMerged(existing, out, cells);
++    expect(existing.map((f) => f.rect.x)).toEqual([300]);
++    expect(out).toHaveLength(0);
++  });
++
++  it('keeps a blank that already holds an answer or a comb', () => {
++    const cells = [cell({ x: 0, y: 0, w: 100, h: 20 }), cell({ x: 100, y: 0, w: 100, h: 20 })];
++    const existing = [found({ x: 10, y: 4, w: 180, h: 14 }, 'line', { filled: true }), found({ x: 10, y: 4, w: 180, h: 14 }, 'cell', { slots: [] })];
++    splitMerged(existing, [], cells);
++    expect(existing).toHaveLength(2);
++  });
++
++  it('drops the strip under a caption that names the empty cell beside it', () => {
++    const caption = { x: 5, y: 3, w: 40, h: 8 };
++    const cells = [cell({ x: 100, y: 0, w: 100, h: 20 }, 'label', caption)];
++    const existing = [found({ x: 5, y: 12, w: 90, h: 7 }, 'cell', { captionRect: caption })];
++    splitMerged(existing, [], cells);
++    expect(existing).toHaveLength(0);
++  });
++
++  const comb = (y: number, n: number, x = 0) => {
++    const boxes = Array.from({ length: n }, (_, i) => ({ x: x + i * 10, w: 10 }));
++    return { rect: { x, y, w: n * 10, h: 10 }, slots: [{ x, w: n * 10, boxes }] };
++  };
++
++  it('reads rows of small boxes stacked into a grid as a table, and a lone row as a comb', () => {
++    const a = comb(0, 7);
++    const b = comb(10, 7);
++    const lone = comb(100, 7);
++    const long = comb(200, 9);
++    const longUnder = comb(210, 9);
++    const set = gridRows([a, b, lone, long, longUnder]);
++    expect([...set]).toEqual([a, b]);
++  });
++
++  it('reads a row of boxes with a row of drawn boxes right over it, box for box, as a table', () => {
++    const dates = comb(110, 7, 300);
++    const days = Array.from({ length: 7 }, (_, i) => ({ x: 300 + i * 10, y: 100, w: 10, h: 10 }));
++    expect([...gridRows([dates], days)]).toEqual([dates]);
++    // Boxes over only some of its boxes, or set apart from it, leave it a comb.
++    expect(gridRows([dates], days.slice(0, 5)).size).toBe(0);
++    expect(gridRows([dates], days.map((d) => ({ ...d, y: 80 }))).size).toBe(0);
++  });
++});
++
++describe('a row label drawn in an outline of its own', () => {
++  it('labels its row past the empty outline of the row it is drawn over, which is no blank of its own', () => {
++    // "Hours" heads two columns; "ST" labels the first row; "OT" has an outline of its own, a little apart
++    // from the cell of the second row it sits in, which is left empty.
++    const segments = buildSegments([word('Hours', 118, 112, 8), word('ST', 44, 127, 8), word('OT', 46, 140, 8)]);
++    const cells: Rect[] = [
++      { x: 70, y: 100, w: 120, h: 16 },
++      { x: 40, y: 116, w: 30, h: 14 },
++      { x: 70, y: 116, w: 60, h: 14 },
++      { x: 130, y: 116, w: 60, h: 14 },
++      { x: 40, y: 130, w: 30, h: 14 },
++      { x: 44.3, y: 128.4, w: 20.4, h: 13.3 },
++      { x: 70, y: 130, w: 60, h: 14 },
++      { x: 130, y: 130, w: 60, h: 14 },
++    ];
++    const out = tableCells({ cells, squares: [], combs: [], words: pageWords(segments), segments, form: true });
++    expect(out.map((c) => [c.box.x, c.box.y, c.caption, c.section])).toEqual([
++      [70, 116, 'Hours', 'ST · 1'],
++      [130, 116, 'Hours', 'ST · 2'],
++      [70, 130, 'Hours', 'OT · 1'],
++      [130, 130, 'Hours', 'OT · 2'],
++    ]);
++  });
++});
++
++describe('the drawing of a real page', () => {
++  async function extract(draw: (page: import('@cantoo/pdf-lib').PDFPage, lib: typeof import('@cantoo/pdf-lib')) => Promise<void> | void) {
++    const lib = await import('@cantoo/pdf-lib');
++    const doc = await lib.PDFDocument.create();
++    const page = doc.addPage([612, 792]);
++    await draw(page, lib);
++    const bytes = await doc.save();
++    const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
++    return (await extractDocument(pdfjs as never, pdf as never, bytes)).texts[0];
++  }
++
++  it('records a dark band and the white box painted over it, in drawing order', async () => {
++    const t = await extract((page, { rgb }) => {
++      page.drawRectangle({ x: 40, y: 692, width: 300, height: 40, color: rgb(0.2, 0.2, 0.2) });
++      page.drawRectangle({ x: 140, y: 700, width: 150, height: 20, color: rgb(1, 1, 1) });
++    });
++    const fills = t.rules!.fills!;
++    expect(fills.map((f) => f.dark)).toEqual([true, false]);
++    expect(fills[0].rect.x).toBeCloseTo(40, 0);
++    expect(fills[0].rect.y).toBeCloseTo(60, 0);
++    expect(shaded({ x: 50, y: 70, w: 60, h: 20 }, fills)).toBe(true);
++    expect(shaded({ x: 145, y: 74, w: 140, h: 14 }, fills)).toBe(false);
++  });
++
++  it('records no fills on a page with no dark paint, and reads a heading set on its side', async () => {
++    const t = await extract(async (page, { rgb, degrees, StandardFonts }) => {
++      page.drawRectangle({ x: 40, y: 692, width: 300, height: 40, color: rgb(0.95, 0.95, 0.95) });
++      const font = await page.doc.embedFont(StandardFonts.Helvetica);
++      page.drawText('HOURS', { x: 100, y: 500, size: 8, font, rotate: degrees(90) });
++    });
++    expect(t.rules!.fills).toBeUndefined();
++    const side = t.rules!.sideways!;
++    expect(side.map((s) => [s.text, s.up])).toEqual([['HOURS', true]]);
++    expect(side[0].rect.y).toBeLessThan(792 - 500);
++    expect(t.items.some((i) => i.str.includes('HOURS'))).toBe(false);
++  });
++});
+diff --git a/tests/tableCells.test.ts b/tests/tableCells.test.ts
+new file mode 100644
+index 0000000..44c8288
+--- /dev/null
++++ b/tests/tableCells.test.ts
+@@ -0,0 +1,382 @@
++/**
++ * Boxes and table cells on synthetic page text: an empty cell named by its column's heading and its row's
++ * label, rows numbered when the heading repeats, a box named by the caption in the cell before it or by the
++ * words printed over or under it, and the empty cells that are not blanks (a table's corner, the space
++ * left at the end of a row, a table of printed facts, the office's part, a band painted dark).
++ */
++import { describe, expect, it } from 'vitest';
++import { detectFields, type PageText } from '../src/engine/detect';
++import type { Field, Fill, RawTextItem, Rect, Rules } from '../src/engine/types';
++import { stepTitle } from '../src/ui/guideSteps';
++import { rule, word } from './fixtures/pageText';
++
++type V = Rules['v'][number];
++
++/** A ruled table: a rule along every row boundary and down every column boundary. */
++function table(cols: number[], rows: number[]): { h: Rules['h']; v: V[] } {
++  return {
++    h: rows.map((y) => rule(cols[0], cols[cols.length - 1], y)),
++    v: cols.map((x) => ({ x, y1: rows[0], y2: rows[rows.length - 1] })),
++  };
++}
++
++/** A box: its four sides as rules. */
++function outline(r: Rect): { h: Rules['h']; v: V[] } {
++  return {
++    h: [rule(r.x, r.x + r.w, r.y), rule(r.x, r.x + r.w, r.y + r.h)],
++    v: [
++      { x: r.x, y1: r.y, y2: r.y + r.h },
++      { x: r.x + r.w, y1: r.y, y2: r.y + r.h },
++    ],
++  };
++}
++
++/** A letter-size page of words and drawn rules. */
++function page(items: RawTextItem[], parts: { h: Rules['h']; v: V[] }[], fills?: Fill[]): PageText {
++  return {
++    width: 612,
++    height: 792,
++    items,
++    rules: { h: parts.flatMap((p) => p.h), v: parts.flatMap((p) => p.v), boxes: [], ...(fills ? { fills } : {}) },
++  };
++}
++
++const detect = (p: PageText) => detectFields([p]).fields;
++const titles = (fields: Field[]) => fields.map((f) => stepTitle(f, fields));
++const byPlace = (fields: Field[]) => [...fields].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
++
++describe('a table of empty rows under column headings', () => {
++  const cols = [40, 200, 330, 450, 570];
++  const rows = [100, 120, 140, 160, 180, 200];
++  const heads = ['Full name', 'Relationship', 'Date of birth', 'SSN'].map((t, i) => word(t, cols[i] + 3, 113, 8));
++
++  it('finds each empty cell once, where it is, named by its heading and numbered by its row', () => {
++    const fields = byPlace(detect(page(heads, [table(cols, rows)])));
++    expect(fields).toHaveLength(16);
++    // Every cell's blank sits inside its own cell.
++    for (const f of fields) {
++      const col = cols.findIndex((x, i) => f.rect.x >= x && f.rect.x + f.rect.w <= cols[i + 1]);
++      const row = rows.findIndex((y, i) => f.rect.y >= y && f.rect.y + f.rect.h <= rows[i + 1]);
++      expect(col).toBeGreaterThanOrEqual(0);
++      expect(row).toBeGreaterThanOrEqual(1);
++    }
++    expect(titles(fields).slice(0, 4)).toEqual(['Full name · 1', 'Relationship · 1', 'Date of birth · 1', 'SSN · 1']);
++    expect(titles(fields).slice(12)).toEqual(['Full name · 4', 'Relationship · 4', 'Date of birth · 4', 'SSN · 4']);
++    // The caption is the heading's whole words, and points at where they are printed.
++    const first = fields[0];
++    expect(first.caption).toBe('Full name');
++    expect(first.captionRect!.y).toBeLessThan(120);
++    expect(first.captionRect!.x).toBeCloseTo(43, 0);
++  });
++
++  it('takes the kind from the heading', () => {
++    const fields = byPlace(detect(page(heads, [table(cols, rows)])));
++    expect(fields[2].kind).toBe('date');
++    expect(fields[3].kind).toBe('ssn');
++  });
++
++  it('leaves a table of printed facts alone', () => {
++    const facts = [40, 200, 330].flatMap((x, i) => [100, 120, 140].map((y) => word(`Term ${i}${y}`, x + 3, y + 13, 8)));
++    const cells = facts.filter((w) => w.str !== 'Term 2140');
++    expect(detect(page(cells, [table([40, 200, 330, 450], [100, 120, 140, 160])]))).toHaveLength(0);
++  });
++});
++
++describe('a table of people down the side and parts across the top', () => {
++  const cols = [40, 140, 300, 460];
++  const rows = [100, 120, 140, 160];
++  const items = [
++    word('Applicant', 143, 113, 8),
++    word('Co-applicant', 303, 113, 8),
++    word('Email', 43, 133, 8),
++    word('Phone', 43, 153, 8),
++  ];
++
++  it('names each cell by its column, with its row’s label as its section, and its kind from the label', () => {
++    const fields = byPlace(detect(page(items, [table(cols, rows)])));
++    expect(fields.map((f) => [f.caption, f.section])).toEqual([
++      ['Applicant', 'Email'],
++      ['Co-applicant', 'Email'],
++      ['Applicant', 'Phone'],
++      ['Co-applicant', 'Phone'],
++    ]);
++    expect(fields.map((f) => f.kind)).toEqual(['email', 'email', 'phone', 'phone']);
++    expect(titles(fields)).toEqual(['Applicant · Email', 'Co-applicant · Email', 'Applicant · Phone', 'Co-applicant · Phone']);
++  });
++
++  it('leaves the empty corner over the row labels', () => {
++    const fields = detect(page(items, [table(cols, rows)]));
++    expect(fields.some((f) => f.rect.x < 140 && f.rect.y < 120)).toBe(false);
++  });
++});
++
++describe('a box named by the caption beside, over or under it', () => {
++  it('takes the label in the cell before it', () => {
++    const cols = [40, 120, 400];
++    const rows = [100, 120, 140, 160, 180, 200];
++    const labels = ['Employer', 'Position', 'Supervisor', 'Start date', 'Salary'].map((t, i) => word(t, 43, rows[i] + 13, 8));
++    const fields = byPlace(detect(page(labels, [table(cols, rows)])));
++    expect(fields.map((f) => f.caption)).toEqual(['Employer', 'Position', 'Supervisor', 'Start date', 'Salary']);
++    expect(fields.every((f) => f.rect.x >= 120)).toBe(true);
++    expect(fields[3].kind).toBe('date');
++  });
++
++  it('takes the words printed just over a box, or just under it', () => {
++    const boxes = [
++      { x: 40, y: 100, w: 150, h: 18 },
++      { x: 220, y: 100, w: 150, h: 18 },
++      { x: 400, y: 100, w: 150, h: 18 },
++      { x: 40, y: 160, w: 150, h: 18 },
++      { x: 220, y: 160, w: 150, h: 18 },
++      { x: 400, y: 160, w: 150, h: 18 },
++    ];
++    const items = [
++      word('Business name', 40, 97, 8),
++      word('Tax ID', 220, 97, 8),
++      word('Phone number', 400, 97, 8),
++      word('City', 40, 185, 8),
++      word('State', 220, 185, 8),
++      word('Zip code', 400, 185, 8),
++    ];
++    const fields = byPlace(detect(page(items, boxes.map(outline))));
++    expect(fields.map((f) => f.caption)).toEqual(['Business name', 'Tax ID', 'Phone number', 'City', 'State', 'Zip code']);
++    expect(fields.slice(2).map((f) => f.kind)).toEqual(['phone', 'city', 'state', 'zip']);
++    // Each blank lies inside its own box.
++    fields.forEach((f, i) => {
++      expect(f.rect.x).toBeGreaterThanOrEqual(boxes[i].x);
++      expect(f.rect.x + f.rect.w).toBeLessThanOrEqual(boxes[i].x + boxes[i].w);
++      expect(f.rect.y).toBeGreaterThanOrEqual(boxes[i].y);
++    });
++  });
++
++  it('names a box under a paragraph ending in a colon by what it asks for, not by the heading under the box', () => {
++    const box = { x: 36, y: 501, w: 540, h: 45 };
++    const items = [
++      word('Landlord makes no express or implied warranties as to the condition. Applicant requests Landlord', 36, 483.5, 11),
++      word('consider the following repairs or treatments should Applicant and Landlord enter into a lease:', 36, 496.2, 11),
++      word('C. Representation and Marketing:', 36, 559.4, 11),
++    ];
++    // Blank, and filled in: an answer typed in another font far up the page, under a rule across it, leaves
++    // the paragraph printed words.
++    const typed: RawTextItem = { ...word('12 Example Lane', 40, 158, 9), fontName: 'Courier' };
++    for (const filled of [false, true]) {
++      const parts = [outline(box), ...(filled ? [{ h: [rule(36, 576, 141)], v: [] }] : [])];
++      const fields = detect(page(filled ? [typed, ...items] : items, parts));
++      const f = fields.find((x) => x.rect.y > box.y && x.rect.y < box.y + 4);
++      expect(f?.caption).toBe('repairs or treatments');
++      expect(f!.captionRect!.y + f!.captionRect!.h).toBeLessThanOrEqual(box.y);
++      expect(titles(fields)).not.toContain('C. Representation and Marketing');
++    }
++  });
++
++  it('never names a box "or", but lets "to" join a box to the one before it', () => {
++    const boxes = [
++      { x: 40, y: 100, w: 100, h: 18 },
++      { x: 160, y: 100, w: 100, h: 18 },
++      { x: 40, y: 160, w: 100, h: 18 },
++      { x: 160, y: 160, w: 100, h: 18 },
++    ];
++    const items = [word('Phone', 40, 97, 8), word('or', 145, 112, 8), word('Dates from', 40, 157, 8), word('to', 147, 172, 8)];
++    const fields = byPlace(detect(page(items, boxes.map(outline))));
++    expect(fields.map((f) => f.caption)).not.toContain('or');
++    expect(fields.map((f) => f.caption)).toEqual(['Phone', 'Dates from', 'to']);
++  });
++
++  it('starts a signature past its printed X', () => {
++    const cols = [40, 120, 300];
++    const rows = [100, 124, 148, 172, 196];
++    const items = [
++      word('Name', 43, 115, 8),
++      word('Title', 43, 139, 8),
++      word('Signature', 43, 163, 8),
++      word('X', 124, 166, 10),
++      word('Date', 43, 187, 8),
++    ];
++    const fields = byPlace(detect(page(items, [table(cols, rows)])));
++    const sign = fields.find((f) => f.caption === 'Signature')!;
++    expect(sign.rect.x).toBeGreaterThan(130);
++    expect(fields.map((f) => f.caption)).toEqual(['Name', 'Title', 'Signature', 'Date']);
++  });
++});
++
++describe('captions read from the cells they are printed in', () => {
++  it('names a square too big for a check box by the option printed after it', () => {
++    const squares = [
++      { x: 40, y: 100, w: 18, h: 18 },
++      { x: 200, y: 100, w: 18, h: 18 },
++    ];
++    const items = [word('S Corporation', 62, 113, 9), word('Partnership', 222, 113, 9)];
++    const fields = byPlace(detect(page(items, squares.map(outline))));
++    expect(fields.map((f) => [f.kind, f.caption])).toEqual([
++      ['check', 'S Corporation'],
++      ['check', 'Partnership'],
++    ]);
++    expect(fields[0].rect).toEqual(squares[0]);
++  });
++
++  it('cuts a caption run on into the next cell at the rule between them', () => {
++    const cols = [40, 200, 230, 400, 470, 560];
++    const items = [
++      word('CITY', 43, 107, 6),
++      word('STATE      8. RESERVED FOR NUCC USE', 203, 107, 6),
++      word('ZIP CODE', 403, 107, 6),
++      word('TELEPHONE', 473, 107, 6),
++    ];
++    const fields = byPlace(detect(page(items, [table(cols, [100, 124])])));
++    expect(fields.map((f) => f.caption)).toEqual(['CITY', 'STATE', 'ZIP CODE', 'TELEPHONE']);
++    expect(fields[1].kind).toBe('state');
++  });
++
++  it('keeps a cell with its caption at its top for its own answer, not as the label of the cell after it', () => {
++    const cols = [40, 160, 280, 400, 480, 570];
++    const items = [
++      word('Name of school', 43, 107, 7),
++      word('Type certificate?', 163, 107, 7),
++      word('Location', 403, 107, 7),
++      word('Major', 483, 107, 7),
++    ];
++    const fields = byPlace(detect(page(items, [table(cols, [100, 126])])));
++    const named = fields.filter((f) => f.caption === 'Type certificate?');
++    expect(named).toHaveLength(1);
++    expect(named[0].rect.x).toBeLessThan(280);
++    expect(named[0].rect.y).toBeGreaterThan(107);
++  });
++
++  it('names a column by its heading, not the note under it in other type, and a row by its label', () => {
++    const cols = [40, 200, 400];
++    const rows = [100, 137, 162, 187, 212, 237];
++    const labels = ['Walls', 'Floors', 'Doors', 'Windows'];
++    const items = [
++      { ...word('Condition on arrival', 203, 110, 9), fontName: 'Helvetica-Bold' },
++      word('Note any damage, wear and tear, and stains', 203, 122, 8),
++      word('found on the day you move in.', 203, 132, 8),
++      word('Item', 43, 132, 9),
++      ...labels.map((t, i) => word(t, 43, rows[i + 1] + 13, 9)),
++    ];
++    const fields = byPlace(detect(page(items, [table(cols, rows)])));
++    // One blank a row, in the condition column: the thin strip left under each label is not one.
++    expect(titles(fields)).toEqual(labels.map((t) => `Condition on arrival · ${t}`));
++    expect(fields.every((f) => f.rect.x >= 200)).toBe(true);
++  });
++
++  it('keeps the room under a row’s label for an answer when there is room to write', () => {
++    const cols = [40, 200, 400];
++    const rows = [100, 120, 155, 190, 225, 260];
++    const labels = ['High school', 'College', 'Trade school', 'Other training'];
++    const items = [word('Name of school', 43, 113, 8), word('Location', 203, 113, 8), ...labels.map((t, i) => word(t, 43, rows[i + 1] + 9, 8))];
++    const fields = byPlace(detect(page(items, [table(cols, rows)])));
++    expect(fields.filter((f) => f.rect.x < 200).map((f) => f.caption)).toEqual(labels);
++    expect(fields.filter((f) => f.rect.x >= 200)).toHaveLength(4);
++  });
++
++  it('names a column by a heading set on its side', () => {
++    const cols = [40, 200, 230, 260];
++    const rows = [100, 160, 180, 200];
++    const t = table(cols, rows);
++    const p = page([word('Employee name', 43, 150, 8)], [t]);
++    p.rules!.sideways = [
++      { text: 'HOURS MON', rect: { x: 210, y: 104, w: 8, h: 50 }, fontSize: 8, up: true },
++      { text: 'HOURS TUE', rect: { x: 240, y: 104, w: 8, h: 50 }, fontSize: 8, up: true },
++    ];
++    const fields = byPlace(detect(p));
++    expect(fields.filter((f) => f.rect.x >= 200).map((f) => f.caption)).toEqual(['HOURS MON', 'HOURS TUE', 'HOURS MON', 'HOURS TUE']);
++  });
++});
++
++describe('a payroll grid: a week of days and dates over hours worked by each worker', () => {
++  // Columns: the worker rows' ST/OT labels under a heading set on its side, then seven days 12pt wide.
++  const days = Array.from({ length: 8 }, (_, i) => 70 + i * 12);
++  /** A row of the week's boxes, each drawn on its own. */
++  const boxes = (y: number) => days.slice(0, 7).map((x) => outline({ x, y, w: 12, h: 14 }));
++  const items = [
++    // The grid's heading and the hours' heading, each with its lines boxed one by one.
++    word('(TOP) DAYS OF WORK WEEK', 76, 112, 6),
++    word('(BOTTOM) DATES', 86, 120.5, 6),
++    word('HOURS WORKED', 82, 166, 7),
++    word('EACH DAY', 92, 177, 7),
++    ...['ST', 'OT', 'ST', 'OT'].map((t, i) => word(t, 44, 190 + i * 14, 8)),
++  ];
++  const parts = [
++    table([40, 70, 154], [100, 180]),
++    outline({ x: 70, y: 100, w: 84, h: 22 }),
++    outline({ x: 74.4, y: 105, w: 75.2, h: 8.5 }),
++    outline({ x: 74.4, y: 113.5, w: 75.2, h: 8.5 }),
++    ...boxes(122),
++    ...boxes(136),
++    outline({ x: 70, y: 150, w: 84, h: 30 }),
++    outline({ x: 74.4, y: 158, w: 75.2, h: 11 }),
++    outline({ x: 74.4, y: 169, w: 75.2, h: 11 }),
++    table([40, 70], [180, 194, 208, 222, 236]),
++    table(days, [180, 194, 208, 222, 236]),
++    // The first worker's "OT" has an outline of its own, drawn a little apart from its cell's.
++    outline({ x: 44.3, y: 192.2, w: 20.4, h: 13.3 }),
++  ];
++  const at = (fields: Field[], y: number) => byPlace(fields).filter((f) => f.rect.y > y && f.rect.y < y + 12);
++
++  it('names the days and dates by the halves of their heading and the hours by theirs, with the worker’s entry', () => {
++    const p = page(items, parts);
++    p.rules!.sideways = [{ text: 'ST = STRAIGHT TIME OT = OVERTIME', rect: { x: 50, y: 104, w: 8, h: 70 }, fontSize: 7, up: true }];
++    // The week's boxes are drawn as rectangles too, the days' with a fill laid in each (so they read as no
++    // comb), the dates' a comb with a sliver of fill in its end boxes, laid in from their top edge.
++    p.rules!.boxes = [122, 136].flatMap((y) => days.slice(0, 7).map((x) => ({ x, y, w: 12, h: 14 })));
++    p.rules!.cells = [...days.slice(0, 7).map((x) => ({ x: x + 4, y: 122, w: 8, h: 14 })), { x: 74, y: 136, w: 5.6, h: 10.9 }, { x: 146, y: 136, w: 4.6, h: 10.9 }];
++    const fields = detect(p);
++    const n = [1, 2, 3, 4, 5, 6, 7];
++    expect(titles(at(fields, 122))).toEqual(n.map((i) => `Days of work week · ${i}`));
++    expect(titles(at(fields, 136))).toEqual(n.map((i) => `Dates · ${i}`));
++    expect(titles(at(fields, 180))).toEqual(n.map((i) => `Hours worked each day · 1 · ST · ${i}`));
++    expect(titles(at(fields, 194))).toEqual(n.map((i) => `Hours worked each day · 1 · OT · ${i}`));
++    expect(titles(at(fields, 222))).toEqual(n.map((i) => `Hours worked each day · 2 · OT · ${i}`));
++    // "ST" on every worker's first row says which entry it is, not that a state is written there.
++    expect(at(fields, 180).every((f) => f.kind !== 'state')).toBe(true);
++    expect(fields.filter((f) => f.rect.x < 70)).toEqual([]);
++  });
++});
++
++describe('cells that are not blanks', () => {
++  it('leaves the office’s table alone', () => {
++    const cols = [40, 200, 360, 520];
++    const items = [
++      word('OFFICE USE ONLY', 240, 108, 9),
++      word('Received by', 43, 120, 6),
++      word('Date', 203, 120, 6),
++      word('Batch', 363, 120, 6),
++      word('Approved by', 43, 140, 6),
++      word('Code', 203, 140, 6),
++      word('Fee', 363, 140, 6),
++    ];
++    const band = outline({ x: 40, y: 100, w: 480, h: 11 });
++    const fields = detect(page(items, [band, table(cols, [111, 131, 151])]));
++    expect(fields).toHaveLength(0);
++  });
++
++  it('leaves the space a short cell of a table of printed text leaves beside a long one', () => {
++    // A form's captioned cells, then an "if… then…" chart of printed text on the same page.
++    const form = table([40, 300, 570], [60, 90, 120]);
++    const captions = ['Name', 'Phone', 'Address', 'City'].map((t, i) => word(t, i % 2 ? 303 : 43, i < 2 ? 68 : 98, 8));
++    const chart = table([40, 200, 570], [300, 340, 380]);
++    const text = [
++      word('• Interest and dividend payments', 43, 310, 9),
++      word('All exempt payees except', 203, 310, 9),
++      word('for 7 and those listed below in this row.', 203, 322, 9),
++      word('Payees that are exempt.', 203, 334, 9),
++      word('• Broker transactions', 43, 350, 9),
++      word('Exempt payees 1 through 4 and 6 through 11', 203, 350, 9),
++      word('and all C corporations.', 203, 362, 9),
++      word('S corporations must not enter a code.', 203, 374, 9),
++    ];
++    const fields = detect(page([...captions, ...text], [form, chart]));
++    expect(fields.map((f) => f.caption).sort()).toEqual(['Address', 'City', 'Name', 'Phone']);
++    expect(fields.every((f) => f.rect.y < 120)).toBe(true);
++  });
++
++  it('leaves a cell painted dark, and the space left at the end of a row', () => {
++    const cols = [40, 140, 400, 420];
++    const rows = [100, 120, 140, 160, 180];
++    const labels = ['Name', 'Address', 'City', 'Phone'].map((t, i) => word(t, 43, rows[i] + 13, 8));
++    const dark: Fill[] = [{ rect: { x: 140, y: 140, w: 260, h: 20 }, dark: true }];
++    const fields = detect(page(labels, [table(cols, rows)], dark));
++    expect(fields.map((f) => f.caption).sort()).toEqual(['Address', 'Name', 'Phone']);
++    expect(fields.every((f) => f.rect.x + f.rect.w <= 400)).toBe(true);
++  });
++});

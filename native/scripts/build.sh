@@ -23,6 +23,8 @@ esac
 here="$(cd "$(dirname "$0")" && pwd)"
 native="$(cd "$here/.." && pwd)"
 team="D8D94SXAG6"
+# The website: the app updates its page from web.json there (SuitUp/Platform/WebUpdate.swift).
+web_site="https://formfill-hxd0.netlify.app"
 app="Suit Up"
 out="$native/out"
 build="$out/build"
@@ -58,7 +60,8 @@ echo "== Web bundle"
 "$here/build-web.sh"
 
 echo "== Xcode project"
-(cd "$native" && xcodegen generate --spec project.yml)
+# SUITUP_SPEC=project-widget.yml builds the app with its Home Screen widget.
+(cd "$native" && xcodegen generate --spec "${SUITUP_SPEC:-project.yml}")
 
 # archive DESTINATION ARCHIVE_PATH ICLOUD(YES|NO) [ENTITLEMENTS]
 # Returns non-zero instead of exiting, so a caller can retry. ICLOUD lands in Info.plist (SuitUpICloud) so
@@ -73,6 +76,7 @@ archive() {
   xcodebuild -project "$native/SuitUp.xcodeproj" -scheme SuitUp -configuration Release \
     -destination "$1" -archivePath "$2" -allowProvisioningUpdates ${keyargs[@]+"${keyargs[@]}"} -quiet \
     CURRENT_PROJECT_VERSION="$build_number" SUITUP_UPDATE_URL="$base/version.json" SUITUP_ICLOUD="$3" \
+    SUITUP_WEB_URL="$web_site/web.json" \
     ${extra[@]+"${extra[@]}"} archive || return 1
   [ -d "$2" ] || return 1
 }

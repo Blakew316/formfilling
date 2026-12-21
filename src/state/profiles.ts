@@ -10,6 +10,7 @@
  *
  * Everything above the storage helpers at the bottom is pure, so it is unit tested.
  */
+import { cleanAnswers, type SavedAnswers } from '../engine/details';
 import { EMPTY_PROFILE, type DateFormat, type Profile } from '../engine/profile';
 import type { InkId, Saved, SavedInk } from './storage';
 
@@ -20,6 +21,8 @@ export interface SignerProfile {
   initials: SavedInk | null;
   /** Pen colour for new text, marks and signatures; absent means black. Saved ink is repainted to match. */
   inkColor?: InkId;
+  /** Answers saved at the end of Step by step, by question; absent when none. */
+  answers?: SavedAnswers;
   /** Last change, ms since epoch. Decides which copy wins when backups are merged. */
   updatedAt: number;
 }
@@ -63,6 +66,8 @@ function cleanEntry(raw: unknown, makeId: () => string): SignerProfile {
     updatedAt: Number(r.updatedAt) || 0,
   };
   if (r.inkColor === 'blue') entry.inkColor = 'blue';
+  const answers = cleanAnswers(r.answers);
+  if (answers) entry.answers = answers;
   return entry;
 }
 
@@ -72,7 +77,7 @@ export function emptyEntry(makeId: () => string = newProfileId, now = Date.now()
 
 /** True when a profile holds nothing worth keeping. */
 export function isBlank(p: SignerProfile): boolean {
-  return !p.signature && !p.initials && Object.entries(p.profile).every(([k, v]) => k === 'dateFormat' || !String(v).trim());
+  return !p.signature && !p.initials && !p.answers && Object.entries(p.profile).every(([k, v]) => k === 'dateFormat' || !String(v).trim());
 }
 
 /** Makes any stored value a valid store: at least one profile, the active id pointing at one of them, no repeated ids. */
@@ -123,13 +128,23 @@ export function activeSaved(store: ProfileStore): Saved {
     initials: p.initials && { ...p.initials, signer },
   };
   if (p.inkColor) saved.inkColor = p.inkColor;
+  if (p.answers) saved.answers = p.answers;
   return saved;
 }
 
+/**
+ * Applies an edit to the active profile. Details the patch leaves out are kept, so a copy of the app that knows
+ * fewer of them (an older iPhone build) never clears the rest. `answers` replaces the remembered answers.
+ */
 export function patchActive(store: ProfileStore, patch: Partial<Saved>, now = Date.now()): ProfileStore {
   const active = activeEntry(store);
   const next: SignerProfile = { ...active, updatedAt: now };
-  if (patch.profile) next.profile = cleanProfile(patch.profile);
+  if (patch.profile) next.profile = cleanProfile({ ...active.profile, ...patch.profile });
+  if ('answers' in patch) {
+    const answers = cleanAnswers(patch.answers);
+    if (answers) next.answers = answers;
+    else delete next.answers;
+  }
   if ('signature' in patch) next.signature = cleanInk(patch.signature);
   if ('initials' in patch) next.initials = cleanInk(patch.initials);
   if ('inkColor' in patch) {
@@ -167,6 +182,11 @@ export function profileLabel(p: SignerProfile): string {
   return name || company || p.profile.email.trim() || 'New profile';
 }
 
+/** Remembered answers in a fixed order, to compare two copies. */
+function answersKey(p: SignerProfile): string {
+  return JSON.stringify(Object.entries(p.answers ?? {}).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)));
+}
+
 function sameContent(a: SignerProfile, b: SignerProfile): boolean {
   return JSON.stringify([a.profile, a.signature?.src ?? null, a.initials?.src ?? null]) === JSON.stringify([b.profile, b.signature?.src ?? null, b.initials?.src ?? null]);
 }
@@ -193,7 +213,8 @@ export function mergeProfiles(local: ProfileStore, incoming: ProfileStore): Prof
     if (isBlank(theirs)) continue;
     const at = profiles.findIndex((p) => p.id === theirs.id);
     if (at >= 0) {
-      const differs = !sameContent(theirs, profiles[at]) || (theirs.inkColor ?? null) !== (profiles[at].inkColor ?? null);
+      const differs =
+        !sameContent(theirs, profiles[at]) || (theirs.inkColor ?? null) !== (profiles[at].inkColor ?? null) || answersKey(theirs) !== answersKey(profiles[at]);
       if (theirs.updatedAt > profiles[at].updatedAt && differs) {
         profiles[at] = theirs;
         updated++;
@@ -236,8 +257,8 @@ export function loadProfiles(): ProfileStore {
 export function storeProfiles(store: ProfileStore): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
-    const { profile, signature, initials, inkColor } = activeEntry(store);
-    localStorage.setItem(V1_KEY, JSON.stringify({ profile, signature, initials, inkColor }));
+    const { profile, signature, initials, inkColor, answers } = activeEntry(store);
+    localStorage.setItem(V1_KEY, JSON.stringify({ profile, signature, initials, inkColor, answers }));
     return true;
   } catch {
     return false;

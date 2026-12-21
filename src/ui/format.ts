@@ -2,7 +2,8 @@
  * Makes a value match what its blank expects: the date pattern printed in the caption
  * ("MM/DD/YYYY"), the date style already used in the document, a printed "$" that should
  * not be typed twice, two-letter states where a full name will not fit (alone or in an address),
- * and a date as numbers where written out it would be too long for its blank.
+ * a date as numbers where written out it would be too long for its blank, and an SSN typed as
+ * nine digits with its dashes.
  */
 import { stateCode } from '../engine/profile';
 import type { Field, Item } from '../engine/types';
@@ -104,6 +105,9 @@ export function conform(field: Field, text: string, ctx: FormatContext, fits: (s
     const forms = numericDates(out, ctx.datePattern);
     out = forms.find(fitsSmallest) ?? forms[forms.length - 1] ?? out;
   }
+  // Nine digits typed for an SSN (a phone's number pad has no dash) are written as an SSN is printed. A blank
+  // that prints its own template ("   -   -   ", comb boxes) lays the digits into it instead.
+  if (field.kind === 'ssn' && !field.slots?.length) out = out.replace(/^(\d{3})[\s-]?(\d{2})[\s-]?(\d{4})$/, '$1-$2-$3');
   const code = stateCode(out);
   if (field.kind === 'state' && code && (field.shortState || !fits(out))) out = code;
   // "Austin, Texas 78701" on a line too short for it reads "Austin, TX 78701", as addresses are written for mail.

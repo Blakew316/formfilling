@@ -55,7 +55,8 @@ export function carryOver(
 ): ReusableContent {
   const byId = new Map(fields.map((f) => [f.id, f]));
   const mine = profileTexts(profile);
-  const ownField = (f: Field | undefined) => !!f && DETAIL_KINDS.has(f.kind) && ownerOf(f, blocks, profile) === 'me';
+  // A detail blank marked as no saved detail's (a landlord's phone) holds someone else's answer.
+  const ownField = (f: Field | undefined) => !!f && DETAIL_KINDS.has(f.kind) && f.confidence !== 'none' && ownerOf(f, blocks, profile) === 'me';
 
   const kept: TextItem[] = [];
   const loose: TextItem[] = [];

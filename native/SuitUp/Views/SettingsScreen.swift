@@ -80,6 +80,7 @@ struct SettingsScreen: View {
 
             Section {
                 LabeledContent("Version", value: version)
+                LabeledContent("Page", value: page)
             }
             .listRowBackground(Palette.card)
         }
@@ -114,6 +115,14 @@ struct SettingsScreen: View {
     /// Documents and details also live in iCloud.
     private var syncing: Bool {
         model.cloud.status == .syncing || model.cloud.status == .synced
+    }
+
+    /// When the page in use was built ("Dec 21, 5:11 PM"). It updates from the website on its own (WebUpdate.swift).
+    private var page: String {
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let built = model.pageBuilt, let date = parser.date(from: built) else { return "Built in" }
+        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
     private var version: String {

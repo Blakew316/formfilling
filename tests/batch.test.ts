@@ -551,4 +551,19 @@ describe('createBatch', () => {
     for (let i = 0; i + 3 < raw.length; i++) if (raw[i] === 0x50 && raw[i + 1] === 0x4b && raw[i + 2] === 3 && raw[i + 3] === 4) headers++;
     expect(headers).toBe(2);
   });
+
+  it('counts each copy’s own form fields, so a copy with only a signature on a blank form is not called signed', async () => {
+    const widget = (name: string): FormWidget => ({ id: `w-${name}`, page: 0, rect: { x: 72, y: 100, w: 160, h: 18 }, name, type: 'text', kind: 'unknown', label: name, value: '' });
+    const signature: Content['items'] = [{ id: 's', type: 'image', page: 0, x: 72, y: 600, w: 120, h: 40, role: 'signature', src: 'data:' }];
+    const pdf = { sealed: false, widgets: [widget('Name'), widget('City')] };
+    const filled = await batch.createBatch({ ...job([['Acme']], { plan: { targets: [], mapping: [null], base: { items: signature, formValues: { Name: 'Avery Stone' } }, profile } }), pdf });
+    const blank = await batch.createBatch({ ...job([['Acme']], { plan: { targets: [], mapping: [null], base: { items: signature, formValues: {} }, profile } }), pdf });
+    const metas = await lib.listDocs();
+    const one = metas.find((m) => m.id === filled[0])!;
+    const two = metas.find((m) => m.id === blank[0])!;
+    expect(one).toMatchObject({ signed: true, sealed: false, widgets: 2, widgetsLeft: 1 });
+    expect(lib.isSigned(one)).toBe(true);
+    expect(two).toMatchObject({ signed: true, sealed: false, widgets: 2, widgetsLeft: 2 });
+    expect(lib.isSigned(two)).toBe(false);
+  });
 });

@@ -6,13 +6,15 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { blankValueFor, isOthersFor, ownerOf, planAutofill, planFormFill } from '../engine/autofill';
-import { openBlanks, type OpenBlank } from '../engine/blanks';
-import { EMPTY_PROFILE, profileKeyFor } from '../engine/profile';
+import { blankValueFor, isOthersFor, learnsFrom, ownerOf, planAutofill, planFormFill, spreadTo } from '../engine/autofill';
+import { widgetCounts, type OpenBlank } from '../engine/blanks';
+import { withTurns } from '../engine/pages';
+import { EMPTY_PROFILE } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
-import { isMarkupTool, newId, useEditor, type Content } from '../state/editor';
+import { isMarkupTool, newId, useEditor, withFilled, type Content } from '../state/editor';
 import { saveContent, setLeft } from '../state/library';
 import { createAutosave, type SaveState } from '../state/autosave';
+import { withPlaces } from '../state/places';
 import type { FormatContext } from './format';
 import { clearSaved, type Saved, type SavedInk } from '../state/storage';
 import { Ctx, type OpenDocument, type WorkspaceContext } from './context';
@@ -24,7 +26,7 @@ import { Icon } from './Icons';
 import { PageView } from './PageView';
 import { PageStrip } from './PageStrip';
 import { usePages } from './usePages';
-import { Sidebar, SidebarScrim } from './Sidebar';
+import { Sidebar, SidebarScrim, XFA_LINE } from './Sidebar';
 import { ThemeToggle } from './ThemeToggle';
 import { JarvisMark } from './Jarvis';
 import { displayName } from './Landing';
@@ -37,9 +39,13 @@ import { spotsFrom, type Spot } from './tabOrder';
 import { useOtherWindow } from './useOtherWindow';
 import { coarsePointer, useTypingZoom } from './useTypingZoom';
 import { Guide, type GuideHandle } from './Guide';
+import { createGuideFocus } from './guideFocus';
+import { useGuideStage } from './useGuideStage';
 import { useAnswer } from './useAnswer';
 import { keepFocus } from './press';
 import { guideSteps, skippedSteps } from './guideSteps';
+import { blankElementId, blanksLeft as allBlanksLeft } from './blanksLeft';
+import { withWidgetFields } from './widgetSteps';
 import { useNativeWorkspace } from '../native/useNative';
 import { isNative, useNativeActions } from '../native/bridge';
 
@@ -87,6 +93,9 @@ function pagesOpenPref(): boolean {
   }
 }
 
+/** A message longer than this does not fit the two lines of the phone's top row, so it shows under the row (app.css). */
+const ROW_CHARS = 44;
+
 /** Blanks that take typed text; ticks, signatures and initials are placed by pressing the blank. */
 const typedKind = (kind: Field['kind']) => kind !== 'check' && kind !== 'signature' && kind !== 'initials';
 
@@ -98,7 +107,8 @@ function filledNote(copies: { items: TextItem[]; long: number }, more: number, s
 export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, focus, notice }: Props) {
   // Page edits replace the open document (src/ui/usePages.ts); everything below reads the current one.
   const [doc, setDoc] = useState(opened);
-  const [state, dispatch] = useEditor(initial);
+  // What is placed records how the pages are shown (Content.turns), so it lands on the same spots when reopened.
+  const [state, dispatch] = useEditor(withTurns(initial ?? { items: [], formValues: {} }, opened.pages));
   const [factor, setFactor] = useState(1);
   const [fit, setFit] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
@@ -106,6 +116,11 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   useEffect(() => {
     if (notice) setToast(notice);
   }, [notice]);
+  // An XFA-only form shows Adobe's "Please wait..." page. The panel says why, but on a phone the panel is a closed
+  // sheet and in the app it is not shown at all, so the same line is said over the page once.
+  useEffect(() => {
+    if (opened.xfaOnly && (isNative() || matchMedia('(max-width: 900px)').matches)) setToast(XFA_LINE);
+  }, [opened.xfaOnly]);
   const [dialog, setDialog] = useState<{ role: ImageItem['role']; then?: (ink: SavedInk) => void; note?: string } | null>(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -126,6 +141,20 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const scroller = useRef<HTMLDivElement>(null);
   const live = useRef({ state, saved });
   live.current = { state, saved };
+
+  // Step by step (src/ui/Guide.tsx). It opens by itself when a document opens on a touch screen with blanks of the
+  // person's left to fill, unless it opened at a blank picked elsewhere.
+  // 'auto' when it opened by itself (it rises once the page is drawn), 'tap' when opened from a button.
+  const [guide, setGuide] = useState<false | 'auto' | 'tap'>(() =>
+    !focus &&
+    coarsePointer() &&
+    allBlanksLeft(opened, { items: initial?.items ?? [], formValues: initial?.formValues, skipped: initial?.skipped }, saved.profile).length > 0
+      ? 'auto'
+      : false,
+  );
+  const guideRef = useRef<GuideHandle>(null);
+  /** The blank the guide is on and the answer being typed, for the page (src/ui/guideFocus.ts). */
+  const [guideFocus] = useState(createGuideFocus);
 
   const widest = useMemo(() => Math.max(...doc.pages.map((p) => p.width)), [doc.pages]);
   // Before the first paint, so the pages never show at full size and then shrink to fit, and draw once at the right size.
@@ -265,11 +294,28 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     factor: factorNow,
     setFactor,
     lastScroll,
+    off: !!guide,
+  });
+  // While Step by step is open the page stays in view above it, zoomed to read, each step's blank brought into view (src/ui/useGuideStage.ts).
+  const { release: releaseGuide } = useGuideStage({
+    scroller,
+    open: !!guide,
+    focus: guideFocus,
+    stage: () => guideRef.current?.stage() ?? null,
+    fields: withWidgetFields(doc.fields, doc.widgets),
+    pages: doc.pages,
+    proxy: doc.proxy,
+    zoom,
+    fit,
+    factor: factorNow,
+    setFactor,
+    lastScroll,
   });
 
+  // A notice stays 5 seconds, a long one (the XFA line) long enough to read through.
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
+    const timer = setTimeout(() => setToast(null), Math.max(5000, toast.length * 70));
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -278,11 +324,22 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const [saveState, setSaveState] = useState<SaveState>('saved');
   // Read straight after a flush, before the state above has rendered.
   const saveNow = useRef<SaveState>('saved');
-  // Page edits replace the file, so a save always writes the file currently open, not the one opened first.
+  // Page edits replace the file, so a save always writes the file currently open, not the one opened first, and
+  // records how its pages are shown (Content.turns), whatever an edit kept of that, and the places of the blanks
+  // it was filled on (src/state/places.ts).
   const bytes = useRef(doc.bytes);
   bytes.current = doc.bytes;
+  const pagesNow = useRef(doc.pages);
+  pagesNow.current = doc.pages;
+  const fieldsNow = useRef(doc.fields);
+  fieldsNow.current = doc.fields;
   const [autosave] = useState(() =>
-    createAutosave({ saved: state.present, write: (c) => saveContent(doc.id, c, bytes.current), delay: 400, onState: (s) => setSaveState((saveNow.current = s)) }),
+    createAutosave({
+      saved: state.present,
+      write: (c) => saveContent(doc.id, withPlaces(withTurns(c, pagesNow.current), fieldsNow.current), bytes.current),
+      delay: 400,
+      onState: (s) => setSaveState((saveNow.current = s)),
+    }),
   );
   const flush = useCallback(() => autosave.flush(), [autosave]);
   // An empty text box only exists while it is being typed into; it is never stored.
@@ -291,6 +348,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     return c.items.some((it) => it.type === 'text' && !it.text.trim()) ? { ...c, items: c.items.filter((it) => it.type !== 'text' || it.text.trim()) } : c;
   }, [state.present]);
   useEffect(() => autosave.change(storable), [autosave, storable]);
+  // A send keeps the content for the signed copy it brings back, so it records how the pages are shown too.
+  const sendable = useMemo(() => withTurns(storable, doc.pages), [storable, doc.pages]);
   useEffect(() => {
     const now = () => void autosave.flush();
     const onVisibility = () => document.visibilityState === 'hidden' && now();
@@ -396,7 +455,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         return setDialog({ role, then: place, note: others ? 'Other party’s line' : undefined });
       }
       if (others) setToast('Other party’s line');
-      const text = blankValueFor(field, sv.profile, new Date());
+      const text = blankValueFor(field, sv.profile, new Date(), { answers: sv.answers, fields: doc.fields });
       const ctx = wording(s.present.items);
       const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
       const item = parts[parts.length - 1];
@@ -409,7 +468,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       addItems([...parts, ...copies.items], item.id, text ? null : item.id);
       if (copies.items.length) setToast(filledNote(copies, 1));
     },
-    [addItems, dispatch, doc.blocks, doc.pages, laying, repeatsOf, wording],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, laying, repeatsOf, wording],
   );
 
   /**
@@ -448,22 +507,17 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const laid = (next ?? [item]).filter((it): it is TextItem => it.type === 'text');
       const long = item.placed !== 'user' && laid.some((it) => spills(field, it, doc.pages[field.page]?.width ?? Infinity));
       if (long && !quiet) setToast('Too long to fit. Shorten it.');
-      // Only the signer's own answers describe the signer: the other party's are never learned or spread.
-      const owner = ownerOf(field, doc.blocks, sv.profile);
-      const key = profileKeyFor(field.kind);
-      const learn = owner === 'me' && key && !sv.profile[key];
-      if (learn) updateSaved({ profile: { ...sv.profile, [key]: text } });
+      // Only the signer's own answers describe the signer: the other party's are never learned, nor one a
+      // saved detail does not answer (a landlord's phone, a previous address).
+      const key = learnsFrom(field, doc.blocks, sv.profile);
+      if (key) {
+        const profile = { ...sv.profile, [key]: text };
+        updateSaved({ profile });
+        // A screen of Step by step settles several answers at once: the next learns on top of this one.
+        live.current = { ...live.current, saved: { ...live.current.saved, profile } };
+      }
       const taken = new Set(s.present.items.map((it) => it.fieldId));
-      const matches = doc.fields.filter(
-        (f) =>
-          f.id !== field.id &&
-          !taken.has(f.id) &&
-          // Someone already wrote on it (a copy filled earlier): the typed value is not spread over that.
-          !f.filled &&
-          ((field.repeatKey && f.repeatKey === field.repeatKey && f.kind === field.kind && ownerOf(f, doc.blocks, sv.profile) === owner) ||
-            (learn && f.kind === field.kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me')),
-      );
-      const copies = laying(matches, text, ctx);
+      const copies = laying(spreadTo(field, { fields: doc.fields, blocks: doc.blocks, profile: sv.profile, taken }), text, ctx);
       if (!copies.items.length) return;
       addItems(copies.items);
       if (!long) setToast(filledNote(copies, 0, ' more'));
@@ -586,11 +640,18 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [commitText, dispatch, doc.fields, doc.widgets, openNext],
   );
 
-  const autofill = useCallback(() => {
+  /**
+   * Fills every blank the saved details answer. `ink` (the app's Sign) places only the person's signatures and
+   * initials, and the dates on their lines, in one pass, asking for the initials too when they are missing.
+   */
+  const autofill = useCallback((only?: 'ink') => {
     const { state: s, saved: sv } = live.current;
     const today = new Date();
-    const wantsSignature = doc.fields.some((f) => f.kind === 'signature' && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me');
-    if (wantsSignature && !sv.signature) return requestInk('signature', () => setTimeout(autofill, 0));
+    const mine = (kind: Field['kind']) => doc.fields.some((f) => f.kind === kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me');
+    if (mine('signature') && !sv.signature) return requestInk('signature', () => setTimeout(() => autofill(only), 0));
+    if (only && mine('initials') && !sv.initials) return requestInk('initials', () => setTimeout(() => autofill(only), 0));
+    const inked = doc.fields.filter((f) => f.kind === 'signature' || f.kind === 'initials');
+    const onInkLine = (f: Field) => inked.some((g) => g.page === f.page && Math.abs(g.baseline - f.baseline) <= 40);
     const planned = planAutofill({
       fields: doc.fields,
       blocks: doc.blocks,
@@ -599,7 +660,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       filled: new Set(s.present.items.flatMap((it) => (it.fieldId ? [it.fieldId] : []))),
       hasSignature: !!sv.signature,
       hasInitials: !!sv.initials,
-    });
+      answers: sv.answers,
+    }).filter((a) => !only || a.type === 'image' || (a.field.kind === 'date' && onInkLine(a.field)));
     // A value too long for its blank even at the readable floor is written all the same, flagged and listed
     // in the check before export, where the person shortens it or keeps it inside its blank. It is measured
     // as it will be written (state code, formatted date, template pieces), not as stored.
@@ -612,8 +674,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       return texts;
     });
     const items = laid.flat();
-    const formFill = planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
+    const formFill = only ? {} : planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
     const count = items.length + Object.keys(formFill).length;
+    if (count === 0 && only) {
+      setToast('Nothing to sign');
+      return;
+    }
     if (count === 0) {
       const empty = Object.entries(sv.profile).every(([k, v]) => k === 'dateFormat' || !v);
       setToast(empty ? 'Add your details first' : 'Nothing to fill');
@@ -621,15 +687,15 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       if (empty) setPanelOpen(true);
       return;
     }
-    dispatch({ type: 'edit', select: null, update: (c) => ({ items: even([...c.items, ...withInk(items, sv.inkColor)]), formValues: { ...c.formValues, ...formFill } }) });
-    setToast(`Filled ${count}${tight ? ` · ${tight} too long` : ''}`);
+    dispatch({ type: 'edit', select: null, update: (c) => withFilled(c, even([...c.items, ...withInk(items, sv.inkColor)]), formFill) });
+    setToast(`${only ? 'Signed' : 'Filled'} ${count}${tight ? ` · ${tight} too long` : ''}`);
   }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, laying, requestInk, wording]);
 
   /** The person's blanks still empty, as the check before export lists them. */
   const blanksLeft = useCallback((): OpenBlank[] => {
     const { state: s, saved: sv } = live.current;
-    return openBlanks({ fields: doc.fields, items: s.present.items, skipped: s.present.skipped, isOthers: isOthersFor(doc.blocks, sv.profile) });
-  }, [doc.blocks, doc.fields]);
+    return allBlanksLeft(doc, s.present, sv.profile);
+  }, [doc]);
 
   /**
    * Scrolls a blank into view, makes it pulse and focuses it, so Enter or a tap fills it. A blank that
@@ -645,9 +711,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const page = el?.querySelector<HTMLElement>(`[data-page="${target.page}"]`);
       if (el && page) el.scrollTo({ top: page.offsetTop + target.rect.y * zoomRef.current - el.clientHeight / 3, behavior: 'smooth' });
       if (answer) return dispatch({ type: 'select', id: answer.id, editing: true });
-      requestAnimationFrame(() => document.getElementById(`slot-${target.id}`)?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => document.getElementById(blankElementId(doc.widgets, target.id))?.focus({ preventScroll: true }));
     },
-    [dispatch],
+    [dispatch, doc.widgets],
   );
 
   const nextBlank = useCallback(() => {
@@ -659,7 +725,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
 
   // Opened from the library's check before export: go to the blank that was picked once the pages are laid out.
   useEffect(() => {
-    const field = focus && doc.fields.find((f) => f.id === focus);
+    const field = focus && withWidgetFields(doc.fields, doc.widgets).find((f) => f.id === focus);
     if (!field) return;
     const timer = setTimeout(() => goToBlank(field), 250);
     return () => clearTimeout(timer);
@@ -697,37 +763,28 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const left = useMemo(
     () =>
       check && check !== 'send'
-        ? openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) })
+        ? allBlanksLeft(doc, state.present, saved.profile)
         : [],
-    [check, doc.fields, doc.blocks, state.present, saved.profile],
+    [check, doc, state.present, saved.profile],
   );
   const tooLong = useMemo(() => (check ? longAnswers(doc.fields, state.present.items, pageWidth) : []), [check, doc.fields, state.present.items, pageWidth]);
   const closeCheck = useCallback(() => setCheck(null), []);
-  // The library tile says how many of the person's blanks are still empty (the count the panel shows). Kept in the
-  // document's details alone, as its preview is, so it adds no save of the content.
+  // The library tile says how many of the person's blanks are still empty (the count the panel shows), and how many
+  // of the PDF's own fields are, so a blank form is never called signed (isSigned). Kept in the document's details
+  // alone, as its preview is, so it adds no save of the content.
   const remaining = useMemo(
-    () => openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
-    [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile],
+    () => allBlanksLeft(doc, state.present, saved.profile).length,
+    [doc, state.present, saved.profile],
   );
-  useEffect(() => void setLeft(doc.id, remaining).catch(() => undefined), [doc.id, remaining]);
+  const ownFields = useMemo(() => widgetCounts(doc.widgets, state.present.formValues), [doc.widgets, state.present.formValues]);
+  useEffect(() => void setLeft(doc.id, remaining, ownFields).catch(() => undefined), [doc.id, remaining, ownFields]);
 
-  // Step by step (src/ui/Guide.tsx). It opens by itself when a document opens on a touch screen with blanks of the
-  // person's left to fill, unless it opened at a blank picked elsewhere.
-  // 'auto' when it opened by itself (it rises once the page is drawn), 'tap' when opened from a button.
-  const [guide, setGuide] = useState<false | 'auto' | 'tap'>(() =>
-    !focus &&
-    coarsePointer() &&
-    openBlanks({ fields: opened.fields, items: initial?.items ?? [], skipped: initial?.skipped, isOthers: isOthersFor(opened.blocks, saved.profile) }).length > 0
-      ? 'auto'
-      : false,
-  );
-  const guideRef = useRef<GuideHandle>(null);
   const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, context: wording, present: state.present });
   // Blanks it would ask for: those left, or else those skipped and still empty.
   const stepsLeft = useMemo(() => {
-    const input = { fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) };
+    const input = { fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile), widgets: doc.widgets, formValues: state.present.formValues, sealed: doc.sealed };
     return guideSteps(input).length || skippedSteps(input).length;
-  }, [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile]);
+  }, [doc.fields, doc.blocks, doc.widgets, doc.sealed, state.present.items, state.present.skipped, state.present.formValues, saved.profile]);
   /** Opens Step by step from a tap: shown at once and its box focused in the same tap, so a phone's keyboard comes up. */
   const openGuide = useCallback(() => {
     flushSync(() => {
@@ -798,11 +855,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     return () => window.removeEventListener('keydown', onKey);
   }, [dialog, check, sending, guide, dispatch, undo, redo, doc.pages, panelOpen, closePanel]);
 
-  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk };
+  const guiding = useMemo(() => ({ focus: guideFocus, go: (id: string) => guideRef.current?.goTo(id) }), [guideFocus]);
+  const context: WorkspaceContext = { doc, state, dispatch, saved, updateSaved, zoom, pulseId, fillField, commitText, placeAt, typeAt, typeInto, tabFrom, requestInk, guide: guide ? guiding : null };
 
   return (
     <Ctx.Provider value={context}>
-      <div className="workspace">
+      <div className={`workspace${guide ? ' is-guiding' : ''}`}>
 
         <div className="stage">
           <PageStrip pages={pages} open={pagesOpen} onToggle={togglePages} />
@@ -868,13 +926,13 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             }
             open={panelOpen}
             onClose={() => setPanelOpen(false)}
-            onAutofill={autofill}
+            onAutofill={() => autofill()}
             onInitialAll={pages.initialAll}
             onNext={nextBlank}
             onGuide={stepsLeft ? openGuide : undefined}
             onForget={() => {
               clearSaved();
-              updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null });
+              updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null, answers: undefined });
               setToast('Details cleared');
             }}
           />
@@ -910,11 +968,22 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
           </div>
         )}
         {toast && !state.tool && (
-          <div className="toast" role="status">
+          <div className={toast.length > ROW_CHARS ? 'toast is-long' : 'toast'} role="status">
             {toast}
           </div>
         )}
-        {guide && <Guide ref={guideRef} auto={guide === 'auto'} answer={answer} onClose={() => setGuide(false)} onDownload={() => void output('download')} />}
+        {guide && (
+          <Guide
+            ref={guideRef}
+            auto={guide === 'auto'}
+            answer={answer}
+            focus={guideFocus}
+            onLeave={releaseGuide}
+            onClose={() => setGuide(false)}
+            onDownload={() => void output('download')}
+            notify={setToast}
+          />
+        )}
         {check && (
           <BlankCheck
             blanks={left}
@@ -935,7 +1004,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         )}
         {sending && (
           <Suspense fallback={null}>
-            <SendDialog doc={doc} content={storable} profile={saved.profile} onClose={() => setSending(false)} />
+            <SendDialog doc={doc} content={sendable} profile={saved.profile} onClose={() => setSending(false)} />
           </Suspense>
         )}
         {dialog && (

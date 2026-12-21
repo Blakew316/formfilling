@@ -1,23 +1,18 @@
 /*
- * Step by step (src/ui/Guide.tsx): one blank at a time on a sheet over the document.
+ * Step by step (src/ui/Guide.tsx): one blank at a time on a sheet under the document, which stays in view above
+ * it and is not dimmed. That part of the screen is the stage (.guide-stage), where src/ui/useGuideStage.ts
+ * brings each step's blank; taps go through it to the page.
  * Phones: a sheet docked to the bottom of what is visible, which is above the keyboard. The dock is sized to
  * the visible height (--guide-vh) and lifted by the keyboard's height (--guide-kb), eased, so the sheet rides
- * up with the keyboard. Back, Skip and Next sit at its bottom for the thumb. Wider screens: a glass card in the
- * middle. Opened by itself, the sheet waits off screen (is-wait) and rises once its first close-up is drawn;
- * from a tap it rises the same way at once (is-entered). Closing slides it back down (is-out). Between steps
- * of different heights its top edge glides (src/ui/useSheetResize.ts).
- * The close-up is the page itself, so it is white in both themes, and the blank's outline uses the page's own
- * reactor blue (.slot in app.css).
+ * up with the keyboard. Back, Skip and Next sit at its bottom for the thumb. Wider screens: a glass card docked
+ * at the bottom, over the pages and clear of the panels beside them (--guide-l, --guide-r). Opened by itself,
+ * the sheet waits off screen (is-wait) and rises once the page is drawn; from a tap it rises the same way at
+ * once (is-entered). Closing slides it back down (is-out). Between steps of different heights its top edge
+ * glides (src/ui/useSheetResize.ts).
+ * On the page, the blank the guide is on wears a ring of the page's own reactor blue inside its box (.guide-spot,
+ * drawn by src/ui/GuideSpot.tsx), the words printed for it a faint light, and the other blanks step back.
  */
 .guide { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
-.guide-scrim {
-  position: absolute; inset: 0; background: rgba(2, 10, 16, 0.46); opacity: 0;
-  transition: opacity 0.32s var(--ease);
-}
-.guide.is-in .guide-scrim { opacity: 1; pointer-events: auto; }
-/* Opened from a tap the guide arrives already in: the dim layer still fades in as the sheet rises, not at once. */
-@starting-style { .guide.is-in .guide-scrim { opacity: 0; } }
-.guide.is-out .guide-scrim { transition-duration: 0.24s; }
 
 .guide-dock {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--guide-vh, 100%);
@@ -25,18 +20,21 @@
   padding-top: calc(8px + env(safe-area-inset-top));
   transform: translateY(calc(-1 * var(--guide-kb, 0px)));
   transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
-  /* Sized by what is visible, so the sheet can tell when the keyboard leaves it short of room (below). */
-  container-type: size;
 }
+/* In the app the stage starts under the status bar: the app's own top bar (DocumentScreen.topClearance, 56
+   points of --app-top) steps aside while the guide is up. */
+.is-native .guide-dock { padding-top: calc(8px + max(env(safe-area-inset-top), var(--app-top) - 56px)); }
+/* Everything above the sheet: the page shows through, and it gives up its height first when room is short. */
+.guide-stage { flex: 1 1 0; min-height: 0; }
 
 .guide-sheet {
   --guide-drag: 0px;
-  /* position: the offset parent of its parts, which useSheetResize measures. */
+  /* position: the box its parts are measured in (src/ui/useSheetResize.ts) and its look covers while it glides. */
   position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
   padding: 0 16px calc(12px + env(safe-area-inset-bottom));
   border-radius: 30px 30px 0 0; outline: none; pointer-events: auto;
   background: var(--glass-sheen), var(--glass-solid);
-  /* The second shadow is the sheet's own colour below it: a sheet that got shorter glides down without a gap. */
+  /* The second shadow is the sheet's own colour below it. */
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 120px 0 0 var(--glass-solid), 0 0 0 1px var(--glass-rim), var(--lift-3);
   transform: translateY(calc(105% + 40px)); opacity: 1;
   transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s var(--ease);
@@ -45,16 +43,24 @@
 .guide.is-in.is-entered .guide-sheet { transform: translateY(var(--guide-drag)); opacity: 1; }
 .guide.is-out .guide-sheet { transform: translateY(calc(105% + 40px)); transition: transform 0.26s cubic-bezier(0.4, 0, 1, 1), opacity 0.26s; }
 .guide-sheet.is-dragging { transition: none; }
-/* While the card's height eases between steps its parts keep their final sizes (held by src/ui/useSheetResize.ts). */
-.guide-sheet.is-resizing { overflow: hidden; }
-.guide-sheet.is-resizing > * { flex-shrink: 0; }
-/* While the docked sheet glides, Back, Skip and Next hold still and may sit past its moving bottom edge: shown, not
-   clipped (a glide only starts when everything fits). Its colour runs on below that edge in one piece, so no seam
-   shows between the sheet and the fill under it at fractional positions. */
-.guide-sheet.is-gliding { overflow: visible; }
+/* Between heights (src/ui/useSheetResize.ts) the sheet takes its new size at once and ::before draws its look,
+   moved on the compositor from the old edge to the new, while the parts move by translate. On the phone the look
+   slides: it runs on 480px below the sheet in the sheet's colour, in one piece so no seam shows at fractional
+   positions, and a sheet that got shorter slides down with nothing showing under it. A shorter sheet shows what
+   still rides above its new edge; a taller one clips what rides below its bottom. */
+.guide-sheet.is-gliding { background: none; box-shadow: none; }
 .guide-sheet.is-gliding::before {
-  content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 121px;
-  background: var(--glass-solid); pointer-events: none;
+  content: ''; position: absolute; inset: 0 0 -480px; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--glass-sheen) 0 0 / 100% calc(100% - 480px) no-repeat, var(--glass-solid);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--glass-rim), var(--lift-3);
+}
+.guide-sheet.is-growing { overflow: hidden; }
+.guide-sheet.is-shrinking { overflow: visible; }
+/* A shorter sheet that still scrolls (the keyboard up on a small phone) lays its colour, which runs on below it
+   anyway, over what rides below its bottom edge, as its scrolling would hide it. */
+.guide-sheet.is-covering::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 480px; z-index: 1; pointer-events: none;
+  background: var(--glass-solid);
 }
 /* The keyboard covers the home indicator, so the sheet sits right on it. */
 .guide.is-keyboard .guide-sheet { padding-bottom: 10px; }
@@ -68,51 +74,28 @@
   color: var(--steel); box-shadow: inset 0 0 0 1px var(--hair-strong);
 }
 .guide-close { margin: 0 -8px 0 auto; width: 44px; height: 44px; color: var(--ink-2); }
+/* Show page: beside Close, lit while the page shows above the sheet. */
+.guide-view { margin-left: auto; width: 44px; height: 44px; color: var(--ink-2); }
+.guide-view.is-on { color: var(--reactor-ink); }
+.guide-view + .guide-close { margin-left: -4px; }
 .guide-bar { flex: none; height: 3px; margin-top: -4px; border-radius: 2px; background: var(--hair); overflow: hidden; }
 .guide-bar span { display: block; height: 100%; background: var(--reactor); box-shadow: 0 0 8px var(--glow); transform-origin: left; transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
 
-/* The close-up gives up height first when the visible area is short (the keyboard is up). */
-.guide-crop {
-  position: relative; flex: 0 1 184px; min-height: 72px; border-radius: 18px; overflow: hidden; isolation: isolate;
-  background: #fff; box-shadow: inset 0 0 0 1px rgba(10, 120, 163, 0.18), 0 0 0 1px var(--hair);
-}
-/* Only before the very first close-up is drawn: a soft sweep, never a blank white box. */
-.guide-crop.is-empty::after {
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgba(10, 159, 214, 0.1) 50%, transparent 70%) 0 0 / 220% 100%;
-  animation: guide-sweep 1.1s linear infinite;
-}
-@keyframes guide-sweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-/* Centred by its inline left/top, so the slide animates transform alone (WebKit drops a calc(-50% ± px) translate mid-animation). */
-.guide-shot { position: absolute; overflow: hidden; transition: opacity 0.18s; }
-.guide-shot.is-stale { opacity: 0.3; }
-.guide-canvas, .guide-canvas canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.guide-items { position: absolute; pointer-events: none; }
-.guide-item { cursor: default; }
-.guide-mark {
-  position: absolute; border-radius: 6px; pointer-events: none;
-  background: rgba(22, 180, 232, 0.1); box-shadow: 0 0 0 2.5px #16b4e8, 0 0 16px rgba(22, 180, 232, 0.45);
-  animation: guide-mark 0.42s cubic-bezier(0.32, 0.72, 0, 1);
-}
-@keyframes guide-mark { from { opacity: 0; transform: scale(1.12); } }
-/* Moving on, the next close-up slides in over the last, which slides away the other way. */
-.guide-shot.is-in-fwd { animation: guide-in-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.guide-shot.is-in-back { animation: guide-in-back 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.guide-shot.is-out-fwd { animation: guide-out-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.guide-shot.is-out-back { animation: guide-out-back 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
-@keyframes guide-in-fwd { from { opacity: 0; transform: translateX(36px); } }
-@keyframes guide-in-back { from { opacity: 0; transform: translateX(-36px); } }
-@keyframes guide-out-fwd { to { opacity: 0; transform: translateX(-36px); } }
-@keyframes guide-out-back { to { opacity: 0; transform: translateX(36px); } }
-
-/* Room for two lines of the question on every step, so the sheet and its close-up keep one size from step to step. */
+/* Room for two lines of the question on every step, so the sheet keeps one size from step to step and the page
+   above it holds still. */
 .guide-step { flex: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 58px; }
-/* A phone on its side has no height to give every step the same room: steps take only what they need. */
+/* A phone on its side, or the keyboard up, leaves the page little room: steps take only what they need. */
 @media (max-height: 500px) { .guide-step { min-height: 0; } }
-.guide-step.is-fwd { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
-.guide-step.is-back { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
-@keyframes guide-step-fwd { from { opacity: 0; transform: translateX(18px); } }
-@keyframes guide-step-back { from { opacity: 0; transform: translateX(-18px); } }
+.guide.is-keyboard .guide-step { min-height: 0; }
+/* A new step fades in as one and its lines slide in from the side they come from. The slide is on the lines, so
+   the step itself moves only by the sheet's glide: WebKit measures an element with a transform animation of its
+   own as animated, which the glide (src/ui/useSheetResize.ts) cannot read past. */
+.guide-step.is-fwd, .guide-step.is-back { animation: guide-step-in 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.guide-step.is-fwd > * { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.guide-step.is-back > * { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes guide-step-in { from { opacity: 0; } }
+@keyframes guide-step-fwd { from { transform: translateX(18px); } }
+@keyframes guide-step-back { from { transform: translateX(-18px); } }
 .guide-caption { font-size: 15px; line-height: 1.3; font-weight: 500; color: var(--ink-2); overflow-wrap: anywhere; }
 .guide-label {
   font-family: var(--hud); font-size: 26px; line-height: 1.1; font-weight: 700; letter-spacing: 0.02em; color: var(--ink);
@@ -155,25 +138,108 @@
 .guide-counts { margin-bottom: 12px; text-align: center; font-size: 17px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .guide-end-actions { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
 .guide-back { align-self: center; margin: 2px 0 0; padding: 8px 14px; font-size: 16px; }
-
-/* Short of room (a keyboard up on a small phone, or a phone on its side): the close-up goes before the box and
-   the buttons would; with less still, the sheet scrolls. */
-@container (max-height: 330px) {
-  .guide-crop { display: none; }
+/* Save the answers for Auto-fill: a row with its box, on unless turned off. */
+.guide-save {
+  position: relative; align-self: stretch; display: flex; align-items: center; gap: 12px; min-height: 54px; margin-bottom: 12px; padding: 0 16px;
+  border-radius: 16px; background: var(--tint); box-shadow: inset 0 0 0 1px var(--hair-strong);
+  font-size: 17px; font-weight: 560; color: var(--ink); cursor: pointer; user-select: none; -webkit-user-select: none;
 }
-@container (max-height: 360px) {
-  .guide-sheet:has(.guide-note) .guide-crop, .guide-sheet:has(.guide-caption) .guide-crop { display: none; }
+.guide-save input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.guide-save-box {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+  border: 1.5px solid var(--hair-strong); color: transparent; transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
+.guide-save input:checked + .guide-save-box { background: var(--reactor); border-color: var(--reactor); color: #fff; box-shadow: 0 0 12px var(--glow); }
+.guide-save input:focus-visible + .guide-save-box { outline: 2px solid var(--reactor); outline-offset: 2px; }
 
-/* Wider screens: a card in the middle of what is visible. A phone on its side keeps the sheet. */
+/* Full screen (the default): the steps take the screen over the app's own background and the page is hidden,
+   since each blank is asked for by name. The question sits at the top, Back, Skip and Next at the bottom for the
+   thumb (above the keyboard when it is up), and the end of the pass in the middle. */
+.guide.is-full::before { content: ''; position: absolute; inset: 0; background: var(--space); opacity: 0; transition: opacity 0.3s var(--ease); }
+.guide.is-full.is-in.is-entered::before { opacity: 1; }
+.guide.is-full.is-out::before { opacity: 0; transition-duration: 0.26s; }
+.guide.is-full:not(.is-out) { pointer-events: auto; }
+.guide.is-full .guide-stage { display: none; }
+.guide.is-full .guide-dock { padding-top: 0; }
+.guide.is-full .guide-sheet {
+  flex: 1 1 auto; max-height: none; padding-top: env(safe-area-inset-top); border-radius: 0; background: transparent; box-shadow: none;
+  transform: translateY(28px); opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.25s var(--ease);
+}
+.is-native .guide.is-full .guide-sheet { padding-top: max(env(safe-area-inset-top), var(--app-top) - 56px); }
+.guide.is-full.is-in.is-entered .guide-sheet { transform: translateY(var(--guide-drag)); opacity: 1; }
+.guide.is-full.is-out .guide-sheet { transform: translateY(28px); opacity: 0; transition-duration: 0.26s; }
+.guide.is-full .guide-step { margin-top: clamp(4px, 3vh, 32px); }
+.guide.is-full .guide-label { font-size: 32px; }
+.guide.is-full .guide-label.is-long { font-size: 26px; }
+.guide.is-full .guide-nav { margin-top: auto; }
+.guide.is-full .guide-end { margin: auto 0; }
+
+/* Full screen, a part of the form at a time (src/ui/GuideList.tsx): the screen's title, then its blanks listed on
+   cards under their headings, scrolling between the top bar and Back / Next. A typed row is its name, small, over
+   its box (20px, so iOS does not zoom in), lit while it is typed in; a Yes / No question, a box to tick and a
+   signature keep their control on the right. */
+.guide.is-list .guide-sheet { overflow: hidden; }
+.glist-title {
+  flex: none; margin-top: 4px;
+  font-family: var(--hud); font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: 0.02em; color: var(--ink);
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.glist {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin: 0 -16px; padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 20px;
+}
+.glist.is-fwd, .glist-title.is-fwd { animation: guide-step-fwd 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.glist.is-back, .glist-title.is-back { animation: guide-step-back 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.glist-group { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.glist-heading { padding: 0 4px; font-family: var(--hud); font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--steel); }
+.glist-card { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--tint); box-shadow: inset 0 0 0 1px var(--hair-strong); }
+.glist-row { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; text-align: left; transition: background 0.15s; }
+.glist-row + .glist-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--hair); }
+.glist-label { font-size: 14px; line-height: 1.25; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.glist-input { width: 100%; height: 34px; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; font: 500 20px/1.2 var(--font); color: var(--ink); }
+.glist-row.is-typed:focus-within { background: var(--reactor-soft); }
+.glist-row.is-typed:focus-within .glist-label { color: var(--reactor-ink); }
+.glist-row.is-long, .glist-row.is-long:focus-within { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.glist-note { font-size: 14px; font-weight: 600; color: var(--danger); }
+.glist-row:is(.is-choice, .is-check, .is-ink) { flex-direction: row; align-items: center; gap: 12px; min-height: 58px; }
+.glist-row:is(.is-choice, .is-check, .is-ink) .glist-label { flex: 1; min-width: 0; font-size: 17px; font-weight: 520; color: var(--ink); }
+button.glist-row { width: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.glist-row:active { background: var(--tint-on); }
+.glist-seg { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; background: var(--hair); }
+.glist-seg button { min-width: 56px; height: 38px; padding: 0 10px; border: 0; border-radius: 9px; background: none; font: 650 16px/1 var(--font); color: var(--ink-2); cursor: pointer; }
+.glist-seg button.is-on { color: var(--reactor-ink); background: var(--tint-on); box-shadow: inset 0 0 0 1.5px var(--reactor), 0 0 12px var(--glow); }
+.glist-box {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  border: 1.5px solid var(--hair-strong); color: transparent; transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.glist-row.is-on .glist-box { background: var(--reactor); border-color: var(--reactor); color: #fff; box-shadow: 0 0 12px var(--glow); }
+.glist-sign { flex: none; height: 42px; padding: 0 16px; gap: 8px; font-size: 16px; }
+.glist-ink { flex: none; display: flex; align-items: center; gap: 4px; height: 46px; max-width: 62%; padding: 4px 2px 4px 10px; border-radius: 12px; background: #fff; }
+.glist-ink img { min-width: 0; height: 100%; object-fit: contain; object-position: left center; }
+.glist-ink .link { flex: none; margin: 0; padding: 8px; color: #06729c; }
+.guide-nav.glist-nav { grid-template-columns: 1fr 2fr; margin-top: 0; }
+
+/* Wider screens: a card docked at the bottom of what is visible, under the pages and clear of the panels beside
+   them (useGuideStage sets --guide-l and --guide-r), with the page above it. A phone on its side keeps the sheet. */
 @media (min-width: 601px) and (min-height: 500px) {
-  .guide-dock { justify-content: center; align-items: center; padding: 24px; }
+  .guide-dock { align-items: center; padding: 16px var(--guide-r, 16px) 16px var(--guide-l, 16px); }
+  .guide-stage { align-self: stretch; }
   .guide-sheet {
     width: 100%; max-width: 520px; padding: 0 22px 22px; border-radius: 30px;
-    background: var(--glass-sheen), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    --card-bg: var(--glass-sheen), var(--glass-strong);
+    --card-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    background: var(--card-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: var(--card-shadow);
     transform: translateY(24px) scale(0.97); opacity: 0;
     transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.22s var(--ease);
+  }
+  /* Gliding, the card's look scales from its bottom edge (its corners kept round by the hook). */
+  .guide-sheet.is-gliding { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .guide-sheet.is-gliding::before {
+    inset: 0; transform-origin: 50% 100%;
+    background: var(--card-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: var(--card-shadow);
   }
   .guide.is-in:not(.is-auto) .guide-sheet { transform: translateY(12px) scale(0.98); opacity: 0; }
   .guide.is-in.is-entered .guide-sheet { transform: none; opacity: 1; }
@@ -181,7 +247,20 @@
   .guide.is-keyboard .guide-sheet { padding-bottom: 22px; }
   .guide-top { touch-action: auto; cursor: default; }
   .guide-grip { display: none; }
-  .guide-crop { flex-basis: 220px; }
+  /* Full screen there: the card in the middle of the window, over the app's background. */
+  .guide.is-full .guide-dock { justify-content: center; padding: 24px; }
+  .guide.is-full .guide-sheet {
+    flex: none; max-width: 560px; padding: 0 26px 26px; border-radius: 30px;
+    background: var(--glass-sheen), var(--glass-strong);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    transform: translateY(12px) scale(0.98);
+  }
+  .guide.is-full.is-in.is-entered .guide-sheet { transform: none; }
+  .guide.is-full.is-out .guide-sheet { transform: translateY(12px) scale(0.98); }
+  .guide.is-full .guide-nav { margin-top: 12px; }
+  .guide.is-full .guide-end { margin: 0; }
+  .guide.is-full.is-list .guide-sheet { height: min(880px, 100%); }
+  .glist { margin: 0 -26px; padding: 4px 26px 20px; }
 }
 
 /* In the app its own bars step aside while the guide is up (DocumentScreen), so the sheet has the screen. */
@@ -203,7 +282,7 @@
 /* The app's way in, where the round buttons and the panel are the app's own: across from the page navigator. */
 .guide-launch { display: none; }
 .is-native .guide-launch {
-  position: fixed; z-index: 26; top: calc(var(--native-top, env(safe-area-inset-top)) + 8px); right: max(10px, env(safe-area-inset-right));
+  position: fixed; z-index: 26; top: calc(var(--app-top) + 8px); right: max(10px, env(safe-area-inset-right));
   display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 13px; border-radius: 999px;
   font-family: var(--hud); font-size: 16px; font-weight: 650; letter-spacing: 0.06em; color: var(--reactor-ink);
   background: var(--glass-sheen), var(--glass-solid);
@@ -213,13 +292,41 @@
 }
 .is-native .guide-launch:active { transform: scale(0.96); }
 @media (min-width: 901px) {
-  .is-native .guide-launch { top: calc(var(--native-top, 0px) + 14px); right: 16px; }
+  .is-native .guide-launch { top: calc(var(--app-top) + 14px); right: 16px; }
 }
 .side-guide { margin-top: 8px; }
-/* What an answer did (copied to the blanks that repeat it) shows above the guide's scrim. */
+/* What an answer did (copied to the blanks that repeat it) shows at the top, above the guide. */
 .workspace:has(> .guide) > .toast { z-index: 46; bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+
+/* On the page while the guide is up. The blank it is on: a ring of reactor blue inside the blank's own box, its
+   glow inward only, coming in afresh on each step (src/ui/GuideSpot.tsx keeps its top below the words printed just
+   over the blank, so nothing of it crosses a caption). The words printed for the blank: a faint light. The answer
+   being typed shows in the blank as it will be written (.guide-preview), over the answer it replaces (hidden
+   meanwhile). Fixed marks: taps go through. */
+.guide-spot {
+  position: absolute; border-radius: 3px; pointer-events: none;
+  box-shadow: inset 0 0 0 2px #16b4e8, inset 0 0 8px rgba(22, 180, 232, 0.4);
+  animation: guide-spot 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.guide-spot.is-check { border-radius: 2px; }
+@keyframes guide-spot { from { opacity: 0; } }
+.guide-cap { position: absolute; border-radius: 3px; pointer-events: none; background: rgba(22, 180, 232, 0.13); }
+.guide-preview { pointer-events: none; }
+.item.is-hidden { visibility: hidden; }
+/* The blank the guide is on shows only the ring; the others step back (until the page is drawn they stay hidden). */
+.slot.is-current, .slot.is-current:hover { background: none; box-shadow: none; }
+.slot.is-current span { visibility: hidden; }
+.workspace.is-guiding .page:not(.is-blank) .slot:not(.is-current) { opacity: 0.45; }
+.workspace.is-guiding .page:not(.is-blank) .slot.is-skipped:not(.is-current) { opacity: 0.25; }
+/* The page is for reading and for tapping a blank to go to it: answers on it are not picked up or moved, and
+   none shows its handles or toolbar. */
+.workspace.is-guiding .page .item, .workspace.is-guiding .page .item * { pointer-events: none; }
+.workspace.is-guiding .page :is(.item-bar, .item-remove, .item-resize) { display: none; }
+.workspace.is-guiding .page .item.is-selected:not(.is-long)::after { border-color: transparent; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .guide-sheet, .guide.is-in:not(.is-auto) .guide-sheet, .guide.is-out .guide-sheet { transform: none; }
+  .guide.is-full .guide-sheet, .guide.is-full.is-out .guide-sheet { transform: none; }
   .guide.is-wait .guide-sheet, .guide.is-out .guide-sheet { opacity: 0; }
+  .guide-spot { animation: none; }
 }

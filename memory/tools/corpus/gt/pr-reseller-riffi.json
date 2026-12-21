@@ -1,0 +1,805 @@
+{
+ "file": "pr-reseller-riffi",
+ "family": "printed",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/pr-reseller-riffi/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Account #",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 421.8,
+    "y": 69.1,
+    "w": 176.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 385.3,
+    "x2": 419.8,
+    "baseline": 82.1
+   },
+   "who": "company"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Submitted By Salesman",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 419.2,
+    "y": 111.8,
+    "w": 179.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 385.3,
+    "x2": 425.4,
+    "baseline": 124.8
+   },
+   "who": "company"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "DATE",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 48.2,
+    "y": 266.8,
+    "w": 117.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 45.8,
+    "baseline": 279.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "BUSINESS NAME",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 271.3,
+    "y": 266.8,
+    "w": 261.2,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 198.0,
+    "x2": 271.3,
+    "baseline": 279.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "DBA",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 214.9,
+    "y": 291.2,
+    "w": 316.2,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 198.0,
+    "x2": 215.0,
+    "baseline": 304.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "email",
+   "caption": "E-Mail",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 45.8,
+    "y": 314.0,
+    "w": 193.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 43.5,
+    "baseline": 327.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Website",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 335.5,
+    "y": 314.0,
+    "w": 207.2,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 306.0,
+    "x2": 335.6,
+    "baseline": 327.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "SHIPPING ADDRESS",
+   "context": null,
+   "section": "SHIPPING ADDRESS",
+   "rect": {
+    "x": 18.0,
+    "y": 351.7,
+    "w": 220.7,
+    "h": 11.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 118.8,
+    "baseline": 350.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": null,
+   "section": "SHIPPING ADDRESS",
+   "rect": {
+    "x": 33.5,
+    "y": 371.2,
+    "w": 103.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 33.5,
+    "baseline": 384.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": null,
+   "section": "SHIPPING ADDRESS",
+   "rect": {
+    "x": 157.3,
+    "y": 371.2,
+    "w": 22.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 139.4,
+    "x2": 157.4,
+    "baseline": 384.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "Zip",
+   "context": null,
+   "section": "SHIPPING ADDRESS",
+   "rect": {
+    "x": 194.6,
+    "y": 371.2,
+    "w": 45.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 182.2,
+    "x2": 194.6,
+    "baseline": 384.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "MAILING ADDRESS",
+   "context": null,
+   "section": "MAILING ADDRESS",
+   "rect": {
+    "x": 306.0,
+    "y": 351.7,
+    "w": 238.7,
+    "h": 11.0
+   },
+   "captionAt": {
+    "x1": 336.6,
+    "x2": 435.1,
+    "baseline": 350.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "city",
+   "caption": "City",
+   "context": null,
+   "section": "MAILING ADDRESS",
+   "rect": {
+    "x": 321.5,
+    "y": 371.2,
+    "w": 121.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 306.0,
+    "x2": 321.5,
+    "baseline": 384.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "state",
+   "caption": "State",
+   "context": null,
+   "section": "MAILING ADDRESS",
+   "rect": {
+    "x": 463.3,
+    "y": 371.2,
+    "w": 22.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 445.4,
+    "x2": 463.4,
+    "baseline": 384.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "zip",
+   "caption": "Zip",
+   "context": null,
+   "section": "MAILING ADDRESS",
+   "rect": {
+    "x": 500.6,
+    "y": 371.2,
+    "w": 45.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 488.2,
+    "x2": 500.6,
+    "baseline": 384.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Phone (Shop) #",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 74.0,
+    "y": 394.4,
+    "w": 130.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 74.1,
+    "baseline": 407.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Fax #",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 224.9,
+    "y": 394.4,
+    "w": 135.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 204.7,
+    "x2": 224.9,
+    "baseline": 407.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Office #",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 389.8,
+    "y": 394.4,
+    "w": 126.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 360.1,
+    "x2": 389.7,
+    "baseline": 407.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Owner(s) Name",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 75.8,
+    "y": 440.4,
+    "w": 175.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 75.6,
+    "baseline": 453.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Cell Phone #",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 59.4,
+    "y": 463.2,
+    "w": 160.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 59.3,
+    "baseline": 476.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Owner(s) Name",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 366.0,
+    "y": 440.4,
+    "w": 184.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 306.0,
+    "x2": 363.6,
+    "baseline": 453.4
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Cell Phone #",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 354.7,
+    "y": 463.2,
+    "w": 193.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 306.0,
+    "x2": 352.6,
+    "baseline": 476.2
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Manager",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 50.0,
+    "y": 486.3,
+    "w": 180.2,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 50.0,
+    "baseline": 499.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Business License #",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 87.0,
+    "y": 509.1,
+    "w": 175.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 87.1,
+    "baseline": 522.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "State Tax #",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 303.7,
+    "y": 509.1,
+    "w": 180.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 262.6,
+    "x2": 303.6,
+    "baseline": 522.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Years in Business",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 82.5,
+    "y": 532.3,
+    "w": 58.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 82.6,
+    "baseline": 545.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Store Hours",
+   "context": null,
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 186.6,
+    "y": 532.3,
+    "w": 148.7,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 143.4,
+    "x2": 186.6,
+    "baseline": 545.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Credit Card",
+   "context": "Payment Method",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 135.8,
+    "y": 555.1,
+    "w": 22.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 91.3,
+    "x2": 133.5,
+    "baseline": 568.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "C.O.D.",
+   "context": "Payment Method",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 188.6,
+    "y": 555.1,
+    "w": 22.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 160.7,
+    "x2": 186.3,
+    "baseline": 568.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Yes",
+   "context": "Purchase Order # Required",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 329.8,
+    "y": 555.1,
+    "w": 22.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 316.0,
+    "x2": 329.9,
+    "baseline": 568.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "No",
+   "context": "Purchase Order # Required",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 365.6,
+    "y": 555.1,
+    "w": 27.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 354.7,
+    "x2": 365.6,
+    "baseline": 568.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Sole Proprietorship",
+   "context": "Business Type",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 158.1,
+    "y": 589.5,
+    "w": 20.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 78.1,
+    "x2": 155.5,
+    "baseline": 602.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Partnership",
+   "context": "Business Type",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 228.7,
+    "y": 589.5,
+    "w": 25.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 180.6,
+    "x2": 226.1,
+    "baseline": 602.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Corporation",
+   "context": "Business Type",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 307.0,
+    "y": 589.5,
+    "w": 25.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 256.1,
+    "x2": 304.5,
+    "baseline": 602.5
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "New, $0.00 - $25,000",
+   "context": "Annual Sales",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 79.1,
+    "y": 612.3,
+    "w": 25.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 104.3,
+    "x2": 191.5,
+    "baseline": 625.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "$25,000 - $75,000",
+   "context": "Annual Sales",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 193.9,
+    "y": 612.3,
+    "w": 20.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 214.0,
+    "x2": 287.2,
+    "baseline": 625.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "$75,000 - $200,000",
+   "context": "Annual Sales",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 289.7,
+    "y": 612.3,
+    "w": 20.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 312.2,
+    "x2": 390.5,
+    "baseline": 625.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "$200,000 plus",
+   "context": "Annual Sales",
+   "section": "BUSINESS INFORMATION",
+   "rect": {
+    "x": 393.1,
+    "y": 612.3,
+    "w": 20.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 415.5,
+    "x2": 472.3,
+    "baseline": 625.3
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "signature",
+   "caption": "Signature",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 57.8,
+    "y": 669.0,
+    "w": 164.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 55.6,
+    "baseline": 682.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Print Name",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 258.6,
+    "y": 669.0,
+    "w": 216.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 221.9,
+    "x2": 258.6,
+    "baseline": 682.0
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Title",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 37.3,
+    "y": 692.1,
+    "w": 207.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 18.0,
+    "x2": 35.1,
+    "baseline": 705.1
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date",
+   "context": null,
+   "section": null,
+   "rect": {
+    "x": 261.4,
+    "y": 692.1,
+    "w": 94.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 244.5,
+    "x2": 261.5,
+    "baseline": 705.1
+   },
+   "who": "applicant"
+  }
+ ]
+}

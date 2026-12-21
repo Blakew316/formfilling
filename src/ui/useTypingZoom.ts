@@ -9,7 +9,9 @@
  *
  * The box is a text item being edited (`editingId`) or one of the PDF's own text fields. Desktop and
  * mouse use are left alone. Call it after the workspace's zoom-anchoring layout effect, so its scroll
- * wins over the anchor's.
+ * wins over the anchor's. It stands aside (`off`) while Step by step is open: the guide sets a zoom to
+ * read at and brings each blank into view itself (src/ui/useGuideStage.ts), and two hands on the zoom
+ * would fight.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react';
 import { isNative } from '../native/bridge';
@@ -35,9 +37,13 @@ interface Options {
   setFactor: (factor: number) => void;
   /** The scroll the workspace keeps its zoom anchor from; updated with every scroll made here. */
   lastScroll: MutableRefObject<{ top: number; left: number }>;
+  /** True while something else owns the zoom (Step by step): typing neither zooms nor puts a view back. */
+  off?: boolean;
 }
 
-export function useTypingZoom({ scroller, editingId, fontSizeOf, zoom, fit, factor, setFactor, lastScroll }: Options): void {
+export function useTypingZoom({ scroller, editingId, fontSizeOf, zoom, fit, factor, setFactor, lastScroll, off = false }: Options): void {
+  const offNow = useRef(off);
+  offNow.current = off;
   const now = useRef({ zoom, fit });
   now.current = { zoom, fit };
   /** The view before typing began, put back once it ends. Null outside a run of typing. */
@@ -108,7 +114,7 @@ export function useTypingZoom({ scroller, editingId, fontSizeOf, zoom, fit, fact
   const begin = useCallback(
     (box: () => HTMLElement | null, fontSize: number) => {
       const el = scroller.current;
-      if (!el || !coarsePointer()) return;
+      if (!el || offNow.current || !coarsePointer()) return;
       window.clearTimeout(timer.current);
       before.current ??= { factor: factor.current, left: el.scrollLeft, top: el.scrollTop };
       target.current = box;
@@ -219,6 +225,17 @@ export function useTypingZoom({ scroller, editingId, fontSizeOf, zoom, fit, fact
       window.removeEventListener('resize', onChange);
     };
   }, [reveal, viewNow]);
+
+  // Standing aside drops any run of typing without putting its view back: the guide saves the view
+  // as it opens and puts that back as it closes.
+  useLayoutEffect(() => {
+    if (!off) return;
+    window.clearTimeout(timer.current);
+    target.current = null;
+    before.current = null;
+    revealAfterZoom.current = false;
+    scrollAfterZoom.current = null;
+  }, [off]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 }

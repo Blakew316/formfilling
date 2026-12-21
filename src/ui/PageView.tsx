@@ -1,28 +1,37 @@
 /**
  * One page of the document: the rendered sheet, the blanks that can be filled,
- * the PDF's own form fields, and everything placed so far.
+ * the PDF's own form fields (src/ui/WidgetView.tsx; a signature field shows as a
+ * signature blank), and everything placed so far. While Step by step is open
+ * the page shows the blank it is on (src/ui/GuideSpot.tsx), and a tap on a blank makes
+ * that blank the guide's step instead of filling it or typing on the page.
  *
  * A page draws its canvas only when it comes within a screen of the visible area,
  * and frees it once it is more than two screens away, so a long contract at high
  * zoom holds a few canvases rather than one per page (iOS blanks pages past its
  * canvas memory limit).
  */
-import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { ownerOf } from '../engine/autofill';
-import { fitCells } from '../engine/template';
-import { joinChoice, splitChoice } from '../engine/choice';
-import type { FormWidget, PageInfo } from '../engine/types';
+import type { PageInfo } from '../engine/types';
+import { viewportOf } from '../pdf/orient';
 import { pdfjs } from '../pdf/pdfjs';
 import { isMarkupTool } from '../state/editor';
 import { useWorkspace } from './context';
 import { useMarkupDraw } from './Draw';
+import { useGuideFocus } from './guideFocus';
+import { fieldAt } from './guideStage';
+import { GuideSpot } from './GuideSpot';
+import { yesNoPartner } from './guideSteps';
 import { isTap } from './markup';
 import { hitPads } from './hitPads';
 import { ItemView } from './ItemView';
+import { keepFocus } from './press';
 import { captionPx } from './readable';
 import { useNarrow } from './useNarrow';
-import { boxChecked, boxValue, widgetFontSize, widgetLook } from './widgetLook';
+import { signFields } from './widgetAnswers';
+import { widgetStepAt } from './widgetSteps';
+import { WidgetView } from './WidgetView';
 
 /** Touch screens get larger targets on small blanks. Read once: a device rarely changes how it points. */
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -97,78 +106,16 @@ function onTap(e: ReactPointerEvent, action: () => void) {
   window.addEventListener('pointercancel', end);
 }
 
-function Widget({ widget }: { widget: FormWidget }) {
-  const { doc, state, dispatch, zoom } = useWorkspace();
-  const value = state.present.formValues[widget.name] ?? widget.value;
-  const set = (next: string) =>
-    dispatch({
-      type: 'edit',
-      coalesce: `form:${widget.name}`,
-      update: (c) => ({ ...c, formValues: { ...c.formValues, [widget.name]: next } }),
-    });
-  const look = widgetLook(widget);
-  // pdf.js draws a read-only text field's own picture on the page; the box on top only names it.
-  const locked = !!widget.readOnly && widget.type === 'text';
-  const style: CSSProperties = {
-    left: widget.rect.x * zoom,
-    top: widget.rect.y * zoom,
-    width: widget.rect.w * zoom,
-    height: widget.rect.h * zoom,
-    fontSize: widgetFontSize(widget) * zoom,
-    color: locked ? 'transparent' : look.color,
-    ...(!locked && { backgroundColor: look.background, border: look.borderWidth ? `${look.borderWidth * zoom}px solid ${look.borderColor}` : undefined }),
-  };
-  const common = { id: `widget-${widget.id}`, className: `widget widget-${widget.type}${locked ? ' is-locked' : ''}`, style, 'aria-label': widget.label || widget.name, disabled: widget.readOnly };
-
-  if (widget.type === 'checkbox') {
-    return <input type="checkbox" {...common} checked={boxChecked(widget, value, doc.widgets)} onChange={(e) => set(boxValue(widget, e.target.checked))} />;
-  }
-  if (widget.type === 'radio') {
-    return <input type="radio" {...common} name={widget.name} checked={value === widget.exportValue} onChange={() => set(widget.exportValue ?? '')} />;
-  }
-  if (widget.type === 'select' && widget.multiple) {
-    return (
-      <select
-        {...common}
-        multiple
-        value={splitChoice(value)}
-        onChange={(e) => set(joinChoice(Array.from(e.target.selectedOptions, (o) => o.value)))}
-      >
-        {widget.options?.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    );
-  }
-  if (widget.type === 'select') {
-    return (
-      <select {...common} value={value} onChange={(e) => set(e.target.value)}>
-        <option value="" />
-        {/* A typed-in value from an editable dropdown, which is not one of the options. */}
-        {value && !widget.options?.some((o) => o.value === value) && <option value={value}>{value}</option>}
-        {widget.options?.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    );
-  }
-  if (widget.multiline) return <textarea {...common} value={value} maxLength={widget.maxLength} onChange={(e) => set(e.target.value)} />;
-  if (widget.comb && widget.maxLength) {
-    // One character per printed cell: each digit is spaced to the centre of its cell, and a pasted
-    // value with separators ("123-45-6789") is fitted to the cells.
-    const cell = (widget.rect.w * zoom) / widget.maxLength;
-    const comb = { ...style, padding: 0, paddingLeft: `calc((${cell}px - 1ch) / 2)`, letterSpacing: `calc(${cell}px - 1ch)` };
-    return <input type="text" {...common} style={comb} value={value} onChange={(e) => set(fitCells(e.target.value, widget.maxLength!))} />;
-  }
-  return <input type="text" {...common} value={value} maxLength={widget.maxLength} onChange={(e) => set(e.target.value)} />;
-}
-
 export function PageView({ page }: { page: PageInfo }) {
-  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt, typeInto } = useWorkspace();
+  const { doc, state, dispatch, saved, zoom, pulseId, fillField, placeAt, typeAt, typeInto, guide } = useWorkspace();
+  // The blank Step by step is on (and the other box of a printed Yes / No question it asks), and its answer on
+  // the page while the guide's box holds another.
+  const current = useGuideFocus(guide?.focus, (f) => f.id);
+  const replaced = useGuideFocus(guide?.focus, (f) => (f.replacing ? f.id : null));
+  const pair = useMemo(() => {
+    const f = current ? doc.fields.find((x) => x.id === current) : undefined;
+    return f?.kind === 'check' ? (yesNoPartner(f, doc.fields)?.id ?? null) : null;
+  }, [current, doc.fields]);
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(page.index < 2);
@@ -177,7 +124,8 @@ export function PageView({ page }: { page: PageInfo }) {
   const [blank, setBlank] = useState(true);
   const drawn = useRef<Drawn | null>(null);
   const widgets = doc.widgets.filter((w) => w.page === page.index);
-  const hasWidgets = widgets.length > 0;
+  // pdf.js leaves the fields drawn here off its picture; a signature field it still draws.
+  const hasWidgets = widgets.some((w) => w.type !== 'signature');
   const draw = useMarkupDraw(page, frame);
   // Captions follow a phone's type sizes (src/ui/readable.ts).
   const phone = useNarrow();
@@ -224,7 +172,7 @@ export function PageView({ page }: { page: PageInfo }) {
       if (cancelled) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 3);
       const scale = Math.min(zoom * ratio, Math.sqrt(MAX_PIXELS / (page.width * page.height)));
-      const viewport = proxy.getViewport({ scale });
+      const viewport = viewportOf(proxy, scale, page.turn);
       canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
@@ -260,7 +208,8 @@ export function PageView({ page }: { page: PageInfo }) {
 
   const items = state.present.items.filter((it) => it.page === page.index);
   const taken = new Set(state.present.items.map((it) => it.fieldId));
-  const fields = doc.fields.filter((f) => f.page === page.index && !taken.has(f.id));
+  // The PDF's own signature fields still to sign are signature blanks like the printed ones.
+  const fields = [...doc.fields, ...signFields(doc.widgets, doc.sealed, doc.fields)].filter((f) => f.page === page.index && !taken.has(f.id));
   const skipped = new Set(state.present.skipped);
   // On touch screens a small blank gets an invisible margin that makes it easy to hit (src/ui/hitPads.ts).
   const pads = TOUCH ? hitPads(fields.map((f) => ({ x: f.rect.x * zoom, y: f.rect.y * zoom, w: f.rect.w * zoom, h: f.rect.h * zoom })), 36) : null;
@@ -276,8 +225,20 @@ export function PageView({ page }: { page: PageInfo }) {
         const box = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - box.left) / zoom;
         const y = (e.clientY - box.top) / zoom;
+        // Step by step is open: a tap on a blank (an answered one, under its answer, too) makes it the step shown;
+        // anywhere else does nothing, and focus stays in the guide's box either way.
+        if (guide) {
+          e.preventDefault();
+          onTap(e, () => {
+            // A form field under the tap (they take no taps while the guide is open) goes to its step.
+            const field = fieldAt(doc.fields, page.index, x, y, 8 / zoom);
+            const own = widgetStepAt(doc.widgets, page.index, x, y, 8 / zoom);
+            const id = own && (!field || own.area < field.rect.w * field.rect.h) ? own.id : field?.id;
+            if (id) guide.go(id);
+          });
+        }
         // Markup tools draw by dragging; the others place with a tap, so scrolling past never places anything.
-        if (state.tool) {
+        else if (state.tool) {
           if (draw.begin(e)) return;
           // As with typing below: focus must stay in the new text box rather than move to the page.
           e.preventDefault();
@@ -305,7 +266,7 @@ export function PageView({ page }: { page: PageInfo }) {
             <button
               key={field.id}
               id={`slot-${field.id}`}
-              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${field.confidence !== 'auto' ? ' is-optional' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}${field.filled ? ' is-filled' : ''}`}
+              className={`slot slot-${owner}${field.kind === 'check' ? ' slot-check' : ''}${pulseId === field.id ? ' is-pulsing' : ''}${skipped.has(field.id) ? ' is-skipped' : ''}${field.filled ? ' is-filled' : ''}${current === field.id || pair === field.id ? ' is-current' : ''}`}
               style={{
                 left: field.rect.x * zoom,
                 top: field.rect.y * zoom,
@@ -318,10 +279,12 @@ export function PageView({ page }: { page: PageInfo }) {
               title={field.filled ? 'Already filled' : owner === 'other' ? 'Other party' : field.label || 'Fill'}
               // The name for screen readers, also when the caption is too small to draw.
               aria-label={field.filled ? `${label}, already filled` : label}
-              onClick={() => fillField(field)}
+              // With the guide open a press on a blank leaves focus in the guide's box, so a phone keeps its keyboard up.
+              {...(guide ? keepFocus : {})}
+              onClick={() => (guide ? guide.go(field.id) : fillField(field))}
               onKeyDown={(e) => {
                 // A blank reached with Tab takes typing straight away, as a form field does; Space and Enter still press it.
-                if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !TYPED.test(field.kind)) return;
+                if (guide || e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !TYPED.test(field.kind)) return;
                 e.preventDefault();
                 typeInto(field, e.key);
               }}
@@ -331,11 +294,12 @@ export function PageView({ page }: { page: PageInfo }) {
           );
         })}
       {widgets.map((w) => (
-        <Widget key={w.id} widget={w} />
+        <WidgetView key={w.id} widget={w} />
       ))}
       {items.map((it) => (
-        <ItemView key={it.id} item={it} page={page} />
+        <ItemView key={it.id} item={it} page={page} hidden={!!replaced && it.fieldId === replaced} />
       ))}
+      {guide && <GuideSpot page={page.index} />}
       {draw.preview}
     </div>
   );

@@ -1,0 +1,1354 @@
+{
+ "file": "claim-hmsa",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/claim-hmsa.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/claim-hmsa/form.pdf",
+ "blanks": [
+  {
+   "page": 2,
+   "rect": {
+    "x": 28.3,
+    "y": 113.1,
+    "w": 184.5,
+    "h": 24.7
+   },
+   "kind": "multiline",
+   "name": "Patients name Last name First name",
+   "tooltip": "Patient\u2019s name: (Last name, First name)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 247.4,
+    "y": 113.1,
+    "w": 36.2,
+    "h": 24.7
+   },
+   "kind": "text",
+   "name": "Patients date of birth Month MM",
+   "tooltip": "Patients date of birth Month MM",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 287.1,
+    "y": 113.1,
+    "w": 30.4,
+    "h": 24.7
+   },
+   "kind": "text",
+   "name": "Patients date of birth Day DD",
+   "tooltip": "Patients date of birth Day DD",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 322.2,
+    "y": 113.1,
+    "w": 41.6,
+    "h": 24.7
+   },
+   "kind": "text",
+   "name": "Patients date of birth Year YYYY",
+   "tooltip": "Patients date of birth Year YYYY",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 393.3,
+    "y": 123.6,
+    "w": 190.4,
+    "h": 14.3
+   },
+   "kind": "text",
+   "name": "HMSA subscriber ID From HMSA membership card",
+   "tooltip": "HMSA subscriber ID: (From HMSA membership card)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 42.2,
+    "y": 151.2,
+    "w": 26.5,
+    "h": 13.9
+   },
+   "kind": "text",
+   "name": "Patient's phone area code",
+   "tooltip": "Patient's phone number area code",
+   "visual": "line",
+   "who": "applicant",
+   "maxLength": 3
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 74.5,
+    "y": 151.2,
+    "w": 95.5,
+    "h": 13.9
+   },
+   "kind": "text",
+   "name": "Patient's phone number",
+   "tooltip": "Patient's phone number",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 216.4,
+    "y": 154.8,
+    "w": 11.8,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "Patients gender Female",
+   "tooltip": "Patients gender Female",
+   "visual": "check",
+   "who": "applicant",
+   "option": "female"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 264.7,
+    "y": 154.8,
+    "w": 11.8,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "Patients gender Male",
+   "tooltip": "Patients gender Male",
+   "visual": "check",
+   "who": "applicant",
+   "option": "male"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 303.6,
+    "y": 154.8,
+    "w": 11.8,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "Patients gender Other",
+   "tooltip": "Patients gender Other",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Other"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 393.3,
+    "y": 162.7,
+    "w": 190.4,
+    "h": 42.3
+   },
+   "kind": "multiline",
+   "name": "Patients address as listed on file Street City State  ZIP",
+   "tooltip": "Patient\u2019s address (as listed on file): (Street, City, State,  ZIP)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 27.9,
+    "y": 180.3,
+    "w": 184.8,
+    "h": 24.7
+   },
+   "kind": "multiline",
+   "name": "Subscribers name Last name First name",
+   "tooltip": "Subscriber\u2019s name: (Last name, First name)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 215.2,
+    "y": 190.7,
+    "w": 176.5,
+    "h": 14.3
+   },
+   "kind": "multiline",
+   "name": "Patients relationship to subscriber Self Child Spouse Other",
+   "tooltip": "Patient\u2019s relationship to subscriber: (Self, Child, Spouse, Other)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 65.5,
+    "y": 218.7,
+    "w": 36.2,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Subscriber's date of birth Month MM",
+   "tooltip": "Subscriber's date of birth Month MM",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 104.8,
+    "y": 218.7,
+    "w": 30.4,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Subscriber's date of birth Day DD",
+   "tooltip": "Subscriber's date of birth Day DD",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 139.9,
+    "y": 218.7,
+    "w": 41.6,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Subscriber's date of birth Year YYYY",
+   "tooltip": "Subscriber's date of birth Year YYYY",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 215.2,
+    "y": 218.7,
+    "w": 176.5,
+    "h": 15.5
+   },
+   "kind": "multiline",
+   "name": "Group Number",
+   "tooltip": "Group Number:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 394.4,
+    "y": 220.7,
+    "w": 11.8,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "employer-based health plan Yes",
+   "tooltip": "employer-based health plan Yes",
+   "visual": "check",
+   "who": "applicant",
+   "option": "employer-based health plan Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 429.1,
+    "y": 221,
+    "w": 10.7,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "employer-based health plan No",
+   "tooltip": "employer-based health plan No",
+   "visual": "check",
+   "who": "applicant",
+   "option": "employer-based health plan No"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 393.1,
+    "y": 261.1,
+    "w": 190.4,
+    "h": 26.9
+   },
+   "kind": "multiline",
+   "name": "Policy or identification number",
+   "tooltip": "Policy or identification number:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 215.2,
+    "y": 270.9,
+    "w": 176.5,
+    "h": 16.8
+   },
+   "kind": "multiline",
+   "name": "Name of other policy holder Last name First name",
+   "tooltip": "Name of other policy holder: (Last name, First name)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 29.7,
+    "y": 275.2,
+    "w": 10.7,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "covered by another health insurance plan Yes",
+   "tooltip": "covered by another health insurance plan Yes",
+   "visual": "check",
+   "who": "applicant",
+   "option": "covered by another health insurance plan Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 63.8,
+    "y": 275.2,
+    "w": 11.8,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "covered by another health insurance plan No",
+   "tooltip": "covered by another health insurance plan No",
+   "visual": "check",
+   "who": "applicant",
+   "option": "covered by another health insurance plan No"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 432.7,
+    "y": 300.3,
+    "w": 36.2,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Policy holder's date of birth Month MM",
+   "tooltip": "Policy holder's date of birth Month MM",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 472.7,
+    "y": 300.3,
+    "w": 30.4,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Policy holder's date of birth Day DD",
+   "tooltip": "Policy holder's date of birth Day DD",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 507,
+    "y": 300.3,
+    "w": 41.6,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Policy holder's date of birth Year YYYY",
+   "tooltip": "Policy holder's date of birth Year YYYY",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 65.6,
+    "y": 300.7,
+    "w": 36.2,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Policy Effective date Month MM",
+   "tooltip": "Policy Effective date Month MM",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 104.8,
+    "y": 300.7,
+    "w": 30,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Policy Effective date Day DD",
+   "tooltip": "Policy Effective date Day DD",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 139.9,
+    "y": 300.7,
+    "w": 41.6,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Policy Effective date Year YYYY",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 341.9,
+    "y": 303,
+    "w": 11.4,
+    "h": 11.5
+   },
+   "kind": "radio",
+   "name": "Type of policy/coverage Family",
+   "tooltip": "Type of policy/coverage Family",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Type of policy/coverage Family"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 215.3,
+    "y": 303.3,
+    "w": 11.4,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "Type of policy/coverage Individual",
+   "tooltip": "Type of policy/coverage Individual",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Type of policy/coverage Individual"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 275.8,
+    "y": 303.3,
+    "w": 11.8,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "Type of policy/coverage Two-person",
+   "tooltip": "Type of policy/coverage Two-person",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Type of policy/coverage Two-person"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 27.9,
+    "y": 331.3,
+    "w": 557,
+    "h": 20.7
+   },
+   "kind": "text",
+   "name": "Name and address of other insurance carrier",
+   "tooltip": "Name and address of other insurance carrier:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 27.9,
+    "y": 379.6,
+    "w": 184.8,
+    "h": 15.5
+   },
+   "kind": "multiline",
+   "name": "Provider and practice/Facility name",
+   "tooltip": "Provider and practice/Facility name:",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 229,
+    "y": 380,
+    "w": 28.5,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Provider's phone area code",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant",
+   "maxLength": 3
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 261.3,
+    "y": 380,
+    "w": 95.5,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Provider's phone number",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 393.3,
+    "y": 391.5,
+    "w": 190.4,
+    "h": 42.3
+   },
+   "kind": "multiline",
+   "name": "Providers address Street City State  ZIP",
+   "tooltip": "Provider\u2019s address: (Street, City, State,  ZIP)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 27.9,
+    "y": 418.6,
+    "w": 184.8,
+    "h": 15.5
+   },
+   "kind": "multiline",
+   "name": "Ordering or referring provider and state located Name State",
+   "tooltip": "Ordering or referring provider and state located: (Name, State)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 215.2,
+    "y": 418.6,
+    "w": 176.5,
+    "h": 15.5
+   },
+   "kind": "multiline",
+   "name": "National Provider Identifier NPI Provider Tax ID andor State License Number",
+   "tooltip": "National Provider Identifier (NPI), Provider Tax ID, and/or State License Number)",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 400,
+    "y": 462.8,
+    "w": 36.2,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Date of injury Month MM",
+   "tooltip": "Date of injury Month MM",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 440.9,
+    "y": 462.8,
+    "w": 30.4,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Date of injury  Day DD",
+   "tooltip": "Date of injury Day DD",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 474.6,
+    "y": 462.8,
+    "w": 41.6,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Date of injury Year YYYY",
+   "tooltip": "Date of injury Year YYYY",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 31,
+    "y": 466.5,
+    "w": 10.9,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "condition related to the patients employment Yes",
+   "tooltip": "condition related to the patients employment Yes",
+   "visual": "check",
+   "who": "applicant",
+   "option": "condition related to the patients employment Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 66,
+    "y": 466.5,
+    "w": 10.9,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "condition related to the patients employment No",
+   "tooltip": "condition related to the patients employment No",
+   "visual": "check",
+   "who": "applicant",
+   "option": "condition related to the patients employment No"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 400,
+    "y": 492.3,
+    "w": 36.2,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Date of accident or injury Month MM",
+   "tooltip": "Date of accident or injury Month MM",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 440.9,
+    "y": 492.3,
+    "w": 30.4,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Date of accident or injury Day DD",
+   "tooltip": "Date of accident or injury Day DD",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 474.6,
+    "y": 492.3,
+    "w": 41.6,
+    "h": 15.5
+   },
+   "kind": "text",
+   "name": "Date of accident or injury Year YYYY",
+   "tooltip": "Date of accident or injury Year YYYY",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 31,
+    "y": 496.4,
+    "w": 10.9,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "Was the condition related to an accident or injury involving another party Yes",
+   "tooltip": "Was the condition related to an accident or injury involving another party Yes",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Was the condition related to an accident or injury involving another party Yes"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 66,
+    "y": 496.4,
+    "w": 10.9,
+    "h": 11.1
+   },
+   "kind": "radio",
+   "name": "Was the condition related to an accident or injury involving another party No",
+   "tooltip": "Was the condition related to an accident or injury involving another party No",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Was the condition related to an accident or injury involving another party No"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 28.1,
+    "y": 606.9,
+    "w": 74.7,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Date of service MonthDayYearRow1",
+   "tooltip": "Date of service: (Month/Day/Year)_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 103.7,
+    "y": 606.9,
+    "w": 119.4,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Description of serviceRow1",
+   "tooltip": "Description of service:_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 224.6,
+    "y": 606.9,
+    "w": 48.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Procedure code What was done eg blood testRow1",
+   "tooltip": "Procedure code (What was done. e.g., blood test):_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 275,
+    "y": 606.9,
+    "w": 62,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Modifier Any special circumstances eg test done on both armsRow1",
+   "tooltip": "Modifier (Any special circumstances. e.g., test done on both arms):_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 338.3,
+    "y": 606.9,
+    "w": 53.1,
+    "h": 16.9
+   },
+   "kind": "multiline",
+   "name": "Diagnosis ICD10 code Why patient was seen eg diabetesRow1",
+   "tooltip": "Diagnosis (ICD-10 code. Why patient was seen. e.g., diabetes):_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 392.7,
+    "y": 606.9,
+    "w": 41.6,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Charge Row1",
+   "tooltip": "Charge $:_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 434.9,
+    "y": 606.9,
+    "w": 45.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Units Number of proceduresRow1",
+   "tooltip": "Units (Number of procedures):_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 481.8,
+    "y": 606.9,
+    "w": 60.9,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Place of Service Code POSRow1",
+   "tooltip": "Place of Service Code (POS):_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 543.2,
+    "y": 606.9,
+    "w": 41.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Total Bill Row1",
+   "tooltip": "Total Bill: ($)_Row_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 28.1,
+    "y": 625.1,
+    "w": 74.7,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Date of service MonthDayYearRow2",
+   "tooltip": "Date of service: (Month/Day/Year)_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 103.7,
+    "y": 625.1,
+    "w": 119.4,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Description of serviceRow2",
+   "tooltip": "Description of service:_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 224.6,
+    "y": 625.1,
+    "w": 48.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Procedure code What was done eg blood testRow2",
+   "tooltip": "Procedure code (What was done. e.g., blood test):_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 338.3,
+    "y": 625.1,
+    "w": 53.1,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Diagnosis ICD10 code Why patient was seen eg diabetesRow2",
+   "tooltip": "Diagnosis (ICD-10 code. Why patient was seen. e.g., diabetes):_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 392.7,
+    "y": 625.1,
+    "w": 41.6,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Charge Row2",
+   "tooltip": "Charge $:_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 434.9,
+    "y": 625.1,
+    "w": 45.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Units Number of proceduresRow2",
+   "tooltip": "Units (Number of procedures):_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 481.8,
+    "y": 625.1,
+    "w": 60.9,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Place of Service Code POSRow2",
+   "tooltip": "Place of Service Code (POS):_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 543.2,
+    "y": 625.1,
+    "w": 41.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Total Bill Row2",
+   "tooltip": "Total Bill: ($)_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 274.7,
+    "y": 625.5,
+    "w": 62,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Modifier Any special circumstances eg test done on both armsRow2",
+   "tooltip": "Modifier (Any special circumstances. e.g., test done on both arms):_Row_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 28.1,
+    "y": 643.4,
+    "w": 74.7,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Date of service MonthDayYearRow3",
+   "tooltip": "Date of service: (Month/Day/Year)_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 103.7,
+    "y": 643.4,
+    "w": 119.4,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Description of serviceRow3",
+   "tooltip": "Description of service:_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 224.6,
+    "y": 643.4,
+    "w": 48.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Procedure code What was done eg blood testRow3",
+   "tooltip": "Procedure code (What was done. e.g., blood test):_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 275,
+    "y": 643.4,
+    "w": 62,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Modifier Any special circumstances eg test done on both armsRow3",
+   "tooltip": "Modifier (Any special circumstances. e.g., test done on both arms):_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 338.3,
+    "y": 643.4,
+    "w": 53.1,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Diagnosis ICD10 code Why patient was seen eg diabetesRow3",
+   "tooltip": "Diagnosis (ICD-10 code. Why patient was seen. e.g., diabetes):_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 392.7,
+    "y": 643.4,
+    "w": 41.6,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Charge Row3",
+   "tooltip": "Charge $:_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 434.9,
+    "y": 643.4,
+    "w": 45.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Units Number of proceduresRow3",
+   "tooltip": "Units (Number of procedures):_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 481.8,
+    "y": 643.4,
+    "w": 60.9,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Place of Service Code POSRow3",
+   "tooltip": "Place of Service Code (POS):_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 543.2,
+    "y": 643.4,
+    "w": 41.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Total Bill Row3",
+   "tooltip": "Total Bill: ($)_Row_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 28.1,
+    "y": 661.6,
+    "w": 74.7,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Date of service MonthDayYearRow4",
+   "tooltip": "Date of service: (Month/Day/Year)_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 103.7,
+    "y": 661.6,
+    "w": 119.4,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Description of serviceRow4",
+   "tooltip": "Description of service:_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 224.6,
+    "y": 661.6,
+    "w": 48.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Procedure code What was done eg blood testRow4",
+   "tooltip": "Procedure code (What was done. e.g., blood test):_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 275,
+    "y": 661.6,
+    "w": 62,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Modifier Any special circumstances eg test done on both armsRow4",
+   "tooltip": "Modifier (Any special circumstances. e.g., test done on both arms):_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 338.3,
+    "y": 661.6,
+    "w": 53.1,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Diagnosis ICD10 code Why patient was seen eg diabetesRow4",
+   "tooltip": "Diagnosis (ICD-10 code. Why patient was seen. e.g., diabetes):_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 392.7,
+    "y": 661.6,
+    "w": 41.6,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Charge Row4",
+   "tooltip": "Charge $:_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 434.9,
+    "y": 661.6,
+    "w": 45.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Units Number of proceduresRow4",
+   "tooltip": "Units (Number of procedures):_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 481.8,
+    "y": 661.6,
+    "w": 60.9,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Place of Service Code POSRow4",
+   "tooltip": "Place of Service Code (POS):_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 543.2,
+    "y": 661.6,
+    "w": 41.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Total Bill Row4",
+   "tooltip": "Total Bill: ($)_Row_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 28.1,
+    "y": 678.9,
+    "w": 74.7,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Date of service MonthDayYearRow5",
+   "tooltip": "Date of service: (Month/Day/Year)_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 103.7,
+    "y": 678.9,
+    "w": 119.4,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Description of serviceRow5",
+   "tooltip": "Description of service:_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 224.6,
+    "y": 678.9,
+    "w": 48.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Procedure code What was done eg blood testRow5",
+   "tooltip": "Procedure code (What was done. e.g., blood test):_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 275,
+    "y": 678.9,
+    "w": 62,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Modifier Any special circumstances eg test done on both armsRow5",
+   "tooltip": "Modifier (Any special circumstances. e.g., test done on both arms):_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 338.3,
+    "y": 678.9,
+    "w": 53.1,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Diagnosis ICD10 code Why patient was seen eg diabetesRow5",
+   "tooltip": "Diagnosis (ICD-10 code. Why patient was seen. e.g., diabetes):_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 392.7,
+    "y": 678.9,
+    "w": 41.6,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Charge Row5",
+   "tooltip": "Charge $:_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 434.9,
+    "y": 678.9,
+    "w": 45.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Units Number of proceduresRow5",
+   "tooltip": "Units (Number of procedures):_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 481.8,
+    "y": 678.9,
+    "w": 60.9,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Place of Service Code POSRow5",
+   "tooltip": "Place of Service Code (POS):_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 543.2,
+    "y": 678.9,
+    "w": 41.8,
+    "h": 16.9
+   },
+   "kind": "text",
+   "name": "Total Bill Row5",
+   "tooltip": "Total Bill: ($)_Row_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 450.7,
+    "y": 730.7,
+    "w": 133.7,
+    "h": 20.6
+   },
+   "kind": "text",
+   "name": "Date",
+   "tooltip": "Signature Date",
+   "visual": "line",
+   "who": "applicant"
+  }
+ ]
+}

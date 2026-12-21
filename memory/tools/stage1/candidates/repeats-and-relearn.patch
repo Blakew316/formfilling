@@ -1,0 +1,184 @@
+diff -ru new/src/engine/autofill.ts fix/src/engine/autofill.ts
+--- a/src/engine/autofill.ts	2026-12-20 19:44:39.000000000 +0000
++++ b/src/engine/autofill.ts	2026-12-20 21:04:54.671630682 +0000
+@@ -55,9 +55,12 @@
+  * detail answers it (not a landlord's phone or a previous address, confidence 'none') and nothing is saved
+  * for it yet. Undefined when the answer teaches nothing.
+  */
+-export function learnsFrom(field: Field, blocks: SignatureBlock[], profile: Profile): ReturnType<typeof profileKeyFor> {
++export function learnsFrom(field: Field, blocks: SignatureBlock[], profile: Profile, taught?: ReadonlyMap<string, string>): ReturnType<typeof profileKeyFor> {
+   const key = profileKeyFor(field.kind);
+-  return key && field.confidence !== 'none' && !profile[key] && ownerOf(field, blocks, profile) === 'me' ? key : undefined;
++  if (!key || field.confidence === 'none' || ownerOf(field, blocks, profile) !== 'me') return undefined;
++  // Nothing saved yet, or this is the blank the saved detail came from while the document is open (`taught`,
++  // by detail): an answer corrected there corrects the detail too.
++  return !profile[key] || taught?.get(key) === field.id ? key : undefined;
+ }
+ 
+ export interface SpreadInput {
+diff -ru new/src/engine/detect.ts fix/src/engine/detect.ts
+--- a/src/engine/detect.ts	2026-12-20 19:44:39.000000000 +0000
++++ b/src/engine/detect.ts	2026-12-20 20:53:44.909229946 +0000
+@@ -333,8 +333,15 @@
+     const key = `${Math.round(f.rect.x)}|${Math.round(f.baseline)}|${f.source}|${f.kind}|${f.label}`;
+     groups.set(key, [...(groups.get(key) ?? []), f]);
+   }
++  // A header or footer runs in the page's top or bottom margin. Rows that line up lower down on two pages
++  // (a worksheet's line "1a", the same row of two tables) ask different things and are not linked.
++  const inMargin = (f: Candidate) => {
++    const height = uprightPage(pages[f.page]).height;
++    return f.baseline <= height / 8 || f.baseline >= height - height / 8;
++  };
+   for (const [key, group] of groups) {
+     if (new Set(group.map((f) => f.page)).size < 2) continue;
++    if (!group.every(inMargin)) continue;
+     for (const f of group) {
+       f.repeatKey = key;
+       if (f.kind === 'unknown' && !f.others && parties.size === 1) setKind(f, 'company', 'suggest');
+diff -ru new/src/ui/Workspace.tsx fix/src/ui/Workspace.tsx
+--- a/src/ui/Workspace.tsx	2026-12-20 19:44:39.000000000 +0000
++++ b/src/ui/Workspace.tsx	2026-12-20 21:08:49.286217056 +0000
+@@ -394,7 +394,13 @@
+         editing,
+         // A box opened for typing and the typing that follows are one undo step.
+         coalesce: editing ? `text:${editing}` : undefined,
+-        update: (c) => ({ ...c, items: even([...c.items, ...withInk(items, live.current.saved.inkColor)]) }),
++        // Decided against the content as it is when this lands, not as it was when the press was handled: a blank an
++        // answer was copied into in between (a repeat pressed while the first was still being typed) is not written on twice.
++        update: (c) => {
++          const taken = new Set(c.items.map((it) => it.fieldId));
++          const fresh = items.filter((it) => !it.fieldId || !taken.has(it.fieldId));
++          return fresh.length ? { ...c, items: even([...c.items, ...withInk(fresh, live.current.saved.inkColor)]) } : c;
++        },
+       }),
+     [dispatch, even],
+   );
+@@ -429,6 +435,25 @@
+     [doc.pages],
+   );
+ 
++  /**
++   * The copies of the answer on `field` that sit on the blanks repeating it, still worded as they were written
++   * from `old`: they follow the answer when it is edited or emptied. A repeat the person has since changed is not one.
++   */
++  const copiesOf = useCallback(
++    (field: Field, old: string, items: readonly Item[]): Set<string> => {
++      const out = new Set<string>();
++      if (!old.trim()) return out;
++      const ctx = wording(items);
++      for (const f of spreadTo(field, { fields: doc.fields, blocks: doc.blocks, profile: live.current.saved.profile, taken: new Set() })) {
++        const on = items.filter((it) => it.fieldId === f.id);
++        const was = laying([f], old.trim(), ctx).items;
++        if (on.length && on.length === was.length && on.every((it, i) => it.type === 'text' && it.text === was[i].text)) for (const it of on) out.add(it.id);
++      }
++      return out;
++    },
++    [doc.blocks, doc.fields, laying, wording],
++  );
++
+   const fillField = useCallback(
+     (field: Field) => {
+       const { state: s, saved: sv } = live.current;
+@@ -469,6 +494,9 @@
+     [addItems, dispatch, doc.blocks, doc.pages, laying, repeatsOf, wording],
+   );
+ 
++  /** The blank each saved detail was learned from while this document is open: correcting that answer corrects the detail. */
++  const taught = useRef(new Map<string, string>());
++
+   /**
+    * Settles a text item once editing ends: drops it when empty, lays a value out to its blank
+    * (phone area codes, date style), learns it into the profile when the blank is the signer's,
+@@ -481,12 +509,15 @@
+       const { state: s, saved: sv } = live.current;
+       const item = s.present.items.find((it) => it.id === id);
+       if (!item || item.type !== 'text') return;
++      const field = doc.fields.find((f) => f.id === item.fieldId);
++      // What was copied from this answer before the edit follows it.
++      const stale = field && before !== undefined && item.text !== before ? copiesOf(field, before, s.present.items) : new Set<string>();
+       if (!item.text.trim()) {
+         dispatch({ type: 'discard', id });
++        if (stale.size) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.filter((it) => !stale.has(it.id)) }) });
+         return;
+       }
+       if (before !== undefined && item.text === before) return;
+-      const field = doc.fields.find((f) => f.id === item.fieldId);
+       if (!field) {
+         // Loose text typed near the edge is pulled back onto the page, so none of it is cut off in the PDF.
+         const page = doc.pages[item.page];
+@@ -507,15 +538,19 @@
+       if (long && !quiet) setToast('Too long to fit. Shorten it.');
+       // Only the signer's own answers describe the signer: the other party's are never learned, nor one a
+       // saved detail does not answer (a landlord's phone, a previous address).
+-      const key = learnsFrom(field, doc.blocks, sv.profile);
+-      if (key) updateSaved({ profile: { ...sv.profile, [key]: text } });
+-      const taken = new Set(s.present.items.map((it) => it.fieldId));
++      const key = learnsFrom(field, doc.blocks, sv.profile, taught.current);
++      if (key) {
++        taught.current.set(key, field.id);
++        updateSaved({ profile: { ...sv.profile, [key]: text } });
++      }
++      const taken = new Set(s.present.items.filter((it) => !stale.has(it.id)).map((it) => it.fieldId));
+       const copies = laying(spreadTo(field, { fields: doc.fields, blocks: doc.blocks, profile: sv.profile, taken }), text, ctx);
+-      if (!copies.items.length) return;
+-      addItems(copies.items);
+-      if (!long) setToast(filledNote(copies, 0, ' more'));
++      if (!copies.items.length && !stale.size) return;
++      if (stale.size) dispatch({ type: 'edit', update: (c) => ({ ...c, items: even([...c.items.filter((it) => !stale.has(it.id)), ...withInk(copies.items, live.current.saved.inkColor)]) }) });
++      else addItems(copies.items);
++      if (!long && copies.items.length) setToast(filledNote(copies, 0, ' more'));
+     },
+-    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, even, laying, updateSaved, wording],
++    [addItems, copiesOf, dispatch, doc.blocks, doc.fields, doc.pages, even, laying, updateSaved, wording],
+   );
+ 
+   // However an edit ends (Enter, a click on the page or on another item, a tool, undo), it is settled once.
+@@ -760,7 +795,7 @@
+   const ownFields = useMemo(() => widgetCounts(doc.widgets, state.present.formValues), [doc.widgets, state.present.formValues]);
+   useEffect(() => void setLeft(doc.id, remaining, ownFields).catch(() => undefined), [doc.id, remaining, ownFields]);
+ 
+-  const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, context: wording, present: state.present });
++  const answer = useAnswer({ live, dispatch, even, commitText, copiesOf, pageWidth, context: wording, present: state.present });
+   // Blanks it would ask for: those left, or else those skipped and still empty.
+   const stepsLeft = useMemo(() => {
+     const input = { fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) };
+diff -ru new/src/ui/useAnswer.ts fix/src/ui/useAnswer.ts
+--- a/src/ui/useAnswer.ts	2026-12-20 19:44:39.000000000 +0000
++++ b/src/ui/useAnswer.ts	2026-12-20 20:56:19.776824263 +0000
+@@ -18,6 +18,8 @@
+   even: (items: Item[]) => Item[];
+   /** Settles a text item once its editing ends (Workspace's commitText); `quiet` leaves "too long" to the caller. */
+   commitText: (id: string, before?: string, quiet?: boolean) => void;
++  /** The copies of the answer on a blank (worded `old`) on the blanks that repeat it, by item id (Workspace's copiesOf). */
++  copiesOf: (field: Field, old: string, items: readonly Item[]) => Set<string>;
+   pageWidth: (page: number) => number;
+   /** The wording context for a set of answers: the document's date style and page widths (formatContext, src/ui/fill.ts). */
+   context: (items: readonly Item[]) => FormatContext;
+@@ -35,7 +37,7 @@
+  * the answer is too long for its blank, measured as it will be laid out; it is written all the same and
+  * flagged, as on the page, and the guide says so on the step.
+  */
+-export function useAnswer({ live, dispatch, even, commitText, pageWidth, context, present }: AnswerDeps): (field: Field, text: string) => boolean {
++export function useAnswer({ live, dispatch, even, commitText, copiesOf, pageWidth, context, present }: AnswerDeps): (field: Field, text: string) => boolean {
+   const settle = useRef<{ id: string; before: string }[]>([]);
+   useEffect(() => {
+     if (!settle.current.length) return;
+@@ -51,7 +53,9 @@
+       const text = raw.replace(/[\r\n\t]+/g, ' ');
+       const existing = answerOn(field, s.present.items);
+       if (!text.trim()) {
+-        if (existing) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== existing.id) }) });
++        // Its copies on the blanks that repeat it go with it.
++        const copies = existing ? copiesOf(field, existing.text, s.present.items) : new Set<string>();
++        if (existing) dispatch({ type: 'edit', update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== existing.id && !copies.has(it.id)) }) });
+         return false;
+       }
+       if (existing?.text === text) return false;
+@@ -70,6 +74,6 @@
+       const ctx = context([...s.present.items, typed]);
+       return existing?.placed !== 'user' && textsForField(field, text.trim(), ctx).some((p) => spills(field, p, pageWidth(field.page)));
+     },
+-    [live, dispatch, even, pageWidth, context],
++    [live, dispatch, even, copiesOf, pageWidth, context],
+   );
+ }

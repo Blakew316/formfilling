@@ -1,0 +1,581 @@
+{
+ "file": "ca-dwc1",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/ca-dwc1.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/ca-dwc1/form.pdf",
+ "blanks": [
+  {
+   "page": 4,
+   "rect": {
+    "x": 96.8,
+    "y": 328.2,
+    "w": 204.1,
+    "h": 10.3
+   },
+   "kind": "text",
+   "caption": "Name",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Employee Name",
+   "tooltip": "Employee Name",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 399,
+    "y": 328.2,
+    "w": 176.2,
+    "h": 10.3
+   },
+   "kind": "text",
+   "caption": "Today's Date",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Today\u2019s Date (mm/dd/yyyy)",
+   "tooltip": "Today\u2019s Date (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 171,
+    "y": 339.2,
+    "w": 404.2,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Home Address",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Home Address",
+   "tooltip": "Home Address. ",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 89.3,
+    "y": 351.8,
+    "w": 156,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "City",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Employee City",
+   "tooltip": "Employee City",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 295.6,
+    "y": 351.8,
+    "w": 84,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "State",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Employee State",
+   "tooltip": "Employee State",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 454.7,
+    "y": 351.8,
+    "w": 120,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Zip",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Employee Zip",
+   "tooltip": "Employee Zip",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 451.3,
+    "y": 364.3,
+    "w": 48,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Time of Injury",
+   "context": "a.m.",
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Time of Injury. a.m",
+   "tooltip": "Time of Injury. a.m.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 515,
+    "y": 364.3,
+    "w": 44,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Time of Injury",
+   "context": "p.m.",
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Time of Injury. p.m",
+   "tooltip": "Time of Injury. p.m.",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 194,
+    "y": 364.4,
+    "w": 128.2,
+    "h": 11.8
+   },
+   "kind": "text",
+   "caption": "Date of Injury",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Date of Injury (mm/dd/yyyy)",
+   "tooltip": "Date of Injury (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 353.2,
+    "y": 376.9,
+    "w": 220.2,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Address and description of where injury happened",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Address and description of where injury happened Line 1",
+   "tooltip": "Address and description of where injury happened Line 1",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 36,
+    "y": 389.5,
+    "w": 540.1,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Address and description of where injury happened",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Address and description of where injury happened Line 2",
+   "tooltip": "Address and description of where injury happened Line 2",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 332.5,
+    "y": 402.1,
+    "w": 240.1,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Describe injury and part of body affected",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Describe injury and part of body affected Line 1",
+   "tooltip": "Describe injury and part of body affected Line 1",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 36,
+    "y": 414.7,
+    "w": 540.1,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Describe injury and part of body affected",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Describe injury and part of body affected Line 2",
+   "tooltip": "Describe injury and part of body affected Line 2",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 256.9,
+    "y": 427.3,
+    "w": 316.2,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Social Security Number",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Social Security Number",
+   "tooltip": "Social Security Number.  ",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 41.9,
+    "y": 440.3,
+    "w": 16,
+    "h": 13.9
+   },
+   "kind": "check",
+   "caption": "Check if you agree to receive notices about your claim by email only",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Check if you agree to receive notices about your claim by email only",
+   "tooltip": "Check if you agree to receive notices about your claim by email only. ",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 294.3,
+    "y": 440.8,
+    "w": 14.1,
+    "h": 12.2
+   },
+   "kind": "check",
+   "caption": "Marque si usted acepta recibir notificaciones sobre su reclamo solo por correo electr\u00f3nico",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Marque si usted acepta recibir notificaciones sobre su reclamo solo por correo electr\u00f3nico",
+   "tooltip": "Marque si usted acepta recibir notificaciones sobre su reclamo solo por correo electr\u00f3nico.",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 142.7,
+    "y": 453.4,
+    "w": 148,
+    "h": 10
+   },
+   "kind": "text",
+   "caption": "Employee's e-mail",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Employee\u2019s e-mail",
+   "tooltip": "Employee\u2019s e-mail",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 402.6,
+    "y": 453.4,
+    "w": 168.1,
+    "h": 10
+   },
+   "kind": "text",
+   "caption": "Correo electr\u00f3nico del empleado",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Correo electr\u00f3nico del empleado",
+   "tooltip": "Correo electr\u00f3nico del empleado",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 193.4,
+    "y": 483.4,
+    "w": 378.5,
+    "h": 13.4
+   },
+   "kind": "signature",
+   "caption": "Signature of employee",
+   "context": null,
+   "section": "Employee\u2014complete this section and see note above",
+   "name": "Signature of employee",
+   "tooltip": "Signature of employee. ",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 189.8,
+    "y": 513.8,
+    "w": 384,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Name of employer",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Name of employer",
+   "tooltip": "Name of employer",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 116.2,
+    "y": 527,
+    "w": 456.1,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Address",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Employer Address",
+   "tooltip": "Employer Address",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 402,
+    "y": 540.2,
+    "w": 172.2,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Date employer first knew of injury",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Date employer first knew of injury. (mm/dd/yyyy)",
+   "tooltip": "Date employer first knew of injury. (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 357.8,
+    "y": 553.4,
+    "w": 216.1,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Date claim form was provided to employee",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Date claim form was provided to employee. (mm/dd/yyyy)",
+   "tooltip": "Date claim form was provided to employee. (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 361.3,
+    "y": 566.6,
+    "w": 211.9,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Date employer received claim form",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Date employer received claim form. (mm/dd/yyyy)",
+   "tooltip": "Date employer received claim form. (mm/dd/yyyy)",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 36,
+    "y": 593,
+    "w": 540.1,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Name and address of insurance carrier or adjusting agency",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Name and address of insurance carrier or adjusting agency",
+   "tooltip": "Name and address of insurance carrier or adjusting agency ",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 242.9,
+    "y": 606.2,
+    "w": 332,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Insurance Policy Number",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Insurance Policy Number",
+   "tooltip": "Insurance Policy Number. ",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 300.2,
+    "y": 618.8,
+    "w": 279.2,
+    "h": 14.5
+   },
+   "kind": "signature",
+   "caption": "Signature of employer representative",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Signature of employer representative",
+   "tooltip": "Signature of employer representative",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 90.2,
+    "y": 632.6,
+    "w": 163.9,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Title",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Title",
+   "tooltip": "Title. ",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 340,
+    "y": 632.6,
+    "w": 236,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "Telephone",
+   "context": null,
+   "section": "Employer\u2014complete this section and see note below",
+   "name": "Telephone",
+   "tooltip": "Telephone. ",
+   "visual": "line",
+   "who": "employer"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 430.8,
+    "y": 718.2,
+    "w": 13.4,
+    "h": 11.5
+   },
+   "kind": "check",
+   "caption": "Temporary Receipt",
+   "context": null,
+   "section": null,
+   "name": "Temporary Receipt",
+   "tooltip": "Temporary Receipt",
+   "visual": "check",
+   "who": "employer",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 274.1,
+    "y": 718.5,
+    "w": 12.3,
+    "h": 11.5
+   },
+   "kind": "check",
+   "caption": "Claims Administrator",
+   "context": null,
+   "section": null,
+   "name": "Claims Administrator",
+   "tooltip": "Claims Administrator",
+   "visual": "check",
+   "who": "employer",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 153.7,
+    "y": 718.6,
+    "w": 13.6,
+    "h": 10.9
+   },
+   "kind": "check",
+   "caption": "Employee copy",
+   "context": null,
+   "section": null,
+   "name": "Employee copy",
+   "tooltip": "Employee copy",
+   "visual": "check",
+   "who": "employer",
+   "option": "Yes"
+  },
+  {
+   "page": 4,
+   "rect": {
+    "x": 35,
+    "y": 718.9,
+    "w": 13,
+    "h": 10.9
+   },
+   "kind": "check",
+   "caption": "Employer copy",
+   "context": null,
+   "section": null,
+   "name": "Employer copy",
+   "tooltip": "Employer copy",
+   "visual": "check",
+   "who": "employer",
+   "option": "Yes"
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 0,
+  "visualFixed": 13
+ }
+}

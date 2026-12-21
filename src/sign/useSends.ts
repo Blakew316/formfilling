@@ -13,7 +13,7 @@ import { isNative, post } from '../native/bridge';
 import { createDoc } from '../state/library';
 import { displayName } from '../ui/Landing';
 import { defaultApi, linkStatus, revokeLink, SignApiError } from './api';
-import { checkSends, type SendRecord } from './flow';
+import { checkSends, signedCopy, type SendRecord } from './flow';
 import { deleteSend, listSends, settleSend } from './sendStore';
 
 /** Fired on window by the send dialog after it stores a new link. */
@@ -99,7 +99,7 @@ export function useSends(opts: { refresh: () => Promise<void> | void; active?: b
           return checkSends(waiting, {
             api: defaultApi(),
             now,
-            saveDoc: (name, record, content) => createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content }),
+            saveDoc: (name, record, content) => createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content: signedCopy(record, content) }),
             put: async (record) => void (await settleSend(settled(record))),
           });
         });

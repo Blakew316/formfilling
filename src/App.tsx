@@ -5,16 +5,17 @@
  * list blanks still empty first (as the editor does); Verify a copy checks a signed PDF.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isOthersFor } from './engine/autofill';
-import { openBlanks, type OpenBlank } from './engine/blanks';
+import { widgetCounts, type OpenBlank } from './engine/blanks';
 import { detectFields } from './engine/detect';
+import { withTurns } from './engine/pages';
 import { sha256Hex } from './engine/hash';
 import type { LibraryMatch, Verdict } from './engine/verify';
 import { carryOver, copyName } from './engine/reuse';
 import { buildBackup, backupFileName, parseBackup, planDocMerge, type DocKey } from './state/backup';
 import type { Content } from './state/editor';
+import { withPlaces } from './state/places';
 import { relayout } from './ui/relayout';
-import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, renameDoc, requestPersistence, restoreDocs, setThumb, untouchedCopy, type SavedDoc, type SavedDocMeta } from './state/library';
+import { allDocs, checkSeals, createDoc, deleteDoc, fingerprint, listDocs, loadDoc, needsSealCheck, renameDoc, requestPersistence, restoreDocs, setThumb, untouchedCopy, type SavedDoc, type SavedDocMeta } from './state/library';
 import { forgetScan } from './state/scanCache';
 import { activeEntry, activeSaved, addProfile, loadProfiles, mergeProfiles, patchActive, removeProfile, setActive, storeProfiles, type ProfileStore } from './state/profiles';
 import type { Saved } from './state/storage';
@@ -26,6 +27,7 @@ import { useNativeApp } from './native/useNative';
 import { useCloudSync } from './native/useSync';
 import { loadIssued } from './state/issued';
 import { BlankCheck } from './ui/BlankCheck';
+import { blanksLeft } from './ui/blanksLeft';
 import { longAnswers } from './ui/fit';
 import { deliver, downloadBlob, type Delivery } from './ui/output';
 import { PasswordDialog } from './ui/PasswordDialog';
@@ -63,6 +65,8 @@ export function App() {
 
   const editing = useRef(false);
   editing.current = !!doc;
+  const openNow = useRef<string | undefined>(undefined);
+  openNow.current = doc?.open.id;
   /** Said briefly when the browser refused to store a profile, signature or ink change. */
   const [unsaved, setUnsaved] = useState<string | null>(null);
   useEffect(() => {
@@ -100,11 +104,12 @@ export function App() {
     const list = await listDocs();
     setDocs(list);
     setLoaded(true);
-    // Documents saved before seals were recorded are checked once, so a PDF that arrived signed says Signed.
-    const unchecked = list.filter((d) => d.sealed === undefined).map((d) => d.id);
+    // Documents saved before seals were read from the file's signatures are checked once, so a PDF that arrived
+    // signed says Signed and a blank IRS form (Adobe usage rights, no signature) does not.
+    const unchecked = list.filter(needsSealCheck).map((d) => d.id);
     if (unchecked.length)
       void checkSeals(unchecked)
-        .then((found) => setDocs((cur) => cur.map((x) => (x.id in found ? { ...x, sealed: found[x.id] } : x))))
+        .then((found) => setDocs((cur) => cur.map((x) => (x.id in found ? { ...x, ...found[x.id] } : x))))
         .catch(() => undefined);
     // Documents saved before previews existed get one in the background. Protected ones would need their password.
     const missing = list.filter((d) => !d.thumb && !d.locked);
@@ -115,7 +120,7 @@ export function App() {
         const record = await loadDoc(d.id);
         if (!record) continue;
         const pdf = await openPdf(record.bytes);
-        const thumb = await renderThumb(pdf.proxy);
+        const thumb = await renderThumb(pdf.proxy, undefined, 1, pdf.pages[0]?.turn);
         pdf.proxy.loadingTask.destroy();
         await setThumb(d.id, thumb);
         setDocs((cur) => cur.map((x) => (x.id === d.id ? { ...x, thumb } : x)));
@@ -125,7 +130,11 @@ export function App() {
     }
   }, []);
   useEffect(() => {
-    refresh();
+    // Then, once per device, the places of the blanks saved documents name, before a detection change arrives.
+    void refresh()
+      .then(() => import('./ui/storePlaces'))
+      .then(({ storePlaces }) => storePlaces(() => openNow.current))
+      .catch(() => undefined);
   }, [refresh]);
   // Another tab saved, renamed or deleted a document (src/state/library.ts says which): list it afresh.
   // Changes made here arrive too and saves come in bursts, so a burst refreshes once, and not while a
@@ -166,13 +175,16 @@ export function App() {
     }
   }, []);
 
-  /** Opens PDF bytes, asking for the password when the file is protected (once per document per visit). */
-  const open = useCallback(async (bytes: Uint8Array, name: string, id?: string) => {
+  /**
+   * Opens PDF bytes, asking for the password when the file is protected (once per document per visit).
+   * `fresh` marks a file just brought in: its scanned pages shown turned come back upright (`pdf.bytes`).
+   */
+  const open = useCallback(async (bytes: Uint8Array, name: string, id?: string, fresh = false) => {
     const { openPdf } = await import('./pdf/pdfjs');
     const pdf = await openPdf(bytes, {
       password: id ? passwords.current.get(id) : undefined,
       askPassword: (retry) => new Promise((answer) => setAsk({ name, retry, answer })),
-      scan: { onProgress: (done, total) => setProgress(`Reading scan… ${Math.min(done + 1, total)}/${total}`) },
+      scan: { onProgress: (done, total) => setProgress(`Reading scan… ${Math.min(done + 1, total)}/${total}`), upright: fresh },
     });
     if (id && pdf.password) passwords.current.set(id, pdf.password);
     return pdf;
@@ -182,7 +194,7 @@ export function App() {
     async (id: string, name: string, bytes: Uint8Array, content?: Content, opened?: OpenedPdf, focus?: string) => {
       // A new file arrives already parsed; a saved one is opened here, asking for its password if it has one.
       const doc = await openDocument(id, name, bytes, opened ?? (await open(bytes, name, id)));
-      setDoc({ open: doc, content: content && relayout(content, doc.fields), focus });
+      setDoc({ open: doc, content: content && relayout(content, doc.fields, doc.pages), focus });
     },
     [open],
   );
@@ -191,10 +203,12 @@ export function App() {
     (file: File) =>
       guarded(async () => {
         if (file.size > MAX_BYTES) throw new Error('File is over 80 MB.');
-        const bytes = new Uint8Array(await file.arrayBuffer());
+        const given = new Uint8Array(await file.arrayBuffer());
         const { renderThumb } = await import('./pdf/pdfjs');
         // Parsed once: the same result makes the preview, the saved entry and the editor.
-        const pdf = await open(bytes, file.name);
+        const pdf = await open(given, file.name, undefined, true);
+        // Scanned pages shown sideways or upside down were turned upright in a rewritten file, kept instead.
+        const bytes = pdf.bytes ?? given;
         try {
           // The same PDF opened again while its copy here is still untouched: that copy opens, not a second identical one.
           const twin = await untouchedCopy(bytes, pdf.pages.length);
@@ -203,9 +217,9 @@ export function App() {
             await openBytes(twin.id, twin.name, twin.bytes, twin.content, pdf);
             return;
           }
-          const thumb = await renderThumb(pdf.proxy).catch(() => undefined);
+          const thumb = await renderThumb(pdf.proxy, undefined, 1, pdf.pages[0]?.turn).catch(() => undefined);
           requestPersistence();
-          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password });
+          const id = await createDoc(file.name, bytes, pdf.pages.length, thumb, { locked: !!pdf.password, sealed: pdf.hasDigitalSignature, fields: widgetCounts(pdf.widgets, {}) });
           if (pdf.password) passwords.current.set(id, pdf.password);
           await openBytes(id, file.name, bytes, undefined, pdf);
         } catch (cause) {
@@ -234,10 +248,10 @@ export function App() {
         const pdf = await open(record.bytes, record.name, id);
         pdf.proxy.loadingTask.destroy();
         const { fields, blocks } = detectFields(pdf.texts);
-        const content = relayout(record.content, fields);
+        const content = relayout(record.content, fields, pdf.pages);
         const delivery: Delivery = { id, bytes: record.bytes, pages: pdf.pages, content, name: record.name, sealed: pdf.hasDigitalSignature, password: pdf.password, widgets: pdf.widgets, fields };
         // The app's own library has no place for this sheet, so there the copy goes straight out.
-        const blanks = isNative() ? [] : openBlanks({ fields, items: content.items, skipped: content.skipped, isOthers: isOthersFor(blocks, activeEntry(storeRef.current).profile) });
+        const blanks = isNative() ? [] : blanksLeft({ fields, blocks, widgets: pdf.widgets, sealed: pdf.hasDigitalSignature }, content, activeEntry(storeRef.current).profile);
         const long = isNative() ? [] : longAnswers(fields, content.items, (page) => pdf.pages[page]?.width ?? Infinity);
         if (blanks.length || long.length) setCheck({ id, mode, blanks, long, delivery });
         else await deliver(mode, delivery);
@@ -271,10 +285,13 @@ export function App() {
         pdf.proxy.loadingTask.destroy();
         if (mode === 'mine') {
           const { fields, blocks } = detectFields(pdf.texts);
-          content = carryOver(relayout(record.content, fields), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile);
+          // Stored, and opened, with the places of the blanks it was carried onto (src/state/places.ts).
+          content = withPlaces(carryOver(relayout(record.content, fields, pdf.pages), fields, blocks, pdf.widgets, activeEntry(storeRef.current).profile), fields);
         }
+        // Kept on the pages as shown, so the copy reopens with its answers where they are now.
+        content = withTurns(content, pdf.pages);
         const name = copyName(record.name, (await listDocs()).map((d) => d.name));
-        const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content });
+        const copy = await createDoc(name, record.bytes, record.pages, record.thumb, { locked: record.locked, content, sealed: pdf.hasDigitalSignature, fields: widgetCounts(pdf.widgets, content.formValues) });
         if (pdf.password) passwords.current.set(copy, pdf.password);
         await openBytes(copy, name, record.bytes, content);
       }),

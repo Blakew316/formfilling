@@ -6,6 +6,7 @@
  * `remapItems` moves placed items along with their pages so nothing lands on the wrong sheet.
  * No pdf.js or pdf-lib here, so the tests drive it directly.
  */
+import { remapSkipped } from './blanks';
 import type { BoxItem, Item, LineItem, PageInfo, PenItem } from './types';
 
 /** Clockwise quarter turns, in degrees. */
@@ -13,7 +14,8 @@ export type Turn = 0 | 90 | 180 | 270;
 
 /** One page of the edited document. */
 export type PageSource =
-  | { from: 'doc'; index: number; turn: Turn }
+  /** `byHand`: the person turned it, so it is shown as the file says from now on (TURNED_KEY). */
+  | { from: 'doc'; index: number; turn: Turn; byHand?: true }
   | { from: 'blank'; width: number; height: number }
   /** A page of the PDF being inserted, by its index in that file. */
   | { from: 'insert'; index: number };
@@ -26,6 +28,26 @@ export type PageOp =
   | { type: 'blank'; at: number; width: number; height: number }
   /** Inserts `count` pages of another PDF so its first page lands at position `at`. */
   | { type: 'insert'; at: number; count: number };
+
+/**
+ * Document information entry listing the pages (1-based, space-separated) the person turned by hand. Those are
+ * shown as the file says; any other page whose text runs sideways is turned in the view (src/pdf/orient.ts), so
+ * without this a page turned on purpose would be turned straight back.
+ */
+export const TURNED_KEY = 'SuitUpTurned';
+
+/** Page indices (0-based) listed in a TURNED_KEY value; anything else lists none. */
+export function parseTurned(value: unknown): Set<number> {
+  const out = new Set<number>();
+  if (typeof value !== 'string') return out;
+  for (const part of value.split(/[\s,]+/)) if (/^[1-9]\d{0,5}$/.test(part)) out.add(Number(part) - 1);
+  return out;
+}
+
+/** A TURNED_KEY value for page indices (0-based). */
+export function formatTurned(pages: Iterable<number>): string {
+  return [...new Set(pages)].sort((a, b) => a - b).map((i) => i + 1).join(' ');
+}
 
 export function normalTurn(degrees: number): Turn {
   return ((((Math.round(degrees / 90) * 90) % 360) + 360) % 360) as Turn;
@@ -55,6 +77,15 @@ export function planFor(op: PageOp, count: number): PageSource[] {
       plan.splice(clamp(op.at), 0, ...Array.from({ length: op.count }, (_, index): PageSource => ({ from: 'insert', index })));
       return plan;
   }
+}
+
+/**
+ * The plan as the file needs it. The view turns a page whose text runs sideways (PageInfo.turn) without touching
+ * the file, and plans are made from the pages as shown; a page the person turns is written turned from how they
+ * saw it, and marked so the view never turns it back to its text.
+ */
+export function filePlan(plan: PageSource[], pages: readonly Pick<PageInfo, 'turn'>[]): PageSource[] {
+  return plan.map((p) => (p.from === 'doc' && p.turn ? { ...p, turn: normalTurn(p.turn + (pages[p.index]?.turn ?? 0)), byHand: true } : p));
 }
 
 /** True when the plan leaves the document exactly as it is. */
@@ -173,6 +204,55 @@ export function remapItems(items: Item[], plan: PageSource[], pages: Pick<PageIn
     });
   }
   return out;
+}
+
+/** What content placed on the pages carries that turning a page in the view changes (src/state/editor.ts Content). */
+interface Placed {
+  items: Item[];
+  skipped?: string[];
+  /** Each page's view turn when the items were placed (Content.turns); absent means none was turned. */
+  turns?: Turn[];
+}
+
+/**
+ * Each page's view turn (PageInfo.turn) in page order, as content placed on the pages records it: undefined while
+ * no page is turned, so a document shown as its file says records nothing new.
+ */
+export function turnsOf(pages: readonly Pick<PageInfo, 'turn'>[]): Turn[] | undefined {
+  const turns = pages.map((p) => normalTurn(p.turn ?? 0));
+  return turns.some(Boolean) ? turns : undefined;
+}
+
+/** The turn `turns` records for page `index`: 0 for a page it does not list and for anything not a quarter turn. */
+function turnAt(turns: unknown, index: number): Turn {
+  const value = Array.isArray(turns) ? (turns[index] as unknown) : undefined;
+  return value === 90 || value === 180 || value === 270 ? value : 0;
+}
+
+/** `content` recording that its items are placed on `pages` as they are shown now. */
+export function withTurns<C extends Placed>(content: C, pages: readonly Pick<PageInfo, 'turn'>[]): C {
+  const turns = turnsOf(pages);
+  if (JSON.stringify(content.turns ?? null) === JSON.stringify(turns ?? null)) return content;
+  const { turns: _was, ...rest } = content;
+  return (turns ? { ...rest, turns } : rest) as C;
+}
+
+/**
+ * Saved content brought onto the pages as they are shown now. The view turns a page whose text runs sideways
+ * (PageInfo.turn, src/pdf/orient.ts) and items are placed on the page as shown; content records the turns it was
+ * placed under (withTurns), and content saved before turns were recorded was placed on every page as the file
+ * shows it. An item on a page shown turned another way now moves as turning the page by hand moves it (remapItems):
+ * it keeps its centre on the same spot of the sheet and stays upright, and its link to a blank and the skipped
+ * blanks on that page go (the blanks are found again on the page as shown). Items on other pages stay as they are.
+ */
+export function alignContent<C extends Placed>(content: C, pages: readonly Pick<PageInfo, 'width' | 'height' | 'turn'>[], boxOf: (item: Item) => Box): C {
+  const plan = pages.map((p, index): PageSource & { from: 'doc' } => ({ from: 'doc', index, turn: normalTurn((p.turn ?? 0) - turnAt(content.turns, index)) }));
+  if (plan.every((p) => p.turn === 0)) return withTurns(content, pages);
+  // Each page as the items were placed on it: a quarter turn since then swaps its sides.
+  const placed = pages.map((p, i) => (plan[i].turn % 180 ? { width: p.height, height: p.width } : { width: p.width, height: p.height }));
+  const items = content.items.map((it) => (plan[it.page]?.turn ? (remapItems([it], plan, placed, boxOf)[0] ?? it) : it));
+  const skipped = content.skipped && remapSkipped(content.skipped, plan);
+  return withTurns({ ...content, items, ...(skipped && { skipped }) }, pages);
 }
 
 /** The page that should be in view after an edit, as an index into the new document. */

@@ -5,8 +5,12 @@
  * A scan has no drawing commands, so this stands in for extractRules in src/pdf/extract.ts.
  * Pure functions over plain typed arrays, in pixel coordinates (y grows downward), so they run
  * the same in the browser and in tests. src/pdf/scan.ts renders the page and converts the
- * results to page units.
+ * results to page units. Line finding lives in rasterStrokes.ts, boxes and cells in rasterBoxes.ts.
  */
+import { blobs, gridCells, isBox } from './rasterBoxes';
+import { dividers, strokes, transpose } from './rasterStrokes';
+
+export { blobs, isBox };
 
 /** A grayscale or ink image, one byte per pixel, row by row. */
 export interface Raster {
@@ -24,10 +28,21 @@ export interface PixelLine {
   t: number;
 }
 
+/** A rectangle in pixels. */
+export interface PixelRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface PixelRules {
   h: PixelLine[];
   v: PixelLine[];
-  boxes: { x: number; y: number; w: number; h: number }[];
+  /** Checkbox squares: outlined blobs, and lone squares closed by lines. */
+  boxes: PixelRect[];
+  /** Other small rectangles closed by lines: comb cells, and squares in a row of them. */
+  cells: PixelRect[];
 }
 
 /** Luminance of RGBA pixels. */
@@ -190,315 +205,39 @@ export function estimateSkew(ink: Raster): number {
   return Math.abs(best) < 1e-9 ? 0 : best * deg;
 }
 
-/** Long solid runs of ink in each row, grouped into strokes. Works on rows; columns are handled by transposing. */
-function strokes(ink: Raster, minLen: number, maxThick: number): PixelLine[] {
-  const { width: w, height: h, data } = ink;
-  interface Band { top: number; bottom: number; from: number; to: number; lastFrom: number; lastTo: number }
-  const done: Band[] = [];
-  let active: Band[] = [];
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    const runs: number[] = [];
-    let x = 0;
-    while (x < w) {
-      if (!data[row + x]) {
-        x++;
-        continue;
-      }
-      const start = x;
-      let last = x;
-      let filled = 0;
-      let gap = 0;
-      while (x < w) {
-        if (data[row + x]) {
-          last = x;
-          filled++;
-          gap = 0;
-        } else if (++gap > 2) break;
-        x++;
-      }
-      const len = last - start + 1;
-      if (len >= minLen && filled >= len * 0.9) runs.push(start, last);
-    }
-    const next: Band[] = [];
-    for (const band of active) {
-      if (band.bottom >= y - 2) next.push(band);
-      else done.push(band);
-    }
-    active = next;
-    for (let i = 0; i < runs.length; i += 2) {
-      const from = runs[i];
-      const to = runs[i + 1];
-      const band = active.find((b) => {
-        // A pale edge row can break into several runs; those join the band of the row they continue.
-        if (b.bottom === y) return from <= b.lastTo + 6 && to >= b.lastFrom - 6 && b.top < y;
-        const overlap = Math.min(b.lastTo, to) - Math.max(b.lastFrom, from);
-        return overlap >= 0.5 * Math.min(b.lastTo - b.lastFrom, to - from);
-      });
-      if (band) {
-        if (band.bottom === y) {
-          band.lastFrom = Math.min(band.lastFrom, from);
-          band.lastTo = Math.max(band.lastTo, to);
-        } else {
-          band.lastFrom = from;
-          band.lastTo = to;
-        }
-        band.bottom = y;
-        band.from = Math.min(band.from, from);
-        band.to = Math.max(band.to, to);
-      } else active.push({ top: y, bottom: y, from, to, lastFrom: from, lastTo: to });
-    }
-  }
-  done.push(...active);
-  /** Share of ink in row y between the band's ends. */
-  const density = (y: number, from: number, to: number) => {
-    if (y < 0 || y >= h) return 0;
-    let c = 0;
-    for (let x = from; x <= to; x++) c += data[y * w + x];
-    return c / (to - from + 1);
-  };
-  const lines: PixelLine[] = [];
-  for (const b of done) {
-    const t = b.bottom - b.top + 1;
-    // A rule has paper along at least one side; a row cut through blurred bold text has ink on both.
-    if (t <= maxThick && Math.min(density(b.top - 2, b.from, b.to), density(b.bottom + 2, b.from, b.to)) > 0.3) continue;
-    if (t <= maxThick) lines.push({ at: (b.top + b.bottom + 1) / 2, from: b.from, to: b.to + 1, t });
-    else if (t <= maxThick * 15) {
-      // A filled bar: its two long edges, as the vector reader does for filled rectangles.
-      lines.push({ at: b.top + 0.5, from: b.from, to: b.to + 1, t: 1 }, { at: b.bottom + 0.5, from: b.from, to: b.to + 1, t: 1 });
-    }
-  }
-  // A faint or uneven line can break into pieces; the longest piece absorbs the ones that continue it.
-  lines.sort((a, b) => b.to - b.from - (a.to - a.from));
-  const merged: PixelLine[] = [];
-  for (const l of lines) {
-    const prev = merged.find((m) => Math.abs(m.at - l.at) <= Math.max(2, (m.t + l.t) / 2 + 2) && l.from <= m.to + 6 && l.to >= m.from - 6);
-    if (prev) {
-      const total = prev.to - prev.from + (l.to - l.from);
-      prev.at = (prev.at * (prev.to - prev.from) + l.at * (l.to - l.from)) / total;
-      prev.from = Math.min(prev.from, l.from);
-      prev.to = Math.max(prev.to, l.to);
-      prev.t = Math.max(prev.t, l.t);
-    } else merged.push({ ...l });
-  }
-  return merged.sort((a, b) => a.at - b.at || a.from - b.from);
-}
-
-function transpose(r: Raster): Raster {
-  const { width: w, height: h, data } = r;
-  const out = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    for (let x = 0; x < w; x++) out[x * h + y] = data[row + x];
-  }
-  return { width: h, height: w, data: out };
-}
-
-/** Connected blobs of ink, by run-length labelling. Returns each blob's runs so it can be erased. */
-export function blobs(ink: Raster) {
-  const { width: w, height: h, data } = ink;
-  let ry = new Int32Array(1 << 16);
-  let rs = new Int32Array(1 << 16);
-  let re = new Int32Array(1 << 16);
-  let parent = new Int32Array(1 << 16);
-  let n = 0;
-  const find = (i: number) => {
-    while (parent[i] !== i) {
-      parent[i] = parent[parent[i]];
-      i = parent[i];
-    }
-    return i;
-  };
-  let prevStart = 0;
-  let prevEnd = 0;
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    const rowStart = n;
-    let p = prevStart;
-    let x = 0;
-    while (x < w) {
-      if (!data[row + x]) {
-        x++;
-        continue;
-      }
-      const s = x;
-      while (x < w && data[row + x]) x++;
-      if (n === ry.length) {
-        const grow = (a: Int32Array) => {
-          const b = new Int32Array(a.length * 2);
-          b.set(a);
-          return b;
-        };
-        ry = grow(ry);
-        rs = grow(rs);
-        re = grow(re);
-        parent = grow(parent);
-      }
-      ry[n] = y;
-      rs[n] = s;
-      re[n] = x - 1;
-      parent[n] = n;
-      // 8-connected with runs in the previous row.
-      while (p < prevEnd && re[p] < s - 1) p++;
-      for (let q = p; q < prevEnd && rs[q] <= x; q++) {
-        const a = find(q);
-        const b = find(n);
-        if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
-      }
-      n++;
-    }
-    prevStart = rowStart;
-    prevEnd = n;
-  }
-  const stats = new Map<number, { x0: number; y0: number; x1: number; y1: number; count: number; runs: number[] }>();
-  for (let i = 0; i < n; i++) {
-    const root = find(i);
-    let st = stats.get(root);
-    if (!st) stats.set(root, (st = { x0: rs[i], y0: ry[i], x1: re[i], y1: ry[i], count: 0, runs: [] }));
-    st.x0 = Math.min(st.x0, rs[i]);
-    st.x1 = Math.max(st.x1, re[i]);
-    st.y1 = Math.max(st.y1, ry[i]);
-    st.count += re[i] - rs[i] + 1;
-    st.runs.push(ry[i], rs[i], re[i]);
-  }
-  return [...stats.values()];
-}
-
 /**
- * True when the blob is a square outline: four straight edges and a mostly empty inside.
- * Edges are checked on `faint`, a lighter cut of the same image, since a box's thin side can fall
- * just short of the ink threshold on a low-resolution scan.
- */
-export function isBox(ink: Raster, faint: Raster, b: { x0: number; y0: number; x1: number; y1: number }): boolean {
-  const { width: w } = ink;
-  const data = faint.data;
-  const bw = b.x1 - b.x0 + 1;
-  const bh = b.y1 - b.y0 + 1;
-  const edge = Math.max(2, Math.round(Math.min(bw, bh) * 0.14));
-  const rowCover = (y: number) => {
-    let c = 0;
-    for (let x = b.x0; x <= b.x1; x++) c += data[y * w + x];
-    return c / bw;
-  };
-  const colCover = (x: number) => {
-    let c = 0;
-    for (let y = b.y0; y <= b.y1; y++) c += data[y * w + x];
-    return c / bh;
-  };
-  const best = (from: number, to: number, cover: (i: number) => number) => {
-    let m = 0;
-    for (let i = from; i <= to; i++) m = Math.max(m, cover(i));
-    return m;
-  };
-  const top = best(b.y0, b.y0 + edge - 1, rowCover) >= 0.8;
-  const bottom = best(b.y1 - edge + 1, b.y1, rowCover) >= 0.8;
-  const left = best(b.x0, b.x0 + edge - 1, colCover) >= 0.8;
-  const right = best(b.x1 - edge + 1, b.x1, colCover) >= 0.8;
-  // One upright side may be lost to a hairline too pale to survive the scan; such a box must
-  // then be truly square and empty, so letters like E do not pass. Its blob ends where the ink of
-  // the top and bottom bars does, which can stop up to one edge band short of the lost hairline.
-  const sides = Number(left) + Number(right);
-  if (!top || !bottom || !sides) return false;
-  const slack = 0.12 * Math.max(bw, bh);
-  if (sides === 1 && (bw - bh > slack || bh - bw > slack + edge)) return false;
-  const corner = (cx: number, cy: number, sx: number, sy: number) => {
-    let c = 0;
-    for (let dy = 0; dy < edge; dy++) for (let dx = 0; dx < edge; dx++) c += data[(cy + sy * dy) * w + cx + sx * dx];
-    return c / (edge * edge);
-  };
-  const tl = corner(b.x0, b.y0, 1, 1);
-  const bl = corner(b.x0, b.y1, 1, -1);
-  const tr = corner(b.x1, b.y0, -1, 1);
-  const br = corner(b.x1, b.y1, -1, -1);
-  // Wall thickness: the run of ink met walking in from the middle of a side. A blurred fringe less
-  // than one edge band deep, which the bounding box can take in from elsewhere along the side, is
-  // stepped over first.
-  const wall = (x: number, y: number, dx: number, dy: number, limit: number) => {
-    let i = 0;
-    while (i < edge && !data[(y + dy * i) * w + x + dx * i]) i++;
-    if (i === edge) return 0;
-    let n = 0;
-    while (i + n < limit && data[(y + dy * (i + n)) * w + x + dx * (i + n)]) n++;
-    return n;
-  };
-  const midX = (b.x0 + b.x1) >> 1;
-  const midY = (b.y0 + b.y1) >> 1;
-  const size = Math.min(bw, bh);
-  const thin = Math.max(2, size * 0.22);
-  const wallT = wall(midX, b.y0, 0, 1, bh);
-  const wallB = wall(midX, b.y1, 0, -1, bh);
-  const wallL = wall(b.x0, midY, 1, 0, bw);
-  const wallR = wall(b.x1, midY, -1, 0, bw);
-  // A side lost to the scan was a hairline, so little or no ink is left across its middle. The
-  // round side of a D also falls short of the corners, but it is heavy in the middle.
-  if ((!left && wallL > thin) || (!right && wallR > thin)) return false;
-  // Square corners: letters such as O, D and B are rounded at one side or more.
-  // One corner of a full box may be weaker, where a drop shadow starts or a corner prints pale.
-  // On a lost side the top and bottom bars must still run square to the corners (a D curves away).
-  const present = [...(left ? [tl, bl] : []), ...(right ? [tr, br] : [])].sort((p, q) => p - q);
-  const lost = left ? (right ? [] : [tr, br]) : [tl, bl];
-  const plain = present[0] >= (sides === 2 ? 0.3 : 0.5) && present[1] >= 0.5 && lost.every((c) => c >= 0.25);
-  // A drop shadow (❑): a thin outline, and on two sides heavier walls that meet in a solid corner.
-  // Cast down and right, it notches the two corners of the bounding box where its arms start (top
-  // right, where the right arm begins below the outline's top, and bottom left), so those two may be
-  // weak as long as the shadow's corner and the outline's own, on the other diagonal, are square.
-  const toRight = wallR > wallL;
-  const down = wallB > wallT;
-  const [shadowUpright, outlineUpright] = toRight ? [wallR, wallL] : [wallL, wallR];
-  const [shadowBar, outlineBar] = down ? [wallB, wallT] : [wallT, wallB];
-  // Each shadow wall is heavier than the outline wall across from it; a lost side leaves little to
-  // measure, so there the shadow's upright is held against the outline's bar.
-  const shadow =
-    shadowUpright > (sides === 2 ? outlineUpright : outlineBar) && shadowBar > outlineBar && Math.max(outlineUpright, outlineBar) <= thin;
-  const shadowCorner = toRight ? (down ? br : tr) : down ? bl : tl;
-  const outlineCorner = toRight ? (down ? tl : bl) : down ? tr : br;
-  // The outline's corner may be on the lost side, where only its bars are left; the lost side's
-  // other corner is where the shadow's bar starts.
-  const shadowed = shadow && shadowCorner >= 0.75 && outlineCorner >= ((toRight ? left : right) ? 0.5 : 0.25);
-  if (!plain && !shadowed) return false;
-  const notched = present[0] < 0.5;
-  // Thin walls: a bold letter's strokes are thick for its size, a printed box's are not.
-  // Two walls may be heavier, for boxes drawn with a drop shadow (❑).
-  const walls = (sides === 2 || shadow ? [wallT, wallB, wallL, wallR] : [wallT, wallB, left ? wallL : wallR]).sort((p, q) => p - q);
-  if (walls[1] > thin || walls[walls.length - 1] > size * 0.4) return false;
-  // The inside starts a quarter of the way in, or past the wall where a wall is thicker: a shadow's
-  // arms, spread by blur, reach further in than that.
-  let inside = 0;
-  let area = 0;
-  const ix0 = b.x0 + Math.max(Math.round(bw * 0.25), wallL);
-  const ix1 = b.x1 - Math.max(Math.round(bw * 0.25), wallR);
-  const iy0 = b.y0 + Math.max(Math.round(bh * 0.25), wallT);
-  const iy1 = b.y1 - Math.max(Math.round(bh * 0.25), wallB);
-  for (let y = iy0; y <= iy1; y++) for (let x = ix0; x <= ix1; x++) (inside += ink.data[y * w + x]), area++;
-  // A full box may hold a tick or cross; a notched one must be empty, or letters run together pass.
-  return area > 0 && inside / area < (sides === 1 ? 0.08 : notched ? 0.15 : 0.4);
-}
-
-/**
- * Finds ruled lines and small squares on a deskewed ink image, and erases them (plus dust) from
- * the image in place so text recognition sees only the words.
+ * Finds ruled lines, small squares and comb cells on a deskewed ink image, and erases the lines,
+ * bars and squares (plus dust) from the image in place so text recognition sees only the words.
  * `scale` is pixels per point; thresholds are set in points so any render resolution works.
  * `faint` is the same page cut at a lighter threshold (see faintThreshold), used to confirm boxes.
  */
 export function findRules(ink: Raster, scale: number, faint: Raster = ink): PixelRules {
   const maxThick = Math.max(2, Math.round(3 * scale));
-  const h = strokes(ink, Math.round(18 * scale), maxThick);
-  const columns = strokes(transpose(ink), Math.round(12 * scale), maxThick);
+  // Bars: the PDF reader makes no line of a filled rectangle 2.5-6pt tall, nor of one 2.5-14pt wide.
+  const rows = strokes(ink, Math.round(18 * scale), maxThick, Math.round(6.75 * scale));
+  const columns = strokes(transpose(ink), Math.round(12 * scale), maxThick, Math.round(14.5 * scale));
+  const h = rows.lines;
   // Short upright strokes are usually letters; a rule is long or meets a horizontal line.
   const tol = 3 * scale;
-  const v = columns.filter(
+  const v = columns.lines.filter(
     (c) =>
       c.to - c.from >= 30 * scale ||
       h.some((l) => c.at >= l.from - tol && c.at <= l.to + tol && l.at >= c.from - tol && l.at <= c.to + tol),
   );
+  const short = dividers(ink, h, v, scale, maxThick);
   const { width: w, data } = ink;
   const erase = (x0: number, y0: number, x1: number, y1: number) => {
     for (let y = Math.max(0, y0); y <= Math.min(ink.height - 1, y1); y++) data.fill(0, y * w + Math.max(0, x0), y * w + Math.min(w - 1, x1) + 1);
   };
+  const eraseV = (l: PixelLine) => erase(Math.floor(l.at - l.t / 2) - 1, l.from, Math.ceil(l.at + l.t / 2) + 1, l.to);
   for (const l of h) erase(l.from, Math.floor(l.at - l.t / 2) - 1, l.to, Math.ceil(l.at + l.t / 2) + 1);
-  for (const l of v) erase(Math.floor(l.at - l.t / 2) - 1, l.from, Math.ceil(l.at + l.t / 2) + 1, l.to);
+  for (const l of v) eraseV(l);
+  for (const b of rows.bars) erase(b.x, b.y - 1, b.x + b.w - 1, b.y + b.h);
+  for (const b of columns.bars) erase(b.y - 1, b.x, b.y + b.h, b.x + b.w - 1);
 
-  const boxes: PixelRules['boxes'] = [];
+  // The short uprights stay on the page until the outlined squares are found: a check box set
+  // between two rules has its sides taken for dividers, and erased they would leave no outline.
+  const boxes: PixelRect[] = [];
   const lo = 4 * scale;
   const hi = 15 * scale;
   for (const b of blobs(ink)) {
@@ -513,7 +252,37 @@ export function findRules(ink: Raster, scale: number, faint: Raster = ink): Pixe
     boxes.push({ x: b.x0, y: b.y0, w: bw, h: bh });
     erase(b.x0, b.y0, b.x1, b.y1);
   }
-  return { h, v, boxes };
+  // A divider that is a side of one of those squares belongs to it, as the PDF reader gives a drawn
+  // box and no lines; the others are rules.
+  const slack = Math.max(2, 1.5 * scale);
+  const sideOf = (l: PixelLine, b: PixelRect) =>
+    (Math.abs(l.at - b.x) <= slack || Math.abs(l.at - (b.x + b.w - 1)) <= slack) && l.from >= b.y - slack && l.to <= b.y + b.h - 1 + slack;
+  for (const l of short) {
+    if (boxes.some((b) => sideOf(l, b))) continue;
+    v.push(l);
+    eraseV(l);
+  }
+  v.sort((a, b) => a.at - b.at || a.from - b.from);
+  // Rectangles the lines close. A lone square is a checkbox; squares side by side are a comb's cells,
+  // like any other small rectangle, so they are not taken for a row of checkboxes.
+  const cells: PixelRect[] = [];
+  const closed = gridCells(h, v, scale);
+  const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(2, 1.5 * scale);
+  for (const r of closed) {
+    if (boxes.some((b) => overlapShare(b, r) >= 0.5)) continue;
+    const square = r.w <= 14.5 * scale && r.h <= 14.5 * scale && Math.abs(r.w - r.h) < 2.5 * scale;
+    const inRow = closed.some((o) => o !== r && near(o.y, r.y) && near(o.h, r.h) && (near(o.x, r.x + r.w) || near(o.x + o.w, r.x)));
+    (square && !inRow ? boxes : cells).push(r);
+  }
+  return { h, v, boxes, cells };
+}
+
+/** Intersection over union of two rectangles. */
+function overlapShare(a: PixelRect, b: PixelRect): number {
+  const iw = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const ih = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const i = iw * ih;
+  return i / (a.w * a.h + b.w * b.h - i);
 }
 
 /** Writes a grayscale image as binary PGM, a format the text recogniser reads without decoding cost. */

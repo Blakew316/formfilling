@@ -8,7 +8,7 @@
  * long contract costs nothing noticeable.
  */
 import type { PageSource } from './pages';
-import type { Field, FieldKind, Item, Rect } from './types';
+import type { Field, FieldKind, FormWidget, Item, Rect } from './types';
 
 export interface OpenBlank {
   /** The detected blank's id. */
@@ -47,6 +47,10 @@ const KIND_LABEL: Record<FieldKind, string> = {
   signature: 'Signature',
   initials: 'Initials',
   check: 'Check',
+  ssn: 'SSN',
+  license: 'License number',
+  money: 'Amount',
+  number: 'Number',
   unknown: 'Blank',
 };
 
@@ -92,6 +96,22 @@ export function openBlanks({ fields, items, skipped, isOthers }: BlankInput): Op
     out.push({ id: f.id, page: f.page, rect: f.rect, label: blankLabel(f) });
   }
   return out.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+}
+
+/**
+ * The PDF's own text and choice fields, one per field name (a field's widgets share its value), and how many are still
+ * empty, for the library tile (isSigned in src/state/library.ts): a signature alone on a form whose fields are all
+ * empty is not called signed. Read-only fields and checkboxes are left out (an unticked box is an answer too).
+ */
+export function widgetCounts(widgets: readonly FormWidget[], formValues: Readonly<Record<string, string>>): { widgets: number; widgetsLeft: number } {
+  const all = new Set<string>();
+  const empty = new Set<string>();
+  for (const w of widgets) {
+    if (w.readOnly || (w.type !== 'text' && w.type !== 'select')) continue;
+    all.add(w.name);
+    if (!(formValues[w.name] ?? w.value).trim()) empty.add(w.name);
+  }
+  return { widgets: all.size, widgetsLeft: empty.size };
 }
 
 /**

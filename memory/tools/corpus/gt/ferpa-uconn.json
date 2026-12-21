@@ -1,0 +1,95 @@
+{
+ "file": "ferpa-uconn",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/ferpa-uconn.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/ferpa-uconn/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 283.9,
+    "y": 290,
+    "w": 172.4,
+    "h": 27.3
+   },
+   "kind": "text",
+   "name": "Your 8-digit ID Number (NOT SSN)",
+   "tooltip": "Enter Your 8-digit ID Number (NOT SSN)",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 56.7,
+    "y": 290.5,
+    "w": 195.8,
+    "h": 65.7
+   },
+   "kind": "multiline",
+   "name": "Enter Student Name and Primary Address",
+   "tooltip": "Student Name and Address",
+   "visual": "none",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 56.5,
+    "y": 374.7,
+    "w": 500.5,
+    "h": 102.4
+   },
+   "kind": "multiline",
+   "name": "Identify the records and types of records you want released",
+   "tooltip": "Records and types of records you want released",
+   "visual": "none",
+   "who": "applicant",
+   "maxLength": 700
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 77.8,
+    "y": 483.4,
+    "w": 478.6,
+    "h": 22
+   },
+   "kind": "multiline",
+   "name": "List Intended Individual or Entity",
+   "tooltip": "Individual or Entity ",
+   "visual": "none",
+   "who": "applicant",
+   "maxLength": 100
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 143.8,
+    "y": 511.2,
+    "w": 412.6,
+    "h": 70.4
+   },
+   "kind": "multiline",
+   "name": "Briefly describe why you are asking to disclose the records or information",
+   "tooltip": "Describe the nature of the disclosure",
+   "visual": "none",
+   "who": "applicant",
+   "maxLength": 435
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 192.1,
+    "y": 586,
+    "w": 223,
+    "h": 22
+   },
+   "kind": "text",
+   "name": "Enter date if you want the form to expire before the end of the calendar year",
+   "tooltip": "Form expiration date",
+   "visual": "none",
+   "who": "applicant"
+  }
+ ]
+}

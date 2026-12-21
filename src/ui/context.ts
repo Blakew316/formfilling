@@ -8,6 +8,7 @@ import type { Field, ImageItem, SignatureBlock, FormWidget, PageInfo } from '../
 import type { EditorAction, EditorState } from '../state/editor';
 import type { Saved, SavedInk } from '../state/storage';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { GuideFocusStore } from './guideFocus';
 
 export interface OpenDocument {
   /** Key of the saved copy in the document library. */
@@ -19,9 +20,12 @@ export interface OpenDocument {
   fields: Field[];
   blocks: SignatureBlock[];
   widgets: FormWidget[];
+  /** Digitally signed: editing voids the signature (src/pdf/seal.ts). Adobe usage rights do not count. */
   sealed: boolean;
   /** Set for an encrypted file: the password that opened it, or '' when it needs none. Kept in memory only. */
   password?: string;
+  /** An XFA-only form: its fields cannot be read here, and its pages show Adobe's "Please wait..." */
+  xfaOnly?: boolean;
 }
 
 export interface WorkspaceContext {
@@ -36,8 +40,8 @@ export interface WorkspaceContext {
   fillField: (field: Field) => void;
   /**
    * Settles a text item after editing: drops empty text, lays the value out to its blank and copies
-   * it to matching blanks. Workspace runs it whenever editing ends; `before` skips untouched text, and
-   * `quiet` leaves saying an answer is too long to the caller.
+   * it to the blanks that repeat that blank on other pages (a running header). Workspace runs it whenever
+   * editing ends; `before` skips untouched text, and `quiet` leaves saying an answer is too long to the caller.
    */
   commitText: (id: string, before?: string, quiet?: boolean) => void;
   placeAt: (page: number, x: number, y: number) => void;
@@ -52,6 +56,11 @@ export interface WorkspaceContext {
   tabFrom: (id: string, back: boolean, open?: boolean) => void;
   /** Opens the signature dialog; `then` runs with the new ink once it is saved. */
   requestInk: (role: ImageItem['role'], then?: (ink: SavedInk) => void) => void;
+  /**
+   * Step by step while it is open (src/ui/Guide.tsx), else null: the blank it is on and the answer being typed
+   * (`focus`), which the page marks, and `go`, which makes a blank tapped on the page the step shown.
+   */
+  guide: { focus: GuideFocusStore; go: (id: string) => void } | null;
 }
 
 export const Ctx = createContext<WorkspaceContext | null>(null);

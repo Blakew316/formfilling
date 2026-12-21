@@ -134,12 +134,16 @@ export function downloadName(d: Delivery): string {
   return addsNothing(d) ? `${d.name.replace(/\.pdf$/i, '')}.pdf` : outputName(d.name, d.content);
 }
 
-/** File name for the finished copy: "<original>-signed.pdf" once a signature is on it, otherwise "-filled". */
+/**
+ * File name for the finished copy, by the name the library shows ("Rental_Application.pdf" is "Rental
+ * Application"): "Rental Application – signed.pdf" once a signature is on it, otherwise "– filled".
+ */
 export function outputName(name: string, content: Content): string {
   // A copy a partner signed is already named "<original> · signed" (signedName, src/sign/flow.ts).
   if (/ · signed(\.pdf)?$/i.test(name)) return `${name.replace(/\.pdf$/i, '')}.pdf`;
   const signed = content.items.some((it) => it.type === 'image');
-  return `${name.replace(/\.pdf$/i, '')}-${signed ? 'signed' : 'filled'}.pdf`;
+  const shown = name.replace(/\.pdf$/i, '').replace(/_+/g, ' ').replace(/(?<=\S)-(?=\d{4}\b)/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  return `${shown || 'Document'} – ${signed ? 'signed' : 'filled'}.pdf`;
 }
 
 export function downloadPdf(bytes: Uint8Array, name: string): void {

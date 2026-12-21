@@ -1,0 +1,2224 @@
+From e4d6f4ac7f208108618fb98a2150d59646503dea Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 12:43:59 +0000
+Subject: [PATCH 1/4] Find checkboxes printed as letters, codes and bullets of
+ symbol fonts
+
+Wingdings, ZapfDingbats and similar fonts print their square as a plain
+letter, a private-use code, a raw code or a bullet. Such a glyph now counts
+as a box when its font prints no word on the page, it is about a box's width
+and no smaller than its words, and it stands where an option's box stands.
+Bullets, arrows, footer separators and stacked spacing stay out.
+
+Boxes printed after their options ("Yes [] No []") take the word before
+them as their caption, and the heading over them as their question.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XvREvcXg6xhgZ3sephxmwA
+---
+ src/engine/checkboxes.ts |  73 ++++++++++++-
+ src/engine/glyphBoxes.ts | 219 +++++++++++++++++++++++++++++++++++++++
+ src/engine/textModel.ts  |  38 ++++---
+ tests/glyphBoxes.test.ts | 121 +++++++++++++++++++++
+ 4 files changed, 436 insertions(+), 15 deletions(-)
+ create mode 100644 src/engine/glyphBoxes.ts
+ create mode 100644 tests/glyphBoxes.test.ts
+
+diff --git a/src/engine/checkboxes.ts b/src/engine/checkboxes.ts
+index 9986233..d418296 100644
+--- a/src/engine/checkboxes.ts
++++ b/src/engine/checkboxes.ts
+@@ -15,13 +15,22 @@ import { CONNECTOR, type Glyph, type Piece } from './rowText';
+ import type { Rect } from './types';
+ 
+ const same = (a: number, b: number) => Math.abs(a - b) < 3;
++/** An option set before its box has at most this many words ("Not sure ❑"). */
++const SHORT_OPTION = 4;
+ 
+-/** A checkbox for every printed box glyph that no blank found so far covers. */
++/**
++ * A checkbox for every printed box glyph that no blank found so far covers. A glyph printed twice over itself
++ * (a bold effect, or a box and its shadow) is one checkbox.
++ */
+ export function glyphChecks(glyphs: Glyph[], taken: Candidate[], pageIndex: number): Candidate[] {
+   const out: Candidate[] = [];
++  const meets = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
++  const overHalf = (a: Rect, b: Rect) =>
++    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) > Math.min(a.w, b.w) / 2 &&
++    Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) > Math.min(a.h, b.h) / 2;
+   glyphs.forEach((g, i) => {
+     const rect: Rect = { x: g.x, y: g.y, w: g.w, h: g.h };
+-    if (taken.some((f) => f.rect.x < rect.x + rect.w && rect.x < f.rect.x + f.rect.w && f.rect.y < rect.y + rect.h && rect.y < f.rect.y + f.rect.h)) return;
++    if (taken.some((f) => meets(f.rect, rect)) || out.some((f) => overHalf(f.rect, rect))) return;
+     out.push({
+       id: `p${pageIndex}-c${i}`,
+       page: pageIndex,
+@@ -138,6 +147,56 @@ function questionRightOf(x: number, baseline: number, pieces: Piece[], boxes: Ca
+   return text;
+ }
+ 
++/** Where the words of `p` from character `a` to `b` (inclusive, in its text) are printed. */
++function wordsRect(p: Piece, a: number, b: number): Rect {
++  const x0 = p.seg.x0[p.start + a];
++  const x1 = p.seg.x1[p.start + b];
++  return { x: x0, y: p.baseline - p.fontSize * 0.8, w: x1 - x0, h: p.fontSize };
++}
++
++/**
++ * Boxes set after their options ("Yes ❑ No ❑"): every box on the row has words hard against its left, and
++ * the last box has nothing of its own right after it. Each box's option is the piece since the box before it,
++ * or for the first box the last word of the line it ends ("… seating positions? . . . Yes ❑").
++ */
++function trailingOptions(row: Candidate[], onRow: Piece[]): Map<Candidate, { text: string; rect: Rect; piece: Piece }> | undefined {
++  if (row.length < 2) return undefined;
++  const out = new Map<Candidate, { text: string; rect: Rect; piece: Piece }>();
++  let prev: Candidate | undefined;
++  let gap = 0;
++  for (const b of row) {
++    const from = prev ? prev.rect.x + prev.rect.w - 1 : -Infinity;
++    const left = onRow.filter((p) => p.x1 <= b.rect.x + 1 && p.x0 >= from).sort((p, q) => q.x1 - p.x1)[0];
++    gap = left ? b.rect.x - left.x1 : Infinity;
++    if (!left || gap > Math.max(3, left.fontSize * 0.6)) return undefined;
++    const text = left.text.trim();
++    const words = [...text.matchAll(/\S+/g)];
++    if (prev && words.length <= SHORT_OPTION) out.set(b, { text: optionText(text), rect: wordsRect(left, 0, left.text.length - 1), piece: left });
++    else {
++      const last = words[words.length - 1];
++      out.set(b, { text: last[0].replace(/[:,]+$/, ''), rect: wordsRect(left, last.index, last.index + last[0].length - 1), piece: left });
++    }
++    prev = b;
++  }
++  const end = prev!.rect.x + prev!.rect.w;
++  const tail = onRow.filter((p) => p.x0 >= end - 1).sort((p, q) => p.x0 - q.x0)[0];
++  return !tail || tail.x0 - end > Math.max(gap * 2 + 4, tail.fontSize * 1.2) ? out : undefined;
++}
++
++/** What a row of boxes set after their options answers: the words before its first option, or the heading just above it. */
++function trailingSection(first: { text: string; piece: Piece }, onRow: Piece[], pieces: Piece[]): string {
++  const p = first.piece;
++  const rest = p.text.trim().slice(0, -first.text.length).replace(/[\s.:]+$/, '').trim();
++  const before = rest ? undefined : onRow.filter((q) => q.x1 <= p.x0 + 1).sort((a, b) => b.x1 - a.x1)[0];
++  const text = rest || before?.text.trim().replace(/[\s.:]+$/, '') || '';
++  if (text) return lastPart(text, /(?<=[.?!;])\s+(?=[A-Z(])/);
++  // A heading printed over the options, in the same cell ("Name Change" over "Yes ❑ No ❑").
++  const above = pieces
++    .filter((q) => q.baseline < p.baseline - 2 && p.baseline - q.baseline < p.fontSize * 2.2 && Math.abs(q.x0 - p.x0) < 8 && q.text.trim().split(/\s+/).length <= 5)
++    .sort((a, b) => b.baseline - a.baseline)[0];
++  return above ? above.text.trim().replace(/:$/, '') : '';
++}
++
+ /**
+  * Names every checkbox on the page: caption, where it is printed, the question it answers (section) and a
+  * short label. Boxes already named are left alone.
+@@ -150,6 +209,16 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+     const row = boxes.filter((b) => same(b.baseline, box.baseline)).sort((a, b) => a.rect.x - b.rect.x);
+     const nextBox = row.find((b) => b.rect.x > right - 1);
+     const onRow = pieces.filter((p) => same(p.baseline, box.baseline));
++    const trailing = trailingOptions(row, onRow);
++    const own = trailing?.get(box);
++    if (trailing && own) {
++      box.caption = own.text;
++      box.captionRect = own.rect;
++      const section = trailingSection(trailing.get(row[0])!, onRow, pieces);
++      if (section) box.section = section;
++      box.label = captionLabel(own.text);
++      continue;
++    }
+     // Its words follow it within about an em (a box glyph is often set wide, with a space after it), or, in
+     // justified prose that spreads the words of a line, within three ems with nothing else between.
+     const near = (p: Piece, b: Candidate) => p.x0 >= b.rect.x + b.rect.w - 1 && p.x0 - (b.rect.x + b.rect.w) < Math.max(6, b.fontSize * 0.9, p.fontSize * 1.3);
+diff --git a/src/engine/glyphBoxes.ts b/src/engine/glyphBoxes.ts
+new file mode 100644
+index 0000000..dcfc462
+--- /dev/null
++++ b/src/engine/glyphBoxes.ts
+@@ -0,0 +1,219 @@
++/**
++ * Checkboxes printed as a character of a symbol font that hands over no ballot box: Wingdings, Wingdings 2,
++ * ZapfDingbats and Webdings set their squares at plain letters ("o", "q", "n", "R", "c"), at private-use
++ * codes (U+F09E) or at raw control codes (U+0000), and some files even map the square to a bullet ("•").
++ *
++ * The character alone cannot say it is a box: the same codes print bullets, arrows and invisible spacing.
++ * So a run counts only when its font prints no word on the page, it holds that one glyph, the glyph is about
++ * as wide as a box (a list bullet is half an em or less) and no smaller than the words beside it (an arrow or
++ * a separator is set small), and it stands where an option's box stands: beside another of the same glyphs
++ * on its row ("❑ Yes ❑ No"), after a question or other words on its row with a short option after it
++ * ("Sex: ❑ Male"), or in a column of the same glyphs that each name a short option ("❑ Yes" over "❑ No").
++ * A glyph before a whole sentence with nothing beside it is a bullet or an arrow, and glyphs stacked on one
++ * another are spacing, never boxes.
++ * Once a glyph has shown itself a box on the page, the same glyph at the same width is a box wherever a word
++ * sits right after or before it ("Yes ❑ No ❑"), and a run of it that only fits as boxes with spaces between
++ * ("❑ ❑ ❑" set as one run) is read box by box.
++ * Called by textModel.ts, which reads each such glyph as a ballot box.
++ */
++import { BOX_GLYPH } from './rowText';
++import type { RawTextItem } from './types';
++
++/** Raw codes a font gave no Unicode for: C0 and C1 control codes. */
++const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
++/** Characters a symbol font's square can arrive as: letters, Latin-1 signs, private-use codes, the bullet. */
++const CANDIDATE = /^(?:\p{L}|[\u00a1-\u00bf\u2022\ue000-\uf8ff])$/u;
++/** Two different letters in a row: a word. A symbol font repeats one letter for a row of boxes ("qqq"). */
++const WORD = /(\p{L})(?!\1)\p{L}/u;
++/** Words in a row of options: a short option has at most this many. */
++const SHORT = 4;
++
++/** A run that shows one glyph in a font printing no word on the page. */
++interface Glyph {
++  it: RawTextItem;
++  /** The glyph itself, or the raw code it was printed as. */
++  ch: string;
++  raw: boolean;
++  /** The run is that glyph alone, so its width is the glyph's. */
++  pure: boolean;
++  x0: number;
++  x1: number;
++  em: number;
++}
++
++/** How a run reads once its boxes are known: its text, of the same length, and where each box sits. */
++export interface BoxRun {
++  text: string;
++  /** Character index of each box in `text`, with the box's left and right edge. */
++  boxes: { i: number; x0: number; x1: number }[];
++}
++
++/** The one glyph a run prints, raw spacing codes aside, or undefined when it prints more or none. */
++function glyphOf(it: RawTextItem): Pick<Glyph, 'ch' | 'raw' | 'pure'> | undefined {
++  const shown = it.str.split('').filter((ch) => !CONTROL.test(ch) && ch.trim());
++  // A character that already names a box (U+2610, Wingdings' U+F071) is read as one by rowText.ts.
++  if (shown.length === 1) return CANDIDATE.test(shown[0]) && !BOX_GLYPH.test(shown[0]) ? { ch: shown[0], raw: false, pure: it.str === shown[0] } : undefined;
++  const codes = it.str.trim().split('');
++  return !shown.length && codes.length === 1 && CONTROL.test(codes[0]) ? { ch: codes[0], raw: true, pure: it.str === codes[0] } : undefined;
++}
++
++/** Wide enough to be a box: a raw code up to just under an em (a whole em is an empty glyph), a bullet from 0.7 em. */
++function boxWide(g: Glyph): boolean {
++  if (g.ch === '\u2022') return g.em >= 0.7 && g.em <= 0.95;
++  if (g.raw) return g.em >= 0.55 && g.em <= 0.95;
++  // A run may carry the font's raw space after its glyph ("R\u0003"), which widens it.
++  return g.em >= 0.55 && g.em <= (g.pure ? 1.1 : 1.3);
++}
++
++const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
++
++/**
++ * The runs on a page that print a checkbox as a symbol font's glyph, by the rules above, each with the text
++ * it reads as: the box glyph becomes `box`, the font's other glyphs and raw codes in the run become spaces.
++ */
++export function glyphBoxes(items: RawTextItem[], box: string): Map<RawTextItem, BoxRun> {
++  const out = new Map<RawTextItem, BoxRun>();
++  // A font that prints a word anywhere on the page sets text, not symbols.
++  const worded = new Set(items.filter((it) => WORD.test(it.str)).map((it) => it.fontName));
++  const glyphs: Glyph[] = [];
++  for (const it of items) {
++    // Under 6pt a box would be too small to mark: such a glyph is a footer's separator or tagging.
++    if (worded.has(it.fontName) || it.fontSize < 6 || it.width <= 0) continue;
++    const g = glyphOf(it);
++    if (!g) continue;
++    const glyph: Glyph = { it, ...g, x0: it.x, x1: it.x + it.width, em: it.width / it.fontSize };
++    if (boxWide(glyph)) glyphs.push(glyph);
++  }
++  if (!glyphs.length) return out;
++  // Printed words; in a symbol font only figures count ("1."), since its letters are glyphs.
++  const words = items.filter((it) => (worded.has(it.fontName) ? /[\p{L}\p{N}]/u : /\p{N}/u).test(it.str));
++  const sameRow = (a: RawTextItem, b: RawTextItem) => Math.abs(a.y - b.y) < Math.max(2, a.fontSize * 0.3);
++  const kin = (a: Glyph, b: Glyph) => a !== b && a.it.fontName === b.it.fontName && a.ch === b.ch;
++  // Glyphs set over one another (a column of spacing codes a point apart) print no box.
++  const stacked = (g: Glyph) => glyphs.some((o) => kin(g, o) && Math.abs(o.x0 - g.x0) < g.it.fontSize * 0.5 && Math.abs(o.it.y - g.it.y) < g.it.fontSize * 0.6);
++  /** The nearest word after the glyph on its row and the gap to it; likewise before it. */
++  const after = (g: Glyph) => {
++    const w = words.filter((o) => sameRow(o, g.it) && o.x >= g.x1 - 1).sort((a, b) => a.x - b.x)[0];
++    return w && { w, gap: w.x - g.x1 };
++  };
++  const before = (g: Glyph) => {
++    const w = words.filter((o) => sameRow(o, g.it) && o.x + o.width <= g.x0 + 1).sort((a, b) => b.x + b.width - (a.x + a.width))[0];
++    return w && { w, gap: g.x0 - (w.x + w.width) };
++  };
++  // An arrow or a separator is set smaller than the words beside it; a box is as big as its words or bigger.
++  const small = (g: Glyph) => [after(g), before(g)].some((n) => n && n.gap < g.it.fontSize * 3 && n.w.fontSize > g.it.fontSize * 1.25);
++
++  /** The words after a glyph on its row, up to the next glyph or a column's gap: its option. */
++  const optionOf = (g: Glyph): string => {
++    const next = glyphs.filter((o) => o !== g && sameRow(o.it, g.it) && o.x0 > g.x0).sort((a, b) => a.x0 - b.x0)[0];
++    const row = words.filter((w) => sameRow(w, g.it) && w.x >= g.x1 - 1 && (!next || w.x < next.x0)).sort((a, b) => a.x - b.x);
++    let text = '';
++    let end = g.x1;
++    for (const w of row) {
++      // The first word may stand a little off the box; after it, a gap wider than a word space starts a new column.
++      if (w.x - end > (text ? Math.max(w.fontSize * 1.2, 4) : g.it.fontSize * 2.5)) break;
++      text += ` ${w.str}`;
++      end = w.x + w.width;
++    }
++    return text.replace(/_{2,}.*$/, '').trim();
++  };
++  const short = (text: string) => /\p{L}/u.test(text) && text.split(/\s+/).length <= SHORT && text.length <= 32;
++  /** Words printed before the glyph on its row, close enough to lead into it. */
++  const ledInto = (g: Glyph) => {
++    const b = before(g);
++    return !!b && b.gap < g.it.fontSize * 4;
++  };
++
++  const strict = new Set<Glyph>();
++  for (const g of glyphs) {
++    if (stacked(g) || small(g)) continue;
++    const option = optionOf(g);
++    // Beside another of the same glyphs on its row, each naming an option.
++    const rowMate = !!option && glyphs.some((o) => kin(g, o) && !stacked(o) && sameRow(o.it, g.it) && Math.abs(o.x0 - g.x0) >= g.it.fontSize * 1.5 && !!optionOf(o));
++    // After a question or other words on its row, with a short option after it.
++    const inRow = short(option) && ledInto(g);
++    // In a column of the same glyphs a few lines apart, each before a short option ("❑ Yes" over "❑ No").
++    const column =
++      short(option) && glyphs.some((o) => kin(g, o) && !stacked(o) && Math.abs(o.x0 - g.x0) < 2 && Math.abs(o.it.y - g.it.y) >= g.it.fontSize && Math.abs(o.it.y - g.it.y) <= g.it.fontSize * 3.2 && short(optionOf(o)));
++    if (rowMate || inRow || column) strict.add(g);
++  }
++
++  // What each glyph proved to be on this page: its width as a box, and the range of widths it was seen at.
++  const keyOf = (font: string, ch: string) => `${font}\u0000${ch}`;
++  const proven = new Map<string, { em: number; lo: number; hi: number }>();
++  for (const k of new Set([...strict].map((g) => keyOf(g.it.fontName, g.ch)))) {
++    const seen = [...strict].filter((g) => keyOf(g.it.fontName, g.ch) === k);
++    const pure = seen.filter((g) => g.pure).map((g) => g.em);
++    const ems = seen.map((g) => g.em);
++    proven.set(k, { em: median(pure.length ? pure : ems), lo: Math.min(...ems), hi: Math.max(...ems) });
++  }
++  for (const g of glyphs) {
++    const p = proven.get(keyOf(g.it.fontName, g.ch));
++    if (!p) continue;
++    const a = after(g);
++    const b = before(g);
++    // The same glyph at a width it was proven at, with a word right after it or right before it.
++    const near = (!!a && a.gap < g.it.fontSize * 1.5) || (!!b && b.gap < g.it.fontSize * 0.6);
++    const fits = g.em >= Math.min(p.lo, p.em) - 0.06 && g.em <= Math.max(p.hi, p.em) + 0.06;
++    if (strict.has(g) || (fits && near && !stacked(g) && !small(g))) out.set(g.it, readAs(g.it, g.ch, [0], box, g.pure ? undefined : p.em));
++  }
++
++  // A run of a proven glyph repeated: boxes with the font's spaces between them, when that is what fits.
++  for (const it of items) {
++    if (out.has(it) || worded.has(it.fontName) || it.fontSize < 6) continue;
++    const shown = it.str.split('').filter((ch) => !CONTROL.test(ch) && ch.trim());
++    if (shown.length < 2 || shown.some((ch) => ch !== shown[0]) || BOX_GLYPH.test(shown[0])) continue;
++    const p = proven.get(keyOf(it.fontName, shown[0]));
++    if (!p) continue;
++    const size = p.em * it.fontSize;
++    const n = shown.length;
++    if (it.width < size * 0.94) continue;
++    const every = (k: number, step: number) => Array.from({ length: k }, (_, j) => j * step);
++    if (it.width >= n * size * 0.94) {
++      // Room for every glyph as a box: boxes with spaces between.
++      out.set(it, readAs(it, shown[0], every(n, 1), box, p.em, (it.width - n * size) / (n - 1)));
++      continue;
++    }
++    // Set solid ("•••••"), an odd count can be box, space, box: the font's space printed as the same glyph.
++    const k = (n + 1) / 2;
++    const space = (it.width - k * size) / (k - 1);
++    if (n % 2 && !/\s/.test(it.str) && space >= it.fontSize * 0.2 && space <= it.fontSize * 1.2) {
++      out.set(it, readAs(it, shown[0], every(k, 2), box, p.em, space));
++      continue;
++    }
++    // Otherwise the run opens with the box and the rest is the font's spacing.
++    out.set(it, readAs(it, shown[0], [0], box, p.em));
++  }
++  // Elsewhere in its font a proven glyph is spacing or a box with nothing to say ("Yes ❑ • No"): never a word.
++  for (const it of items) {
++    if (out.has(it) || worded.has(it.fontName)) continue;
++    const text = it.str.split('').map((c) => (!CONTROL.test(c) && proven.has(keyOf(it.fontName, c)) ? ' ' : c)).join('');
++    if (text !== it.str) out.set(it, { text, boxes: [] });
++  }
++  return out;
++}
++
++/**
++ * The text a run reads as when the glyph's occurrences numbered in `which` (0 = its first) are boxes: those
++ * become `box`, every other occurrence and raw code a space. With the box's width in ems known, the boxes sit
++ * from the run's start, one box and one space apart; otherwise a lone box takes the whole run.
++ */
++function readAs(it: RawTextItem, ch: string, which: number[], box: string, em?: number, space = 0): BoxRun {
++  const size = em ? Math.min(it.width, em * it.fontSize) : it.width;
++  // A lone box after the run's spacing ("\u0003R") sits at the run's end.
++  const end = which.length === 1 && it.str.indexOf(ch) > 0 ? it.width - size : 0;
++  const boxes: BoxRun['boxes'] = [];
++  let seen = 0;
++  const text = it.str
++    .split('')
++    .map((c, i) => {
++      if (c !== ch) return CONTROL.test(c) ? ' ' : c;
++      const j = which.indexOf(seen++);
++      if (j < 0) return ' ';
++      const x0 = it.x + end + j * (size + space);
++      boxes.push({ i, x0, x1: Math.min(it.x + it.width, x0 + size) });
++      return box;
++    })
++    .join('');
++  return { text, boxes };
++}
+diff --git a/src/engine/textModel.ts b/src/engine/textModel.ts
+index c8559fd..9025c70 100644
+--- a/src/engine/textModel.ts
++++ b/src/engine/textModel.ts
+@@ -7,6 +7,7 @@
+  * Raw control codes a symbol font hands over are read here once: its checkbox
+  * as a ballot box, anything else as a space, so none reaches a caption.
+  */
++import { glyphBoxes, type BoxRun } from './glyphBoxes';
+ import type { CharWidthLookup, RawTextItem } from './types';
+ 
+ /** Horizontal gap beyond which text on one line belongs to a different column: wide for body text, tighter for small form captions. */
+@@ -65,16 +66,19 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+ export const BOX_CHAR = '\u2610';
+ 
+ /**
+- * The text of runs that hold raw codes, as it reads. A symbol font with no Unicode table hands its glyphs
+- * over as control codes: TXR forms print their checkbox as "\x89" and a space as "\x03". In a font that
+- * prints no letters on the page, a code set alone in a run 0.7 to 0.95 em wide is that font's checkbox (a
+- * space or an empty glyph is narrower, or a whole em) and reads as a ballot box wherever the font uses it;
+- * every other control code reads as a space, so none reaches a caption.
++ * The text of runs that hold raw codes or a symbol font's checkbox, as it reads. A symbol font with no Unicode
++ * table hands its glyphs over as control codes: TXR forms print their checkbox as "\x89" and a space as "\x03".
++ * In a font that prints no letters on the page, a code set alone in a run 0.7 to 0.95 em wide is that font's
++ * checkbox (a space or an empty glyph is narrower, or a whole em) and reads as a ballot box wherever the font
++ * uses it. Other symbol fonts set their square at a letter, a private-use code or a bullet; glyphBoxes.ts says
++ * which of those runs stand where a checkbox stands, and they read as a ballot box too. Every other control code
++ * reads as a space, so none reaches a caption. The text keeps the run's length, so character extents still match.
+  */
+-function readable(items: RawTextItem[]): Map<RawTextItem, string> {
+-  const out = new Map<RawTextItem, string>();
++function readable(items: RawTextItem[]): Map<RawTextItem, BoxRun> {
++  const out = new Map<RawTextItem, BoxRun>();
+   const raw = items.filter((it) => CONTROL.test(it.str));
+-  if (!raw.length) return out;
++  const glyphs = glyphBoxes(items, BOX_CHAR);
++  if (!raw.length && !glyphs.size) return out;
+   const lettered = new Set(items.filter((it) => /\p{L}/u.test(it.str)).map((it) => it.fontName));
+   const boxes = new Map<string, Set<string>>();
+   for (const it of raw) {
+@@ -84,9 +88,11 @@ function readable(items: RawTextItem[]): Map<RawTextItem, string> {
+     if (!boxes.has(it.fontName)) boxes.set(it.fontName, new Set());
+     boxes.get(it.fontName)!.add(ch);
+   }
+-  for (const it of raw) {
++  for (const it of new Set([...raw, ...glyphs.keys()])) {
+     const box = boxes.get(it.fontName);
+-    out.set(it, [...it.str].map((ch) => (!CONTROL.test(ch) ? ch : box?.has(ch) ? BOX_CHAR : ' ')).join(''));
++    const run = glyphs.get(it);
++    const text = (run?.text ?? it.str).split('').map((ch) => (!CONTROL.test(ch) ? ch : box?.has(ch) ? BOX_CHAR : ' ')).join('');
++    out.set(it, { text, boxes: run?.boxes ?? [] });
+   }
+   return out;
+ }
+@@ -96,7 +102,7 @@ export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): S
+   const read = readable(items);
+   const usable = items
+     // Text under 3pt is invisible tagging (e-sign anchors and the like), not something a person reads.
+-    .filter((it) => (read.get(it) ?? it.str).trim() !== '' && it.width > 0 && it.fontSize >= 3)
++    .filter((it) => (read.get(it)?.text ?? it.str).trim() !== '' && it.width > 0 && it.fontSize >= 3)
+     .sort((a, b) => a.y - b.y || a.x - b.x);
+ 
+   const lines: RawTextItem[][] = [];
+@@ -112,9 +118,15 @@ export function buildSegments(items: RawTextItem[], lookup?: CharWidthLookup): S
+     line.sort((a, b) => a.x - b.x);
+     let current: Segment | null = null;
+     for (const it of line) {
+-      // Widths come from the codes the font drew; the text is what they read as (same length).
++      // Widths come from the codes the font drew; the text is what they read as (same length), and a box
++      // whose place in its run is known takes that place.
+       const { x0, x1 } = charExtents(it, lookup);
+-      const str = read.get(it) ?? it.str;
++      const run = read.get(it);
++      for (const b of run?.boxes ?? []) {
++        x0[b.i] = b.x0;
++        x1[b.i] = b.x1;
++      }
++      const str = run?.text ?? it.str;
+       const gap = current ? it.x - current.right : 0;
+       if (!current || gap > columnGap(it.fontSize)) {
+         current = {
+diff --git a/tests/glyphBoxes.test.ts b/tests/glyphBoxes.test.ts
+new file mode 100644
+index 0000000..3f40467
+--- /dev/null
++++ b/tests/glyphBoxes.test.ts
+@@ -0,0 +1,121 @@
++/**
++ * Checkboxes printed as a symbol font's glyph that hands over no ballot box (Wingdings "o", ZapfDingbats "n",
++ * a raw U+0000, a private-use code, a bullet), and the glyphs of those fonts that are no box: bullets, arrows,
++ * footer separators and spacing. Pages are built from synthetic text runs, never from real forms.
++ */
++import { describe, expect, it } from 'vitest';
++import { detectFields, type PageText } from '../src/engine/detect';
++import { glyphBoxes } from '../src/engine/glyphBoxes';
++import { buildSegments } from '../src/engine/textModel';
++import type { RawTextItem } from '../src/engine/types';
++import { pageOf, word } from './fixtures/pageText';
++
++const checks = (page: PageText) => detectFields([page]).fields.filter((f) => f.kind === 'check');
++/** One glyph of a symbol font that prints no word on the page, `em` of its size wide. */
++const glyph = (ch: string, x: number, baseline: number, em: number, size = 10, fontName = 'Dings'): RawTextItem => ({
++  str: ch,
++  x,
++  y: baseline,
++  width: em * size,
++  fontSize: size,
++  fontName,
++});
++
++describe('a symbol font’s checkbox glyph', () => {
++  it('reads as a box beside another of its kind on the row, named by the words after each', () => {
++    const items = [word('Sex', 36, 100), glyph('R', 60, 100, 0.76), word('Female', 72, 100), glyph('R', 120, 100, 0.76), word('Male', 132, 100)];
++    const found = checks(pageOf(items));
++    expect(found.map((f) => f.caption)).toEqual(['Female', 'Male']);
++    expect(found.every((f) => f.section === 'Sex')).toBe(true);
++  });
++
++  it('reads as a box in a column of raw codes that each name a short option', () => {
++    const items = [glyph('\u0000', 90, 100, 0.6, 11), word('Yes', 106, 100, 11), glyph('\u0000', 90, 116, 0.6, 11), word('No', 106, 116, 11)];
++    expect(checks(pageOf(items)).map((f) => f.caption)).toEqual(['Yes', 'No']);
++  });
++
++  it('reads as a box after a question with a short option, sitting on the glyph', () => {
++    const items = [word('Smoker?', 36, 100), glyph('\uf09e', 80, 100, 0.9, 11), word('Yes', 94, 100)];
++    const found = checks(pageOf(items));
++    expect(found).toHaveLength(1);
++    expect(found[0].caption).toBe('Yes');
++    expect(found[0].rect.x).toBeGreaterThanOrEqual(80);
++    expect(found[0].rect.x + found[0].rect.w).toBeLessThanOrEqual(80 + 9.9 + 0.01);
++  });
++
++  it('is named by the word before it when the options come first, with the heading over them as its question', () => {
++    const items = [
++      word('Name Change', 36, 90, 6),
++      word('Yes', 36, 100, 7),
++      glyph('\u2022', 49, 100, 0.89, 9),
++      word('No', 66, 100, 7),
++      glyph('\u2022', 76, 100, 0.89, 9),
++    ];
++    const found = checks(pageOf(items));
++    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
++    expect(found.map((f) => f.section)).toEqual(['Name Change', 'Name Change']);
++  });
++
++  it('once proven a box, reads a run of it set solid with its spaces box by box', () => {
++    const items = [
++      word('Smoker?', 36, 100),
++      glyph('q', 80, 100, 0.89, 12),
++      word('Yes', 94, 100),
++      glyph('q', 130, 100, 0.89, 12),
++      word('No', 144, 100),
++      // Three boxes with the font's space, printed as the same glyph, between them.
++      { str: 'qqqqq', x: 300, y: 160, width: 3 * 0.89 * 12 + 2 * 8, fontSize: 12, fontName: 'Dings' },
++    ];
++    const run = [...glyphBoxes(items, '\u2610').entries()].find(([it]) => it.str === 'qqqqq')?.[1];
++    expect(run?.text).toBe('\u2610 \u2610 \u2610');
++    expect(run?.boxes.map((b) => Math.round(b.x0))).toEqual([300, 319, 337]);
++  });
++});
++
++describe('a symbol font’s glyph that is no checkbox', () => {
++  it('stays out when it is a list bullet before whole sentences', () => {
++    const lines = [100, 114, 128].map((y) => [glyph('l', 36, y, 0.75), word('Pay the rent on the first day of every month without fail', 50, y)]);
++    expect(checks(pageOf(lines.flat()))).toHaveLength(0);
++  });
++
++  it('stays out when it is an arrow set smaller than the words it points at', () => {
++    const items = [
++      glyph('\u00a9', 160, 77, 1, 6),
++      word('See instructions on back.', 170, 78, 8),
++      glyph('\u00a9', 292, 77, 1, 6),
++      word('Do not attach this form', 302, 78, 8),
++    ];
++    expect(checks(pageOf(items))).toHaveLength(0);
++  });
++
++  it('stays out when it is a footer separator too small to mark', () => {
++    const items = [word('Board of Licensure', 300, 767, 5), glyph('\uf06c', 350, 767, 0.75, 5), word('Instructions', 356, 767, 5)];
++    expect(checks(pageOf(items))).toHaveLength(0);
++  });
++
++  it('stays out when copies are stacked a point apart, as spacing is', () => {
++    // Words lead into the first copy and a short word follows it, as they would a box.
++    const items = [word('Phone', 380, 225, 6), ...[225, 226, 227, 228].map((y) => glyph('o', 402, y, 0.89, 8)), word('Area', 412, 225, 6)];
++    expect(checks(pageOf(items))).toHaveLength(0);
++  });
++
++  it('stays out when its font prints words on the page', () => {
++    const items = [word('Choose', 36, 100), word('o', 80, 100), word('Yes', 90, 100), word('o', 120, 100), word('No', 130, 100)];
++    expect(checks(pageOf(items))).toHaveLength(0);
++  });
++
++  it('reads as a space where its font uses it as spacing beside a proven box', () => {
++    const items = [
++      word('Smoker?', 36, 100),
++      glyph('\u2022', 80, 100, 0.89, 9),
++      word('Yes', 92, 100, 7),
++      glyph('\u2022', 106, 100, 0.89, 9),
++      word('No', 118, 100, 7),
++      // The same character a whole em wide: the font's spacing.
++      glyph('\u2022', 200, 130, 1, 8),
++      word('Area Code', 210, 130, 6),
++    ];
++    const text = buildSegments(items).map((s) => s.text).join('|');
++    expect(text).not.toContain('\u2022');
++  });
++});
+
+From 2980d28b18a584bb1a323da06c3d265a5f94f357 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 14:40:33 +0000
+Subject: [PATCH 2/4] Find checkboxes drawn as squares, and drop squares that
+ are no checkbox
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Forms draw checkboxes the grid scan passed over: 18pt squares, squares
+made of four strokes, squares after their option ("Single ☐"), at the end
+of leader dots, over a YES or NO, and wide boxes before a Yes and a No.
+Each becomes a checkbox once words beside, under or over it make it a
+choice. Squares with a number inside, arrowheads, combs, outlined letters
+and a square guessed onto the "No." of "CAF No." are left out.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XvREvcXg6xhgZ3sephxmwA
+---
+ src/engine/detect.ts      |   2 +
+ src/engine/drawnChecks.ts | 250 ++++++++++++++++++++++++++++++++++++++
+ src/engine/squares.ts     |  83 +++++++++++++
+ tests/drawnChecks.test.ts |  76 ++++++++++++
+ 4 files changed, 411 insertions(+)
+ create mode 100644 src/engine/drawnChecks.ts
+ create mode 100644 src/engine/squares.ts
+ create mode 100644 tests/drawnChecks.test.ts
+
+diff --git a/src/engine/detect.ts b/src/engine/detect.ts
+index df5236e..75dec61 100644
+--- a/src/engine/detect.ts
++++ b/src/engine/detect.ts
+@@ -14,6 +14,7 @@ import { ruleBlanks } from './ruleBlanks';
+ import { runOn } from './runOn';
+ import { rowPieces, tidyCaption, type Piece } from './rowText';
+ import { glyphChecks, nameChecks } from './checkboxes';
++import { drawnChecks } from './drawnChecks';
+ import { buildBlocks, inferFromLayout, setKind, type Fact } from './layout';
+ import { markParties, type Party } from './parties';
+ import { tellApart, type TitlePage } from './titles';
+@@ -290,6 +291,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
+   fields.splice(0, fields.length, ...kept, ...drawn);
+   fields.push(...glyphChecks(glyphs, fields, pageIndex));
+   fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
++  fields.splice(0, fields.length, ...drawnChecks(fields, page.rules, pieces, glyphs, pageIndex));
+   nameChecks(fields, pieces);
+   const images = page.images ?? [];
+   for (const f of fields) if (images.length && inked(f, images, page)) f.filled = true;
+diff --git a/src/engine/drawnChecks.ts b/src/engine/drawnChecks.ts
+new file mode 100644
+index 0000000..70b28f3
+--- /dev/null
++++ b/src/engine/drawnChecks.ts
+@@ -0,0 +1,250 @@
++/**
++ * Checkboxes drawn as squares that grid.ts passes over, and squares taken so far that are no checkbox.
++ *
++ * grid.ts takes a drawn square of 4–14pt when a word follows it within 12pt and nothing else overlaps it.
++ * Forms also draw bigger squares (an 18pt box before "US Citizen"), squares as four strokes ("1 ☐ Individual
++ * income tax returns"), squares after their option ("Single ☐ Married ☐", "Telephone No. ☐"), squares at the
++ * end of a row of leader dots ("… check here . . . . ☐"), squares over their option (a box over "YES"), and
++ * wide boxes before a Yes and a No ("[______] YES [______] NO"). A square counts once words make it a choice;
++ * one with printed text inside (a circled number) or a rule run into its middle (an arrowhead) is none, and
++ * neither is a square grid.ts guessed beside a Yes or a No where the form drew its square on the word's other
++ * side, or where the guess falls on printed text (the "No." of "CAF No.").
++ * Called by detect.ts after grid.ts, before checkboxes.ts names every checkbox.
++ */
++import type { Candidate } from './detect';
++import type { Glyph, Piece } from './rowText';
++import { drawnSquares, isSquare, strokeRects, type Drawn } from './squares';
++import type { Segment } from './textModel';
++import type { Rect, Rules } from './types';
++
++const overlap = (a: Rect, b: Rect) =>
++  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
++const meets = (a: Rect, b: Rect) => overlap(a, b) > 0;
++const sameRect = (a: Rect, b: Rect) => overlap(a, b) > 0.5 * Math.max(a.w * a.h, b.w * b.h);
++
++/** A mark someone made in a box, which is no printed text inside it. */
++const MARK = /^[xX✓✔✗✘√]$/;
++/** A word that answers Yes or No. */
++export const YES_NO = /^(?:yes|no|y|n)$/i;
++/** Squares up to this size are too small to write in: a word beside them on either side makes them a choice. */
++const SMALL = 12.5;
++/**
++ * The end of a row that leads into a box at its end: leader dots, a last dot set apart from its word where the
++ * line had room for one ("… business days . ☐"), or an arrow, maybe with the box's letter ("…… A").
++ */
++const LEADER = /(?:(?:\.\s?){3,}|\s\.|…|[▶►→➔▸»])\s*(?:\(?[A-Z\d]{1,2}\)?)?\s*$/;
++/** An instruction to tick the box that follows. */
++const CHECK_CUE = /\bcheck(?:\s+(?:here|this\s+box|box(?:\s+here)?|one|all(?:\s+that\s+apply)?))?\)?\s*:?\s*$/i;
++
++/** Middle of a piece's letters, up from its baseline. */
++const mid = (p: Piece) => p.baseline - p.fontSize * 0.35;
++
++/** A piece set level with the square: its letters' middle within about half the square's height of the square's. */
++const level = (q: Rect, p: Piece) => Math.abs(mid(p) - (q.y + q.h / 2)) <= Math.max(q.h * 0.5, p.fontSize * 0.45);
++
++/** The nearest words level with a square on each side, and how far each is from it. */
++interface Sides {
++  left?: Piece;
++  right?: Piece;
++  gapL: number;
++  gapR: number;
++}
++
++function sides(q: Rect, pieces: Piece[]): Sides {
++  const s: Sides = { gapL: Infinity, gapR: Infinity };
++  for (const p of pieces) {
++    if (!level(q, p)) continue;
++    if (p.x0 >= q.x + q.w - 1 && p.x0 - (q.x + q.w) < s.gapR) Object.assign(s, { right: p, gapR: p.x0 - (q.x + q.w) });
++    else if (p.x1 <= q.x + 1 && q.x - p.x1 < s.gapL) Object.assign(s, { left: p, gapL: q.x - p.x1 });
++  }
++  return s;
++}
++
++const tightRight = (q: Rect, s: Sides) => !!s.right && s.gapR <= Math.max(7, s.right.fontSize * 0.9, q.w * 0.5);
++const tightLeft = (q: Rect, s: Sides) => !!s.left && s.gapL <= Math.max(6, s.left.fontSize * 0.7, q.w * 0.45);
++
++/** Printed characters inside the square, other than a tick or cross someone made there. */
++export function textInside(q: Rect, pieces: Piece[]): boolean {
++  for (const p of pieces) {
++    if (p.baseline - p.fontSize * 0.75 > q.y + q.h || p.baseline < q.y || p.x1 < q.x || p.x0 > q.x + q.w) continue;
++    const cy = mid(p);
++    if (cy <= q.y + q.h * 0.1 || cy >= q.y + q.h * 0.9) continue;
++    for (let i = 0; i < p.text.length; i++) {
++      if (p.text[i] === ' ' || MARK.test(p.text[i])) continue;
++      const cx = (p.seg.x0[p.start + i] + p.seg.x1[p.start + i]) / 2;
++      if (cx > q.x + q.w * 0.12 && cx < q.x + q.w * 0.88) return true;
++    }
++  }
++  return false;
++}
++
++/** A rule run into the square's middle from outside it: the head of an arrow, not a box. */
++function arrowHead(q: Rect, rules: Rules | undefined): boolean {
++  const h = rules?.h.some((l) => l.y > q.y + q.h * 0.25 && l.y < q.y + q.h * 0.75 && ((l.x1 < q.x - 3 && l.x2 > q.x + q.w * 0.3) || (l.x2 > q.x + q.w + 3 && l.x1 < q.x + q.w * 0.7)));
++  const v = rules?.v.some((l) => l.x > q.x + q.w * 0.25 && l.x < q.x + q.w * 0.75 && ((l.y1 < q.y - 3 && l.y2 > q.y + q.h * 0.3) || (l.y2 > q.y + q.h + 3 && l.y1 < q.y + q.h * 0.7)));
++  return !!h || !!v;
++}
++
++/**
++ * The closed loops of letters drawn as outlines (the eye of an e, the bowl of a d) that the page's small square
++ * paths take in: five or more shapes under 8pt and of uneven height along one line, with no text on that line
++ * near them. A row of real boxes keeps one height, or has its words beside it.
++ */
++function letterLoops(q: Rect, boxes: Rect[], pieces: Piece[]): boolean {
++  if (Math.max(q.w, q.h) >= 8) return false;
++  const cy = q.y + q.h / 2;
++  const run = boxes.filter((o) => Math.max(o.w, o.h) < 8 && Math.abs(o.y + o.h / 2 - cy) <= 2.5 && Math.abs(o.x - q.x) <= 100);
++  const hs = run.map((o) => o.h);
++  if (run.length < 5 || Math.max(...hs) - Math.min(...hs) < 1) return false;
++  return !pieces.some((p) => level(q, p) && p.x1 > q.x - 24 && p.x0 < q.x + q.w + 24);
++}
++
++/**
++ * The short word printed just under (or over) a square's middle, with no other line between: the "YES" under
++ * its box in a Yes / No column. Undefined when the nearest line there has no word across the middle.
++ */
++export function wordBy(q: Rect, pieces: Piece[], where: 'below' | 'above'): { text: string; rect: Rect; alone: boolean } | undefined {
++  const cx = q.x + q.w / 2;
++  const lines = pieces
++    .filter((p) => {
++      if (p.x1 < q.x - q.w || p.x0 > q.x + q.w * 2) return false;
++      const top = p.baseline - p.fontSize * 0.75;
++      return where === 'below' ? top >= q.y + q.h - 1.5 && top - (q.y + q.h) <= Math.max(q.h * 0.7, 9) : p.baseline <= q.y + 1.5 && q.y - p.baseline <= Math.max(q.h * 1.1, 12);
++    })
++    .sort((a, b) => (where === 'below' ? a.baseline - b.baseline : b.baseline - a.baseline));
++  for (const p of lines) {
++    for (const m of p.text.matchAll(/\S+/g)) {
++      const a = p.seg.x0[p.start + m.index];
++      const b = p.seg.x1[p.start + m.index + m[0].length - 1];
++      if (b < cx - q.w * 0.35 || a > cx + q.w * 0.35) continue;
++      const text = m[0].replace(/[.:,;]+$/, '');
++      if (text.length > 14 || !/\p{L}/u.test(text)) return undefined;
++      // `alone`: the word is a label of its own, not one word of a line of prose under the square.
++      return { text, rect: { x: a, y: p.baseline - p.fontSize * 0.8, w: b - a, h: p.fontSize }, alone: p.text.trim().split(/\s+/).length <= 3 };
++    }
++    if (p.x0 <= cx && p.x1 >= cx) return undefined;
++  }
++  return undefined;
++}
++
++/** The first word of a piece, without its punctuation. */
++const firstWord = (p: Piece | undefined) => p?.text.trim().split(/\s+/)[0].replace(/[.:,;!?]+$/, '') ?? '';
++/** The last word of a piece, without its punctuation. */
++const lastWord = (p: Piece | undefined) => p?.text.trim().split(/\s+/).pop()?.replace(/[.:,;!?]+$/, '') ?? '';
++
++/** Why a drawn square is a checkbox: the side its words are on, or the lead into it. */
++type Reason = 'right' | 'left' | 'below' | 'above' | 'lead' | 'bar';
++
++/**
++ * Whether the words round a drawn square make it a checkbox, and which words. `row` holds the squares level
++ * with it and the words beside each, so a row of boxes set after their options counts as one pattern.
++ */
++function chosen(q: Drawn, s: Sides, row: { q: Drawn; s: Sides }[], pieces: Piece[], between: (x0: number, x1: number) => boolean): Reason | undefined {
++  if (q.bar) {
++    // A wide box is a choice only beside a Yes or a No, with the other answer's box on its row.
++    const word = tightRight(q, s) && s.gapR <= Math.max(4, s.right!.fontSize * 0.5) ? firstWord(s.right) : '';
++    if (!YES_NO.test(word)) return undefined;
++    const other = row.some((o) => o.q !== q && o.q.bar && tightRight(o.q, o.s) && YES_NO.test(firstWord(o.s.right)) && firstWord(o.s.right).toLowerCase()[0] !== word.toLowerCase()[0]);
++    return other ? 'bar' : undefined;
++  }
++  const right = tightRight(q, s);
++  const left = tightLeft(q, s);
++  if (right && (!left || s.gapR <= s.gapL)) return 'right';
++  // Boxes set after their options: each has words nearer its left than its right, in a row of two or more.
++  const after = (o: { q: Drawn; s: Sides }) => !!o.s.left && o.s.gapL <= Math.max(24, o.s.left.fontSize * 2.6) && o.s.gapL < o.s.gapR && !o.q.bar;
++  const pattern = after({ q, s }) && row.filter((o) => after(o) && Math.abs(o.q.h - q.h) <= 2).length >= 2;
++  if (left) {
++    const text = s.left!.text.trim();
++    if (Math.max(q.w, q.h) <= SMALL || pattern || CHECK_CUE.test(text) || /\?$/.test(text) || YES_NO.test(lastWord(s.left))) return 'left';
++  }
++  if (pattern) return 'left';
++  // Squares too small to write in need words on their own line: the loops of letters drawn as outlines are no box.
++  if (!isSquare(q)) return undefined;
++  // A box over its option ("YES" under it): a Yes or a No, or one of a row of boxes each over a word of its own.
++  for (const where of ['below', 'above'] as const) {
++    const word = !s.right && !left ? wordBy(q, pieces, where) : undefined;
++    if (word && (YES_NO.test(word.text) || (where === 'below' && word.alone && row.some((o) => o.q !== q && wordBy(o.q, pieces, 'below')?.alone)))) return where;
++  }
++  // The end of a row that leads into the box: leader dots or an arrow close by, or "check here" with nothing
++  // between. The dots are no words, so the row's segment, which keeps them, is read up to where it stops.
++  if (s.left && !between(s.left.x1, q.x)) {
++    const seg = s.left.seg;
++    const whole = seg.right <= q.x + 1;
++    const text = (whole ? seg.text : s.left.text).trimEnd();
++    const gap = q.x - (whole ? seg.right : s.left.x1);
++    if ((LEADER.test(text) && gap <= 40) || (CHECK_CUE.test(text) && gap <= 130)) return 'lead';
++  }
++  return undefined;
++}
++
++/**
++ * The square grid.ts guesses before a Yes or a No it found no drawn square for, if this check is one: the
++ * segment and where its word starts.
++ */
++function guessed(f: Candidate, segs: Segment[]): { seg: Segment; at: number; word: string } | undefined {
++  for (const s of segs) {
++    if (Math.abs(s.baseline + s.fontSize * 0.03 - f.baseline) > 0.05 || Math.abs(f.rect.w - s.fontSize * 0.76) > 0.05) continue;
++    for (const m of s.text.matchAll(/(?<![A-Za-z])(Yes|No)(?![A-Za-z])/g)) {
++      if (Math.abs(s.x0[m.index] - s.fontSize * 1.03 - f.rect.x) < 0.05) return { seg: s, at: m.index, word: m[1] };
++    }
++  }
++  return undefined;
++}
++
++/**
++ * The page's fields with the drawn checkboxes grid.ts missed added, and squares that are no checkbox taken
++ * out: a drawn square with text inside, an arrow run into it, or among the loops of outlined letters, and a
++ * guessed Yes / No square that lands on printed text, on a drawn square, or before a word whose drawn square is
++ * on its right.
++ */
++export function drawnChecks(fields: Candidate[], rules: Rules | undefined, pieces: Piece[], glyphs: Glyph[], pageIndex: number): Candidate[] {
++  if (!rules) return fields;
++  const squares = drawnSquares(rules);
++  const raw = [...rules.boxes, ...(rules.cells ?? []), ...strokeRects(rules)];
++  const segs = [...new Set(pieces.map((p) => p.seg))];
++  const kept = fields.filter((f) => {
++    if (f.kind !== 'check' || f.source !== 'box') return true;
++    if (raw.some((r) => sameRect(r, f.rect)) && !glyphs.some((g) => sameRect(g, f.rect))) return !textInside(f.rect, pieces) && !arrowHead(f.rect, rules) && !letterLoops(f.rect, rules.boxes, pieces);
++    const guess = guessed(f, segs);
++    if (!guess) return true;
++    const { seg, at, word } = guess;
++    const end = seg.x1[at + word.length - 1];
++    const onLine = (r: Rect) => Math.abs(r.y + r.h / 2 - (seg.baseline - seg.fontSize * 0.35)) <= Math.max(r.h * 0.5, seg.fontSize * 0.45);
++    const boxAfter = [...squares, ...glyphs].some((r) => r.x >= end - 1 && r.x - end <= Math.max(8, seg.fontSize) && onLine(r));
++    const numberSign = word === 'No' && seg.text[at + 2] === '.' && !/(?<![A-Za-z])Yes(?![A-Za-z])/.test(seg.text);
++    return !textInside(f.rect, pieces) && !squares.some((q) => meets(q, f.rect)) && !boxAfter && !numberSign;
++  });
++  const out = [...kept];
++  const info = squares.map((q) => ({ q, s: sides(q, pieces) }));
++  const between = (q: Rect) => (x0: number, x1: number) =>
++    squares.some((o) => o !== q && o.x > x0 && o.x + o.w < x1 && Math.abs(o.y + o.h / 2 - (q.y + q.h / 2)) < q.h) ||
++    out.some((f) => f.rect.x > x0 && f.rect.x + f.rect.w < x1 && Math.abs(f.rect.y + f.rect.h / 2 - (q.y + q.h / 2)) < q.h);
++  let n = 0;
++  for (const { q, s } of info) {
++    if (out.some((f) => f.kind === 'check' && meets(f.rect, q))) continue;
++    // A blank already found over most of it (a cell the square is drawn in, read as a text blank) keeps its place.
++    if (out.some((f) => f.kind !== 'check' && overlap(f.rect, q) >= 0.5 * q.w * q.h)) continue;
++    if (textInside(q, pieces) || arrowHead(q, rules) || letterLoops(q, rules.boxes, pieces)) continue;
++    const row = info.filter((o) => Math.abs(o.q.y + o.q.h / 2 - (q.y + q.h / 2)) <= 2);
++    const why = chosen(q, s, row, pieces, between(q));
++    if (!why) continue;
++    // Set on the line of the words that make it a choice, so checkboxes.ts reads its option and question there.
++    const words = why === 'right' || why === 'bar' ? s.right : why === 'left' || why === 'lead' ? s.left : undefined;
++    out.push({
++      id: `p${pageIndex}-d${n++}`,
++      page: pageIndex,
++      rect: { x: q.x, y: q.y, w: q.w, h: q.h },
++      baseline: words?.baseline ?? q.y + q.h,
++      fontSize: Math.min(q.h, 12),
++      kind: 'check',
++      label: '',
++      confidence: 'none',
++      source: 'box',
++      column: q.x,
++      prose: false,
++      before: '',
++      fromRow: false,
++    });
++  }
++  return out;
++}
+diff --git a/src/engine/squares.ts b/src/engine/squares.ts
+new file mode 100644
+index 0000000..00bc416
+--- /dev/null
++++ b/src/engine/squares.ts
+@@ -0,0 +1,83 @@
++/**
++ * The small squares a page draws, however the PDF drew them: a square path (extract.ts `boxes`), a rectangle
++ * path of up to 30pt (`cells`), or four separate strokes that meet at the corners (the `h` and `v` rules). Short
++ * wide boxes ("[______] YES") come along as bars. Copies drawn over each other (a fill and its outline, a box
++ * and its shadow, an inner frame) count once, as the largest. Used by drawnChecks.ts, which decides which of
++ * them are checkboxes.
++ */
++import type { Rect, Rules } from './types';
++
++/** A drawn square, or a short wide box (`bar`) that only a Yes or No beside it makes a checkbox. */
++export interface Drawn extends Rect {
++  bar: boolean;
++}
++
++/** Sides of a square that can be a checkbox, in points. */
++const SIDE_MIN = 6;
++const SIDE_MAX = 26;
++/** The longest bar taken as a Yes / No box. */
++const BAR_MAX = 82;
++
++/** Close to square: sides within 6–26pt and about equal. */
++export const isSquare = (r: Rect) => Math.min(r.w, r.h) >= SIDE_MIN && Math.max(r.w, r.h) <= SIDE_MAX && Math.abs(r.w - r.h) <= Math.max(2.6, 0.2 * Math.max(r.w, r.h));
++
++/** A short wide box: about a line of text high and up to BAR_MAX long. */
++const isBar = (r: Rect) => r.h >= 8 && r.h <= 20 && r.w > r.h * 1.3 && r.w <= BAR_MAX;
++
++/**
++ * Rectangles drawn as four separate strokes: a top and a bottom rule of one length, joined at both ends by
++ * upright rules. Only squares and bars are returned.
++ */
++export function strokeRects(rules: Rules): Rect[] {
++  const near = (a: number, b: number) => Math.abs(a - b) <= 1.2;
++  const hs = rules.h.filter((l) => l.x2 - l.x1 >= SIDE_MIN - 1 && l.x2 - l.x1 <= BAR_MAX + 1).sort((a, b) => a.y - b.y);
++  const byX = new Map<number, Rules['v']>();
++  for (const v of rules.v) {
++    if (v.y2 - v.y1 < SIDE_MIN - 1 || v.y2 - v.y1 > SIDE_MAX + 2) continue;
++    const k = Math.round(v.x);
++    byX.set(k, [...(byX.get(k) ?? []), v]);
++  }
++  const upright = (x: number, y1: number, y2: number) =>
++    [-1, 0, 1].some((d) => (byX.get(Math.round(x) + d) ?? []).some((v) => near(v.x, x) && v.y1 <= y1 + 1.5 && v.y2 >= y2 - 1.5));
++  const out: Rect[] = [];
++  for (let i = 0; i < hs.length; i++) {
++    const top = hs[i];
++    for (let j = i + 1; j < hs.length; j++) {
++      const bottom = hs[j];
++      const dy = bottom.y - top.y;
++      if (dy > SIDE_MAX + 1) break;
++      if (dy < SIDE_MIN - 1 || !near(top.x1, bottom.x1) || !near(top.x2, bottom.x2)) continue;
++      if (!upright(top.x1, top.y, bottom.y) || !upright(top.x2, top.y, bottom.y)) continue;
++      const x = Math.min(top.x1, bottom.x1);
++      const r = { x, y: top.y, w: Math.max(top.x2, bottom.x2) - x, h: dy };
++      if (isSquare(r) || isBar(r)) out.push(r);
++    }
++  }
++  return out;
++}
++
++/**
++ * Every square and bar the page draws, one per place. A square that touches another of its size in a row or
++ * a column belongs to a comb or a table grid, and is left out.
++ */
++export function drawnSquares(rules: Rules | undefined): Drawn[] {
++  if (!rules) return [];
++  const all: Rect[] = [...rules.boxes, ...(rules.cells ?? []).filter((r) => isSquare(r) || isBar(r)), ...strokeRects(rules)];
++  const kept: Rect[] = [];
++  for (const r of [...all].sort((a, b) => b.w * b.h - a.w * a.h)) {
++    const cx = r.x + r.w / 2;
++    const cy = r.y + r.h / 2;
++    if (kept.some((k) => Math.abs(k.x + k.w / 2 - cx) <= 2 && Math.abs(k.y + k.h / 2 - cy) <= 2 && k.w - r.w < 4 && k.h - r.h < 4)) continue;
++    kept.push(r);
++  }
++  const touching = (a: Rect, b: Rect) => {
++    const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
++    const gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
++    const row = Math.abs(a.y - b.y) <= 1.5 && Math.abs(a.h - b.h) <= 1.5 && gx >= -1 && gx <= Math.max(1.5, a.w * 0.35);
++    const col = Math.abs(a.x - b.x) <= 1.5 && Math.abs(a.w - b.w) <= 1.5 && gy >= -1 && gy <= Math.max(1.5, a.h * 0.2);
++    return row || col;
++  };
++  return kept
++    .filter((r) => isBar(r) || !kept.some((o) => o !== r && !isBar(o) && touching(r, o)))
++    .map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h, bar: isBar(r) }));
++}
+diff --git a/tests/drawnChecks.test.ts b/tests/drawnChecks.test.ts
+new file mode 100644
+index 0000000..e09c042
+--- /dev/null
++++ b/tests/drawnChecks.test.ts
+@@ -0,0 +1,76 @@
++/**
++ * Checkboxes drawn as squares (drawnChecks.ts, squares.ts) on synthetic pages: squares drawn as four strokes or
++ * as larger cells, boxes set after their options, and shapes that are no checkbox (a circled number, an
++ * arrowhead, a comb, a guessed square on "CAF No.", outlined letters).
++ */
++import { describe, expect, it } from 'vitest';
++import { detectFields, type PageText } from '../src/engine/detect';
++import type { Field, RawTextItem, Rect, Rules } from '../src/engine/types';
++import { box, endOf, rule, word } from './fixtures/pageText';
++
++/** A page with words, rules, boxes and cells drawn by hand. */
++function page(items: RawTextItem[], rules: Partial<Rules>): PageText {
++  return { width: 612, height: 792, items, rules: { h: rules.h ?? [], v: rules.v ?? [], boxes: rules.boxes ?? [], cells: rules.cells ?? [] } };
++}
++
++/** The page's checkboxes in reading order. */
++const checks = (p: PageText): Field[] =>
++  detectFields([p])
++    .fields.filter((f) => f.kind === 'check')
++    .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
++/** A square drawn as four separate strokes. */
++const strokes = (r: Rect): Pick<Rules, 'h' | 'v'> => ({
++  h: [rule(r.x, r.x + r.w, r.y), rule(r.x, r.x + r.w, r.y + r.h)],
++  v: [
++    { x: r.x, y1: r.y, y2: r.y + r.h },
++    { x: r.x + r.w, y1: r.y, y2: r.y + r.h },
++  ],
++});
++
++describe('drawn checkboxes', () => {
++  it('takes a square drawn as four strokes, named by the words after it', () => {
++    const found = checks(page([word('Individual income tax returns (Forms 1040)', 112, 100)], strokes({ x: 100, y: 92, w: 8, h: 8 })));
++    expect(found).toHaveLength(1);
++    expect(found[0].rect).toEqual({ x: 100, y: 92, w: 8, h: 8 });
++    expect(found[0].caption).toBe('Individual income tax returns (Forms 1040)');
++  });
++
++  it('takes an 18pt square before its option', () => {
++    const found = checks(page([word('US Citizen', 122, 96)], { cells: [{ x: 100, y: 82, w: 18, h: 18 }] }));
++    expect(found.map((f) => f.caption)).toEqual(['US Citizen']);
++  });
++
++  it('names boxes set after their options by the word before each', () => {
++    const single = word('Single', 100, 100);
++    const married = word('Married', endOf(single) + 32, 100);
++    const cells = [
++      { x: endOf(single) + 2, y: 91, w: 10, h: 10 },
++      { x: endOf(married) + 2, y: 91, w: 10, h: 10 },
++    ];
++    expect(checks(page([single, married], { cells })).map((f) => f.caption)).toEqual(['Single', 'Married']);
++  });
++});
++
++describe('shapes that are no checkbox', () => {
++  it('leaves out a square with a number printed inside', () => {
++    expect(checks(page([word('1', 103.5, 99.5, 9), word('Total', 116, 100)], { cells: [{ x: 100, y: 90, w: 12, h: 12 }] }))).toHaveLength(0);
++  });
++
++  it('leaves out the head of an arrow', () => {
++    expect(checks(page([word('Continue', 312, 100)], { boxes: [box(300, 100)], h: [rule(250, 304, 96)] }))).toHaveLength(0);
++  });
++
++  it('leaves out the squares of a comb', () => {
++    const cells = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 100 + i * 10, y: 90, w: 10, h: 10 }));
++    expect(checks(page([word('SSN', 60, 100)], { cells }))).toHaveLength(0);
++  });
++
++  it('leaves out a square guessed before the "No." of "CAF No."', () => {
++    expect(checks(page([word('CAF No.', 352.8, 274.3, 8)], { h: [rule(388.6, 533, 274)] }))).toHaveLength(0);
++  });
++
++  it('leaves out the loops of letters drawn as outlines', () => {
++    const boxes = [232.8, 241.1, 253.1, 262.5, 294.9, 319.3, 334.3].map((x, i) => (i % 2 ? { x, y: 153.5, w: 4.1, h: 4.9 } : { x, y: 151.8, w: 4.3, h: 6.6 }));
++    expect(checks(page([word('RACGP Standards for general practices. This means', 232.8, 169.3, 9)], { boxes }))).toHaveLength(0);
++  });
++});
+
+From b40a6c48a5fde46e56895d5b8794327a12e68bbf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 14:40:53 +0000
+Subject: [PATCH 3/4] Name each checkbox by its own option, with the question
+ it answers
+
+A checkbox's caption is now the option printed with it: words wrapped
+onto the next line, words set over two lines round the box, a word under
+or over it, or what a lone box at the end of a paragraph ticks; cut where
+a slash or a closing bracket ends the choice. Its section is the
+question it answers: read on to its question mark, the heading over a
+column of boxes, or the lead-in nearest before the boxes. A row of Yes /
+No boxes asking two questions parts between them, and twin questions
+are told apart by their rows' own words.
+
+In the guide, Yes / No boxes up to 100pt apart pair up (guideSteps.ts),
+and a question read whole over its lines titles the pair (Guide.tsx).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XvREvcXg6xhgZ3sephxmwA
+---
+ src/engine/checkQuestions.ts | 288 +++++++++++++++++++++++++++++++++++
+ src/engine/checkboxes.ts     | 158 ++++++++++++++-----
+ src/engine/optionWords.ts    |  37 +++++
+ src/ui/Guide.tsx             |   3 +-
+ src/ui/guideSteps.ts         |   4 +-
+ tests/checkQuestions.test.ts | 190 +++++++++++++++++++++++
+ tests/drawnChecks.test.ts    |  82 +++++++++-
+ 7 files changed, 715 insertions(+), 47 deletions(-)
+ create mode 100644 src/engine/checkQuestions.ts
+ create mode 100644 src/engine/optionWords.ts
+ create mode 100644 tests/checkQuestions.test.ts
+
+diff --git a/src/engine/checkQuestions.ts b/src/engine/checkQuestions.ts
+new file mode 100644
+index 0000000..fc34039
+--- /dev/null
++++ b/src/engine/checkQuestions.ts
+@@ -0,0 +1,288 @@
++/**
++ * The question a row of checkboxes answers when no words stand before the boxes on their own line: a numbered
++ * question printed to their left over several lines ("1. Have you ever … pending against you?" with its Yes
++ * and No boxes at the right of the table row), or the last question of the paragraph just above the boxes
++ * ("Can you perform the essential functions …? If you have questions … ask prior to answering."). And what
++ * a lone box at the end of a paragraph ticks ("a Return Transcript, which includes … business days . . . ☐").
++ * Also the lines a question or a box's words run on to, and the row labels that tell twin questions apart.
++ * Used by checkboxes.ts, so a Yes / No pair reads as the question it answers and a lone box as what it ticks.
++ */
++import { lastPart } from './classify';
++import type { Candidate } from './detect';
++import { upperFirst, type Piece } from './rowText';
++import type { Segment } from './textModel';
++import type { Rect } from './types';
++
++/** A list number or letter before a question or an item: "1.", "(a)", "6b", "A.", or a bare "b" before a capital. */
++const LIST_MARK = /^(?:\(?\d{1,2}[a-z]?[.)]?|\(?[a-zA-Z][.)]|[a-z](?=\s+[A-Z]))\s+/;
++/** Most lines read up or down for one question. */
++const MAX_LINES = 6;
++/** A box's bare Yes or No (or its letter). */
++const ANSWER = /^(?:y|n|yes|no)$/i;
++const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();
++
++/** The line just above or below `p` in the same block of text: within a line and a half, starting near its left edge. */
++function nextLine(p: Piece, pieces: Piece[], dir: 1 | -1, fits: (q: Piece) => boolean): Piece | undefined {
++  return pieces
++    .filter((q) => q !== p && fits(q) && dir * (q.baseline - p.baseline) > 2 && dir * (q.baseline - p.baseline) < p.fontSize * 1.8 && Math.abs(q.x0 - p.x0) <= 30)
++    .sort((a, b) => dir * (a.baseline - b.baseline))[0];
++}
++
++/** The sentence of `text` that ends in its first question mark, without a list number before it. */
++function questionIn(text: string): string {
++  const upTo = /^[^?]*\?/.exec(text)?.[0];
++  if (!upTo) return '';
++  return lastPart(upTo.trim(), /(?<=[.!:])\s+(?=[A-Z“"(])/).replace(LIST_MARK, '').trim();
++}
++
++/**
++ * The question asked of the boxes from `first` (the row's first box) on: read from the lines to its left that
++ * sit level with it, going up to where the question starts and down to its question mark, or else the last
++ * question in the paragraph that ends just above the boxes. Empty when no question is printed there.
++ */
++export function questionNear(first: Rect, pieces: Piece[]): string {
++  const leftOf = (q: Piece) => q.x1 <= first.x - 4;
++  // Another pair's bare Yes and No on the row are no question.
++  const level = pieces
++    .filter((q) => leftOf(q) && q.baseline >= first.y - 2 && q.baseline <= first.y + first.h + 3 && !ANSWER.test(q.text.trim()))
++    .sort((a, b) => a.baseline - b.baseline);
++  if (level.length) {
++    let top = level[0];
++    // Up to where the question starts: a line that goes on from the one above starts in lower case.
++    for (let i = 0; i < MAX_LINES && /^[a-z]/.test(top.text.trim()); i++) {
++      const up = nextLine(top, pieces, -1, leftOf);
++      if (!up) break;
++      top = up;
++    }
++    let text = top.text.trim();
++    let at = top;
++    for (let i = 0; i < MAX_LINES && !text.includes('?'); i++) {
++      const down = nextLine(at, pieces, 1, leftOf);
++      if (!down || LIST_MARK.test(down.text.trim())) break;
++      text += ` ${down.text.trim()}`;
++      at = down;
++    }
++    return questionIn(text);
++  }
++  // The paragraph that ends just above the boxes, its last question.
++  const above = pieces
++    .filter((q) => q.x0 < first.x && q.baseline < first.y + 1 && first.y - q.baseline < q.fontSize * 1.6)
++    .sort((a, b) => b.baseline - a.baseline)[0];
++  if (!above) return '';
++  const lines = [above];
++  for (let i = 1; i < MAX_LINES; i++) {
++    const up = nextLine(lines[0], pieces, -1, () => true);
++    if (!up) break;
++    lines.unshift(up);
++  }
++  const text = lines.map((q) => q.text.trim()).join(' ');
++  const questions = text.split(/(?<=\?)\s+/).filter((s) => s.trim().endsWith('?'));
++  return questions.length ? questionIn(questions[questions.length - 1]) : '';
++}
++
++/**
++ * The line under `at` that its words wrap onto: within a line and a half, starting in lower case at most
++ * `left` points from the left, holding no box, with `at` itself running near to that line's end (a line
++ * wraps because it is full; a short one ends its words).
++ */
++function wrapsTo(at: Piece, pieces: Piece[], left: (q: Piece) => boolean, holdsBox: (q: Piece) => boolean): Piece | undefined {
++  const down = pieces.filter((q) => q.baseline - at.baseline > 2 && q.baseline - at.baseline < at.fontSize * 1.8 && left(q)).sort((a, b) => a.baseline - b.baseline)[0];
++  if (!down || !/^[a-z]/.test(down.text.trim()) || holdsBox(down) || at.x1 < down.x1 - at.fontSize * 2) return undefined;
++  return down;
++}
++
++/**
++ * A question that runs on under the line before its boxes ("Has the vehicle been wrecked, … of parts ❑ Yes
++ * ❑ No", going on "and labor to rebuild … at the time of loss?"): the words of `opening` read on down the lines
++ * they wrap onto (wrapsTo) to the question mark. Undefined when no question mark comes.
++ */
++export function questionGoesOn(opening: Piece, pieces: Piece[], holdsBox: (q: Piece) => boolean): string | undefined {
++  let text = opening.text.trim();
++  for (let at = opening, i = 0; i < MAX_LINES && !text.includes('?'); i++) {
++    const down = wrapsTo(at, pieces, (q) => Math.abs(q.x0 - opening.x0) <= 30, holdsBox);
++    if (!down) return undefined;
++    text += ` ${down.text.trim()}`;
++    at = down;
++  }
++  return questionIn(text) || undefined;
++}
++
++/** Where a box's words end a sentence: a full stop, question or exclamation mark, or semicolon, before a space or the end. */
++const SENTENCE_END = /[.?!;](?=\s|$)/;
++
++/**
++ * The rest of a box's words where they wrap onto the lines under them ("❑ My signature authorizes the", going
++ * on "person(s) named in Section 1 to register this vehicle in that person's name. I …"), back at or left of
++ * where the words start: up to the end of the sentence, at most two lines. Undefined when the words end
++ * their sentence on their own line or nothing goes on.
++ */
++export function captionGoesOn(words: Piece, pieces: Piece[], holdsBox: (q: Piece) => boolean): string | undefined {
++  if (SENTENCE_END.test(words.text.trim())) return undefined;
++  const more: string[] = [];
++  for (let at = words, i = 0; i < 2; i++) {
++    const down = wrapsTo(at, pieces, (q) => q.x0 <= words.x0 + 2 && q.x1 > words.x0 + 2, holdsBox);
++    if (!down) break;
++    const text = down.text.trim();
++    const end = SENTENCE_END.exec(text);
++    more.push(end ? text.slice(0, end.index) : text);
++    if (end) break;
++    at = down;
++  }
++  const rest = more.join(' ').replace(/[\s,:]+$/, '').trim();
++  return rest || undefined;
++}
++
++/**
++ * The heading of a column of boxes, a line ending in a colon printed just over its top box and across it
++ * ("TYPE (check one):" over ❑ Home, ❑ Business, ❑ Other), starting near the column rather than at the left of
++ * the table. Undefined when the box stands in no column of two or more, or nothing heads it.
++ */
++export function columnHeading(box: Candidate, boxes: Candidate[], pieces: Piece[]): Piece | undefined {
++  const column = boxes.filter((b) => Math.abs(b.rect.x - box.rect.x) < 3).sort((a, b) => a.rect.y - b.rect.y);
++  // Up the column from the box while the boxes follow each other closely.
++  let top = box;
++  for (let i = column.indexOf(box) - 1; i >= 0 && top.rect.y - (column[i].rect.y + column[i].rect.h) < top.rect.h * 1.5; i--) top = column[i];
++  const below = column[column.indexOf(box) + 1];
++  const near = (a: Candidate, b: Candidate | undefined) => !!b && b.rect.y - (a.rect.y + a.rect.h) < a.rect.h * 1.5;
++  if (top === box && !near(box, below)) return undefined;
++  return pieces.find(
++    (p) =>
++      /:$/.test(p.text.trim()) &&
++      p.baseline <= top.rect.y + 1 &&
++      top.rect.y - p.baseline < p.fontSize * 1.8 &&
++      p.x0 <= top.rect.x + 4 &&
++      p.x0 >= top.rect.x - p.fontSize * 3 &&
++      p.x1 >= top.rect.x + top.rect.w,
++  );
++}
++
++/**
++ * The words of a box set between two lines of them rather than level with either ("☐" beside "Licensed
++ * Social" over "Worker (LSW)"): two lines that start just right of it, one ending above its middle and the
++ * next below, read as one caption. Neither line may start beside another box, have a box between it and
++ * this one, or ask a question; undefined when no such pair of lines is there.
++ */
++export function besideTwoLines(box: Candidate, pieces: Piece[], boxes: Candidate[]): { text: string; rect: Rect } | undefined {
++  const right = box.rect.x + box.rect.w;
++  const mid = box.rect.y + box.rect.h / 2;
++  const others = boxes.filter((b) => b !== box);
++  const starts = (p: Piece) =>
++    p.x0 >= right - 1 &&
++    p.x0 - right < Math.max(6, box.rect.w * 1.2, p.fontSize * 1.3) &&
++    !others.some((b) => b.rect.x >= right - 1 && b.rect.x < p.x0 && b.rect.y < mid && b.rect.y + b.rect.h > mid) &&
++    !others.some((b) => b.rect.x < p.x0 && p.x0 - (b.rect.x + b.rect.w) < p.fontSize * 1.3 && b.rect.y < p.baseline && b.rect.y + b.rect.h > p.baseline - p.fontSize * 0.75);
++  const upper = pieces.filter((p) => starts(p) && p.baseline <= mid + 1 && p.baseline >= mid - p.fontSize * 0.7).sort((a, b) => b.baseline - a.baseline)[0];
++  if (!upper) return undefined;
++  const lower = pieces
++    .filter((p) => p !== upper && starts(p) && Math.abs(p.x0 - upper.x0) <= 2 && p.baseline > mid && p.baseline - upper.baseline >= upper.fontSize * 0.9 && p.baseline - upper.baseline <= upper.fontSize * 1.6)
++    .sort((a, b) => a.baseline - b.baseline)[0];
++  if (!lower) return undefined;
++  const top = upper.text.trim();
++  const text = (top.endsWith('-') ? top.slice(0, -1) + lower.text.trim() : `${top} ${lower.text.trim()}`).replace(/[\s,:;]+$/, '');
++  if (text.includes('?')) return undefined;
++  const y = upper.baseline - upper.fontSize * 0.8;
++  return { text, rect: { x: upper.x0, y, w: Math.max(upper.x1, lower.x1) - upper.x0, h: lower.baseline + lower.fontSize * 0.2 - y } };
++}
++
++/**
++ * The label of the row a box sits in: the line printed nearest above it that ends before it ("NAME OF
++ * PRIMARY REGISTRANT (Last, First, …)" over the row that holds "Name Change Yes ❑ No ❑"), without its
++ * bracketed note.
++ */
++function rowLabel(first: Candidate, pieces: Piece[]): string {
++  const label = pieces
++    .filter((p) => p.baseline < first.rect.y && first.rect.y - p.baseline < p.fontSize * 2.5 && p.x1 < first.rect.x - 8)
++    .sort((a, b) => b.baseline - a.baseline)[0];
++  return label ? label.text.split(/\s+\(/)[0].replace(/[\s:]+$/, '').trim() : '';
++}
++
++/**
++ * Yes / No boxes on one page that ask the same question, printed over them, in different rows ("Name Change"
++ * over "Yes ❑ No ❑" in the primary registrant's row and again in the co-registrant's) say whose row each is:
++ * its row's label (rowLabel) goes before the question, when every row's label is found and they all differ.
++ * Without it, Step by step would ask "Name Change" twice. A row with words of its own before the boxes is left
++ * to titles.ts, which names copies by those words. Only the boxes in `boxes` are looked at.
++ */
++export function tellTwinsApart(boxes: Candidate[], pieces: Piece[]): void {
++  const byQuestion = new Map<string, Candidate[]>();
++  for (const b of boxes) {
++    if (!b.section?.trim() || !ANSWER.test((b.caption ?? '').trim())) continue;
++    const key = plain(b.section);
++    byQuestion.set(key, [...(byQuestion.get(key) ?? []), b]);
++  }
++  for (const twins of byQuestion.values()) {
++    const rows: Candidate[][] = [];
++    for (const b of [...twins].sort((p, q) => p.baseline - q.baseline || p.rect.x - q.rect.x)) {
++      const row = rows.find((r) => Math.abs(r[0].baseline - b.baseline) < 3);
++      if (row) row.push(b);
++      else rows.push([b]);
++    }
++    const bare = (first: Candidate) => pieces.every((p) => Math.abs(p.baseline - first.baseline) >= 3 || p.x1 > first.rect.x + 1 || ANSWER.test(p.text.trim()));
++    if (rows.length < 2 || !rows.every((r) => bare(r[0]))) continue;
++    const labels = rows.map((r) => rowLabel(r[0], pieces));
++    if (labels.some((l) => !/\p{L}{2}/u.test(l)) || new Set(labels.map(plain)).size < labels.length) continue;
++    rows.forEach((r, i) => r.forEach((b) => (b.section = `${labels[i]} · ${b.section}`)));
++  }
++}
++
++/** Leader dots at the end of a line: the line ends an item that leads into its own box. */
++const LEADER_END = /(?:\.\s?){3,}\s*$/;
++/** Leader dots, or a last dot set apart from its word, at the end of the words before a box. */
++const LEADERS = /\s*(?:(?:\.\s?){2,}|\s\.)\s*$/;
++/** An instruction to tick the box: "check here", "check this box", "you may check this box", "(Check box here)". */
++const CUE = /\b(?:you\s+(?:may|must|should|can)\s+)?check\s+(?:here|this\s+box|the\s+box|box(?:\s+here)?)\b/i;
++
++const segRect = (s: Segment): Rect => ({ x: s.left, y: s.baseline - s.fontSize * 0.8, w: s.right - s.left, h: s.fontSize });
++
++/** What a sentence with a cue says to tick for: the condition after the cue ("check this box if you have …"), or the words before it. */
++function cueClause(sentence: string): string {
++  const m = CUE.exec(sentence);
++  if (!m) return '';
++  const after = sentence.slice(m.index + m[0].length).replace(LEADERS, '').replace(/[\s.:;)]+$/, '').trim();
++  if (/^if\s+\S/i.test(after)) return upperFirst(after);
++  return sentence.slice(0, m.index).replace(/[\s,;:(]+$/, '').replace(/\s+(?:and|or)$/i, '').replace(/[\s,;:]+$/, '').trim();
++}
++
++/** A clause as a caption: no list number or arrow in front, no dots behind, a capital first. */
++const tidy = (text: string) => upperFirst(text.replace(LIST_MARK, '').replace(/^[▶►•→]\s*/, '').replace(LEADERS, '').replace(/[\s,.:;]+$/, '').trim());
++
++/**
++ * What a lone box at the end of a paragraph ticks, read from the lines that lead into it, up to the line that
++ * opens the item or to a line that `stops` (one holding another box): the clause a cue sentence gives ("If the
++ * applicant is a minor, check this box" ticks "If the applicant is a minor"), or else the first clause of the
++ * item's first line without its list letter ("a Return Transcript, which includes …" is "Return Transcript").
++ * Undefined when neither is printed.
++ */
++export function tickedBy(last: Piece, pieces: Piece[], stops: (s: Segment) => boolean): { text: string; rect: Rect } | undefined {
++  const segs = [...new Set(pieces.map((p) => p.seg))];
++  // A cue set apart on the line ("3. I claim exemption …     (Check box here)") goes with the words before it.
++  const words = last.text.trim();
++  const bare = CUE.test(words) && words.split(/\s+/).length <= 4;
++  const row = bare ? segs.filter((s) => Math.abs(s.baseline - last.seg.baseline) < 1 && s.left < last.seg.left).sort((a, b) => a.left - b.left) : [];
++  const lines = [row[0] ?? last.seg];
++  while (lines.length < 9 && !LIST_MARK.test(lines[0].text.trim())) {
++    const cur = lines[0];
++    const up = segs
++      .filter((s) => s.baseline < cur.baseline - 2 && cur.baseline - s.baseline < cur.fontSize * 1.8 && Math.abs(s.left - cur.left) <= 30)
++      .sort((a, b) => b.baseline - a.baseline)[0];
++    if (!up || stops(up) || LEADER_END.test(up.text.trim())) break;
++    lines.unshift(up);
++  }
++  const own = [...row.map((s) => s.text.trim()), last.seg.text.slice(0, last.start + last.text.length).trim()].join(' ');
++  const text = [...lines.slice(0, -1).map((s) => s.text.trim()), own].join(' ').replace(LEADERS, '');
++  const sentences = text.split(/(?<=[.?!)])\s+(?=[A-Z“"(])/);
++  for (let i = 0; i < sentences.length; i++) {
++    if (!CUE.test(sentences[i])) continue;
++    // A cue standing alone ("(Check box here)") ticks the sentence before it.
++    const c = tidy(cueClause(sentences[i]) || (i > 0 ? sentences[i - 1] : ''));
++    if (/\p{L}{2}/u.test(c)) return { text: c, rect: segRect(last.seg) };
++  }
++  if (lines.length < 2) return undefined;
++  const lead = tidy(lines[0].text.trim().replace(LIST_MARK, '').split(/,\s+(?:which|that|who)\b|\.\s|:\s|\s+\(/)[0]);
++  return /\p{L}{2}/u.test(lead) ? { text: lead, rect: segRect(lines[0]) } : undefined;
++}
++
++/** The words before a lone box as its caption: without a list number in front or leader dots behind. */
++export function statement(text: string): string {
++  return tidy(text);
++}
+diff --git a/src/engine/checkboxes.ts b/src/engine/checkboxes.ts
+index d418296..1f42132 100644
+--- a/src/engine/checkboxes.ts
++++ b/src/engine/checkboxes.ts
+@@ -9,11 +9,17 @@
+  * line above that ends in a colon ("Applicant was referred to Landlord by:").
+  * Called by detect.ts: glyphChecks before grid.ts, nameChecks once every blank on the page is known.
+  */
++import { besideTwoLines, captionGoesOn, columnHeading, questionGoesOn, questionNear, statement, tellTwinsApart, tickedBy } from './checkQuestions';
+ import { captionLabel, lastPart } from './classify';
+ import type { Candidate } from './detect';
++import { wordBy, YES_NO } from './drawnChecks';
++import { negatedChoice, optionText, restOf } from './optionWords';
+ import { CONNECTOR, type Glyph, type Piece } from './rowText';
+ import type { Rect } from './types';
+ 
++// Still exported from here for the modules and tests that import it from this file.
++export { negatedChoice } from './optionWords';
++
+ const same = (a: number, b: number) => Math.abs(a - b) < 3;
+ /** An option set before its box has at most this many words ("Not sure ❑"). */
+ const SHORT_OPTION = 4;
+@@ -50,34 +56,6 @@ export function glyphChecks(glyphs: Glyph[], taken: Candidate[], pageIndex: numb
+   return out;
+ }
+ 
+-/**
+- * Cuts an option's words where a new sentence or clause starts after it: "no If yes, co-applicant must…" is
+- * "no", "in person that Applicant was" is "in person".
+- */
+-function optionText(text: string): string {
+-  return text
+-    .split(/\s+(?=(?:If|Note|Please|See)\b)|[.;:]\s|\s+(?=(?:that|which|who)\s)/)[0]
+-    .replace(/[\s:,]+$/, '')
+-    .trim();
+-}
+-
+-/**
+- * The second of two choices set in a sentence ends with its verb: after "❑ submits", "❑ will not submit an
+- * application deposit" is the choice "will not submit"; after "❑ has", "❑ has not viewed the Property" is
+- * "has not". The rest of the sentence is what both choices answer. Undefined when it is no such choice.
+- */
+-export function negatedChoice(text: string, prev: string | undefined): string | undefined {
+-  const m = /^((?:\S+\s+){0,2}?not)\b\s*(\S+)?/i.exec(text.trim());
+-  if (!m || !prev || prev.trim().split(/\s+/).length > 3) return undefined;
+-  const stem = (w: string) => w.toLowerCase().replace(/(?:es|s|ed|ing)$/, '').slice(0, 5);
+-  const verb = m[2]?.replace(/[.,;:]+$/, '') ?? '';
+-  const last = prev.trim().split(/\s+/).pop() ?? '';
+-  return verb && stem(verb) === stem(last) ? `${m[1]} ${verb}` : m[1];
+-}
+-
+-/** What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was"). */
+-const restOf = (text: string) => text.slice(optionText(text).length).replace(/^[\s.;:,]+/, '').trim();
+-
+ /** Only a list number and a "$" before a blank ("(1) $ ________"): no words of a caption. */
+ const MARKER_ONLY = /^(?:\(?\d{1,2}[.)]|\([a-z]\)|[a-z][.)])?\s*\$?$/i;
+ 
+@@ -156,7 +134,8 @@ function wordsRect(p: Piece, a: number, b: number): Rect {
+ 
+ /**
+  * Boxes set after their options ("Yes ❑ No ❑"): every box on the row has words hard against its left, and
+- * the last box has nothing of its own right after it. Each box's option is the piece since the box before it,
++ * the last box has nothing of its own right after it: what follows it is well apart, or a follow-up that opens
++ * with "if" ("YES ❑ NO ❑ ; if YES, please explain:"). Each box's option is the piece since the box before it,
+  * or for the first box the last word of the line it ends ("… seating positions? . . . Yes ❑").
+  */
+ function trailingOptions(row: Candidate[], onRow: Piece[]): Map<Candidate, { text: string; rect: Rect; piece: Piece }> | undefined {
+@@ -180,11 +159,33 @@ function trailingOptions(row: Candidate[], onRow: Piece[]): Map<Candidate, { tex
+   }
+   const end = prev!.rect.x + prev!.rect.w;
+   const tail = onRow.filter((p) => p.x0 >= end - 1).sort((p, q) => p.x0 - q.x0)[0];
+-  return !tail || tail.x0 - end > Math.max(gap * 2 + 4, tail.fontSize * 1.2) ? out : undefined;
++  const apart = !tail || tail.x0 - end > Math.max(gap * 2 + 4, tail.fontSize * 1.2);
++  return apart || /^[;,(]?\s*if\b/i.test(tail.text.trim()) ? out : undefined;
+ }
+ 
+-/** What a row of boxes set after their options answers: the words before its first option, or the heading just above it. */
+-function trailingSection(first: { text: string; piece: Piece }, onRow: Piece[], pieces: Piece[]): string {
++/**
++ * The boxes at the end of a row that each have words hard against their left ("… communications ☐ Check if
++ * new: Address ☐ Telephone No. ☐ Fax No. ☐" ends in three): the ones a row of options set before their boxes
++ * holds when a box before them stands apart.
++ */
++function tightRun(row: Candidate[], onRow: Piece[]): Candidate[] {
++  let from = row.length;
++  while (from > 0) {
++    const b = row[from - 1];
++    const left = onRow.filter((p) => p.x1 <= b.rect.x + 1).sort((p, q) => q.x1 - p.x1)[0];
++    if (!left || b.rect.x - left.x1 > Math.max(3, left.fontSize * 0.6)) break;
++    from--;
++  }
++  return row.slice(from);
++}
++
++/**
++ * What a row of boxes set after their options answers: the words before its first option, or the heading just
++ * above it, or else the question in the paragraph just above the row ("Have you … ever committed any fraud …?"
++ * over "YES ❑ NO ❑"), or the statement printed right over it ("I consent to being contacted …" over "Yes ❑
++ * No ❑"). `box` is the row's first box; `onRow` holds only the words since the boxes before them.
++ */
++function trailingSection(first: { text: string; piece: Piece }, box: Candidate, onRow: Piece[], pieces: Piece[]): string {
+   const p = first.piece;
+   const rest = p.text.trim().slice(0, -first.text.length).replace(/[\s.:]+$/, '').trim();
+   const before = rest ? undefined : onRow.filter((q) => q.x1 <= p.x0 + 1).sort((a, b) => b.x1 - a.x1)[0];
+@@ -194,7 +195,30 @@ function trailingSection(first: { text: string; piece: Piece }, onRow: Piece[],
+   const above = pieces
+     .filter((q) => q.baseline < p.baseline - 2 && p.baseline - q.baseline < p.fontSize * 2.2 && Math.abs(q.x0 - p.x0) < 8 && q.text.trim().split(/\s+/).length <= 5)
+     .sort((a, b) => b.baseline - a.baseline)[0];
+-  return above ? above.text.trim().replace(/:$/, '') : '';
++  if (above) return above.text.trim().replace(/:$/, '');
++  // Read from the first option on, so it is not taken for words before the boxes.
++  const asked = questionNear({ ...box.rect, x: p.x0 + 1 }, pieces);
++  if (asked) return asked;
++  const over = pieces
++    .filter((q) => q.baseline < box.rect.y + 1 && box.rect.y - q.baseline < q.fontSize * 1.6 && Math.abs(q.x0 - p.x0) < 8)
++    .sort((a, b) => b.baseline - a.baseline)[0];
++  return over ? lastPart(over.text.trim(), /(?<=[.?!;])\s+(?=[A-Z(])/).replace(/[\s.:]+$/, '') : '';
++}
++
++/**
++ * The boxes in `boxes` (one row's Yes / No boxes) that go with `box`: a row holding two questions' boxes ("Yes ❑
++ * No ❑      Yes ❑ No ❑") parts where two boxes stand much further apart than the closest two.
++ */
++function groupOf(box: Candidate, boxes: Candidate[]): Candidate[] {
++  const sorted = [...boxes].sort((a, b) => a.rect.x - b.rect.x);
++  const gaps = sorted.slice(1).map((b, i) => b.rect.x - sorted[i].rect.x);
++  const step = Math.min(...gaps);
++  const groups: Candidate[][] = [[sorted[0]]];
++  sorted.slice(1).forEach((b, i) => {
++    if (gaps[i] > Math.max(50, step * 1.8)) groups.push([b]);
++    else groups[groups.length - 1].push(b);
++  });
++  return groups.find((g) => g.includes(box)) ?? sorted;
+ }
+ 
+ /**
+@@ -203,18 +227,31 @@ function trailingSection(first: { text: string; piece: Piece }, onRow: Piece[],
+  */
+ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+   const boxes = fields.filter((f) => f.kind === 'check');
+-  for (const box of boxes) {
+-    if (box.caption !== undefined) continue;
++  const fresh = boxes.filter((b) => b.caption === undefined);
++  // A line holding a box is a row of its own, never the rest of words wrapped from the line above.
++  const holdsBox = (p: Piece) => boxes.some((b) => same(b.baseline, p.baseline));
++  for (const box of fresh) {
+     const right = box.rect.x + box.rect.w;
+     const row = boxes.filter((b) => same(b.baseline, box.baseline)).sort((a, b) => a.rect.x - b.rect.x);
+     const nextBox = row.find((b) => b.rect.x > right - 1);
+-    const onRow = pieces.filter((p) => same(p.baseline, box.baseline));
+-    const trailing = trailingOptions(row, onRow);
++    // Words level with the box or, starting hard after a box taller than they are, set within its height.
++    const within = (p: Piece) =>
++      p.fontSize < box.rect.h && p.baseline > box.rect.y + box.rect.h * 0.4 && p.baseline < box.rect.y + box.rect.h + 1 && p.x0 >= right - 1 && p.x0 - right < Math.max(6, p.fontSize * 1.3);
++    const onRow = pieces.filter((p) => same(p.baseline, box.baseline) || within(p));
++    const run = tightRun(row, onRow);
++    const trailing = trailingOptions(row, onRow) ?? (run.length < row.length ? trailingOptions(run, onRow) : undefined);
+     const own = trailing?.get(box);
+     if (trailing && own) {
+       box.caption = own.text;
+       box.captionRect = own.rect;
+-      const section = trailingSection(trailing.get(row[0])!, onRow, pieces);
++      // A row of Yes / No pairs may ask more than one question: this box's group's own, from the words since
++      // the group before it.
++      const keys = [...trailing.keys()];
++      const pairs = keys.every((b) => YES_NO.test(trailing.get(b)!.text));
++      const firstBox = pairs ? groupOf(box, keys)[0] : keys[0];
++      const prev = keys[keys.indexOf(firstBox) - 1];
++      const since = prev ? onRow.filter((p) => p.x0 >= prev.rect.x + prev.rect.w - 1) : onRow;
++      const section = trailingSection(trailing.get(firstBox)!, firstBox, since, pieces);
+       if (section) box.section = section;
+       box.label = captionLabel(own.text);
+       continue;
+@@ -241,6 +278,9 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+     let caption = '';
+     let at: Rect | undefined;
+     const bare = row.length === 2 && !onRow.some((p) => p.x1 < row[1].rect.x && p.x0 > row[0].rect.x) && onRow.some((p) => p.x0 > row[1].rect.x && /\?/.test(p.text));
++    const lone = !onRow.some((p) => p.x0 >= right - 1);
++    const word = lone ? (wordBy(box.rect, pieces, 'below') ?? wordBy(box.rect, pieces, 'above')) : undefined;
++    const under = word && (YES_NO.test(word.text) || word.alone) ? word : undefined;
+     if (negated) {
+       caption = negated;
+       at = rectOf(after);
+@@ -250,9 +290,17 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+     } else if (after) {
+       caption = optionText(after.text);
+       at = rectOf(after);
++      // Words that run to the end of their line and wrap onto the next read on to the end of their sentence.
++      const last = !onRow.some((p) => p !== after && p.x0 >= after.x1 - 1) && !row.some((b) => b.rect.x > after.x0);
++      const more = last && caption === after.text.trim() ? captionGoesOn(after, pieces, holdsBox) : undefined;
++      if (more) caption = `${caption} ${more}`;
+     } else if (bare) {
+       // A bare pair before a question reads Yes, then No.
+       caption = box === row[0] ? 'Yes' : 'No';
++    } else if (under) {
++      // A box with its word printed under (or over) it, alone on that line: the "YES" under a box in a table row.
++      caption = under.text;
++      at = under.rect;
+     } else {
+       // A column heading straight above the box, with nothing else printed between: close by, or over a
+       // column of boxes that reaches down to this one. A word that names a blank on its own row is no heading.
+@@ -266,6 +314,13 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+       if (head && !between && column && !names) {
+         caption = wordAt(head, cx).replace(/[:?]+$/, '');
+         at = rectOf(head);
++      } else if (lone) {
++        // Its words beside it over two lines, the box set between them.
++        const beside = besideTwoLines(box, pieces, boxes);
++        if (beside) {
++          caption = optionText(beside.text);
++          at = beside.rect;
++        }
+       }
+     }
+     // The question or lead-in it answers: the nearest words before it that are no other box's option, or
+@@ -274,7 +329,8 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+     let section = '';
+     let before: Piece | undefined;
+     for (const p of onRow.filter((q) => q.x1 <= box.rect.x + 1).sort((p, q) => q.x1 - p.x1)) {
+-      const text = isOption(p) ? restOf(p.text) : p.text.trim();
++      // Without the bracket the choices open with: "The condition ( ❑ has / ❑ has not)" answers "The condition".
++      const text = (isOption(p) ? restOf(p.text) : p.text.trim()).replace(/\s*\($/, '');
+       if (!text) continue;
+       // The last sentence only: "…reviewing this application. Applicant ❑ submits" answers "Applicant".
+       section = lastPart(text, /(?<=[.?!;])\s+(?=[A-Z(])/).replace(/:$/, '');
+@@ -288,15 +344,34 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+         .sort((p, q) => q.rect.x - p.rect.x)[0];
+       if (prev?.section) section = `${prev.section} ${section}`;
+     }
++    // A question that runs on under the line before its boxes reads on to its question mark.
++    if (before && !isOption(before) && !section.includes('?')) section = questionGoesOn(before, pieces, holdsBox) ?? section;
++    // A column of boxes under its own heading answers that, not words left of the heading on their rows that
++    // name a blank there ("ZIP CODE: ____  ❑ Business" under "TYPE (check one):") or lead into nothing of theirs.
++    const heading = YES_NO.test(caption) ? undefined : columnHeading(box, boxes, pieces);
++    const blankAfter = (p: Piece) => fields.some((f) => f.kind !== 'check' && f.rect.x >= p.x1 - 2 && f.rect.x < box.rect.x && f.rect.y < box.rect.y + box.rect.h && f.rect.y + f.rect.h > box.rect.y);
++    const leadIn = (p: Piece) => /:$/.test(p.text.trim()) && !blankAfter(p);
++    if (heading && (!before || (before.x1 < heading.x0 && !leadIn(before)))) section = heading.text.trim().replace(/:$/, '');
+     if (!section && blank?.section) section = blank.section;
+     if (!section && !after && !blank) section = questionRightOf(row[row.length - 1].rect.x + 4, box.baseline, pieces, boxes);
++    // No words before the boxes on their line: the question printed to their left over its lines, or above them.
++    if (!section && !before) section = questionNear(row[0].rect, pieces);
+     if (!section) {
+-      // A lead-in line ending in a colon, unless it only gives an instruction in brackets.
++      // A lead-in line ending in a colon, unless it only gives an instruction in brackets; of two on one line
++      // ("LICENSE NUMBER: ____  CURRENT LICENSE TYPE: ❑ LSW"), the one nearest before the boxes.
+       const lead = pieces
+         .filter((p) => p.baseline < box.baseline - 2 && box.baseline - p.baseline < 30 && p.x0 <= row[0].rect.x + 4 && /:$/.test(p.text.trim()) && /\w/.test(p.text.replace(/\([^)]*\)/g, '')))
+-        .sort((p, q) => q.baseline - p.baseline)[0];
++        .sort((p, q) => q.baseline - p.baseline || q.x1 - p.x1)[0];
+       if (lead) section = lead.text.trim().replace(/:$/, '');
+     }
++    // A lone box after words of its own ("Check if to be sent copies of notices ☐", "… business days . . . ☐")
++    // ticks what they say: what a "check here" there gives, the item that opens the paragraph, or the words.
++    if (!caption && before && !isOption(before) && !row.some((b) => b !== box && b.rect.x > before!.x1 && b.rect.x < box.rect.x)) {
++      const lead = tickedBy(before, pieces, (s) => boxes.some((b) => b !== box && same(b.baseline, s.baseline)));
++      caption = lead?.text ?? statement(section);
++      at = lead?.rect ?? rectOf(before);
++      section = '';
++    }
+     box.caption = caption;
+     if (at) box.captionRect = at;
+     if (section) box.section = section;
+@@ -304,4 +379,5 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+     const named = caption || section;
+     if (named) box.label = captionLabel(named.split(/\s+/).length > 4 ? named.split(/\s+/).slice(0, 4).join(' ') : named);
+   }
++  tellTwinsApart(fresh, pieces);
+ }
+diff --git a/src/engine/optionWords.ts b/src/engine/optionWords.ts
+new file mode 100644
+index 0000000..45efcb6
+--- /dev/null
++++ b/src/engine/optionWords.ts
+@@ -0,0 +1,37 @@
++/**
++ * The words of one choice among several set in a line, cut from the rest of its sentence: "❑ no If yes, …" is
++ * "no", "❑ has /" (before "❑ has not") is "has", "❑ will not submit an application deposit" (after "❑ submits")
++ * is "will not submit". Also what is left of a piece after its choice's words, which the boxes after it answer.
++ * Used by checkboxes.ts when it names the boxes on a page.
++ */
++
++/**
++ * Cuts an option's words where a new sentence or clause starts after it: "no If yes, co-applicant must…" is
++ * "no", "in person that Applicant was" is "in person", and "Yes or" (before the next box's "No") is "Yes",
++ * as "has /" (before "❑ has not") is "has" and the last of a bracketed set, "will not be able) to …", ends there.
++ */
++export function optionText(text: string): string {
++  return (/^[^()]*\s[^()]*(?=\))|^[^()\s]{4,}(?=\))/.exec(text)?.[0] ?? text)
++    .split(/\s+(?=(?:If|Note|Please|See)\b)|[.;:]\s|\s+(?=(?:that|which|who)\s)/)[0]
++    .replace(/[\s:,/]+$/, '')
++    .replace(/\s+(?:or|and|and\/or)$/i, '')
++    .trim();
++}
++
++/**
++ * The second of two choices set in a sentence ends with its verb: after "❑ submits", "❑ will not submit an
++ * application deposit" is the choice "will not submit"; after "❑ has", "❑ has not viewed the Property" is
++ * "has not". The rest of the sentence is what both choices answer. Undefined when it is no such choice, as
++ * after a choice that is itself negative ("❑ was not able / ❑ will not be able").
++ */
++export function negatedChoice(text: string, prev: string | undefined): string | undefined {
++  const m = /^((?:\S+\s+){0,2}?not)\b\s*(\S+)?/i.exec(text.trim());
++  if (!m || !prev || prev.trim().split(/\s+/).length > 3 || /\bnot\b/i.test(prev)) return undefined;
++  const stem = (w: string) => w.toLowerCase().replace(/(?:es|s|ed|ing)$/, '').slice(0, 5);
++  const verb = m[2]?.replace(/[.,;:]+$/, '') ?? '';
++  const last = prev.trim().split(/\s+/).pop() ?? '';
++  return verb && stem(verb) === stem(last) ? `${m[1]} ${verb}` : m[1];
++}
++
++/** What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was"). */
++export const restOf = (text: string) => text.slice(optionText(text).length).replace(/^[\s.;:,/)]+/, '').trim();
+diff --git a/src/ui/Guide.tsx b/src/ui/Guide.tsx
+index c308ee1..690f4c0 100644
+--- a/src/ui/Guide.tsx
++++ b/src/ui/Guide.tsx
+@@ -444,7 +444,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
+   // words printed with it when detection named it nothing. Until those words are read the title waits, empty,
+   // rather than showing "Yes or no" or "Blank" and then changing (the pages of the next steps are read ahead).
+   const fieldSection = field?.section?.trim() ?? '';
+-  const asked = fieldSection.includes(' · ')
++  // A question detection read whole, over all its lines, comes before the one line printed by the box.
++  const asked = fieldSection.includes(' · ') || fieldSection.endsWith('?')
+     ? upperFirst(calmSection(fieldSection))
+     : printed.known
+       ? printed.question || upperFirst(calmCaps(fieldSection))
+diff --git a/src/ui/guideSteps.ts b/src/ui/guideSteps.ts
+index 817964d..29ae9de 100644
+--- a/src/ui/guideSteps.ts
++++ b/src/ui/guideSteps.ts
+@@ -55,8 +55,8 @@ export function answerWord(field: Pick<Field, 'kind' | 'label'>): 'yes' | 'no' |
+   return word === 'yes' || word === 'y' ? 'yes' : word === 'no' || word === 'n' ? 'no' : null;
+ }
+ 
+-/** How far apart, in points, the two boxes of a Yes / No pair can be along their line. */
+-const PAIR_GAP = 90;
++/** How far apart, in points, the two boxes of a Yes / No pair can be along their line ("[_____] YES  [_____] NO"). */
++const PAIR_GAP = 100;
+ 
+ /** The checkbox nearest along the same printed line, within PAIR_GAP. */
+ function nearestOnLine(field: Field, fields: readonly Field[]): Field | null {
+diff --git a/tests/checkQuestions.test.ts b/tests/checkQuestions.test.ts
+new file mode 100644
+index 0000000..928754d
+--- /dev/null
++++ b/tests/checkQuestions.test.ts
+@@ -0,0 +1,190 @@
++/**
++ * The questions and captions of checkboxes read past one line (checkQuestions.ts with checkboxes.ts), on synthetic
++ * pages: a question that runs on under its boxes' line, a box's words that wrap onto the next line, a box set
++ * between the two lines of its words, words within the height of a taller box, the slash and the bracket round
++ * a set of choices, the lead-in nearest the boxes, the heading over a column of boxes, twin questions told apart
++ * by their rows' labels, Yes / No boxes set after their words with an "if yes" after them, a row of Yes / No
++ * boxes that asks two questions, and a statement printed over a bare Yes / No row.
++ */
++import { describe, expect, it } from 'vitest';
++import { detectFields, type PageText } from '../src/engine/detect';
++import type { Field, RawTextItem } from '../src/engine/types';
++import { yesNoPartner } from '../src/ui/guideSteps';
++import { endOf, pageOf, word } from './fixtures/pageText';
++
++/** A ballot box printed as a character, `size` points. */
++const tick = (x: number, baseline: number, size = 9): RawTextItem => ({ str: '\u2610', x, y: baseline, width: size * 0.8, fontSize: size, fontName: 'Helvetica' });
++
++/** The page's checkboxes in reading order. */
++const checks = (p: PageText): Field[] =>
++  detectFields([p])
++    .fields.filter((f) => f.kind === 'check')
++    .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
++
++/** Words, then a box hard after them: the box's place. */
++const after = (item: RawTextItem, gap = 2) => endOf(item) + gap;
++
++describe('questions read past one line', () => {
++  it('reads a question that runs on under the line before its boxes to its question mark', () => {
++    const opening = word('Has the vehicle been damaged so badly that the total cost of its parts', 36, 100, 9);
++    const yes = tick(after(opening, 12), 100);
++    const yesWord = word('Yes', endOf(yes) + 3, 100, 9);
++    const no = tick(endOf(yesWord) + 12, 100);
++    const items = [opening, yes, yesWord, no, word('No', endOf(no) + 3, 100, 9), word('and labor to rebuild it is more than its value at the time of loss?', 36, 110, 9)];
++    const found = checks(pageOf(items));
++    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
++    const question = 'Has the vehicle been damaged so badly that the total cost of its parts and labor to rebuild it is more than its value at the time of loss?';
++    expect(found.map((f) => f.section)).toEqual([question, question]);
++    expect(yesNoPartner(found[0], found)).toBe(found[1]);
++  });
++
++  it('reads a box’s words on where they wrap onto the line under them, to the end of the sentence', () => {
++    const wrapped = word('person(s) named in Section 1 to register this vehicle in that person’s name. I', 36, 207.4, 7);
++    const own = word('My signature authorizes the', 0, 200, 8);
++    own.x = endOf(wrapped) - own.width;
++    const items = [word('AUTHORIZATION', 36, 200, 8), tick(own.x - 9, 200, 7), own, wrapped, word('have provided the current ownership document.', 36, 214.8, 7)];
++    expect(checks(pageOf(items)).map((f) => f.caption)).toEqual(['My signature authorizes the person(s) named in Section 1 to register this vehicle in that person’s name']);
++  });
++
++  it('keeps a short caption whole when a longer line under it starts in lower case', () => {
++    const items = [word('Type:', 36, 300), tick(70, 300), word('Other', 82, 300), word('the kind of vehicle as the title lists it, in full and without short forms', 36, 311)];
++    expect(checks(pageOf(items)).map((f) => f.caption)).toEqual(['Other']);
++  });
++
++  it('reads the words of a box set between their two lines, level with neither', () => {
++    const options = [
++      [41, 'Licensed Social', 'Worker (LSW)'],
++      [149, 'Licensed Graduate', 'Social Worker (LGSW)'],
++      [275, 'Licensed Independent', 'Social Worker (LISW)'],
++    ] as const;
++    const items = [word('I am applying for the following license type (check one):', 40, 88.7, 10)];
++    for (const [x, top, bottom] of options) items.push(tick(x, 114, 10), word(top, x + 16, 106.6, 10), word(bottom, x + 16, 118.8, 10));
++    const found = checks(pageOf(items));
++    expect(found.map((f) => f.caption)).toEqual(['Licensed Social Worker (LSW)', 'Licensed Graduate Social Worker (LGSW)', 'Licensed Independent Social Worker (LISW)']);
++    expect(new Set(found.map((f) => f.section))).toEqual(new Set(['I am applying for the following license type (check one)']));
++  });
++
++  it('leaves the slash between two choices out of the first one’s words', () => {
++    const lead = word('The condition (', 36, 400, 9);
++    const has = tick(after(lead, 4), 400);
++    const hasWord = word('has /', endOf(has) + 3, 400, 9);
++    const hasNot = tick(endOf(hasWord) + 4, 400);
++    const items = [lead, has, hasWord, hasNot, word('has not) also resulted in a course of continuing treatment', endOf(hasNot) + 3, 400, 9)];
++    expect(checks(pageOf(items)).map((f) => f.caption)).toEqual(['has', 'has not']);
++  });
++
++  it('ends the last of a bracketed set of choices at its bracket, each read in its own words', () => {
++    const items: RawTextItem[] = [word('Due to the condition, the patient (', 36, 500, 9)];
++    let x = endOf(items[0]) + 4;
++    for (const text of ['is not able /', 'was not able /', 'will not be able) to perform one or more of the essential job functions']) {
++      const box = tick(x, 500);
++      const words = word(text, endOf(box) + 3, 500, 9);
++      items.push(box, words);
++      x = endOf(words) + 4;
++    }
++    const found = checks(pageOf(items));
++    expect(found.map((f) => f.caption)).toEqual(['is not able', 'was not able', 'will not be able']);
++    expect(found.map((f) => f.section)).toEqual(Array(3).fill('Due to the condition, the patient'));
++  });
++
++  it('takes the lead-in nearest before the boxes when two end in a colon on the line over them', () => {
++    const items = [word('LICENSE NUMBER:', 40, 410.2, 10), word('CURRENT LICENSE TYPE:', 227, 410.2, 10)];
++    for (const [x, text] of [[341, 'LSW'], [400, 'LGSW']] as const) items.push(tick(x, 417, 10), word(text, x + 17, 417, 14));
++    const found = checks(pageOf(items));
++    expect(found.map((f) => [f.caption, f.section])).toEqual([['LSW', 'CURRENT LICENSE TYPE'], ['LGSW', 'CURRENT LICENSE TYPE']]);
++  });
++
++  it('gives a column of boxes the heading over it, not the words that name the blanks on their rows', () => {
++    const items = [word('PUBLIC ADDRESS:', 40, 166.2, 10), word('TYPE (check one):', 503.2, 166.2, 10), word('(required)', 40, 176.7, 8)];
++    items.push(word('CITY:', 40, 193, 10), word('ZIP CODE:', 404.2, 193, 10), word('________', 460, 193, 10));
++    for (const [baseline, text] of [[179.6, 'Home'], [193.2, 'Business'], [206.6, 'Other']] as const) items.push(tick(514.2, baseline, 8.5), word(text, 526.9, baseline, 10));
++    const found = checks(pageOf(items));
++    expect(found.map((f) => [f.caption, f.section])).toEqual([
++      ['Home', 'TYPE (check one)'],
++      ['Business', 'TYPE (check one)'],
++      ['Other', 'TYPE (check one)'],
++    ]);
++  });
++
++  it('keeps the lead-in of a row for its box in a column under a heading', () => {
++    const items = [word('PINPAD:', 238, 186, 10), word('PRIMARY COMMUNICATION METHOD:', 26, 221, 10)];
++    for (const [baseline, text] of [[197, 'Internal'], [209, 'Purchase'], [221, 'Dial']] as const) items.push(tick(240, baseline, 8), word(text, 251, baseline, 10));
++    const found = checks(pageOf(items));
++    expect(found.map((f) => [f.caption, f.section])).toEqual([
++      ['Internal', 'PINPAD'],
++      ['Purchase', 'PINPAD'],
++      ['Dial', 'PRIMARY COMMUNICATION METHOD'],
++    ]);
++  });
++
++  it('reads the words set within the height of a box taller than they are as its own', () => {
++    const items = [word('New Supplier Setup Checklist:', 30, 166.9, 10)];
++    const lines = ['Required – Section 1 – Form Purpose', 'Required – Section 2 – Supplier Information'];
++    lines.forEach((text, i) => items.push(tick(31.2, 185.5 + i * 15.7, 17), word(text, 48.2, 179.5 + i * 15.2, 10)));
++    expect(checks(pageOf(items)).map((f) => f.caption)).toEqual(lines);
++  });
++
++  it('does not join the words of the box below to a box set off its own line', () => {
++    const items = [tick(40, 104, 10), word('Option A', 56, 100, 10), tick(40, 116, 10), word('Option B', 56, 112, 10)];
++    const captions = checks(pageOf(items)).map((f) => f.caption ?? '');
++    expect(captions.some((c) => c.includes('Option A') && c.includes('Option B'))).toBe(false);
++  });
++});
++
++describe('Yes / No questions', () => {
++  it('tells twin questions printed over their boxes apart by the label over each row', () => {
++    const row = (label: string, top: number) => {
++      const yes = word('Yes', 326, top + 18, 9);
++      const yesBox = tick(after(yes), top + 18);
++      const no = word('No', endOf(yesBox) + 6, top + 18, 9);
++      return [word(label, 36, top, 7), word('Name Change', 326, top + 8, 6), yes, yesBox, no, tick(after(no), top + 18)];
++    };
++    const found = checks(pageOf([...row('NAME OF PRIMARY REGISTRANT (Last, First, Middle)', 188), ...row('NAME OF CO-REGISTRANT (Last, First, Middle)', 245)]));
++    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No', 'Yes', 'No']);
++    expect(found.map((f) => f.section)).toEqual([
++      'NAME OF PRIMARY REGISTRANT · Name Change',
++      'NAME OF PRIMARY REGISTRANT · Name Change',
++      'NAME OF CO-REGISTRANT · Name Change',
++      'NAME OF CO-REGISTRANT · Name Change',
++    ]);
++  });
++
++  it('names boxes set after their YES and NO when an "if yes" follows, with the question in the line above', () => {
++    const question = 'Have you or any household member ever committed fraud in connection with any housing program?';
++    const yes = word('YES', 26.4, 439.2, 9);
++    const yesBox = tick(after(yes, 3.4), 439.2);
++    const no = word('NO', endOf(yesBox) + 8.3, 439.2, 9);
++    const noBox = tick(after(no, 3.4), 439.2);
++    const found = checks(pageOf([word(question, 26.4, 428.4, 9), yes, yesBox, no, noBox, word('; if YES, please explain:', endOf(noBox) + 0.8, 439.2, 9)]));
++    expect(found.map((f) => f.caption)).toEqual(['YES', 'NO']);
++    expect(found.map((f) => f.section)).toEqual([question, question]);
++    expect(yesNoPartner(found[0], found)).toBe(found[1]);
++  });
++
++  it('reads each question of a row that asks two, from the words since the boxes before', () => {
++    const first = word('Were you then under a lease? YES', 26.4, 689, 9);
++    const a = tick(after(first), 689);
++    const no1 = word('NO', endOf(a) + 8, 689, 9);
++    const b = tick(after(no1), 689);
++    const second = word('If YES, did you remain for its term? YES', endOf(b) + 24, 689, 9);
++    const c = tick(after(second), 689);
++    const no2 = word('NO', endOf(c) + 8, 689, 9);
++    const found = checks(pageOf([first, a, no1, b, second, c, no2, tick(after(no2), 689)]));
++    expect(found.map((f) => f.caption)).toEqual(['YES', 'NO', 'YES', 'NO']);
++    expect(found.map((f) => f.section)).toEqual(['Were you then under a lease?', 'Were you then under a lease?', 'If YES, did you remain for its term?', 'If YES, did you remain for its term?']);
++  });
++
++  it('takes the statement printed right over a bare Yes / No row as what it answers', () => {
++    const statement = 'I consent to being contacted with reminders to help me maintain my health';
++    const yes = word('Yes', 49.7, 548.2, 9);
++    const no = word('No', 84.1, 548.2, 9);
++    const cells = [
++      { x: endOf(yes) + 2.6, y: 533.4, w: 15.4, h: 15.4 },
++      { x: endOf(no) + 2.6, y: 533.4, w: 15.4, h: 15.4 },
++    ];
++    const page: PageText = { width: 612, height: 792, items: [word(statement, 49.7, 524, 9), yes, no], rules: { h: [], v: [], boxes: [], cells } };
++    const found = checks(page);
++    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
++    expect(found.map((f) => f.section)).toEqual([statement, statement]);
++  });
++});
+diff --git a/tests/drawnChecks.test.ts b/tests/drawnChecks.test.ts
+index e09c042..da37dde 100644
+--- a/tests/drawnChecks.test.ts
++++ b/tests/drawnChecks.test.ts
+@@ -1,11 +1,13 @@
+ /**
+- * Checkboxes drawn as squares (drawnChecks.ts, squares.ts) on synthetic pages: squares drawn as four strokes or
+- * as larger cells, boxes set after their options, and shapes that are no checkbox (a circled number, an
+- * arrowhead, a comb, a guessed square on "CAF No.", outlined letters).
++ * Checkboxes drawn as squares (drawnChecks.ts, squares.ts) and the words that name them (checkboxes.ts with
++ * checkQuestions.ts), on synthetic pages: squares drawn as four strokes or as larger cells, boxes set after
++ * their options, boxes over their Yes and No, a box at the end of leader dots, wide Yes / No boxes, and shapes
++ * that are no checkbox (a circled number, an arrowhead, a comb, a guessed square on "CAF No.", outlined letters).
+  */
+ import { describe, expect, it } from 'vitest';
+ import { detectFields, type PageText } from '../src/engine/detect';
+ import type { Field, RawTextItem, Rect, Rules } from '../src/engine/types';
++import { yesNoPartner } from '../src/ui/guideSteps';
+ import { box, endOf, rule, word } from './fixtures/pageText';
+ 
+ /** A page with words, rules, boxes and cells drawn by hand. */
+@@ -18,6 +20,7 @@ const checks = (p: PageText): Field[] =>
+   detectFields([p])
+     .fields.filter((f) => f.kind === 'check')
+     .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
++const at = (fields: Field[], x: number, y: number) => fields.find((f) => Math.abs(f.rect.x - x) < 0.5 && Math.abs(f.rect.y - y) < 0.5);
+ /** A square drawn as four separate strokes. */
+ const strokes = (r: Rect): Pick<Rules, 'h' | 'v'> => ({
+   h: [rule(r.x, r.x + r.w, r.y), rule(r.x, r.x + r.w, r.y + r.h)],
+@@ -49,6 +52,79 @@ describe('drawn checkboxes', () => {
+     ];
+     expect(checks(page([single, married], { cells })).map((f) => f.caption)).toEqual(['Single', 'Married']);
+   });
++
++  it('names the boxes at the end of a row after their options when a box before them stands apart', () => {
++    const sent = word('Check if to be sent copies of notices', 36, 261, 8);
++    const address = word('Check if new: Address', 300, 261, 8);
++    const phone = word('Telephone No.', endOf(address) + 26, 261, 8);
++    const boxes = [box(endOf(sent) + 16, 262), box(endOf(address) + 3.6, 262), box(endOf(phone) + 3.6, 262)];
++    const found = checks(page([sent, address, phone], { boxes }));
++    expect(found.map((f) => f.caption).sort()).toEqual(['Address', 'Check if to be sent copies of notices', 'Telephone No.']);
++    expect(at(found, boxes[2].x, boxes[2].y)?.section).toBe('Check if new');
++  });
++
++  it('reads a box over its YES or NO, with the question printed to the left over its lines', () => {
++    const items = [
++      word('1. Have you ever been convicted of a felony, or are', 45, 426.6),
++      word('criminal charges pending against you? Include traffic', 58.7, 438.8),
++      word('offenses where the charge involves alcohol.', 58.7, 451.1),
++      word('YES', 514.6, 453.2),
++      word('NO', 551.2, 453.2),
++    ];
++    const cells = [
++      { x: 513.8, y: 425.2, w: 18, h: 18 },
++      { x: 547.3, y: 425.2, w: 18, h: 18 },
++    ];
++    const found = checks(page(items, { cells }));
++    expect(found.map((f) => f.caption)).toEqual(['YES', 'NO']);
++    for (const f of found) expect(f.section).toBe('Have you ever been convicted of a felony, or are criminal charges pending against you?');
++    expect(yesNoPartner(found[0], found)).toBe(found[1]);
++  });
++
++  it('takes a box at the end of leader dots, named by the item its paragraph opens', () => {
++    let dots = 'processed within 10 business days';
++    while (endOf(word(dots, 64.8, 397.2, 8)) < 548) dots += ' .';
++    const items = [
++      word('a Return Transcript, which includes most of the line items of a return', 50.4, 378, 8),
++      word('as filed with the IRS. Most requests will be', 64.8, 387.6, 8),
++      word(dots, 64.8, 397.2, 8),
++    ];
++    const found = checks(page(items, { boxes: [{ x: 568, y: 392, w: 8, h: 8 }] }));
++    expect(found).toHaveLength(1);
++    expect(found[0].caption).toBe('Return Transcript');
++  });
++
++  it('names a lone box after "check this box if" by its condition, and a cue set apart by the sentence before it', () => {
++    const w9 = word('or estate, check this box if you have any foreign partners. See instructions . . .', 40, 270, 8);
++    const de4 = word('3. I claim exemption from withholding for 2026.', 36, 314.1, 9);
++    const cue = word('(Check box here)', 495, 314.1, 9);
++    const found = checks(page([w9, de4, cue], { boxes: [box(endOf(w9) + 12, 270), box(endOf(cue) + 4, 314.1, 8.4)] }));
++    expect(found.map((f) => f.caption)).toEqual(['If you have any foreign partners', 'I claim exemption from withholding for 2026']);
++  });
++
++  it('takes wide Yes and No boxes as one question, also when the question is in the paragraph above', () => {
++    const items = [
++      word('Are you eligible to work in the US?', 36, 359.4, 11),
++      word('YES', 460.8, 359.4, 11),
++      word('NO', 555.8, 359.4, 11),
++      word('Can you perform the essential functions of the position, with or without', 36, 537, 11),
++      word('accommodation? If you have questions, please ask prior to answering.', 36, 552, 11),
++      word('YES', 460.8, 567.6, 11),
++      word('NO', 555.8, 567.6, 11),
++    ];
++    const cells = [348.1, 556.2].flatMap((y) => [
++      { x: 404.5, y, w: 54.9, h: 14.9 },
++      { x: 498.8, y, w: 55.6, h: 14.9 },
++    ]);
++    const found = checks(page(items, { cells }));
++    expect(found.map((f) => f.caption)).toEqual(['YES', 'NO', 'YES', 'NO']);
++    expect(found.map((f) => f.section)).toEqual([
++      ...Array(2).fill('Are you eligible to work in the US?'),
++      ...Array(2).fill('Can you perform the essential functions of the position, with or without accommodation?'),
++    ]);
++    expect(yesNoPartner(found[0], found)).toBe(found[1]);
++    expect(yesNoPartner(found[2], found)).toBe(found[3]);
++  });
+ });
+ 
+ describe('shapes that are no checkbox', () => {
+
+From 7b15532691efe182675305cc6d60dbba97feb09b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 14:54:43 +0000
+Subject: [PATCH 4/4] Keep both boxes of a Yes / No pair on one whole question
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The box after "Yes or" now answers the same question as the Yes box,
+not that question with "or" added ("Do you wish to move? or · No" on
+rental forms). A question before boxes set after their YES and NO reads
+on to its question mark on the next line; a No is cut at a following
+", if Yes, please explain"; and a Yes / No pair set before a statement
+("☐ Yes ☐ No Within the past two (2) years, …") takes the statement as
+its question, with the No as the box's own word.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XvREvcXg6xhgZ3sephxmwA
+---
+ src/engine/checkQuestions.ts | 10 ++++++++
+ src/engine/checkboxes.ts     | 23 +++++++++++++----
+ src/engine/optionWords.ts    | 20 ++++++++++-----
+ tests/checkQuestions.test.ts | 49 ++++++++++++++++++++++++++++++++++++
+ 4 files changed, 91 insertions(+), 11 deletions(-)
+
+diff --git a/src/engine/checkQuestions.ts b/src/engine/checkQuestions.ts
+index fc34039..82f51e3 100644
+--- a/src/engine/checkQuestions.ts
++++ b/src/engine/checkQuestions.ts
+@@ -286,3 +286,13 @@ export function tickedBy(last: Piece, pieces: Piece[], stops: (s: Segment) => bo
+ export function statement(text: string): string {
+   return tidy(text);
+ }
++
++/**
++ * The last box of a Yes / No pair set before the statement both boxes answer ("❑ Yes ❑ No Within the past two
++ * (2) years, I/We have sold …"): its own word and the statement, from the words read for it. Undefined when the
++ * words after its Yes or No are no sentence of their own: under six words, or not starting with a capital.
++ */
++export function pairStatement(words: string): { word: string; statement: string } | undefined {
++  const m = /^([Yy]es|YES|[Nn]o|NO)[\s,.]+(\p{Lu}\S*(?:\s+\S+){5,})$/u.exec(words.trim());
++  return m ? { word: m[1], statement: m[2] } : undefined;
++}
+diff --git a/src/engine/checkboxes.ts b/src/engine/checkboxes.ts
+index 1f42132..82b3712 100644
+--- a/src/engine/checkboxes.ts
++++ b/src/engine/checkboxes.ts
+@@ -9,7 +9,7 @@
+  * line above that ends in a colon ("Applicant was referred to Landlord by:").
+  * Called by detect.ts: glyphChecks before grid.ts, nameChecks once every blank on the page is known.
+  */
+-import { besideTwoLines, captionGoesOn, columnHeading, questionGoesOn, questionNear, statement, tellTwinsApart, tickedBy } from './checkQuestions';
++import { besideTwoLines, captionGoesOn, columnHeading, pairStatement, questionGoesOn, questionNear, statement, tellTwinsApart, tickedBy } from './checkQuestions';
+ import { captionLabel, lastPart } from './classify';
+ import type { Candidate } from './detect';
+ import { wordBy, YES_NO } from './drawnChecks';
+@@ -183,14 +183,17 @@ function tightRun(row: Candidate[], onRow: Piece[]): Candidate[] {
+  * What a row of boxes set after their options answers: the words before its first option, or the heading just
+  * above it, or else the question in the paragraph just above the row ("Have you … ever committed any fraud …?"
+  * over "YES ❑ NO ❑"), or the statement printed right over it ("I consent to being contacted …" over "Yes ❑
+- * No ❑"). `box` is the row's first box; `onRow` holds only the words since the boxes before them.
++ * No ❑"). Words before the options that wrap onto the next line read on to their question mark ("… natural
++ * cause or YES ❑ NO ❑" going on "declared disaster?"). `box` is the row's first box; `onRow` holds only the words
++ * since the boxes before them.
+  */
+-function trailingSection(first: { text: string; piece: Piece }, box: Candidate, onRow: Piece[], pieces: Piece[]): string {
++function trailingSection(first: { text: string; piece: Piece }, box: Candidate, onRow: Piece[], pieces: Piece[], holdsBox: (q: Piece) => boolean): string {
+   const p = first.piece;
+   const rest = p.text.trim().slice(0, -first.text.length).replace(/[\s.:]+$/, '').trim();
+   const before = rest ? undefined : onRow.filter((q) => q.x1 <= p.x0 + 1).sort((a, b) => b.x1 - a.x1)[0];
+   const text = rest || before?.text.trim().replace(/[\s.:]+$/, '') || '';
+-  if (text) return lastPart(text, /(?<=[.?!;])\s+(?=[A-Z(])/);
++  const whole = text && !text.includes('?') ? questionGoesOn(before ?? { ...p, text: rest }, pieces, holdsBox) : undefined;
++  if (text) return lastPart(whole ?? text, /(?<=[.?!;])\s+(?=[A-Z(])/);
+   // A heading printed over the options, in the same cell ("Name Change" over "Yes ❑ No ❑").
+   const above = pieces
+     .filter((q) => q.baseline < p.baseline - 2 && p.baseline - q.baseline < p.fontSize * 2.2 && Math.abs(q.x0 - p.x0) < 8 && q.text.trim().split(/\s+/).length <= 5)
+@@ -228,6 +231,8 @@ function groupOf(box: Candidate, boxes: Candidate[]): Candidate[] {
+ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+   const boxes = fields.filter((f) => f.kind === 'check');
+   const fresh = boxes.filter((b) => b.caption === undefined);
++  // Yes / No pairs set before the statement both their boxes answer, with that statement.
++  const stated: [Candidate, Candidate, string][] = [];
+   // A line holding a box is a row of its own, never the rest of words wrapped from the line above.
+   const holdsBox = (p: Piece) => boxes.some((b) => same(b.baseline, p.baseline));
+   for (const box of fresh) {
+@@ -251,7 +256,7 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+       const firstBox = pairs ? groupOf(box, keys)[0] : keys[0];
+       const prev = keys[keys.indexOf(firstBox) - 1];
+       const since = prev ? onRow.filter((p) => p.x0 >= prev.rect.x + prev.rect.w - 1) : onRow;
+-      const section = trailingSection(trailing.get(firstBox)!, firstBox, since, pieces);
++      const section = trailingSection(trailing.get(firstBox)!, firstBox, since, pieces, holdsBox);
+       if (section) box.section = section;
+       box.label = captionLabel(own.text);
+       continue;
+@@ -294,6 +299,13 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+       const last = !onRow.some((p) => p !== after && p.x0 >= after.x1 - 1) && !row.some((b) => b.rect.x > after.x0);
+       const more = last && caption === after.text.trim() ? captionGoesOn(after, pieces, holdsBox) : undefined;
+       if (more) caption = `${caption} ${more}`;
++      // "❑ Yes ❑ No Within the past two (2) years, …": the No (or Yes) of a pair, before what both answer.
++      const said = prevBox && fresh.includes(prevBox) && !nextBox && !blank && YES_NO.test(optionText(prevOption?.text ?? '')) ? pairStatement(caption) : undefined;
++      if (said) {
++        caption = said.word;
++        at = wordsRect(after, after.text.indexOf(said.word), after.text.indexOf(said.word) + said.word.length - 1);
++        stated.push([prevBox!, box, said.statement]);
++      }
+     } else if (bare) {
+       // A bare pair before a question reads Yes, then No.
+       caption = box === row[0] ? 'Yes' : 'No';
+@@ -379,5 +391,6 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
+     const named = caption || section;
+     if (named) box.label = captionLabel(named.split(/\s+/).length > 4 ? named.split(/\s+/).slice(0, 4).join(' ') : named);
+   }
++  for (const [yes, no, said] of stated) yes.section = no.section = said;
+   tellTwinsApart(fresh, pieces);
+ }
+diff --git a/src/engine/optionWords.ts b/src/engine/optionWords.ts
+index 45efcb6..8ed8649 100644
+--- a/src/engine/optionWords.ts
++++ b/src/engine/optionWords.ts
+@@ -6,13 +6,14 @@
+  */
+ 
+ /**
+- * Cuts an option's words where a new sentence or clause starts after it: "no If yes, co-applicant must…" is
+- * "no", "in person that Applicant was" is "in person", and "Yes or" (before the next box's "No") is "Yes",
+- * as "has /" (before "❑ has not") is "has" and the last of a bracketed set, "will not be able) to …", ends there.
++ * Cuts an option's words where a new sentence or clause starts after it: "no If yes, co-applicant must…" and
++ * "No, if Yes, please explain" are "no" and "No" (a condition of its own, ", if this claim is about …", stays),
++ * "in person that Applicant was" is "in person", and "Yes or" (before the next box's "No") is "Yes", as "has /"
++ * (before "❑ has not") is "has" and the last of a bracketed set, "will not be able) to …", ends there.
+  */
+ export function optionText(text: string): string {
+   return (/^[^()]*\s[^()]*(?=\))|^[^()\s]{4,}(?=\))/.exec(text)?.[0] ?? text)
+-    .split(/\s+(?=(?:If|Note|Please|See)\b)|[.;:]\s|\s+(?=(?:that|which|who)\s)/)[0]
++    .split(/\s+(?=(?:If|Note|Please|See)\b)|,\s+(?=if\s+(?:[Yy]es|YES|[Nn]o|NO|so)\b)|[.;:]\s|\s+(?=(?:that|which|who)\s)/)[0]
+     .replace(/[\s:,/]+$/, '')
+     .replace(/\s+(?:or|and|and\/or)$/i, '')
+     .trim();
+@@ -33,5 +34,12 @@ export function negatedChoice(text: string, prev: string | undefined): string |
+   return verb && stem(verb) === stem(last) ? `${m[1]} ${verb}` : m[1];
+ }
+ 
+-/** What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was"). */
+-export const restOf = (text: string) => text.slice(optionText(text).length).replace(/^[\s.;:,/)]+/, '').trim();
++/**
++ * What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was").
++ * Nothing when only the word joining two choices is left ("Yes or" before "❑ No"), so the next box answers the
++ * same question as this one.
++ */
++export function restOf(text: string): string {
++  const rest = text.slice(optionText(text).length).replace(/^[\s.;:,/)]+/, '').trim();
++  return /^(?:or|and|and\/or|nor)$/i.test(rest) ? '' : rest;
++}
+diff --git a/tests/checkQuestions.test.ts b/tests/checkQuestions.test.ts
+index 928754d..0518f1a 100644
+--- a/tests/checkQuestions.test.ts
++++ b/tests/checkQuestions.test.ts
+@@ -187,4 +187,53 @@ describe('Yes / No questions', () => {
+     expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
+     expect(found.map((f) => f.section)).toEqual([statement, statement]);
+   });
++
++  it('gives the box after "Yes or" the same question as the Yes box', () => {
++    const question = word('Do you wish to move?', 36, 400, 11);
++    const yesBox = tick(after(question, 10), 400);
++    const yes = word('Yes or', endOf(yesBox) + 3, 400, 11);
++    const noBox = tick(after(yes, 10), 400);
++    const found = checks(pageOf([question, yesBox, yes, noBox, word('No', endOf(noBox) + 3, 400, 11)]));
++    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
++    expect(found.map((f) => f.section)).toEqual(['Do you wish to move?', 'Do you wish to move?']);
++    expect(yesNoPartner(found[0], found)).toBe(found[1]);
++  });
++
++  it('reads a question before boxes set after their YES and NO on to its question mark on the next line', () => {
++    const opening = word('1. Are you homeless due to displacement by natural forces such as fire, earthquake, flood, natural cause or', 26.4, 327.6);
++    const yes = word('YES', after(opening, 11), 327.6);
++    const yesBox = tick(after(yes, 3.7), 327.6);
++    const no = word('NO', endOf(yesBox) + 13, 327.6);
++    const items = [opening, yes, yesBox, no, tick(after(no, 3.7), 327.6), word('declared disaster?', 40, 339.6)];
++    const found = checks(pageOf(items));
++    expect(found.map((f) => f.caption)).toEqual(['YES', 'NO']);
++    const question = 'Are you homeless due to displacement by natural forces such as fire, earthquake, flood, natural cause or declared disaster?';
++    expect(found.map((f) => f.section)).toEqual([question, question]);
++  });
++
++  it('cuts a No at the ", if Yes" after it, but keeps a condition of an option’s own', () => {
++    const question = word('Have you ever had any serious illness?', 36, 500);
++    const yesBox = tick(after(question, 10), 500);
++    const yes = word('Yes', endOf(yesBox) + 3, 500);
++    const noBox = tick(after(yes, 10), 500);
++    const found = checks(pageOf([question, yesBox, yes, noBox, word('No, if Yes, please explain', endOf(noBox) + 3, 500)]));
++    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
++    const option = 'Where the buyer signed the contract, lives now, or lived when the contract was made, if this claim is about a retail installment contract';
++    expect(checks(pageOf([tick(36, 600), word(option, 48, 600, 8)])).map((f) => f.caption)).toEqual([option]);
++  });
++
++  it('gives a Yes / No pair set before a statement that statement, and the No its own word', () => {
++    const yesBox = tick(48.8, 576.2, 11);
++    const yes = word('Yes', 63.1, 576.2, 11);
++    const noBox = tick(86.2, 576.2, 11);
++    const no = word('No Within the past two (2) years, I/We have sold or given away assets (including cash, real estate, etc.) for', 103, 576.2, 11);
++    const items = [word('2.', 28.8, 576.2, 11), yesBox, yes, noBox, no];
++    items.push(word('more than $1,000 below the fair market value (FMV). If yes, the difference between the FMV and the amount received is', 28.8, 589.8, 11));
++    items.push(word('referenced in the chart above.', 28.8, 603.2, 11));
++    const found = checks(pageOf(items));
++    expect(found.map((f) => f.caption)).toEqual(['Yes', 'No']);
++    const statement = 'Within the past two (2) years, I/We have sold or given away assets (including cash, real estate, etc.) for more than $1,000 below the fair market value (FMV)';
++    expect(found.map((f) => f.section)).toEqual([statement, statement]);
++    expect(found[1].captionRect!.w).toBeLessThan(20);
++  });
+ });

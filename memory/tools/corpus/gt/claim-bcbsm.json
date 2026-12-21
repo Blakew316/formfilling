@@ -1,0 +1,902 @@
+{
+ "file": "claim-bcbsm",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/claim-bcbsm.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/claim-bcbsm/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 38.3,
+    "y": 229.6,
+    "w": 175.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Subscriber's first name",
+   "context": null,
+   "section": "Section 1 - Subscriber information",
+   "name": "Text Field 1",
+   "tooltip": "Subscriber's first name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 218.2,
+    "y": 229.6,
+    "w": 175.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Subscriber's last name",
+   "context": null,
+   "section": "Section 1 - Subscriber information",
+   "name": "Text Field 2",
+   "tooltip": "Subscriber's last name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 398.2,
+    "y": 229.6,
+    "w": 177,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Subscriber ID",
+   "context": null,
+   "section": "Section 1 - Subscriber information",
+   "name": "Text Field 3",
+   "tooltip": "Subscriber ID",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 38.3,
+    "y": 292.3,
+    "w": 175.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Patient's first name",
+   "context": null,
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 4",
+   "tooltip": "Patient's first name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 218.2,
+    "y": 292.3,
+    "w": 175.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Patient's last name",
+   "context": null,
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 5",
+   "tooltip": "Patient's last name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 398.2,
+    "y": 292.3,
+    "w": 177,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Patient's date of birth",
+   "context": null,
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 6",
+   "tooltip": "Patient's last name",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 71,
+    "y": 325.8,
+    "w": 76.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Date of service",
+   "context": "1",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 7",
+   "tooltip": "Date of service_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 149.8,
+    "y": 325.8,
+    "w": 110.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Procedure code",
+   "context": "1",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 8",
+   "tooltip": "Procedure code_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 262.9,
+    "y": 325.8,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Modifier",
+   "context": "1",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 43",
+   "tooltip": "Modifier_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 313.2,
+    "y": 325.8,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Units",
+   "context": "1",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 9",
+   "tooltip": "Procedure code_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 365.8,
+    "y": 325.8,
+    "w": 90.8,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Charged amount",
+   "context": "1",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 10",
+   "tooltip": "Procedure code_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.8,
+    "y": 325.8,
+    "w": 114.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Diagnosis code",
+   "context": "1",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 11",
+   "tooltip": "Diagnosis_1",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 71,
+    "y": 342.7,
+    "w": 76.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Date of service",
+   "context": "2",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 12",
+   "tooltip": "Date of service_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 149.8,
+    "y": 342.7,
+    "w": 110.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Procedure code",
+   "context": "2",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 13",
+   "tooltip": "Procedure code_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 262.9,
+    "y": 342.7,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Modifier",
+   "context": "2",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 44",
+   "tooltip": "Modifier_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 313.2,
+    "y": 342.7,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Units",
+   "context": "2",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 14",
+   "tooltip": "Procedure code_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 365.8,
+    "y": 342.7,
+    "w": 90.8,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Charged amount",
+   "context": "2",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 15",
+   "tooltip": "Procedure code_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.8,
+    "y": 342.7,
+    "w": 114.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Diagnosis code",
+   "context": "2",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 16",
+   "tooltip": "Diagnosis_2",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 71,
+    "y": 359.7,
+    "w": 76.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Date of service",
+   "context": "3",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 17",
+   "tooltip": "Date of service_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 149.8,
+    "y": 359.7,
+    "w": 110.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Procedure code",
+   "context": "3",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 18",
+   "tooltip": "Procedure code_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 262.9,
+    "y": 359.7,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Modifier",
+   "context": "3",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 45",
+   "tooltip": "Modifier_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 313.2,
+    "y": 359.7,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Units",
+   "context": "3",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 19",
+   "tooltip": "Procedure code_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 365.8,
+    "y": 359.7,
+    "w": 90.8,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Charged amount",
+   "context": "3",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 20",
+   "tooltip": "Procedure code_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.8,
+    "y": 359.7,
+    "w": 114.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Diagnosis code",
+   "context": "3",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 21",
+   "tooltip": "Diagnosis_3",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 71,
+    "y": 377.2,
+    "w": 76.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Date of service",
+   "context": "4",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 22",
+   "tooltip": "Date of service_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 149.8,
+    "y": 377.2,
+    "w": 110.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Procedure code",
+   "context": "4",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 23",
+   "tooltip": "Procedure code_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 262.9,
+    "y": 377.2,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Modifier",
+   "context": "4",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 46",
+   "tooltip": "Modifier_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 313.2,
+    "y": 377.2,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Units",
+   "context": "4",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 24",
+   "tooltip": "Procedure code_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 365.8,
+    "y": 377.2,
+    "w": 90.8,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Charged amount",
+   "context": "4",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 25",
+   "tooltip": "Procedure code_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.8,
+    "y": 377.2,
+    "w": 114.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Diagnosis code",
+   "context": "4",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 26",
+   "tooltip": "Diagnosis_4",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 71,
+    "y": 394.6,
+    "w": 76.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Date of service",
+   "context": "5",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 27",
+   "tooltip": "Date of service_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 149.8,
+    "y": 394.6,
+    "w": 110.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Procedure code",
+   "context": "5",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 28",
+   "tooltip": "Procedure code_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 262.9,
+    "y": 394.6,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Modifier",
+   "context": "5",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 47",
+   "tooltip": "Modifier_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 313.2,
+    "y": 394.6,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Units",
+   "context": "5",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 29",
+   "tooltip": "Procedure code_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 365.8,
+    "y": 394.6,
+    "w": 90.8,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Charged amount",
+   "context": "5",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 30",
+   "tooltip": "Procedure code_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.8,
+    "y": 394.6,
+    "w": 114.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Diagnosis code",
+   "context": "5",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 31",
+   "tooltip": "Diagnosis_5",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 71,
+    "y": 412.1,
+    "w": 76.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Date of service",
+   "context": "6",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 32",
+   "tooltip": "Date of service_6",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 149.8,
+    "y": 412.1,
+    "w": 110.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Procedure code",
+   "context": "6",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 33",
+   "tooltip": "Procedure code_6",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 262.9,
+    "y": 412.1,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Modifier",
+   "context": "6",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 48",
+   "tooltip": "Modifier_6",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 313.2,
+    "y": 412.1,
+    "w": 47.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Units",
+   "context": "6",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 34",
+   "tooltip": "Procedure code_6",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 365.8,
+    "y": 412.1,
+    "w": 90.8,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Charged amount",
+   "context": "6",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 35",
+   "tooltip": "Procedure code_6",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 460.8,
+    "y": 412.1,
+    "w": 114.3,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Diagnosis code",
+   "context": "6",
+   "section": "Section 2 - Patient information",
+   "name": "Text Field 36",
+   "tooltip": "Diagnosis_6",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 169.6,
+    "y": 448,
+    "w": 11.1,
+    "h": 11
+   },
+   "kind": "radio",
+   "caption": "Work related",
+   "context": "Was this related to",
+   "section": "Section 2 - Patient information",
+   "name": "Radio Button 1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Work related"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 294.1,
+    "y": 448,
+    "w": 11.1,
+    "h": 11
+   },
+   "kind": "radio",
+   "caption": "Metabolic diseases & foods",
+   "context": "Was this related to",
+   "section": "Section 2 - Patient information",
+   "name": "Radio Button 1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Metabolic diseases"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 472.6,
+    "y": 448,
+    "w": 11,
+    "h": 11
+   },
+   "kind": "radio",
+   "caption": "Accidental dental",
+   "context": "Was this related to",
+   "section": "Section 2 - Patient information",
+   "name": "Radio Button 1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Dental"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 41.8,
+    "y": 448.2,
+    "w": 11.1,
+    "h": 11
+   },
+   "kind": "radio",
+   "caption": "Auto accident",
+   "context": "Was this related to",
+   "section": "Section 2 - Patient information",
+   "name": "Radio Button 1",
+   "tooltip": "",
+   "visual": "check",
+   "who": "applicant",
+   "option": "Auto accident"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 38.3,
+    "y": 497.2,
+    "w": 265.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Provider's NPI (10-digit number)",
+   "context": null,
+   "section": "Section 3 - Provider information",
+   "name": "Text Field 37",
+   "tooltip": "Provider's NPI",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 308.2,
+    "y": 497.2,
+    "w": 265.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Provider's tax ID (9-digit number)",
+   "context": null,
+   "section": "Section 3 - Provider information",
+   "name": "Text Field 38",
+   "tooltip": "Provider's NPI",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 38.3,
+    "y": 546.2,
+    "w": 355.5,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Name of other insurance",
+   "context": null,
+   "section": "Section 4 - Other insurance",
+   "name": "Text Field 39",
+   "tooltip": "Name of other insurance",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 398.2,
+    "y": 546.2,
+    "w": 175.6,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Policy/Medicare ID number",
+   "context": null,
+   "section": "Section 4 - Other insurance",
+   "name": "Text Field 40",
+   "tooltip": "Policy number",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 399.5,
+    "y": 634,
+    "w": 174.2,
+    "h": 14.4
+   },
+   "kind": "text",
+   "caption": "Date",
+   "context": "Signature",
+   "section": null,
+   "name": "Text Field 42",
+   "tooltip": "Date",
+   "visual": "box",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 38.3,
+    "y": 634.2,
+    "w": 355.5,
+    "h": 14.4
+   },
+   "kind": "signature",
+   "caption": "Signature",
+   "context": null,
+   "section": null,
+   "name": "Signature Field 1",
+   "tooltip": "",
+   "visual": "box",
+   "who": "applicant"
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 0,
+  "visualFixed": 0
+ }
+}

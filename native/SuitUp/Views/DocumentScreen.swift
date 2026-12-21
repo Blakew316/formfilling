@@ -34,7 +34,8 @@ struct DocumentScreen: View {
         .padding(.top, 4)
         .padding(.bottom, 8)
         .background {
-            // Reads the device safe area (a reader that ignores it reports it) to tell the page how far to pad.
+            // Reads the device safe area to tell the page how far to pad. The reader keeps to the safe area: one that
+            // ignores it reports zero insets, and the page then puts its navigator and Step by step under the top bar.
             GeometryReader { proxy in
                 Color.clear.onChange(of: proxy.safeAreaInsets, initial: true) { _, insets in
                     #if os(iOS)
@@ -44,7 +45,6 @@ struct DocumentScreen: View {
                     #endif
                 }
             }
-            .ignoresSafeArea()
         }
         .sheet(isPresented: $showAutofill, onDismiss: {
             // Fill once the sheet is gone: Auto-fill may need to present the signature pad first.
@@ -67,8 +67,9 @@ struct DocumentScreen: View {
     #else
     private static let topClearance: CGFloat = 0
     #endif
-    /// 8 below the capsule, the capsule (53 tall, 56 at its xLarge cap) and 8 above it.
-    private static let bottomClearance: CGFloat = 72
+    /// 8 below the capsule, the capsule (53 tall, 56 at its xLarge cap), 10 above it, the next-step button (about 44)
+    /// and 8 above that.
+    private static let bottomClearance: CGFloat = 126
 
     /// The armed tool's hint over the tool capsule, in one glass container so the hint morphs out of the capsule.
     private func tools(_ tool: Tool?) -> some View {
@@ -78,6 +79,16 @@ struct DocumentScreen: View {
                     HintCapsule(text: tool.hint) { model.select(nil) }
                         .glassEffectID("hint", in: glass)
                         .glassEffectTransition(reduceMotion ? .materialize : .matchedGeometry)
+                } else if let stage = Stage(model.doc) {
+                    StageButton(stage: stage) {
+                        switch stage {
+                        case .fill: model.nextBlank()
+                        case .sign: model.sign()
+                        case .send: model.export(.share)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                 }
                 ToolCapsule(
                     selected: tool,
@@ -147,6 +158,61 @@ struct GlassIconButton: View {
         .buttonStyle(.plain)
         .disabled(busy)
         .accessibilityLabel(label)
+    }
+}
+
+/// The open document's next step, one button over the tools: fill what is left (Step by step), then sign every
+/// signature, initials and signing date in one pass, then send the finished copy.
+private enum Stage: Equatable {
+    case fill(Int)
+    case sign(Int)
+    case send
+
+    init?(_ doc: DocStatus?) {
+        guard let doc else { return nil }
+        let ink = min(doc.unsigned ?? 0, doc.left)
+        if doc.left - ink > 0 {
+            self = .fill(doc.left - ink)
+        } else if ink > 0 {
+            self = .sign(ink)
+        } else {
+            self = .send
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .fill(let n): "Fill · \(n) left"
+        case .sign(let n): n == 1 ? "Sign · 1 place" : "Sign · \(n) places"
+        case .send: "Send"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .fill: "list.bullet.rectangle.portrait"
+        case .sign: "signature"
+        case .send: "paperplane.fill"
+        }
+    }
+}
+
+private struct StageButton: View {
+    let stage: Stage
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(stage.title, systemImage: stage.symbol)
+                .hudLabel(15, bold: true, relativeTo: .headline)
+                .foregroundStyle(Palette.onCyan)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 28)
+                .contentTransition(.numericText())
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Palette.cyan)
+        .accessibilityLabel(stage.title)
     }
 }
 

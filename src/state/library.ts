@@ -9,7 +9,7 @@
  * leaves the device.
  */
 import { sha256Hex } from '../engine/hash';
-import { hasSignatureSeal } from '../pdf/extract';
+import { emptyAfter, readSeal } from '../pdf/seal';
 import type { Content } from './editor';
 import { baseOf, mergeDocs } from './sync';
 
@@ -25,6 +25,13 @@ export interface SavedDocMeta {
   signed: boolean;
   /** The person's blanks still empty when the editor last counted them; absent until it has. */
   left?: number;
+  /**
+   * The PDF's own text and choice fields still empty, when last counted (by the editor, or from the file when it
+   * was stored signed); absent until then. A PDF that arrived signed with some is not called signed (isSigned).
+   */
+  widgetsLeft?: number;
+  /** How many text and choice fields the PDF has of its own, counted with widgetsLeft by the editor; absent until then. */
+  widgets?: number;
   /** Small JPEG data URL of the first page, for the document gallery. */
   thumb?: string;
   /** SHA-256 (hex) of the original PDF; used to recognise the same document when restoring a backup. */
@@ -36,7 +43,15 @@ export interface SavedDocMeta {
    * absent on documents saved before this was recorded until checkSeals has looked.
    */
   sealed?: boolean;
+  /**
+   * SEAL_CHECK once `sealed` was decided from the file's signatures (src/pdf/seal.ts). Absent where an earlier
+   * scan decided it, which took Adobe usage rights (every IRS form) for a signature; checkSeals looks again.
+   */
+  sealCheck?: number;
 }
+
+/** The current way of deciding `sealed` (SavedDocMeta.sealCheck). */
+export const SEAL_CHECK = 2;
 
 export interface SavedDoc extends SavedDocMeta {
   bytes: Uint8Array;
@@ -332,14 +347,23 @@ export async function createDoc(
   bytes: Uint8Array,
   pages: number,
   thumb?: string,
-  opts: { locked?: boolean; content?: Content; shared?: { key: string; sha: string } | null } = {},
+  opts: {
+    locked?: boolean;
+    content?: Content;
+    shared?: { key: string; sha: string } | null;
+    /** Whether the file is signed, when the caller has read it already (OpenedPdf.hasDigitalSignature). */
+    sealed?: boolean;
+    /** The file's own fields, and those still empty given `content`, when the caller has counted them (widgetCounts). */
+    fields?: Pick<SavedDocMeta, 'widgets' | 'widgetsLeft'>;
+  } = {},
 ): Promise<string> {
   const id = crypto.randomUUID();
   const now = Date.now();
   const content = opts.content ?? { items: [], formValues: {} };
   const shared = opts.shared ?? undefined;
   const sha = shared?.sha ?? (await fingerprint(bytes));
-  const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined, sealed: hasSignatureSeal(bytes) };
+  const seal = opts.sealed === undefined ? await sealOf(bytes, content) : { sealed: opts.sealed, sealCheck: SEAL_CHECK };
+  const meta: SavedDocMeta = { id, name, pages, createdAt: now, updatedAt: now, ...summarize(content), thumb, sha, locked: opts.locked || undefined, ...seal, ...opts.fields };
   const tx = await begin([META, DATA], 'readwrite');
   tx.objectStore(META).put(meta);
   const datas = tx.objectStore(DATA);
@@ -520,15 +544,24 @@ async function patchMeta(id: string, patch: (meta: SavedDocMeta) => Partial<Save
   return before;
 }
 
-/** Replaces a document's file after its pages were edited, together with the content moved to match. */
-export async function replaceFile(id: string, bytes: Uint8Array, content: Content, pages: number, thumb?: string): Promise<void> {
+/**
+ * Replaces a document's file after its pages were edited, together with the content moved to match. `sealed` is
+ * whether the new file is signed, as the editor read it on opening; without it the file is read here once stored.
+ */
+export async function replaceFile(id: string, bytes: Uint8Array, content: Content, pages: number, thumb?: string, sealed?: boolean): Promise<void> {
   const now = Date.now();
   // Its own copy from now on: a quick save must not point it back at a shared PDF.
   sharedOf.delete(id);
-  const meta = await patchMeta(id, (m) => ({ pages, thumb: thumb ?? m.thumb, updatedAt: now, ...summarize(content), sealed: hasSignatureSeal(bytes) }), { bytes, content });
+  const decided = sealed === undefined ? {} : { sealed, sealCheck: SEAL_CHECK };
+  // Issued before anything is awaited, so a quick save made meanwhile lands after it rather than under it.
+  const meta = await patchMeta(id, (m) => ({ pages, thumb: thumb ?? m.thumb, updatedAt: now, ...summarize(content), ...decided }), { bytes, content });
   if (!meta) return;
   // The editor's own content on the new pages: what it goes on from, and what is stored.
   follow(id, content, content);
+  if (sealed === undefined) {
+    const seal = await sealOf(bytes, content);
+    await patchMeta(id, () => seal);
+  }
   await sweep(meta.sha).catch(() => undefined);
   changed(id, false, true);
 }
@@ -540,27 +573,47 @@ export async function setThumb(id: string, thumb: string): Promise<void> {
 }
 
 /**
- * Records how many of the person's blanks are still empty, for the library tile. Written to the details alone and
- * only when the count changed, so it never adds a save of the content or touches the modified time.
+ * Records how many of the person's blanks are still empty, and how many fields the PDF has of its own and how many
+ * of those are empty (widgetCounts), for the library tile. Written to the details alone and only when a count
+ * changed, so it never adds a save of the content or touches the modified time.
  */
-export async function setLeft(id: string, left: number): Promise<void> {
-  if (known.get(id)?.left === left) return;
-  if (await patchMeta(id, () => ({ left }))) tellDetails(id);
+export async function setLeft(id: string, left: number, fields?: Pick<SavedDocMeta, 'widgets' | 'widgetsLeft'>): Promise<void> {
+  const mine = known.get(id);
+  if (mine?.left === left && (!fields || (mine.widgets === fields.widgets && mine.widgetsLeft === fields.widgetsLeft))) return;
+  if (await patchMeta(id, () => ({ left, ...fields }))) tellDetails(id);
+}
+
+/** What the library records about a file's signature, and for a signed file its fields still empty given `content`. */
+async function sealOf(bytes: Uint8Array, content: Content): Promise<Pick<SavedDocMeta, 'sealed' | 'sealCheck' | 'widgetsLeft'>> {
+  const seal = await readSeal(bytes);
+  const widgetsLeft = emptyAfter(seal, content.formValues);
+  return { sealed: seal.sealed, sealCheck: SEAL_CHECK, ...(widgetsLeft !== undefined && { widgetsLeft }) };
 }
 
 /**
- * Looks once at documents saved before seals were recorded (`sealed` absent) and records whether each PDF carries a
- * digital signature, as details alone. Resolves with what it recorded, by id; documents already known are skipped.
+ * Whether checkSeals should look at a document: saved before seals were recorded, or called sealed by the earlier
+ * scan (which also took Adobe usage rights for a signature). An earlier "not sealed" stands: that scan missed nothing.
  */
-export async function checkSeals(ids: string[]): Promise<Record<string, boolean>> {
-  const found: Record<string, boolean> = {};
+export function needsSealCheck(meta: Pick<SavedDocMeta, 'sealed' | 'sealCheck'>): boolean {
+  return meta.sealed === undefined || (meta.sealed && meta.sealCheck !== SEAL_CHECK);
+}
+
+/**
+ * Looks once at documents whose seal needsSealCheck and records whether each PDF is digitally signed, as details
+ * alone. Resolves with what it recorded, by id; documents already decided are skipped.
+ */
+export async function checkSeals(ids: string[]): Promise<Record<string, Pick<SavedDocMeta, 'sealed' | 'sealCheck' | 'widgetsLeft'>>> {
+  const found: Record<string, Pick<SavedDocMeta, 'sealed' | 'sealCheck' | 'widgetsLeft'>> = {};
   for (const id of ids) {
-    if (known.get(id)?.sealed !== undefined) continue;
+    const mine = known.get(id);
+    if (mine && !needsSealCheck(mine)) continue;
     const doc = await loadDoc(id).catch(() => null);
-    if (!doc || doc.sealed !== undefined) continue;
-    const sealed = hasSignatureSeal(doc.bytes);
-    if (await patchMeta(id, () => ({ sealed }))) {
-      found[id] = sealed;
+    if (!doc || !needsSealCheck(doc)) continue;
+    const seal = await sealOf(doc.bytes, doc.content);
+    // A count the editor made since is newer than one read from the file.
+    if (doc.widgetsLeft !== undefined) delete seal.widgetsLeft;
+    if (await patchMeta(id, () => seal)) {
+      found[id] = seal;
       tellDetails(id);
     }
   }
@@ -568,11 +621,22 @@ export async function checkSeals(ids: string[]): Promise<Record<string, boolean>
 }
 
 /**
- * Signed, with none of the person's blanks left empty when the editor last counted (unknown counts as none): a
- * signature placed here, or a PDF that arrived signed.
+ * What the library tile calls signed; counts not known yet count as none. Never while blanks of the person's are
+ * left. A signature placed here: once those are done, unless the PDF has fields of its own and not one holds
+ * anything (blankForm), so a signature alone on a blank W-9 is not a signed W-9. Empty fields beside filled ones do
+ * not stop it: a form asks most of its fields of only some people (an individual leaves most of a W-9 empty), and
+ * nothing in the file says which. A PDF that arrived signed, with nothing signed here: only with none of its own
+ * fields empty, so a certified blank form is not called signed.
  */
-export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left' | 'sealed'>): boolean {
-  return (meta.signed || !!meta.sealed) && !meta.left;
+export function isSigned(meta: Pick<SavedDocMeta, 'signed' | 'left' | 'sealed' | 'widgets' | 'widgetsLeft'>): boolean {
+  if (meta.left) return false;
+  if (meta.signed) return !blankForm(meta);
+  return !!meta.sealed && !meta.widgetsLeft;
+}
+
+/** The PDF has fields of its own and none of them holds anything yet, as last counted: a blank form. */
+function blankForm(meta: Pick<SavedDocMeta, 'widgets' | 'widgetsLeft'>): boolean {
+  return !!meta.widgets && meta.widgetsLeft === meta.widgets;
 }
 
 /** Renames a document. Counts as a change, so the new name wins when a backup is restored elsewhere. */

@@ -1,0 +1,541 @@
+{
+ "file": "lease-ga-hud911",
+ "family": "fillable",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/flat/lease-ga-hud911.pdf",
+ "original": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/lease-ga-hud911/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "rect": {
+    "x": 341.8,
+    "y": 131,
+    "w": 117.8,
+    "h": 14.1
+   },
+   "kind": "text",
+   "caption": "This agreement made and entered into this",
+   "context": "day",
+   "section": null,
+   "name": "This agreement made and entered into this 1",
+   "tooltip": "This agreement made and entered into this [1]",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 90,
+    "y": 142.6,
+    "w": 131.9,
+    "h": 13.1
+   },
+   "kind": "text",
+   "caption": "day of",
+   "context": "This agreement made and entered into this",
+   "section": null,
+   "name": "This agreement made and entered into this 2",
+   "tooltip": "This agreement made and entered into this [2]",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 245.9,
+    "y": 143,
+    "w": 18,
+    "h": 12.7
+   },
+   "kind": "text",
+   "caption": "20",
+   "context": "This agreement made and entered into this",
+   "section": null,
+   "name": "20",
+   "tooltip": "20",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 323.3,
+    "y": 143.9,
+    "w": 180.9,
+    "h": 11.9
+   },
+   "kind": "text",
+   "caption": "between",
+   "context": "as LANDLORD",
+   "section": null,
+   "name": "Text1",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 192.3,
+    "y": 154.8,
+    "w": 218.8,
+    "h": 13.2
+   },
+   "kind": "text",
+   "caption": "as LANDLORD, and",
+   "context": "as Tenant",
+   "section": null,
+   "name": "as LANDLORD and",
+   "tooltip": "as LANDLORD, and",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 433.4,
+    "y": 447.8,
+    "w": 88.1,
+    "h": 13.9
+   },
+   "kind": "text",
+   "caption": "located at",
+   "context": null,
+   "section": null,
+   "name": "located at",
+   "tooltip": "located at",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 293.6,
+    "y": 449.8,
+    "w": 73.3,
+    "h": 13.8
+   },
+   "kind": "text",
+   "caption": "the LANDLORD dwelling unit number",
+   "context": null,
+   "section": null,
+   "name": "Text2",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 87.6,
+    "y": 459.8,
+    "w": 145.7,
+    "h": 13.9
+   },
+   "kind": "text",
+   "caption": "located at",
+   "context": null,
+   "section": null,
+   "name": "the LANDLORD dwelling unit number",
+   "tooltip": "the LANDLORD dwelling unit number",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 479.9,
+    "y": 461,
+    "w": 29.9,
+    "h": 12
+   },
+   "kind": "text",
+   "caption": "for a term of one year commencing on the",
+   "context": "day",
+   "section": null,
+   "name": "for a term of one year commencing on the",
+   "tooltip": "for a term of one year commencing on the",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 335.1,
+    "y": 471.6,
+    "w": 14.1,
+    "h": 13.3
+   },
+   "kind": "text",
+   "caption": "20",
+   "context": "for a term of one year commencing on the",
+   "section": null,
+   "name": "Text3",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 467.8,
+    "y": 473,
+    "w": 30,
+    "h": 11.7
+   },
+   "kind": "text",
+   "caption": "and ending on the",
+   "context": "day",
+   "section": null,
+   "name": "and ending on the",
+   "tooltip": "and ending on the",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 132,
+    "y": 473.4,
+    "w": 181,
+    "h": 11.3
+   },
+   "kind": "text",
+   "caption": "day of",
+   "context": "for a term of one year commencing on the",
+   "section": null,
+   "name": "day of",
+   "tooltip": "day of",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 299,
+    "y": 483.2,
+    "w": 13.6,
+    "h": 13.8
+   },
+   "kind": "text",
+   "caption": "20",
+   "context": "and ending on the",
+   "section": null,
+   "name": "Text4",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 132,
+    "y": 483.3,
+    "w": 143.9,
+    "h": 13.4
+   },
+   "kind": "text",
+   "caption": "day of",
+   "context": "and ending on the",
+   "section": null,
+   "name": "day of_2",
+   "tooltip": "day of",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 395.8,
+    "y": 504.7,
+    "w": 78.2,
+    "h": 14.5
+   },
+   "kind": "text",
+   "caption": "The total rent (Contract Rent) shall be",
+   "context": "per month",
+   "section": null,
+   "name": "The total rent Contract Rent shall be",
+   "tooltip": "The total rent (Contract Rent) shall be",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 287.9,
+    "y": 570.4,
+    "w": 167.9,
+    "h": 16.4
+   },
+   "kind": "text",
+   "caption": "The total rent specified in Paragraph 2, above, shall include the following utilities",
+   "context": null,
+   "section": null,
+   "name": "undefined",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 89.5,
+    "y": 570.5,
+    "w": 162.8,
+    "h": 16.4
+   },
+   "kind": "text",
+   "caption": "The total rent specified in Paragraph 2, above, shall include the following utilities",
+   "context": null,
+   "section": null,
+   "name": "Text5",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 96.3,
+    "y": 663.4,
+    "w": 30.2,
+    "h": 13.4
+   },
+   "kind": "text",
+   "caption": "for which the Utility Allowance is",
+   "context": "The total rent stipulated herein does not include the cost of the following utility service(s)",
+   "section": null,
+   "name": "Text6",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 281.7,
+    "y": 674.7,
+    "w": 173.9,
+    "h": 14.1
+   },
+   "kind": "text",
+   "caption": "The total rent stipulated herein does not include the cost of the following utility service(s)",
+   "context": null,
+   "section": null,
+   "name": "following utility services for which the Utility Allowance is 1",
+   "tooltip": "following utility service(s), for which the Utility Allowance is [1]",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 89.5,
+    "y": 674.9,
+    "w": 156.6,
+    "h": 14.3
+   },
+   "kind": "text",
+   "caption": "The total rent stipulated herein does not include the cost of the following utility service(s)",
+   "context": null,
+   "section": null,
+   "name": "Text7",
+   "tooltip": "",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 89.6,
+    "y": 698.3,
+    "w": 156.2,
+    "h": 12.7
+   },
+   "kind": "text",
+   "caption": "The total rent stipulated herein does not include the cost of the following utility service(s)",
+   "context": null,
+   "section": null,
+   "name": "undefined_2",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "rect": {
+    "x": 281.9,
+    "y": 698.5,
+    "w": 173.9,
+    "h": 12.7
+   },
+   "kind": "text",
+   "caption": "The total rent stipulated herein does not include the cost of the following utility service(s)",
+   "context": null,
+   "section": null,
+   "name": "following utility services for which the Utility Allowance is 2",
+   "tooltip": "following utility service(s), for which the Utility Allowance is [2]",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 269.9,
+    "y": 160.2,
+    "w": 72.9,
+    "h": 14.3
+   },
+   "kind": "text",
+   "caption": "Of the total rent",
+   "context": "shall be payable by or at the direction of HUD as rental assistance payments on behalf of the TENANT",
+   "section": null,
+   "name": "the direction of HUD as rental assistance payments on behalf of the",
+   "tooltip": "the direction of HUD as rental assistance payments on behalf of the",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 168,
+    "y": 183.2,
+    "w": 91.8,
+    "h": 14.9
+   },
+   "kind": "text",
+   "caption": "shall be payable by the TENANT",
+   "context": "Of the total rent",
+   "section": null,
+   "name": "amounts shall be subject to change by reason of changes in",
+   "tooltip": "amounts shall be subject to change by reason of changes in",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 316.9,
+    "y": 285.9,
+    "w": 182.3,
+    "h": 14.3
+   },
+   "kind": "text",
+   "caption": "The TENANT's share of the rent shall be due and payable on or before the first day of each month at",
+   "context": null,
+   "section": null,
+   "name": "the LANDLORD or to such other person or persons or at such places as",
+   "tooltip": "the LANDLORD, or to such other person or persons or at such places as",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 2,
+   "rect": {
+    "x": 161.3,
+    "y": 364.3,
+    "w": 67.8,
+    "h": 14.9
+   },
+   "kind": "text",
+   "caption": "Accordingly, TENANT hereby makes a deposit of",
+   "context": "against any damage",
+   "section": null,
+   "name": "to the premises by the TENANT hisher family guests or agents and",
+   "tooltip": "to the premises by the TENANT, his/her family, guests, or agents; and",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 9,
+   "rect": {
+    "x": 89.3,
+    "y": 447.1,
+    "w": 89.9,
+    "h": 21.1
+   },
+   "kind": "text",
+   "caption": "Date",
+   "context": "LANDLORD",
+   "section": null,
+   "name": "Date",
+   "tooltip": "Date",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 9,
+   "rect": {
+    "x": 269.5,
+    "y": 457.9,
+    "w": 175.1,
+    "h": 23.1
+   },
+   "kind": "text",
+   "caption": "By",
+   "context": "LANDLORD",
+   "section": null,
+   "name": "undefined_5",
+   "tooltip": "undefined",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 9,
+   "rect": {
+    "x": 90,
+    "y": 480.7,
+    "w": 89.9,
+    "h": 22.1
+   },
+   "kind": "text",
+   "caption": "Date",
+   "context": "TENANT",
+   "section": null,
+   "name": "Date 1",
+   "tooltip": "Date [1]",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 9,
+   "rect": {
+    "x": 90,
+    "y": 515.5,
+    "w": 89.9,
+    "h": 21.1
+   },
+   "kind": "text",
+   "caption": null,
+   "context": null,
+   "section": null,
+   "name": "Date 2",
+   "tooltip": "Date [2]",
+   "visual": "line",
+   "who": "applicant"
+  },
+  {
+   "page": 9,
+   "rect": {
+    "x": 89.6,
+    "y": 537.8,
+    "w": 89.9,
+    "h": 21.1
+   },
+   "kind": "text",
+   "caption": null,
+   "context": null,
+   "section": null,
+   "name": "Date 3",
+   "tooltip": "Date [3]",
+   "visual": "line",
+   "who": "applicant"
+  }
+ ],
+ "reviewed": {
+  "by": "gtfill",
+  "against": "flattened page renders (110 dpi)",
+  "dropped": 0,
+  "visualFixed": 0
+ }
+}

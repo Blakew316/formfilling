@@ -1,0 +1,710 @@
+{
+ "file": "pr-coa-irs1995",
+ "family": "printed",
+ "pdf": "/tmp/claude-0/-home-user-formfilling/af7b822a-7d87-5705-8c5a-33c489b3e762/scratchpad/corpus/raw/pr-coa-irs1995/form.pdf",
+ "blanks": [
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Individual income tax returns (Forms 1040, 1040A, 1040EZ, 1040NR, etc.)",
+   "context": "Check ALL boxes this change affects",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 56.3,
+    "y": 108.8,
+    "w": 8.0,
+    "h": 8.0
+   },
+   "captionAt": {
+    "x1": 71.5,
+    "x2": 371.8,
+    "baseline": 116.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "If your last return was a joint return and you are now establishing a residence separate from the spouse with whom you filed that return, check here",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 445.1,
+    "y": 132.8,
+    "w": 8.0,
+    "h": 8.0
+   },
+   "captionAt": {
+    "x1": 82.4,
+    "x2": 431.8,
+    "baseline": 140.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Employment tax returns for household employers (Forms 942, 940, 940-EZ, etc.)",
+   "context": "Check ALL boxes this change affects",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 56.3,
+    "y": 144.8,
+    "w": 8.0,
+    "h": 8.0
+   },
+   "captionAt": {
+    "x1": 71.5,
+    "x2": 399.7,
+    "baseline": 152.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Enter your employer identification number here",
+   "context": "Employment tax returns for household employers",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 445.1,
+    "y": 150.8,
+    "w": 122.4,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 82.4,
+    "x2": 273.4,
+    "baseline": 164.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Gift, estate, or generation-skipping transfer tax returns (Forms 706, 709, etc.)",
+   "context": "Check ALL boxes this change affects",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 56.3,
+    "y": 168.8,
+    "w": 8.0,
+    "h": 8.0
+   },
+   "captionAt": {
+    "x1": 71.5,
+    "x2": 386.0,
+    "baseline": 176.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Decedent's name",
+   "context": "For Forms 706 and 706-NA, enter the decedent's name and social security number below",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 156.0,
+    "y": 198.8,
+    "w": 179.0,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 82.4,
+    "x2": 153.0,
+    "baseline": 209.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "ssn",
+   "caption": "Social security number",
+   "context": "For Forms 706 and 706-NA, enter the decedent's name and social security number below",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 445.1,
+    "y": 198.8,
+    "w": 122.4,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 348.1,
+    "x2": 441.0,
+    "baseline": 209.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Your name",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 41.7,
+    "y": 222.8,
+    "w": 389.0,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 99.7,
+    "baseline": 220.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "ssn",
+   "caption": "Your social security number",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 430.7,
+    "y": 222.8,
+    "w": 136.8,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 452.3,
+    "x2": 546.7,
+    "baseline": 220.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Spouse's name",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 41.7,
+    "y": 258.8,
+    "w": 389.0,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 114.5,
+    "baseline": 256.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "ssn",
+   "caption": "Spouse's social security number",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 430.7,
+    "y": 258.8,
+    "w": 136.8,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 452.3,
+    "x2": 561.6,
+    "baseline": 256.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "name",
+   "caption": "Prior name(s)",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 41.7,
+    "y": 294.8,
+    "w": 525.8,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 108.0,
+    "baseline": 292.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Old address",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 41.7,
+    "y": 330.8,
+    "w": 475.4,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 103.7,
+    "baseline": 328.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Apt. no.",
+   "context": "Old address",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 517.1,
+    "y": 330.8,
+    "w": 50.4,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 524.3,
+    "x2": 549.4,
+    "baseline": 328.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Spouse's old address",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 41.7,
+    "y": 366.8,
+    "w": 475.4,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.5,
+    "x2": 135.3,
+    "baseline": 364.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Apt. no.",
+   "context": "Spouse's old address",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 517.1,
+    "y": 366.8,
+    "w": 50.4,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 524.3,
+    "x2": 549.4,
+    "baseline": 364.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "New address",
+   "context": null,
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 41.7,
+    "y": 402.8,
+    "w": 475.4,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 107.0,
+    "baseline": 400.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Apt. no.",
+   "context": "New address",
+   "section": "Part I Complete This Part To Change Your Home Mailing Address",
+   "rect": {
+    "x": 517.1,
+    "y": 402.8,
+    "w": 50.4,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 524.3,
+    "x2": 549.4,
+    "baseline": 400.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Employment, excise, and other business returns (Forms 720, 941, 990, 1041, 1065, 1120, etc.)",
+   "context": "Check ALL boxes this change affects",
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 56.3,
+    "y": 456.8,
+    "w": 8.0,
+    "h": 7.9
+   },
+   "captionAt": {
+    "x1": 71.5,
+    "x2": 457.2,
+    "baseline": 464.7
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Employee plan returns (Forms 5500, 5500-C/R, and 5500-EZ)",
+   "context": "Check ALL boxes this change affects",
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 56.3,
+    "y": 467.8,
+    "w": 8.0,
+    "h": 7.9
+   },
+   "captionAt": {
+    "x1": 71.5,
+    "x2": 322.1,
+    "baseline": 475.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "check",
+   "caption": "Business location",
+   "context": "Check ALL boxes this change affects",
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 56.3,
+    "y": 478.8,
+    "w": 8.0,
+    "h": 8.0
+   },
+   "captionAt": {
+    "x1": 71.5,
+    "x2": 142.8,
+    "baseline": 486.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Business name",
+   "context": null,
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 41.7,
+    "y": 498.8,
+    "w": 389.0,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 114.1,
+    "baseline": 496.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "number",
+   "caption": "Employer identification number",
+   "context": null,
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 430.7,
+    "y": 498.8,
+    "w": 136.8,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 457.2,
+    "x2": 562.0,
+    "baseline": 496.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "Old address",
+   "context": null,
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 41.7,
+    "y": 534.8,
+    "w": 461.0,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 103.7,
+    "baseline": 532.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Room or suite no.",
+   "context": "Old address",
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 502.7,
+    "y": 534.8,
+    "w": 64.8,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 509.9,
+    "x2": 566.7,
+    "baseline": 532.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "New address",
+   "context": null,
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 41.7,
+    "y": 570.8,
+    "w": 461.0,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 107.0,
+    "baseline": 568.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Room or suite no.",
+   "context": "New address",
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 502.7,
+    "y": 570.8,
+    "w": 64.8,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 509.9,
+    "x2": 566.7,
+    "baseline": 568.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "address",
+   "caption": "New business location",
+   "context": null,
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 41.7,
+    "y": 606.8,
+    "w": 461.0,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 63.1,
+    "x2": 138.9,
+    "baseline": 604.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Room or suite no.",
+   "context": "New business location",
+   "section": "Part II Complete This Part To Change Your Business Mailing Address or Business Location",
+   "rect": {
+    "x": 502.7,
+    "y": 606.8,
+    "w": 64.8,
+    "h": 25.9
+   },
+   "captionAt": {
+    "x1": 509.9,
+    "x2": 566.7,
+    "baseline": 604.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "phone",
+   "caption": "Daytime telephone number of person to contact",
+   "context": null,
+   "section": "Part III Signature",
+   "rect": {
+    "x": 286.7,
+    "y": 654.7,
+    "w": 121.7,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 83.3,
+    "x2": 235.3,
+    "baseline": 668.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "signature",
+   "caption": "Your signature",
+   "context": null,
+   "section": "Part III Signature",
+   "rect": {
+    "x": 94.2,
+    "y": 684.8,
+    "w": 192.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 94.2,
+    "x2": 140.2,
+    "baseline": 706.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date",
+   "context": "Your signature",
+   "section": "Part III Signature",
+   "rect": {
+    "x": 286.7,
+    "y": 684.8,
+    "w": 46.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 293.9,
+    "x2": 308.6,
+    "baseline": 706.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "signature",
+   "caption": "If Part II completed, signature of owner, officer, or representative",
+   "context": null,
+   "section": "Part III Signature",
+   "rect": {
+    "x": 356.4,
+    "y": 684.8,
+    "w": 165.6,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 356.4,
+    "x2": 523.4,
+    "baseline": 706.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date",
+   "context": "If Part II completed, signature of owner, officer, or representative",
+   "section": "Part III Signature",
+   "rect": {
+    "x": 522.0,
+    "y": 684.8,
+    "w": 45.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 529.2,
+    "x2": 543.8,
+    "baseline": 706.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "signature",
+   "caption": "If joint return, spouse's signature",
+   "context": null,
+   "section": "Part III Signature",
+   "rect": {
+    "x": 94.2,
+    "y": 714.7,
+    "w": 192.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 94.2,
+    "x2": 198.1,
+    "baseline": 736.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "date",
+   "caption": "Date",
+   "context": "If joint return, spouse's signature",
+   "section": "Part III Signature",
+   "rect": {
+    "x": 286.7,
+    "y": 714.7,
+    "w": 46.5,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 293.9,
+    "x2": 308.6,
+    "baseline": 736.8
+   },
+   "who": "applicant"
+  },
+  {
+   "page": 1,
+   "kind": "text",
+   "caption": "Title",
+   "context": null,
+   "section": "Part III Signature",
+   "rect": {
+    "x": 356.4,
+    "y": 714.7,
+    "w": 211.1,
+    "h": 14.0
+   },
+   "captionAt": {
+    "x1": 356.3,
+    "x2": 369.3,
+    "baseline": 736.8
+   },
+   "who": "applicant"
+  }
+ ]
+}

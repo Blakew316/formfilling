@@ -6,9 +6,12 @@
  * Results are cached per page and per file (src/state/scanCache.ts), so reopening a scan,
  * downloading it again or editing its pages skips the work.
  */
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { createWorker, OEM, type Worker } from 'tesseract.js';
+import type { Raster } from '../engine/raster';
 import { loadFile, loadPage, scanKey, storePage } from '../state/scanCache';
+import type { OcrWord } from '../engine/ocrLayout';
+import { appReadsText, readWithApp } from '../native/bridge';
 import { analysePage, release, renderPage, wordsOf, type MakeCanvas, type Recognize, type ScanPage } from './scan';
 
 const assets = new URL('./ocr/', document.baseURI).href;
@@ -103,11 +106,39 @@ function concurrency(pages: number): number {
   return Math.max(1, Math.min(pages, memory < 4 ? 1 : 2, Math.floor(cores / 2)));
 }
 
+/** Runs the tasks given to it one at a time, in the order given. */
+function oneAtATime(): <T>(task: () => Promise<T>) => Promise<T> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (task) => {
+    const run = last.then(task);
+    last = run.catch(() => undefined);
+    return run;
+  };
+}
+
+/** No ink anywhere on a drawn page (every few pixels looked at), as when its picture failed to draw. */
+function looksBlank({ data }: Raster): boolean {
+  for (let i = 0; i < data.length; i += 5) if (data[i] < 160) return false;
+  return true;
+}
+
+/** Page indices that drew the same picture as another page of the file. */
+function twins(keys: Map<number, string>): number[] {
+  const by = new Map<string, number[]>();
+  for (const [i, key] of keys) if (key) by.set(key, [...(by.get(key) ?? []), i]);
+  return [...by.values()].filter((group) => group.length > 1).flat();
+}
+
 /**
  * Reads the given pages (0-based) of a document. A file read before comes straight from the cache;
  * otherwise each page is drawn, and a page already read in another file (a saved copy, or this file
  * before a page edit) is reused, so only new pages go through recognition.
  * `onProgress` gets the number of pages done and the total.
+ *
+ * Pages are drawn one at a time; only recognition runs side by side. WebKit sometimes draws a scanned
+ * page blank, or with another page's picture, when two pages are drawn at once, so a page that comes
+ * out blank is drawn again, and pages that came out alike are drawn again at the end and read again
+ * if they now differ.
  */
 export async function readScans(
   proxy: PDFDocumentProxy,
@@ -125,26 +156,66 @@ export async function readScans(
   const width = concurrency(todo.length);
   // Recognisers start on the first page that needs one, so pages found in the cache cost no download.
   const pool = new Pool(width);
+  // In the app, Apple's text recognition reads the pages; tesseract only if the app cannot.
+  const recognize: Recognize = appReadsText()
+    ? async (pgm, mode) => {
+        try {
+          return JSON.parse(await readWithApp(pgm, mode)) as OcrWord[];
+        } catch {
+          return pool.recognize(pgm, mode);
+        }
+      }
+    : pool.recognize;
+  const drawing = oneAtATime();
+  const keys = new Map<number, string>();
+  const draw = async (page: PDFPageProxy) => {
+    let rendered = await drawing(() => renderPage(page, makeCanvas));
+    if (looksBlank(rendered.gray)) {
+      release(rendered);
+      rendered = await drawing(() => renderPage(page, makeCanvas));
+    }
+    const key = fileKey && `${rendered.gray.width}x${rendered.gray.height}:${await scanKey(rendered.gray.data)}`;
+    return { rendered, key };
+  };
+  /** Reads page `i`; `unless` is the picture it was read from before, in which case nothing changes. */
+  const read = async (i: number, unless?: string) => {
+    const page = await proxy.getPage(i + 1);
+    try {
+      const { rendered, key } = await draw(page);
+      if (key === unless) return release(rendered);
+      let found = await loadPage(key);
+      if (found) release(rendered);
+      else found = await analysePage(rendered, makeCanvas, recognize);
+      keys.set(i, key);
+      out.set(i, found);
+      await storePage(fileKey, i, key, found);
+    } finally {
+      page.cleanup();
+    }
+  };
   const queue = [...todo];
   const reader = async () => {
     for (let i = queue.shift(); i !== undefined; i = queue.shift()) {
-      const page = await proxy.getPage(i + 1);
-      const rendered = await renderPage(page, makeCanvas);
-      const pageKey = fileKey && `${rendered.gray.width}x${rendered.gray.height}:${await scanKey(rendered.gray.data)}`;
-      let read = await loadPage(pageKey);
-      if (read) release(rendered);
-      else read = await analysePage(rendered, makeCanvas, pool.recognize);
-      page.cleanup();
-      out.set(i, read);
-      await storePage(fileKey, i, pageKey, read);
+      await read(i);
       onProgress?.(++done, pages.length);
     }
   };
   try {
     await Promise.all(Array.from({ length: width }, reader));
+    for (const i of twins(keys)) await read(i, keys.get(i));
   } finally {
     queue.length = 0;
     await pool.close();
   }
   return out;
+}
+
+/**
+ * Lists pages already read under another file: the same document rewritten with those pages turned
+ * to show upright (src/pdf/pdfjs.ts), so opening that file later needs no drawing or recognition.
+ * Stored under the file's own page names, since the pages as drawn there were never fingerprinted.
+ */
+export async function keepScans(bytes: Uint8Array, pages: Map<number, ScanPage>): Promise<void> {
+  const fileKey = await scanKey(bytes);
+  for (const [index, page] of pages) await storePage(fileKey, index, `${fileKey}:${index}`, page);
 }
