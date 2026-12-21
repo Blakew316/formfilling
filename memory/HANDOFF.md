@@ -6,7 +6,7 @@ _Updated 2026-12-21, after the sectioned-details change (see "Done Dec 21" below
 Make the app work on **any PDF it gets**: fillable, printed or scanned. Every blank should be found and named by the words printed next to it, then filled from his saved details where that fits. Step by step should walk every blank, and each answer should land inside its own blank. His Dec 20 screenshots are the acceptance test: glowing rectangles titled "Blank", no way to tell where you are on the page, no way to tell what you are typing into or where it goes.
 
 ## Live now
-- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves f0ef3f4, a part of the form per screen (deploy `6b2963a10bb7918cc55cd82b`, Dec 21; web.json version `2cf190bf3199e04e`). His phone gets it once he builds f0ef3f4 (or later) on the Mac.
+- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves f0ef3f4, a part of the form per screen (deploy `6b2963a10bb7918cc55cd82b`, Dec 21; web.json version `2cf190bf3199e04e`). His phone gets it once he builds f0ef3f4 (or later) on the Mac. The library redesign after it changes only Swift, so the web needs no new deploy for it.
 - iPhone: https://suitup-app.netlify.app (site `2c508025-ed74-4994-9e05-fd6eefcc1377`). Build 261221.0513 from bd9f056, built on his Mac on Dec 21 (deploy `6b28c25210d37ff1cd162cd0`). Mac: https://suitup-app.netlify.app/Suit-Up-mac.zip
 - The native app shows the web build inside a web view. Up to Build 261221.0513 web changes reach his phone only through a new build on the Mac. From the next build on, the app updates its page from the website by itself (`native/SuitUp/Platform/WebUpdate.swift`): at launch and on each return, at most every 10 minutes, it reads https://formfill-hxd0.netlify.app/web.json (written by `scripts/web-manifest.mjs` on every web build), downloads only changed files, checks their SHA-256, and serves the new page once no document is open. Settings shows when the page in use was built ("Page").
   - Deploy the web from the same commit as the Mac build or a newer one: a later deploy of older code replaces the page on the phone.
@@ -24,7 +24,14 @@ He said the UI never visibly changed and chose "Whole flow" (every screen from o
 - Full-screen Step by step now shows a part of the form per screen, its blanks listed on cards under their headings (iOS grouped-list look in the HUD theme), instead of one blank per screen: TXR-v18 goes from 161 steps to 15 screens. Rows: a typed box (starts with the answer or Auto-fill's value), Yes / No segments, a tick, or Sign. Return goes to the next box; Next writes the screen (Auto-fill values included) and leaves unanswered rows empty, as Skip did. The page-icon button still switches to the page, a blank at a time, from the screen shown.
 - `src/ui/guideScreens.ts` (grouping, `rowLabel`), `src/ui/GuideList.tsx` (the screen), `src/ui/Guide.tsx` (`plan` state, per-row `chooseFor`/`tickFor`/`signFor`/`passOver`, list nav), `.glist*` in `src/styles/guide.css`. Tests: `tests/guideScreens.test.ts`.
 - `Workspace.commitText` now updates `live.current.saved` after learning a detail, so several answers settled at once (a screen's Next) all learn.
-- Next in the flow: library, document screen, sign, send. Native screens need Mac builds; batch them.
+- Next in the flow: document screen, sign, send. Native screens need Mac builds; batch them.
+
+## Done Dec 21: library (native; reaches his phone with the next Mac build)
+He said "redo the library next". `native/SuitUp/Views/LibraryView.swift` only:
+- A Continue card on top: the newest document with blanks left (`left`, not signed), with its first page, a progress bar (placed over placed plus left) and an arrow; tap opens it.
+- All · To finish · Signed chips with counts (shown when there are two or more documents and something is to finish or signed; empty shelves hidden; a shelf that empties falls back to All).
+- The 2-column thumbnail grid became one row per document (more columns on iPad and Mac): first page, title, "3 pages · 9:41 AM" (time today, date before), and a dial: a ring filling as blanks are answered with the number left inside, a check when none is left, the signature mark when signed, nothing before the page has counted.
+- Long-press menu, Sent, Verify a copy, Scan, Update and the empty library are as before. Not compiled in the container: the Mac build is its first compile.
 
 ## Done Dec 21: sectioned details, full-screen Step by step, save answers at the finish
 He asked (Dec 21, screenshot of the native Auto-fill sheet) for many more saved details sorted by section, Step by step full screen with the PDF hidden, and a checkbox at the finish that saves the answers for Auto-fill "like Apple passwords".
@@ -160,6 +167,7 @@ Show him screenshots of real results before saying something is fixed.
   - Build with `SUITUP_SKIP_SELFTEST=1 native/scripts/build.sh https://suitup-app.netlify.app`. Output goes to `native/out/install`: ipa, manifest.plist, Suit-Up-mac.zip, version.json. Then deploy that folder to the install site: drop it on https://app.netlify.com/sites/2c508025-ed74-4994-9e05-fd6eefcc1377/deploys, or run `npx -y netlify-cli deploy --prod --dir native/out/install --site 2c508025-ed74-4994-9e05-fd6eefcc1377`. On Dec 21 a drop landed on the web app's site and replaced the web app until it was redeployed.
   - Never print or copy the App Store Connect key.
   - Right now the Mac sits detached at bd9f056, with Build 261221.0513 in `native/out/install`.
+  - Dec 21, library session: the only computer the cloud session was offered ran another macOS account without this repo, behind a sandbox, so he runs the build himself from one command line.
 - **GitHub:** use `gh api` REST only; GraphQL is refused. Push only to `claude/zealous-fermi-742kwk`. Use the commit trailers your own session gives you.
 
 ## Key files
