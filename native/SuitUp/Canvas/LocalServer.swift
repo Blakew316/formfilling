@@ -1,5 +1,6 @@
-// Serves the bundled web app (Web/ in the app bundle) to the web view over HTTP on 127.0.0.1, and moves PDF
-// bytes between the app and the page at /blob/<token> (BlobStore.swift).
+// Serves the web app to the web view over HTTP on 127.0.0.1: the copy built into the app (Web/ in the bundle) or a
+// newer one downloaded from the website (WebUpdate.swift). Also moves PDF bytes between the app and the page at
+// /blob/<token> (BlobStore.swift).
 //
 // The port is fixed because it is part of the page's origin: localStorage and IndexedDB, where the
 // documents, details and signatures live, are keyed by origin. Changing the port loses that data.
@@ -21,8 +22,8 @@ final class LocalServer: @unchecked Sendable {
     private static let host = "127.0.0.1:\(port)"
     private static let originHeader = "http://127.0.0.1:\(port)"
 
-    private let root: URL
-    // Everything below is touched only on `queue`.
+    // Everything below is touched only on `queue` (`root` also by init).
+    private var root: URL
     private let queue = DispatchQueue(label: "com.blakew316.suitup.server")
     private var listener: NWListener?
     private var wanted = false
@@ -39,6 +40,12 @@ final class LocalServer: @unchecked Sendable {
             self.attempts = 0
             self.bind()
         }
+    }
+
+    /// Serves another folder from the next request on: a page WebUpdate downloaded. The caller reloads the page.
+    func setRoot(_ url: URL) {
+        let next = url.standardizedFileURL
+        queue.async { self.root = next }
     }
 
     /// Stops listening (iOS suspends the socket in the background anyway).

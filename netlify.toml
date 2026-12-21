@@ -10,3 +10,9 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# The iPhone and Mac apps read web.json to update the page they carry (scripts/web-manifest.mjs). Never cache it.
+[[headers]]
+  for = "/web.json"
+  [headers.values]
+    Cache-Control = "no-cache"

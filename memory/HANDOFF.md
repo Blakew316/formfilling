@@ -8,7 +8,9 @@ Make the app work on **any PDF it gets**: fillable, printed or scanned. Every bl
 ## Live now
 - Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves 103be85, the details change (deploy `6b28d15fb611de55a1d07a2c`, Dec 21).
 - iPhone: https://suitup-app.netlify.app (site `2c508025-ed74-4994-9e05-fd6eefcc1377`). Build 261221.0513 from bd9f056, built on his Mac on Dec 21 (deploy `6b28c25210d37ff1cd162cd0`). Mac: https://suitup-app.netlify.app/Suit-Up-mac.zip
-- The native app shows the web build inside a web view, so web changes reach his phone only through a new build on the Mac.
+- The native app shows the web build inside a web view. Up to Build 261221.0513 web changes reach his phone only through a new build on the Mac. From the next build on, the app updates its page from the website by itself (`native/SuitUp/Platform/WebUpdate.swift`): at launch and on each return, at most every 10 minutes, it reads https://formfill-hxd0.netlify.app/web.json (written by `scripts/web-manifest.mjs` on every web build), downloads only changed files, checks their SHA-256, and serves the new page once no document is open. Settings shows when the page in use was built ("Page").
+  - Deploy the web from the same commit as the Mac build or a newer one: a later deploy of older code replaces the page on the phone.
+  - Raise `BRIDGE` (scripts/web-manifest.mjs) and `WebUpdate.bridge` together when a page change needs a new app build; apps with a lower number keep the page they have. Native screens (tab bar, library, settings, sheets) still need a Mac build.
 
 ## How to work (his rules, Dec 21)
 - Do what he asked, get it onto his phone and show him. Nothing comes before that.
