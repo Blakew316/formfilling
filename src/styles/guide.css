@@ -22,8 +22,8 @@
   transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
 }
 /* In the app the stage starts under the status bar: the app's own top bar (DocumentScreen.topClearance, 56
-   points of --native-top) steps aside while the guide is up. */
-.is-native .guide-dock { padding-top: calc(8px + max(env(safe-area-inset-top), var(--native-top, 0px) - 56px)); }
+   points of --app-top) steps aside while the guide is up. */
+.is-native .guide-dock { padding-top: calc(8px + max(env(safe-area-inset-top), var(--app-top) - 56px)); }
 /* Everything above the sheet: the page shows through, and it gives up its height first when room is short. */
 .guide-stage { flex: 1 1 0; min-height: 0; }
 
@@ -161,7 +161,7 @@
 /* The app's way in, where the round buttons and the panel are the app's own: across from the page navigator. */
 .guide-launch { display: none; }
 .is-native .guide-launch {
-  position: fixed; z-index: 26; top: calc(var(--native-top, env(safe-area-inset-top)) + 8px); right: max(10px, env(safe-area-inset-right));
+  position: fixed; z-index: 26; top: calc(var(--app-top) + 8px); right: max(10px, env(safe-area-inset-right));
   display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 13px; border-radius: 999px;
   font-family: var(--hud); font-size: 16px; font-weight: 650; letter-spacing: 0.06em; color: var(--reactor-ink);
   background: var(--glass-sheen), var(--glass-solid);
@@ -171,7 +171,7 @@
 }
 .is-native .guide-launch:active { transform: scale(0.96); }
 @media (min-width: 901px) {
-  .is-native .guide-launch { top: calc(var(--native-top, 0px) + 14px); right: 16px; }
+  .is-native .guide-launch { top: calc(var(--app-top) + 14px); right: 16px; }
 }
 .side-guide { margin-top: 8px; }
 /* What an answer did (copied to the blanks that repeat it) shows at the top, above the guide. */

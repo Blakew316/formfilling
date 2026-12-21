@@ -34,7 +34,8 @@ struct DocumentScreen: View {
         .padding(.top, 4)
         .padding(.bottom, 8)
         .background {
-            // Reads the device safe area (a reader that ignores it reports it) to tell the page how far to pad.
+            // Reads the device safe area to tell the page how far to pad. The reader keeps to the safe area: one that
+            // ignores it reports zero insets, and the page then puts its navigator and Step by step under the top bar.
             GeometryReader { proxy in
                 Color.clear.onChange(of: proxy.safeAreaInsets, initial: true) { _, insets in
                     #if os(iOS)
@@ -44,7 +45,6 @@ struct DocumentScreen: View {
                     #endif
                 }
             }
-            .ignoresSafeArea()
         }
         .sheet(isPresented: $showAutofill, onDismiss: {
             // Fill once the sheet is gone: Auto-fill may need to present the signature pad first.
