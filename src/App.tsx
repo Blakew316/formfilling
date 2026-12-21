@@ -65,6 +65,8 @@ export function App() {
 
   const editing = useRef(false);
   editing.current = !!doc;
+  const openNow = useRef<string | undefined>(undefined);
+  openNow.current = doc?.open.id;
   /** Said briefly when the browser refused to store a profile, signature or ink change. */
   const [unsaved, setUnsaved] = useState<string | null>(null);
   useEffect(() => {
@@ -128,7 +130,11 @@ export function App() {
     }
   }, []);
   useEffect(() => {
-    refresh();
+    // Then, once per device, the places of the blanks saved documents name, before a detection change arrives.
+    void refresh()
+      .then(() => import('./ui/storePlaces'))
+      .then(({ storePlaces }) => storePlaces(() => openNow.current))
+      .catch(() => undefined);
   }, [refresh]);
   // Another tab saved, renamed or deleted a document (src/state/library.ts says which): list it afresh.
   // Changes made here arrive too and saves come in bursts, so a burst refreshes once, and not while a
