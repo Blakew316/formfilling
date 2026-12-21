@@ -316,6 +316,17 @@ export function linesOf(runs: readonly { x: number; baseline: number; width: num
 }
 
 /**
+ * Whether a run of text reads across the page as shown: its baseline, turned by the page's view, runs left to right
+ * or right to left, not up or down. Words printed sideways in a margin ("See Specific Instructions on page 3") are not
+ * a row of the form, and joined into one they would end up in a field's title.
+ */
+export function readsAcross(view: readonly number[], transform: readonly number[]): boolean {
+  const dx = view[0] * transform[0] + view[2] * transform[1];
+  const dy = view[1] * transform[0] + view[3] * transform[1];
+  return Math.abs(dy) <= Math.abs(dx) * 0.2;
+}
+
+/**
  * Reads a page's lines from the PDF (pdf.js text content, turned to the page's top-left points). `turn` is the
  * page's turn in the view (PageInfo), so lines and fields share one set of points.
  */
@@ -324,7 +335,7 @@ export async function pageLines(proxy: PDFDocumentProxy, pageIndex: number, turn
   const view = viewportOf(page, 1, turn);
   const content = await page.getTextContent();
   const runs = (content.items as Run[])
-    .filter((it) => typeof it.str === 'string')
+    .filter((it) => typeof it.str === 'string' && readsAcross(view.transform, it.transform))
     .map((it) => {
       const [x, baseline] = view.convertToViewportPoint(it.transform[4], it.transform[5]);
       const size = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10;

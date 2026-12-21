@@ -422,6 +422,27 @@ function toWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: numbe
   };
 }
 
+/**
+ * A signature field (/Sig) as a widget of type 'signature', for Step by step to sign with the app's own ink; null when
+ * hidden, read-only or too small to sign in (DocuSign leaves hidden ones of no size). Numbered on its own ("p0-s0"),
+ * so the other fields' ids stay as they were.
+ */
+function signatureWidget(a: WidgetAnnotation, pageIndex: number, n: number, rect: number[]): FormWidget | null {
+  const w = rect[2] - rect[0];
+  const h = rect[3] - rect[1];
+  if (!a.fieldName || a.hidden || a.readOnly || w < 4 || h < 4) return null;
+  return {
+    id: `p${pageIndex}-s${n}`,
+    page: pageIndex,
+    rect: { x: rect[0], y: rect[1], w, h },
+    name: a.fieldName,
+    type: 'signature',
+    kind: /initial/i.test(`${a.alternativeText ?? ''} ${a.fieldName}`) ? 'initials' : 'signature',
+    label: a.alternativeText || '',
+    value: '',
+  };
+}
+
 interface DocInfo {
   IsXFAPresent?: boolean;
   IsAcroFormPresent?: boolean;
@@ -491,16 +512,23 @@ export async function extractDocument(pdfjs: PdfJs, doc: PDFDocumentProxy, bytes
       inks.push({ x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) });
     }
     const widgets: FormWidget[] = [];
+    // Signature fields are signed, not typed in, and detection never sees them (only `widgets` go to it below).
+    const signs: FormWidget[] = [];
+    const before = out.widgets.filter((w) => w.type !== 'signature').length;
     for (const a of annotations) {
       if (a.subtype !== 'Widget') continue;
-      if (a.fieldType === 'Sig') continue;
       const [x1, y1] = applyMatrix(transform, a.rect[0], a.rect[1]);
       const [x2, y2] = applyMatrix(transform, a.rect[2], a.rect[3]);
       const rect = [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
-      const widget = toWidget(a, i, out.widgets.length + widgets.length, rect);
+      if (a.fieldType === 'Sig') {
+        const sign = signatureWidget(a, i, signs.length, rect);
+        if (sign) signs.push(sign);
+        continue;
+      }
+      const widget = toWidget(a, i, before + widgets.length, rect);
       if (widget) widgets.push(widget);
     }
-    out.widgets.push(...widgets);
+    out.widgets.push(...widgets, ...signs);
 
     const sideways: SidewaysText[] = [];
     const items = extractText(pdfjs, content.items, transform, sideways);

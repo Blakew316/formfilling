@@ -17,6 +17,8 @@ export interface GuideFocus {
   replacing: boolean;
   /** The preview is too long for its blank. */
   long: boolean;
+  /** On one of the PDF's own form fields: the typed answer as it will be written into its fields, by field name, shown in them meanwhile; null when it would change nothing. */
+  values: Readonly<Record<string, string>> | null;
 }
 
 export interface GuideFocusStore {
@@ -25,7 +27,7 @@ export interface GuideFocusStore {
   subscribe: (listener: () => void) => () => void;
 }
 
-export const NO_FOCUS: GuideFocus = { id: null, preview: null, replacing: false, long: false };
+export const NO_FOCUS: GuideFocus = { id: null, preview: null, replacing: false, long: false, values: null };
 
 /** One store per workspace; listeners hear only real changes. */
 export function createGuideFocus(): GuideFocusStore {
@@ -34,7 +36,7 @@ export function createGuideFocus(): GuideFocusStore {
   return {
     get: () => now,
     set: (next) => {
-      if (next.id === now.id && next.preview === now.preview && next.replacing === now.replacing && next.long === now.long) return;
+      if (next.id === now.id && next.preview === now.preview && next.replacing === now.replacing && next.long === now.long && next.values === now.values) return;
       now = next;
       for (const listener of [...listeners]) listener();
     },

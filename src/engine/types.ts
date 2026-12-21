@@ -210,7 +210,8 @@ export interface Field {
   section?: string;
 }
 
-export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select';
+/** A form field's type; 'signature' is a signature field (/Sig), signed with the app's own ink, never typed in. */
+export type WidgetType = 'text' | 'checkbox' | 'radio' | 'select' | 'signature';
 
 /** An interactive form field that the PDF itself defines. */
 export interface FormWidget {

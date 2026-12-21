@@ -7,7 +7,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { blankValueFor, isOthersFor, learnsFrom, ownerOf, planAutofill, planFormFill, spreadTo } from '../engine/autofill';
-import { openBlanks, widgetCounts, type OpenBlank } from '../engine/blanks';
+import { widgetCounts, type OpenBlank } from '../engine/blanks';
 import { withTurns } from '../engine/pages';
 import { EMPTY_PROFILE } from '../engine/profile';
 import type { Field, ImageItem, Item, TextItem } from '../engine/types';
@@ -44,6 +44,8 @@ import { useGuideStage } from './useGuideStage';
 import { useAnswer } from './useAnswer';
 import { keepFocus } from './press';
 import { guideSteps, skippedSteps } from './guideSteps';
+import { blankElementId, blanksLeft as allBlanksLeft } from './blanksLeft';
+import { withWidgetFields } from './widgetSteps';
 import { useNativeWorkspace } from '../native/useNative';
 import { isNative, useNativeActions } from '../native/bridge';
 
@@ -146,7 +148,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const [guide, setGuide] = useState<false | 'auto' | 'tap'>(() =>
     !focus &&
     coarsePointer() &&
-    openBlanks({ fields: opened.fields, items: initial?.items ?? [], skipped: initial?.skipped, isOthers: isOthersFor(opened.blocks, saved.profile) }).length > 0
+    allBlanksLeft(opened, { items: initial?.items ?? [], formValues: initial?.formValues, skipped: initial?.skipped }, saved.profile).length > 0
       ? 'auto'
       : false,
   );
@@ -300,7 +302,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     open: !!guide,
     focus: guideFocus,
     stage: () => guideRef.current?.stage() ?? null,
-    fields: doc.fields,
+    fields: withWidgetFields(doc.fields, doc.widgets),
     pages: doc.pages,
     proxy: doc.proxy,
     zoom,
@@ -692,8 +694,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   /** The person's blanks still empty, as the check before export lists them. */
   const blanksLeft = useCallback((): OpenBlank[] => {
     const { state: s, saved: sv } = live.current;
-    return openBlanks({ fields: doc.fields, items: s.present.items, skipped: s.present.skipped, isOthers: isOthersFor(doc.blocks, sv.profile) });
-  }, [doc.blocks, doc.fields]);
+    return allBlanksLeft(doc, s.present, sv.profile);
+  }, [doc]);
 
   /**
    * Scrolls a blank into view, makes it pulse and focuses it, so Enter or a tap fills it. A blank that
@@ -709,9 +711,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       const page = el?.querySelector<HTMLElement>(`[data-page="${target.page}"]`);
       if (el && page) el.scrollTo({ top: page.offsetTop + target.rect.y * zoomRef.current - el.clientHeight / 3, behavior: 'smooth' });
       if (answer) return dispatch({ type: 'select', id: answer.id, editing: true });
-      requestAnimationFrame(() => document.getElementById(`slot-${target.id}`)?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => document.getElementById(blankElementId(doc.widgets, target.id))?.focus({ preventScroll: true }));
     },
-    [dispatch],
+    [dispatch, doc.widgets],
   );
 
   const nextBlank = useCallback(() => {
@@ -723,7 +725,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
 
   // Opened from the library's check before export: go to the blank that was picked once the pages are laid out.
   useEffect(() => {
-    const field = focus && doc.fields.find((f) => f.id === focus);
+    const field = focus && withWidgetFields(doc.fields, doc.widgets).find((f) => f.id === focus);
     if (!field) return;
     const timer = setTimeout(() => goToBlank(field), 250);
     return () => clearTimeout(timer);
@@ -761,9 +763,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const left = useMemo(
     () =>
       check && check !== 'send'
-        ? openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) })
+        ? allBlanksLeft(doc, state.present, saved.profile)
         : [],
-    [check, doc.fields, doc.blocks, state.present, saved.profile],
+    [check, doc, state.present, saved.profile],
   );
   const tooLong = useMemo(() => (check ? longAnswers(doc.fields, state.present.items, pageWidth) : []), [check, doc.fields, state.present.items, pageWidth]);
   const closeCheck = useCallback(() => setCheck(null), []);
@@ -771,8 +773,8 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   // of the PDF's own fields are, so a blank form is never called signed (isSigned). Kept in the document's details
   // alone, as its preview is, so it adds no save of the content.
   const remaining = useMemo(
-    () => openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
-    [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile],
+    () => allBlanksLeft(doc, state.present, saved.profile).length,
+    [doc, state.present, saved.profile],
   );
   const ownFields = useMemo(() => widgetCounts(doc.widgets, state.present.formValues), [doc.widgets, state.present.formValues]);
   useEffect(() => void setLeft(doc.id, remaining, ownFields).catch(() => undefined), [doc.id, remaining, ownFields]);
@@ -780,9 +782,9 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
   const answer = useAnswer({ live, dispatch, even, commitText, pageWidth, context: wording, present: state.present });
   // Blanks it would ask for: those left, or else those skipped and still empty.
   const stepsLeft = useMemo(() => {
-    const input = { fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) };
+    const input = { fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile), widgets: doc.widgets, formValues: state.present.formValues, sealed: doc.sealed };
     return guideSteps(input).length || skippedSteps(input).length;
-  }, [doc.fields, doc.blocks, state.present.items, state.present.skipped, saved.profile]);
+  }, [doc.fields, doc.blocks, doc.widgets, doc.sealed, state.present.items, state.present.skipped, state.present.formValues, saved.profile]);
   /** Opens Step by step from a tap: shown at once and its box focused in the same tap, so a phone's keyboard comes up. */
   const openGuide = useCallback(() => {
     flushSync(() => {

@@ -5,7 +5,8 @@
  * and one large box with the keyboard for that kind of answer, and what is typed shows in the blank on the page
  * as it will be written. A printed Yes / No question is answered with Yes or No, another checkbox with Check or
  * Leave empty, a signature or initials with Sign. A blank tapped on the page becomes the step shown. Which
- * blanks and in what order is src/ui/guideSteps.ts.
+ * blanks and in what order is src/ui/guideSteps.ts. The PDF's own form fields are steps among them, named by the
+ * words printed round them, answered into the form's values (src/ui/useWidgetStep.ts, src/ui/WidgetChoice.tsx).
  *
  * Answers go through the editor as typing on the page does (src/ui/useAnswer.ts), so undo, autosave, the
  * printed templates, learning into the details, copying to repeating blanks and the too-long flag all
@@ -35,7 +36,7 @@ import { checkForField, formatContext, textsForField } from './fill';
 import { learnedFrom } from './learn';
 import { evenLines, isLong, spills } from './fit';
 import { GuideEnd } from './GuideEnd';
-import { GuideList, type GuideListHandle } from './GuideList';
+import { GuideList, type FormRows, type GuideListHandle } from './GuideList';
 import { guideScreens, type GuideScreen } from './guideScreens';
 import { NO_FOCUS, type GuideFocusStore } from './guideFocus';
 import { haptic, pageDrawn, useDragToClose, usePrinted, useVisibleArea } from './guideHooks';
@@ -46,6 +47,10 @@ import { withInk } from './inkColor';
 import { keepFocus } from './press';
 import { readingOrder } from './tabOrder';
 import { useDialogFocus } from './useDialogFocus';
+import { useWidgetStep } from './useWidgetStep';
+import { isAnswered, isPicked, liveValues, nextMove, pickPatch, tickPatch, typedLimit, typedPatch, typedPrefill, typedValue, withValues } from './widgetAnswers';
+import { WidgetChoice } from './WidgetChoice';
+import { widgetStepById, withWidgetFields, type WidgetOption } from './widgetSteps';
 import '../styles/guide.css';
 
 /** What Workspace and the app can do with an open guide. */
@@ -105,7 +110,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   const items = state.present.items;
   // Opened with nothing left but blanks skipped before: it goes through those.
   const [pass, setPass] = useState<Pass>(() => {
-    const input = { fields: doc.fields, items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) };
+    const input = { fields: doc.fields, items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile), widgets: doc.widgets, formValues: state.present.formValues, sealed: doc.sealed };
     return { done: [], at: 0, only: guideSteps(input).length ? null : skippedSteps(input).map((f) => f.id), from: null };
   });
   /** Blanks skipped since the guide opened and still empty: the finish counts them and Go through skipped takes them. */
@@ -141,11 +146,12 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   useVisibleArea(root);
 
   const isOthers = useMemo(() => isOthersFor(doc.blocks, saved.profile), [doc.blocks, saved.profile]);
-  const byId = useMemo(() => new Map(doc.fields.map((f) => [f.id, f])), [doc.fields]);
+  const byId = useMemo(() => new Map(withWidgetFields(doc.fields, doc.widgets).map((f) => [f.id, f])), [doc.fields, doc.widgets]);
+  const formValues = state.present.formValues;
   const only = useMemo(() => (pass.only ? new Set(pass.only) : undefined), [pass.only]);
   const steps = useMemo(
-    () => guideSteps({ fields: doc.fields, items, skipped: state.present.skipped, isOthers, only }),
-    [doc.fields, items, state.present.skipped, isOthers, only],
+    () => guideSteps({ fields: doc.fields, items, skipped: state.present.skipped, isOthers, only, widgets: doc.widgets, formValues, sealed: doc.sealed }),
+    [doc.fields, items, state.present.skipped, isOthers, only, doc.widgets, formValues, doc.sealed],
   );
   // A page edit can renumber blanks; ones no longer in the document drop out of the pass.
   const done = useMemo(() => pass.done.filter((id) => byId.has(id)), [pass.done, byId]);
@@ -168,37 +174,49 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   const screen = listing?.screens[listing.at] ?? null;
   /** The end of the pass: past the last screen, or the last step. */
   const ended = listing ? !screen : !field;
-  const typed = !!field && isTyped(field.kind);
+  // One of the PDF's own form fields: its answer goes into the form's values, not onto the page as an item.
+  const widget = useWidgetStep(field);
+  const typed = !!field && (widget ? widget.typed : isTyped(field.kind));
   const existing = field ? items.find((it) => it.fieldId === field.id) : undefined;
+  const holds = widget ? widget.answered : !!existing;
   const partner = field ? yesNoPartner(field, doc.fields) : null;
   const pageWidthOf = useCallback((page: number) => doc.pages[page]?.width ?? Infinity, [doc.pages]);
   const ctx = useMemo(() => formatContext(items, doc.fields, pageWidthOf), [items, doc.fields, pageWidthOf]);
   const value =
-    field && typed ? (draft?.id === field.id ? draft.value : prefill(field, items, saved.profile, new Date(), ctx, { answers: saved.answers, fields: doc.fields })) : '';
+    field && typed
+      ? draft?.id === field.id
+        ? draft.value
+        : widget
+          ? widget.start
+          : prefill(field, items, saved.profile, new Date(), ctx, { answers: saved.answers, fields: doc.fields })
+      : '';
   const pageWidth = field ? pageWidthOf(field.page) : Infinity;
-  const long = !!field && typed && (warned?.id === field.id ? warned.value === value : existing?.type === 'text' && existing.text === value && isLong(existing, field, pageWidth));
+  const long = !widget && !!field && typed && (warned?.id === field.id ? warned.value === value : existing?.type === 'text' && existing.text === value && isLong(existing, field, pageWidth));
   const keyboard = field && typed ? keyboardFor(field) : null;
   // The next few steps' pages are read ahead, so their names and captions are known when they come up.
   const upcoming = useMemo(() => ahead.slice(0, 4).flatMap((id) => byId.get(id) ?? []), [ahead, byId]);
-  const printed = usePrinted(field, upcoming);
+  const printed = usePrinted(widget ? null : field, upcoming);
 
   // The answer in the box, laid out on its blank as Next will write it (its template, the document's date style,
   // one size with the answers on its line), shown on the page while it differs from what is written there.
   const replacing = typed && existing?.type === 'text' && existing.text !== value;
   const preview = useMemo((): { items: TextItem[]; long: boolean } | null => {
-    if (!field || !typed || !value.trim() || (existing?.type === 'text' && existing.text === value)) return null;
+    if (!field || widget || !typed || !value.trim() || (existing?.type === 'text' && existing.text === value)) return null;
     const parts = withInk(textsForField(field, value.trim(), ctx), saved.inkColor) as TextItem[];
     const line = items.filter((it) => it.page === field.page && it.fieldId !== field.id);
     const laid = evenLines([...line, ...parts], doc.fields, pageWidthOf, ctx).slice(line.length) as TextItem[];
     return { items: laid, long: laid.some((it) => spills(field, it, pageWidthOf(field.page))) };
-  }, [field, typed, value, existing, ctx, saved.inkColor, items, doc.fields, pageWidthOf]);
+  }, [field, widget, typed, value, existing, ctx, saved.inkColor, items, doc.fields, pageWidthOf]);
+  // A form field's answer being typed shows in its fields as it will be written (across its parts, one per cell).
+  const wstep = widget?.step;
+  const live = useMemo(() => liveValues(wstep, value, formValues), [wstep, value, formValues]);
   useLayoutEffect(() => {
-    focusStore.set({ id: field?.id ?? null, preview: preview?.items ?? null, replacing: !!replacing, long: !!preview?.long });
-  }, [focusStore, field, preview, replacing]);
+    focusStore.set({ id: field?.id ?? null, preview: preview?.items ?? null, replacing: !!replacing, long: !!preview?.long, values: live });
+  }, [focusStore, field, preview, replacing, live]);
   useLayoutEffect(() => () => focusStore.set(NO_FOCUS), [focusStore]);
 
-  const now = useRef({ field, existing, partner, value, typed, warned, draft, skips, ahead, done });
-  now.current = { field, existing, partner, value, typed, warned, draft, skips, ahead, done };
+  const now = useRef({ field, existing, holds, widget, partner, value, typed, warned, draft, skips, ahead, done, formValues });
+  now.current = { field, existing, holds, widget, partner, value, typed, warned, draft, skips, ahead, done, formValues };
 
   // Opened by itself: up once the page is drawn (or soon regardless), never before.
   useEffect(() => {
@@ -292,14 +310,18 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
 
   /** Writes what was typed in the box for the step shown, when it changed the answer: kept, as leaving a box on the page keeps it. True when written. */
   const keepTyped = useCallback(() => {
-    const { field: f, existing: had, value: text, draft: typing } = now.current;
-    if (!f || !isTyped(f.kind) || typing?.id !== f.id || !text.trim() || (had?.type === 'text' && had.text === text)) return false;
+    const { field: f, existing: had, value: text, draft: typing, widget: w, formValues: values } = now.current;
+    if (w && f && w.typed && typing?.id === f.id && text.trim() && text !== typedValue(w.step, values)) {
+      dispatch({ type: 'edit', update: withValues(typedPatch(w.step, text)) });
+      return true;
+    }
+    if (!f || w || !isTyped(f.kind) || typing?.id !== f.id || !text.trim() || (had?.type === 'text' && had.text === text)) return false;
     answer(f, text);
     return true;
-  }, [answer]);
+  }, [answer, dispatch]);
 
   const skip = useCallback(() => {
-    const { field: f, existing: had, partner: other } = now.current;
+    const { field: f, holds: had, partner: other } = now.current;
     if (!f) return;
     // Passing an answered blank keeps its answer; an empty one is left empty and counted as skipped.
     if (!had) {
@@ -311,16 +333,18 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
 
   const itemsNow = useRef(items);
   itemsNow.current = items;
-  /** Ticks a lone checkbox, or clears it, leaving it one the person leaves empty. */
+  /** Ticks a lone checkbox, or clears it, leaving it one the person leaves empty. A form's own box takes its value. */
   const tickFor = useCallback(
     (f: Field, on: boolean) => {
+      const step = widgetStepById(doc.widgets, f.id);
       // fillField ticks an empty checkbox and unticks a ticked one, as a tap on the page does.
-      if (on !== filledIds(itemsNow.current).has(f.id)) fillField(f);
+      if (step) dispatch({ type: 'edit', update: withValues(tickPatch(step, on)) });
+      else if (on !== filledIds(itemsNow.current).has(f.id)) fillField(f);
       if (on) unskip(f.id);
       else leaveEmpty([f.id]);
       setSkipped(f.id, false);
     },
-    [fillField, leaveEmpty, setSkipped, unskip],
+    [dispatch, doc.widgets, fillField, leaveEmpty, setSkipped, unskip],
   );
   const tick = useCallback(
     (on: boolean) => {
@@ -379,6 +403,75 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
     },
     [fillField, requestInk, saved, setSkipped, unskip],
   );
+
+  /**
+   * Picks an option of a form field's choice. One that answers it (a radio group, a list of one answer, boxes the
+   * page says to check one of) is written, clearing the others, and the guide goes on; where several may be checked,
+   * each press checks or clears its option and the step stays, held as the step shown now that it is answered.
+   */
+  const pick = useCallback(
+    (option: WidgetOption) => {
+      const { field: f, widget: w } = now.current;
+      if (!f || !w) return;
+      const step = w.step;
+      if (!step.multi || (step.siblings && w.words.one)) {
+        dispatch({ type: 'edit', update: (c) => (isPicked(step, option, c.formValues, doc.widgets) ? c : withValues(pickPatch(step, option, true, c.formValues, true))(c)) });
+        unskip(f.id);
+        setSkipped(f.id, false);
+        return go(f.id);
+      }
+      dispatch({ type: 'edit', update: (c) => withValues(pickPatch(step, option, !isPicked(step, option, c.formValues, doc.widgets), c.formValues))(c) });
+      unskip(f.id);
+      setSkipped(f.id, false);
+      setPass((p) => (p.at < p.done.length ? p : { ...p, done: [...p.done, f.id], at: p.done.length }));
+    },
+    [dispatch, doc.widgets, go, setSkipped, unskip],
+  );
+
+  /** A list row's typed answer: into the form's own fields for one of them, else on the page (useAnswer). True when too long. */
+  const writeFor = useCallback(
+    (f: Field, text: string): boolean => {
+      const step = widgetStepById(doc.widgets, f.id);
+      if (!step) return answer(f, text);
+      dispatch({ type: 'edit', update: withValues(typedPatch(step, text)) });
+      if (text.trim()) unskip(f.id);
+      return false;
+    },
+    [answer, dispatch, doc.widgets, unskip],
+  );
+  /** A list row's option of a form field's choice: one answer is written, clearing the others; where several may be checked, a press checks or clears its own. */
+  const pickFor = useCallback(
+    (f: Field, option: WidgetOption) => {
+      const step = widgetStepById(doc.widgets, f.id);
+      if (!step) return;
+      dispatch({
+        type: 'edit',
+        update: (c) =>
+          step.multi
+            ? withValues(pickPatch(step, option, !isPicked(step, option, c.formValues, doc.widgets), c.formValues))(c)
+            : isPicked(step, option, c.formValues, doc.widgets)
+              ? c
+              : withValues(pickPatch(step, option, true, c.formValues, true))(c),
+      });
+      unskip(f.id);
+      setSkipped(f.id, false);
+    },
+    [dispatch, doc.widgets, setSkipped, unskip],
+  );
+  const forms = useMemo<FormRows | undefined>(
+    () =>
+      doc.widgets.length
+        ? {
+            stepOf: (f) => widgetStepById(doc.widgets, f.id),
+            text: (step) => typedValue(step, formValues),
+            holds: (step) => isAnswered(step, formValues, items, doc.widgets),
+            picked: (step, option) => isPicked(step, option, formValues, doc.widgets),
+            pick: pickFor,
+          }
+        : undefined,
+    [doc.widgets, formValues, items, pickFor],
+  );
+
   const sign = useCallback(() => {
     const f = now.current.field;
     if (f) signFor(f, () => go(f.id));
@@ -424,8 +517,17 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   }, []);
 
   const next = useCallback(() => {
-    const { field: f, existing: had, partner: other, value: text, warned: said } = now.current;
+    const { field: f, existing: had, partner: other, value: text, warned: said, widget: w, formValues: values } = now.current;
     if (!f) return;
+    if (w) {
+      // A form field's step: a typed answer changed is written; boxes not checked are left empty, which answers them.
+      const move = nextMove(w.step, text, values, state.present.items, doc.widgets);
+      if (move.write) dispatch({ type: 'edit', update: withValues(move.write) });
+      if (move.then === 'skip') return skip();
+      if (move.then === 'leave') leaveEmpty([f.id]);
+      setSkipped(f.id, false);
+      return go(f.id);
+    }
     if (f.kind === 'check') {
       if (other) return had || filledIds(state.present.items).has(other.id) ? go(f.id) : skip();
       return had ? go(f.id) : tick(false);
@@ -450,7 +552,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
       }
     }
     go(f.id);
-  }, [answer, go, setSkipped, skip, state.present.items, tick]);
+  }, [answer, dispatch, doc.widgets, go, leaveEmpty, setSkipped, skip, state.present.items, tick]);
 
   const back = useCallback(() => move(() => setPass((p) => ({ ...p, at: Math.max(0, Math.min(p.at, p.done.length) - 1) })), -1), [move]);
   const again = useCallback(
@@ -592,22 +694,31 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   const dragHandlers = useDragToClose(sheet, close);
 
   const filled = filledIds(items);
+  /** A blank holds an answer: an item on it, or, for a form field's step, its values. */
+  const holdsAnswer = (id: string) => {
+    const own = widgetStepById(doc.widgets, id);
+    return own ? isAnswered(own, formValues, items, doc.widgets) : filled.has(id);
+  };
   // A Yes / No question counts as answered by either of its boxes.
   const answered = done.filter((id) => {
     const f = byId.get(id);
     const other = f && yesNoPartner(f, doc.fields);
-    return filled.has(id) || (!!other && filled.has(other.id));
+    return holdsAnswer(id) || (!!other && filled.has(other.id));
   }).length;
-  const skippedLeft = skips.filter((id) => !filled.has(id)).length;
+  const skippedLeft = skips.filter((id) => !holdsAnswer(id)).length;
   const share = listing ? listing.at / Math.max(1, listing.screens.length) : field ? (spot.position - 1) / Math.max(1, spot.total) : 1;
   const chip = listing ? screen?.page : field?.page;
-  /** A typed row's box starts with its answer, else what Auto-fill has for it. */
-  const valueOf = (f: Field) => prefill(f, items, saved.profile, new Date(), ctx, { answers: saved.answers, fields: doc.fields });
+  /** A typed row's box starts with its answer, else what Auto-fill has for it; a form field's, with what the field holds. */
+  const valueOf = (f: Field) => {
+    const step = widgetStepById(doc.widgets, f.id);
+    return step ? typedPrefill(step, formValues, saved.profile, new Date()) : prefill(f, items, saved.profile, new Date(), ctx, { answers: saved.answers, fields: doc.fields });
+  };
   const longOf = (f: Field) => {
+    if (widgetStepById(doc.widgets, f.id)) return false;
     const had = answerOn(f, items);
     return !!had && isLong(had, f, pageWidthOf(f.page));
   };
-  const ticked = field?.kind === 'check' && !!existing;
+  const ticked = field?.kind === 'check' && holds;
   const yesOn = !!field && !!partner && filled.has((answerWord(field) === 'yes' ? field : partner).id);
   const noOn = !!field && !!partner && filled.has((answerWord(field) === 'no' ? field : partner).id);
   const ink = existing?.type === 'image' ? existing : null;
@@ -625,14 +736,24 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
       : '';
   const label = !field
     ? ''
-    : partner
+    : widget
+      ? widget.words.title
+      : partner
       ? asked || (printed.known ? 'Yes or no' : '')
       : printed.name?.name || (printed.known ? stepTitle(field, doc.fields) : '');
   // The line over the title: a lone checkbox's question; else the blank's section (where on the form it sits),
   // unless the title already says it, and its printed date format, or the words printed before it.
   const calmed = fieldSection && upperFirst(calmSection(fieldSection));
   const section = calmed && !partner && !label.toLowerCase().includes(calmed.toLowerCase()) ? calmed : '';
-  const caption = !field ? '' : field.kind === 'check' ? (partner ? '' : printed.question || section) : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';
+  const caption = !field
+    ? ''
+    : widget
+      ? widget.words.caption
+      : field.kind === 'check'
+        ? partner
+          ? ''
+          : printed.question || section
+        : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';
 
   return (
     <div ref={root} className={`guide is-${phase}${entered ? ' is-entered' : ''}${auto ? ' is-auto' : ''}${full ? ' is-full' : ''}${screen ? ' is-list' : ''}`}>
@@ -682,6 +803,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
             autoCorrect={keyboard?.autoCorrect ?? 'off'}
             spellCheck={false}
             enterKeyHint="next"
+            maxLength={widget ? typedLimit(widget.step) : undefined}
             value={value}
             onChange={(e) => field && setDraft({ id: field.id, value: e.target.value })}
             onKeyDown={(e) => {
@@ -705,7 +827,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
               </button>
             </div>
           )}
-          {!listing && field?.kind === 'check' && !partner && (
+          {!listing && widget?.step.mode === 'choice' && <WidgetChoice view={widget} values={formValues} primary={primary} onPick={pick} />}
+          {!listing && field?.kind === 'check' && !partner && (!widget || widget.step.mode === 'check') && (
             <div className="guide-choice">
               <button ref={primary} type="button" className={`button button-quiet guide-big${ticked ? ' is-on' : ''}`} aria-pressed={ticked} onClick={() => tick(true)}>
                 <Icon name="check" size={22} />
@@ -747,13 +870,14 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
                 items={items}
                 valueOf={valueOf}
                 longOf={longOf}
-                write={answer}
+                write={writeFor}
                 choose={chooseFor}
                 tick={tickFor}
                 sign={signFor}
                 removeInk={removeInkFor}
                 passOver={passOver}
                 onNext={listNext}
+                forms={forms}
               />
               <div className="guide-nav glist-nav">
                 <button type="button" className="button button-quiet" disabled={listing.at === 0} onClick={listBack}>

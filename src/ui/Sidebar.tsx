@@ -4,12 +4,11 @@
  * a tap on the layer, or Close in the sheet's top row, puts it away without reaching the page.
  */
 import type { ReactNode } from 'react';
-import { isOthersFor, ownerOf } from '../engine/autofill';
-import { openBlanks } from '../engine/blanks';
 import { DETAIL_SECTIONS } from '../engine/details';
 import type { DateFormat, Profile } from '../engine/profile';
 import { formatDate } from '../engine/profile';
 import type { Tool } from '../state/editor';
+import { blanksLeft, myBlanks } from './blanksLeft';
 import { useWorkspace } from './context';
 import { Icon, type IconName } from './Icons';
 import { ProfileSwitch } from './ProfileSwitch';
@@ -47,9 +46,9 @@ export function Sidebar({ top, onAutofill, onInitialAll, onNext, onGuide, onForg
   const setProfile = (patch: Partial<Profile>) => updateSaved({ profile: { ...profile, ...patch } });
   const answerCount = Object.keys(saved.answers ?? {}).length;
 
-  const mine = doc.fields.filter((f) => f.kind !== 'check' && ownerOf(f, doc.blocks, profile) !== 'other');
+  const mine = myBlanks(doc, profile);
   // The same count the check before export lists: skipped blanks are not left.
-  const left = openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, profile) }).length;
+  const left = blanksLeft(doc, state.present, profile).length;
   // Nothing to fill: the Text tool, then a tap where the words go (the hint at the bottom says so).
   const none = mine.length === 0 && doc.widgets.length === 0;
   const today = new Date();

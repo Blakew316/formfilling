@@ -1,0 +1,16 @@
+/* Step by step on a PDF's own form fields (src/ui/WidgetChoice.tsx, src/ui/WidgetView.tsx). */
+
+/* More options than fit side by side: a list, each as tall as a touch needs, scrolling past four and a half rows so
+   the page above stays in view. The half row shows there is more. */
+.guide-options {
+  flex: none; display: flex; flex-direction: column; gap: 8px; max-height: 248px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 3px; margin: -3px;
+}
+.guide-options .guide-big { flex: none; height: auto; min-height: 48px; padding: 6px 16px; justify-content: flex-start; font-size: 17px; text-align: left; white-space: normal; }
+.guide-option-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+.guide-select { appearance: auto; }
+
+/* On the page while Step by step is open: the form field it is on stays as it is, the others step back as blanks do,
+   and a tap on any of them goes to its step (PageView) rather than into it. */
+.workspace.is-guiding .page:not(.is-blank) .widget:not(.is-current) { opacity: 0.45; }
+.workspace.is-guiding .page .widget { pointer-events: none; }

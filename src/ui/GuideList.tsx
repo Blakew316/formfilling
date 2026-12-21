@@ -12,6 +12,21 @@ import type { GuideScreen } from './guideScreens';
 import { rowLabel } from './guideScreens';
 import { answerOn, answerWord, isTyped, keyboardFor, yesNoPartner } from './guideSteps';
 import { Icon } from './Icons';
+import type { WidgetOption, WidgetStep } from './widgetSteps';
+
+/** Options of one answer past this many are picked from the phone's own list instead of buttons. */
+const BUTTONS_MAX = 4;
+
+/** The PDF's own form fields among the rows (src/ui/widgetSteps.ts): answered into the form's values, not the page. */
+export interface FormRows {
+  stepOf: (field: Field) => WidgetStep | undefined;
+  /** What a typed field holds now. */
+  text: (step: WidgetStep) => string;
+  /** Holds an answer: text, a tick, an option picked, ink. */
+  holds: (step: WidgetStep) => boolean;
+  picked: (step: WidgetStep, option: WidgetOption) => boolean;
+  pick: (field: Field, option: WidgetOption) => void;
+}
 
 export interface GuideListHandle {
   /** The native app's Next: on to the next box, or from the last (or none) on to the next screen. */
@@ -43,9 +58,10 @@ interface Props {
   /** Rows Next passes with no answer. */
   passOver: (fields: Field[]) => void;
   onNext: () => void;
+  forms?: FormRows;
 }
 
-export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, longOf, write, choose, tick, sign, removeInk, passOver, onNext }: Props) {
+export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, longOf, write, choose, tick, sign, removeInk, passOver, onNext, forms }: Props) {
   const root = useRef<HTMLDivElement>(null);
   /** What was typed in each box and not written yet. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -54,6 +70,17 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
   const [long, setLong] = useState<Set<string>>(() => new Set());
   const filled = filledIds(items);
   const rows = screen.cards.flatMap((c) => c.ids.flatMap((id) => byId.get(id) ?? []));
+  const stepOf = (f: Field) => forms?.stepOf(f);
+  /** Answered by typing: a printed blank of a typed kind, or a form's text field (whole, or in parts). */
+  const typedRow = (f: Field) => {
+    const step = stepOf(f);
+    return step ? step.mode === 'text' || step.mode === 'parts' : isTyped(f.kind);
+  };
+  /** The typed answer a row holds now, '' for none. */
+  const current = (f: Field) => {
+    const step = stepOf(f);
+    return step ? forms!.text(step) : (answerOn(f, items)?.text ?? '');
+  };
 
   const flag = (id: string, on: boolean) =>
     setLong((s) => {
@@ -66,8 +93,8 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
 
   /** Writes one row's box when it changed the answer; true when that answer is too long for its blank. */
   const keepRow = (field: Field, text: string): boolean => {
-    const had = answerOn(field, items);
-    if (!text.trim() ? !had : had?.text === text) return false;
+    const had = current(field);
+    if (!text.trim() ? !had : had === text) return false;
     const over = write(field, text);
     flag(field.id, over);
     return over;
@@ -81,6 +108,8 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
   };
 
   const answered = (f: Field) => {
+    const step = stepOf(f);
+    if (step) return forms!.holds(step);
     const other = f.kind === 'check' ? yesNoPartner(f, fields) : null;
     return filled.has(f.id) || (!!other && filled.has(other.id));
   };
@@ -89,12 +118,12 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
     let stop: string | null = null;
     const passed: Field[] = [];
     for (const f of rows) {
-      if (!isTyped(f.kind)) {
+      if (!typedRow(f)) {
         if (!answered(f)) passed.push(f);
         continue;
       }
       const text = drafts[f.id] ?? valueOf(f);
-      if (!text.trim() && !answerOn(f, items)) {
+      if (!text.trim() && !current(f)) {
         passed.push(f);
         continue;
       }
@@ -139,7 +168,7 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
     [],
   );
 
-  const lastBox = rows.filter((f) => isTyped(f.kind)).pop()?.id;
+  const lastBox = rows.filter(typedRow).pop()?.id;
 
   return (
     <div ref={root} className={`glist ${dir > 0 ? 'is-fwd' : 'is-back'}`}>
@@ -151,7 +180,40 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
                 const f = byId.get(id);
                 if (!f) return null;
                 const label = rowLabel(f, fields, card.heading, k ? byId.get(card.ids[k - 1]) : undefined);
-                if (isTyped(f.kind)) {
+                const step = stepOf(f);
+                if (step?.mode === 'choice') {
+                  const options = step.options ?? [];
+                  const on = options.map((o) => forms!.picked(step, o));
+                  if (options.length > BUTTONS_MAX && !step.multi) {
+                    const at = on.indexOf(true);
+                    return (
+                      <label key={id} data-row={id} className="glist-row is-typed">
+                        <span className="glist-label">{label}</span>
+                        <select className="glist-input" value={at < 0 ? '' : String(at)} onChange={(e) => e.target.value && forms!.pick(f, options[Number(e.target.value)])}>
+                          <option value="" disabled />
+                          {options.map((o, i) => (
+                            <option key={i} value={String(i)}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  }
+                  return (
+                    <div key={id} data-row={id} className="glist-row is-choice">
+                      <span className="glist-label">{label}</span>
+                      <div className="glist-seg" role="group" aria-label={label}>
+                        {options.map((o, i) => (
+                          <button key={i} type="button" className={on[i] ? 'is-on' : ''} aria-pressed={on[i]} onClick={() => forms!.pick(f, o)}>
+                            {o.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+                if (typedRow(f)) {
                   const value = drafts[id] ?? valueOf(f);
                   const over = long.has(id) || (drafts[id] === undefined && longOf(f));
                   const keyboard = keyboardFor(f);
@@ -186,7 +248,7 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
                     </label>
                   );
                 }
-                const other = f.kind === 'check' ? yesNoPartner(f, fields) : null;
+                const other = f.kind === 'check' && !step ? yesNoPartner(f, fields) : null;
                 if (other) {
                   const yes = filled.has((answerWord(f) === 'yes' ? f : other).id);
                   const no = filled.has((answerWord(f) === 'no' ? f : other).id);
@@ -205,7 +267,7 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
                   );
                 }
                 if (f.kind === 'check') {
-                  const on = filled.has(id);
+                  const on = step ? forms!.holds(step) : filled.has(id);
                   return (
                     <button key={id} data-row={id} type="button" className={`glist-row is-check${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => tick(f, !on)}>
                       <span className="glist-label">{label}</span>
