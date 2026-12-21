@@ -246,6 +246,7 @@ final class AppModel {
             doc = status
         case .library(let list):
             docs = list
+            WidgetShelf.update(list)
         case .saved(let saved):
             // Ignore echoes of older edits while typing in Details. Before "ready" the page has had none of them (calls
             // wait until then): a reloaded page counts from zero and sends its stored details first, which must stand.
@@ -300,6 +301,19 @@ final class AppModel {
     func open(url: URL) {
         guard let data = read(url) else { return }
         open(name: url.lastPathComponent, data: data)
+    }
+
+    /// The Home Screen widget's links: suitup://open/<id> reopens a document, suitup://scan starts a scan.
+    func openLink(_ url: URL) {
+        switch url.host() {
+        case "open":
+            let id = url.lastPathComponent
+            if !id.isEmpty, id != "/" { openSaved(id) }
+        case "scan":
+            if DocumentScanner.isAvailable { scanning = true }
+        default:
+            break
+        }
     }
 
     func pick(_ what: FilePick) {

@@ -1,0 +1,31 @@
+# The app with its Home Screen widget (SuitUpWidget). Kept apart from project.yml so the main build never depends on
+# the widget's signing. Build with:
+#   SUITUP_SPEC=project-widget.yml SUITUP_SKIP_SELFTEST=1 native/scripts/build.sh https://suitup-app.netlify.app
+include:
+  - project.yml
+targets:
+  SuitUp:
+    dependencies:
+      - target: SuitUpWidget
+        embed: true
+        destinationFilters: [iOS]
+    settings:
+      base:
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Config/SuitUp-iOS-widget.entitlements
+  SuitUpWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SuitUpWidget
+    settings:
+      base:
+        PRODUCT_NAME: SuitUpWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.blakew316.suitup.widget
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: Config/Widget-Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Suit Up"
+        CODE_SIGN_ENTITLEMENTS: Config/SuitUpWidget.entitlements
+        SWIFT_STRICT_CONCURRENCY: complete
+        SKIP_INSTALL: YES

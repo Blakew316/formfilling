@@ -76,7 +76,7 @@ struct RootView: View {
             .documentScanner(isPresented: scanning)
             .documentHandoff()
             #if os(iOS)
-            .onOpenURL { url in model.open(url: url) }
+            .onOpenURL { url in url.scheme == "suitup" ? model.openLink(url) : model.open(url: url) }
             #endif
             .onChange(of: scenePhase, initial: true) { _, phase in
                 model.scenePhase(phase)

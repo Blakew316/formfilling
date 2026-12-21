@@ -60,7 +60,8 @@ echo "== Web bundle"
 "$here/build-web.sh"
 
 echo "== Xcode project"
-(cd "$native" && xcodegen generate --spec project.yml)
+# SUITUP_SPEC=project-widget.yml builds the app with its Home Screen widget.
+(cd "$native" && xcodegen generate --spec "${SUITUP_SPEC:-project.yml}")
 
 # archive DESTINATION ARCHIVE_PATH ICLOUD(YES|NO) [ENTITLEMENTS]
 # Returns non-zero instead of exiting, so a caller can retry. ICLOUD lands in Info.plist (SuitUpICloud) so

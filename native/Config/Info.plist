@@ -28,7 +28,19 @@
 		<string>com.blakew316.suitup.document</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan paper forms.</string>
+	<string>Scan paper forms and the barcode on your driver license.</string>
+	<!-- suitup://open/<id> and suitup://scan, from the Home Screen widget (SuitUpWidget). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.blakew316.suitup</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>suitup</string>
+			</array>
+		</dict>
+	</array>
 	<!-- version.json on the install site, passed by scripts/build.sh. Empty in development builds: no update check. -->
 	<key>SuitUpUpdateURL</key>
 	<string>$(SUITUP_UPDATE_URL)</string>
