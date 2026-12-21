@@ -130,6 +130,12 @@ const REACH = { placed: 6, moved: 24 };
 const ON_LINE = 3;
 
 /**
+ * Ink the app drew crosses its blank's line where its anchor is. A blank whose line lies further than this from the
+ * anchor is another line's, though its box reaches up to the ink: forms set their lines further apart.
+ */
+const INK_LINE = 6;
+
+/**
  * The content with every item that names a detected blank bound to the blank it sits on now, and the blanks
  * left empty on purpose following theirs (skipsFor). The stored places are left out: the editor works without
  * them and they are written again with every save (withPlaces); only those of blanks not found now stay, as
@@ -195,12 +201,14 @@ export function rebind(content: Content, fields: readonly Field[], ratio: () => 
   }
 
   // On a blank: each to the blank it sits on, the closest fits first. Where blanks now overlap, the one at the
-  // stored place goes first.
+  // stored place goes first. Ink is on a blank only where it crosses that blank's line: the box of the line under
+  // it, which reaches up to it, is not where it was drawn.
   const fits: { s: Saved; f: Field; d: number }[] = [];
   for (const s of saved) {
     if (s.moved) continue;
     for (const f of on(s)) {
       if (!sorts(s.item, f) || gap(region(s.item, f), s.at) > 0) continue;
+      if (s.item.type === 'image' && rise(s, f) > INK_LINE) continue;
       fits.push({ s, f, d: offset(s, f) - (s.place && likeness(s.place, f) !== null ? 1000 : 0) });
     }
   }

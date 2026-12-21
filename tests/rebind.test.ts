@@ -614,6 +614,60 @@ describe('an answer whose line is no longer found', () => {
   });
 });
 
+describe('a signature whose line is no longer found', () => {
+  // A signature line, then the printed name and title lines a line apart, their rules starting in one column.
+  const sheet = (rows: [string, number][]): Field[] =>
+    detectFields([
+      pageOf(
+        rows.map(([caption, y]) => word(caption, 36, y)),
+        rows.map(([, y]) => rule(110, 300, y + 1)),
+      ),
+    ]).fields;
+  const all = sheet([
+    ['Signature:', 100],
+    ['Printed name:', 114],
+    ['Title:', 128],
+  ]);
+  const lost = sheet([
+    ['Printed name:', 114],
+    ['Title:', 128],
+  ]);
+  const sign = { ...inkForField(byLabel(all, 'Signature'), INK, 'signature'), id: 'sign' };
+
+  it('is tied to no blank, not to the line under it, and is its line’s again in a session that finds it (stored with places)', () => {
+    const open = rebind(withPlaces({ items: [sign], formValues: {} }, all), lost);
+    expect(lost.map((f) => f.id)).not.toContain(open.items[0].fieldId);
+    expect(drawn(open.items)).toEqual(drawn([sign]));
+    expect(open1(lost, open)).toEqual(lost.map((f) => f.label));
+    expect(rebind(withPlaces(open, lost), all).items[0].fieldId).toBe(sign.fieldId);
+  });
+
+  it('is tied to no blank, not to the line under it, in a document stored before places were kept', () => {
+    const open = rebind({ items: [sign], formValues: {} }, lost);
+    expect(lost.map((f) => f.id)).not.toContain(open.items[0].fieldId);
+    expect(open1(lost, open)).toEqual(lost.map((f) => f.label));
+  });
+
+  it('is tied to no blank where the blank under it is a tall box that reaches up to its line', () => {
+    // The boxes and baselines detection reads for the IRS W-8BEN's signature, date and printed-name lines.
+    const date = read('p0-r0', 'Date', [431.75, 700, 144.5, 19.5], 718.002, 'date');
+    const signature = read('p0-r1', 'Signature', [107.75, 700, 317.3, 19.5], 718.003, 'signature');
+    const name = (id: string) => read(id, 'Name', [107.75, 724, 317.3, 19.5], 742.001, 'fullName');
+    const ink = { ...inkForField(signature, INK, 'signature'), id: 'sign' };
+    const now = [date, name('p0-r1')];
+    for (const content of [withPlaces({ items: [ink], formValues: {} }, [date, signature, name('p0-r2')]), { items: [ink], formValues: {} }]) {
+      const open = rebind(content, now);
+      expect(now.map((f) => f.id)).not.toContain(open.items[0].fieldId);
+      expect(open1(now, open)).toEqual(['Date', 'Name']);
+    }
+  });
+
+  it('stays with its own line where a later reading puts that line a few points lower (stored before places were kept)', () => {
+    const lower = all.map((f) => ({ ...f, rect: { ...f.rect, y: f.rect.y + 5 }, baseline: f.baseline + 5 }));
+    expect(rebind({ items: [sign], formValues: {} }, lower)).toEqual({ items: [sign], formValues: {} });
+  });
+});
+
 describe('an answer nudged by hand, stored with places', () => {
   it('stays on the half it sits on when its blank is read as two', () => {
     const nudged = (c: Content): Content => ({ ...c, items: c.items.map((it) => (it.id === 'name' ? { ...(it as TextItem), y: (it as TextItem).y - 1, placed: 'user' as const } : it)) });
@@ -781,6 +835,13 @@ describe('how near an answer must be to a blank to be its answer', () => {
   const phone = row('p0-r1', 130);
   /** Stored before places were kept, when the two blanks were numbered p0-r4 and p0-r5. */
   const old: Content = { items: [on('a', name, 'p0-r4'), on('b', phone, 'p0-r5')], formValues: {} };
+
+  it('keeps a tick dragged to the foot of a large checkbox with that checkbox, in a document stored before places were kept', () => {
+    const square: Field = { id: 'p0-c0', page: 0, rect: { x: 100, y: 100, w: 20, h: 20 }, baseline: 118, fontSize: 10, kind: 'check', label: 'Yes', confidence: 'none', source: 'box' };
+    const tick = { ...checkForField(square), id: 'tick' };
+    const dragged: Content = { items: [{ ...tick, y: tick.y + 10 }], formValues: {} };
+    expect(rebind(dragged, [square])).toBe(dragged);
+  });
 
   it('binds an answer stored without a place that starts a few points short of where its blank now does', () => {
     // Every blank now starts 11 points further right: each answer starts 3 points short of where its blank takes writing.
