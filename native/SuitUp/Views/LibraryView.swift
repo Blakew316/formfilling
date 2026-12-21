@@ -119,6 +119,11 @@ private enum Standing {
 }
 
 private extension DocSummary {
+    /// The name shown or the file's name holds what was typed, ignoring case and accents.
+    func matches(_ needle: String) -> Bool {
+        title.localizedStandardContains(needle) || name.localizedStandardContains(needle)
+    }
+
     /// The person's blanks still empty: 0 once signed, and before the page has counted them.
     var blanksLeft: Int {
         guard !signed, let count = left else { return 0 }
@@ -153,6 +158,7 @@ private extension DocSummary {
 private struct Shelves: View {
     let docs: [DocSummary]
     @State private var shelf = Shelf.all
+    @State private var query = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// One column of rows on a phone, more where they fit.
@@ -163,20 +169,68 @@ private struct Shelves: View {
         // A shelf emptied while picked (its last document deleted or signed) shows All instead.
         let current = counts[shelf, default: 0] > 0 ? shelf : Shelf.all
         let sorted = counts[.toFinish, default: 0] > 0 || counts[.signed, default: 0] > 0
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = docs.filter { current.holds($0) && (needle.isEmpty || $0.matches(needle)) }
         VStack(alignment: .leading, spacing: 14) {
-            if let next = docs.first(where: { $0.blanksLeft > 0 }) {
+            if needle.isEmpty, let next = docs.first(where: { $0.blanksLeft > 0 }) {
                 ContinueCard(doc: next)
+            }
+            if docs.count > 3 {
+                SearchField(text: $query)
             }
             if docs.count > 1 && sorted {
                 ShelfBar(current: current, counts: counts) { shelf = $0 }
             }
+            if shown.isEmpty && !needle.isEmpty {
+                Text("No document matches “\(needle)”")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.secondary)
+                    .padding(.vertical, 8)
+            }
             LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-                ForEach(docs.filter(current.holds)) { doc in
+                ForEach(shown) { doc in
                     DocumentRow(doc: doc)
                 }
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: current)
+    }
+}
+
+/// Finds documents by name as it is typed, on any shelf.
+private struct SearchField: View {
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Palette.secondary)
+                .accessibilityHidden(true)
+            TextField("Search", text: $text)
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Palette.secondary)
+                        .frame(width: 30, height: 30)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .foregroundStyle(Palette.text)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .frame(height: 40)
+        .hudGlass(Capsule(), interactive: false)
     }
 }
 
