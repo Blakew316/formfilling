@@ -94,6 +94,16 @@ export function hintText(text: string): string | undefined {
 
 export const isUnit = (hint: string) => UNIT.test(hint.trim());
 
+/**
+ * The words after a leading bracketed hint, when there are any: "(Applicant Employment) Started" gives
+ * "Started", "(Tenant) Date:" gives "Date:". The bracket belongs to the blank before or heads this one; the
+ * words still name the blank after them.
+ */
+export function afterHint(text: string): string | undefined {
+  const m = /^\(([^()]{1,48})\)\s*(.*)$/.exec(text.trim());
+  return m && hintText(text) && /\p{L}/u.test(m[2]) ? m[2].trim() : undefined;
+}
+
 export interface Tidy {
   /** The words that name the blank. */
   text: string;
@@ -104,21 +114,24 @@ export interface Tidy {
 }
 
 /**
- * A caption as printed, tidied for a title: the trailing colon and "$" go, a list number goes, an inner
+ * A caption as printed, tidied for a title: the trailing colon, "$" and arrow go, a list number goes, an inner
  * colon splits off its lead ("Phone:Day" names "Day", under "Phone"), and a bracketed instruction goes
  * ("(if applicable)") while a bracket that lists parts stays ("(first, middle, last)"). In running prose
  * only the noun the blank stands for is kept: "Applicant submits a non-refundable fee of $" gives
  * "non-refundable fee".
  */
 export function tidyCaption(raw: string): Tidy {
-  let t = raw.replace(/\s+/g, ' ').trim();
+  // An arrow pointing at the blank ("▶ Decedent's name", "Date ▶") is no part of its name.
+  let t = raw.replace(/\s+/g, ' ').trim().replace(/^[▶►▸]\s*/, '').replace(/\s*[▶►▸]$/, '');
   let prefix: string | undefined;
   const mark = /\s*([$#])\s*$/.exec(t);
   if (mark) {
     prefix = mark[1];
     t = t.slice(0, mark.index);
   }
-  t = t.replace(/[\s:;*,]+$/, '').replace(/^(?:\(\d{1,2}\)|\d{1,2}[.)]|[A-Z]\.)\s+/, '').trim();
+  // Dot leaders run up to the blank ("LLC members . . . ."), and an item number opens the row ("8b", "(3)").
+  t = t.replace(/(?:\s*\.){2,}\s*$/, '');
+  t = t.replace(/[\s:;*,]+$/, '').replace(/^(?:\(\d{1,2}\)|\d{1,2}[a-z]?[.)]|\d{1,2}[a-z]|[A-Z]\.)\s+/, '').trim();
   // A defined term in quotes ("“Effective Date”") is named without them.
   t = t.replace(/^[“"‘]+([^“”"‘’]+)[”"’]+$/, '$1');
   // What joins it to the blank before ("____, and Landlord:") is not part of its name.
@@ -129,13 +142,14 @@ export function tidyCaption(raw: string): Tidy {
     lead = t.slice(0, colon).replace(/^(?:[A-Z]\.)\s+/, '').trim();
     t = t.slice(colon + 1).trim();
   }
-  // A bracket that only tells how to answer is not part of the name.
-  t = t.replace(/\s*\(([^()]*)\)$/, (whole, inner: string) => (/,|\bor\b/.test(inner) ? whole : '')).trim();
+  // A bracket that only tells how to answer is not part of the name; one that lists parts ("(Name and Title)")
+  // or says what words ending in "for" or "by" ask for ("ATTORNEY FOR (Name)") is.
+  t = t.replace(/\s*\(([^()]*)\)$/, (whole, inner: string, at: number) => (/,|\b(?:or|and)\b/.test(inner) || /\b(?:for|by)$/i.test(t.slice(0, at)) ? whole : '')).trim();
   // The last sentence (an abbreviation's period ends none: "Soc. Sec. No."), and what follows "If yes,"
   // unless that only says what to do ("If yes, explain").
   t = lastPart(t, /(?<=[.?!;])\s+(?=[A-Z(])/);
   const ifYes = /^if (?:yes|no|so|applicable),?\s*/i.exec(t);
-  if (ifYes && !/^(?:explain|describe|list|specify|state|give|provide|detail|identify|indicate)\b\W*$/i.test(t.slice(ifYes[0].length))) t = t.slice(ifYes[0].length);
+  if (ifYes && !/^(?:please\s+)?(?:explain|describe|list|specify|state|give|provide|detail|identify|indicate)\b\W*$/i.test(t.slice(ifYes[0].length))) t = t.slice(ifYes[0].length);
   // "…a non-refundable fee of $": the blank is the fee.
   if (/\s+of$/i.test(t)) t = t.replace(/\s+of$/i, '').replace(/^.*\b(?:a|an|the)\s+/i, '');
   const following = t.split(' ').length > 4 && /\bthe following (.+?)(?= should\b| that\b| which\b| to\b| on\b| in\b|$)/i.exec(t);
