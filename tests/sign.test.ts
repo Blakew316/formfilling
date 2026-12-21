@@ -616,6 +616,6 @@ describe('send for signature, end to end', () => {
     const ink: Item = { id: 'i', type: 'image', page: 0, x: 0, y: 0, w: 10, h: 5, src: 'data:image/png;base64,' } as Item;
     expect(outputName(signedName('Reseller'), { items: [ink], formValues: {} })).toBe('Reseller · signed.pdf');
     expect(outputName(signedName('Reseller'), { items: [], formValues: {} })).toBe('Reseller · signed.pdf');
-    expect(outputName('Reseller', { items: [ink], formValues: {} })).toBe('Reseller-signed.pdf');
+    expect(outputName('Reseller', { items: [ink], formValues: {} })).toBe('Reseller – signed.pdf');
   });
 });

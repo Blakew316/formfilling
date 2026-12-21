@@ -149,6 +149,8 @@ struct DocStatus: Decodable, Equatable, Sendable {
     var id: String
     var title: String
     var left: Int
+    /// Of `left`, the person's signatures and initials; nil from a page older than the Sign button.
+    var unsigned: Int?
     var total: Int
     /// Blanks Auto-fill would fill now.
     var ready: Int

@@ -37,6 +37,8 @@ export const NATIVE_METHODS = [
   'printDoc',
   'back',
   'autofill',
+  // The app's Sign: signatures, initials and the dates on their lines in one pass
+  'sign',
   'tool',
   'exportPdf',
   'print',

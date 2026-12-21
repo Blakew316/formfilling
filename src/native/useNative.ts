@@ -153,7 +153,8 @@ interface WorkspaceHooks {
   saved: Saved;
   toast: string | null;
   saving: boolean;
-  autofill: () => void;
+  /** Auto-fill; `ink` places only the person's signatures, initials and the dates on their lines. */
+  autofill: (only?: 'ink') => void;
   output: (mode: 'download' | 'print') => Promise<void>;
   close: () => Promise<void>;
   next: () => void;
@@ -172,6 +173,7 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
   useNativeActions({
     back: () => p.close(),
     autofill: () => p.autofill(),
+    sign: () => p.autofill('ink'),
     tool: (name) => {
       const tool = TOOLS.find((t) => t === name) ?? null;
       if ((tool === 'signature' || tool === 'initials') && !p.saved[tool]) {
@@ -197,11 +199,15 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
   // Auto-fill stops to ask for a signature first; the app draws its own pad when this is true.
   const needsSignature =
     !saved.signature && doc.fields.some((f) => f.kind === 'signature' && f.confidence === 'auto' && ownerOf(f, doc.blocks, saved.profile) === 'me');
+  const open = openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) });
+  const inked = new Set(doc.fields.filter((f) => f.kind === 'signature' || f.kind === 'initials').map((f) => f.id));
   useNativePost('doc', {
     doc: {
       id: doc.id,
       title: displayName(doc.name),
-      left: openBlanks({ fields: doc.fields, items: state.present.items, skipped: state.present.skipped, isOthers: isOthersFor(doc.blocks, saved.profile) }).length,
+      left: open.length,
+      // Of those, signatures and initials: the app's main button signs once only these are left.
+      unsigned: open.filter((b) => inked.has(b.id)).length,
       total: mine.length,
       ready,
       needsSignature,
@@ -218,7 +224,7 @@ export function useNativeWorkspace(p: WorkspaceHooks): void {
   useEffect(() => {
     if (!p.toast || !isNative()) return;
     post('toast', { text: p.toast });
-    if (p.toast.startsWith('Filled')) post('haptic', { style: 'success' });
+    if (/^(?:Filled|Signed) /.test(p.toast)) post('haptic', { style: 'success' });
   }, [p.toast]);
 }
 

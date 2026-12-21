@@ -413,6 +413,14 @@ final class AppModel {
         }
     }
 
+    /// Places the person's signatures and initials, and the dates on their lines, in one pass. The page asks for
+    /// the signature or initials first when one is not saved.
+    func sign() {
+        guard doc != nil else { return }
+        selectTick += 1
+        web.call("sign")
+    }
+
     /// Selects a page tool; selecting the current one turns it off. Asks for the signature or initials first if missing.
     func select(_ tool: Tool?) {
         selectTick += 1

@@ -638,11 +638,18 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
     [commitText, dispatch, doc.fields, doc.widgets, openNext],
   );
 
-  const autofill = useCallback(() => {
+  /**
+   * Fills every blank the saved details answer. `ink` (the app's Sign) places only the person's signatures and
+   * initials, and the dates on their lines, in one pass, asking for the initials too when they are missing.
+   */
+  const autofill = useCallback((only?: 'ink') => {
     const { state: s, saved: sv } = live.current;
     const today = new Date();
-    const wantsSignature = doc.fields.some((f) => f.kind === 'signature' && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me');
-    if (wantsSignature && !sv.signature) return requestInk('signature', () => setTimeout(autofill, 0));
+    const mine = (kind: Field['kind']) => doc.fields.some((f) => f.kind === kind && f.confidence === 'auto' && ownerOf(f, doc.blocks, sv.profile) === 'me');
+    if (mine('signature') && !sv.signature) return requestInk('signature', () => setTimeout(() => autofill(only), 0));
+    if (only && mine('initials') && !sv.initials) return requestInk('initials', () => setTimeout(() => autofill(only), 0));
+    const inked = doc.fields.filter((f) => f.kind === 'signature' || f.kind === 'initials');
+    const onInkLine = (f: Field) => inked.some((g) => g.page === f.page && Math.abs(g.baseline - f.baseline) <= 40);
     const planned = planAutofill({
       fields: doc.fields,
       blocks: doc.blocks,
@@ -652,7 +659,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       hasSignature: !!sv.signature,
       hasInitials: !!sv.initials,
       answers: sv.answers,
-    });
+    }).filter((a) => !only || a.type === 'image' || (a.field.kind === 'date' && onInkLine(a.field)));
     // A value too long for its blank even at the readable floor is written all the same, flagged and listed
     // in the check before export, where the person shortens it or keeps it inside its blank. It is measured
     // as it will be written (state code, formatted date, template pieces), not as stored.
@@ -665,8 +672,12 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       return texts;
     });
     const items = laid.flat();
-    const formFill = planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
+    const formFill = only ? {} : planFormFill(doc.widgets, s.present.formValues, sv.profile, today);
     const count = items.length + Object.keys(formFill).length;
+    if (count === 0 && only) {
+      setToast('Nothing to sign');
+      return;
+    }
     if (count === 0) {
       const empty = Object.entries(sv.profile).every(([k, v]) => k === 'dateFormat' || !v);
       setToast(empty ? 'Add your details first' : 'Nothing to fill');
@@ -675,7 +686,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       return;
     }
     dispatch({ type: 'edit', select: null, update: (c) => withFilled(c, even([...c.items, ...withInk(items, sv.inkColor)]), formFill) });
-    setToast(`Filled ${count}${tight ? ` · ${tight} too long` : ''}`);
+    setToast(`${only ? 'Signed' : 'Filled'} ${count}${tight ? ` · ${tight} too long` : ''}`);
   }, [dispatch, doc.blocks, doc.fields, doc.widgets, even, laying, requestInk, wording]);
 
   /** The person's blanks still empty, as the check before export lists them. */
@@ -913,7 +924,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             }
             open={panelOpen}
             onClose={() => setPanelOpen(false)}
-            onAutofill={autofill}
+            onAutofill={() => autofill()}
             onInitialAll={pages.initialAll}
             onNext={nextBlank}
             onGuide={stepsLeft ? openGuide : undefined}
