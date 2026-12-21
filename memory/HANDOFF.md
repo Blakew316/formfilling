@@ -1,12 +1,12 @@
 # Handoff: Suit Up
 
-_Updated 2026-12-21, after the sectioned-details change (see "Done Dec 21" below). Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = the commit "Sectioned saved details, full-screen Step by step, save answers at the finish". Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
+_Updated 2026-12-21 evening, after the "Do it all" batch (see "Done Dec 21 (evening)" below). Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = 70ca568 "Home Screen widget…". Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
 
 ## Goal
 Make the app work on **any PDF it gets**: fillable, printed or scanned. Every blank should be found and named by the words printed next to it, then filled from his saved details where that fits. Step by step should walk every blank, and each answer should land inside its own blank. His Dec 20 screenshots are the acceptance test: glowing rectangles titled "Blank", no way to tell where you are on the page, no way to tell what you are typing into or where it goes.
 
 ## Live now
-- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves f0ef3f4, a part of the form per screen (deploy `6b2963a10bb7918cc55cd82b`, Dec 21; web.json version `2cf190bf3199e04e`). His phone gets it once he builds f0ef3f4 (or later) on the Mac. The library redesign after it changes only Swift, so the web needs no new deploy for it.
+- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves 70ca568 (deploy `6b299593521bda4dd24d7d5f`, Dec 21 evening; web.json version `9d0b163e238b6650`, bridge 1). Build 261221.1818 on his phone takes this page by itself. The page is safe on that build: it reads text with Apple's recognizer only when the app says it can (`window.suitupCaps`), and the app ignores the new `unsigned` count.
 - iPhone: https://suitup-app.netlify.app (site `2c508025-ed74-4994-9e05-fd6eefcc1377`). Build 261221.1818 from 861a04d (the library redesign, auto-update, sectioned Details), built on his Mac on Dec 21 and dropped on the project's Deploys page (deploy `6b296f64ac5a7d3c8b50c187`); the Swift compiled on the first try. Mac: https://suitup-app.netlify.app/Suit-Up-mac.zip
 - The native app shows the web build inside a web view. Up to Build 261221.0513 web changes reached his phone only through a new build on the Mac. From Build 261221.1818 on, the app updates its page from the website by itself (`native/SuitUp/Platform/WebUpdate.swift`): at launch and on each return, at most every 10 minutes, it reads https://formfill-hxd0.netlify.app/web.json (written by `scripts/web-manifest.mjs` on every web build), downloads only changed files, checks their SHA-256, and serves the new page once no document is open. Settings shows when the page in use was built ("Page").
   - Deploy the web from the same commit as the Mac build or a newer one: a later deploy of older code replaces the page on the phone.
@@ -14,10 +14,22 @@ Make the app work on **any PDF it gets**: fillable, printed or scanned. Every bl
 
 ## How to work (his rules, Dec 21)
 - Do what he asked, get it onto his phone and show him. Nothing comes before that.
-- Run the checks once, at the end, not after every fix.
+- Write and run no tests. His words, Dec 21 evening: "You will not, under any circumstances, run bullshit, worthless testing that will fill up my usage. You will do the required fixes and updates and push it." `npx tsc --noEmit` only (the web build runs it anyway), then push and deploy.
 - No review agents, workflows or mutation tests unless he asks for them.
 - Ask before any work he did not ask for.
 - Why: the Dec 20–21 session ran 11 hours and wrote about 15.7M output tokens, 80% of them in 37 review and verify agents (Ultracode made every task a multi-agent workflow). He stopped it.
+
+## Done Dec 21 (evening): "Do it all"
+He asked for ideas, got nine and said "Do it all". Then the no-testing rule above came in, so none of this was tested: `npx tsc --noEmit` is clean, nothing else ran. Swift is not compiled in the container; the Mac build is its first compile. Commits 6232b96..70ca568.
+1. **Document screen** (`native/SuitUp/Views/DocumentScreen.swift`): one button over the tool capsule goes "Fill · N left" (opens Step by step), "Sign · N places", "Send" (share). Sign (`AppModel.sign` → web `sign` → `Workspace.autofill('ink')`) asks for the signature and initials once, then places every signature, initials and each date within 40 pt of one on the same page. The doc status posts `unsigned`. Files are named "Name – signed.pdf" or "Name – filled.pdf" (`src/ui/output.ts`; the expectation in `tests/sign.test.ts` was changed to match and not run).
+2. **Scans read by Apple's text recognition** (`native/SuitUp/Platform/TextReader.swift`; upload `ocr`, reply `ocrDone`; `readWithApp` in `src/native/bridge.ts`; `src/pdf/ocr.ts`). Used when the app sets `window.suitupCaps = ['vision']` (`WebController.swift`); otherwise, and on any error, tesseract as before.
+3. **Step titles** (`ownName`, `wholeSection` in `src/ui/guideSteps.ts`; `questionOn` in `src/ui/guideScreens.ts`; `Field.rest` from `src/engine/checkboxes.ts`): a lowercase "…?" line is joined to its lead-in ("Has Applicant ever:" + "been evicted?"); the Explanation blank on a Yes/No question's row is listed with that question; a choice set in a sentence reads as the sentence ("Has not viewed the Property…"); a lone checkbox with no caption is titled by its section. Not checked against the forms.
+4. **Search in Documents** (`LibraryView.swift`): shown when there are more than 3 documents.
+5. **Driver license scan in Details** (`native/SuitUp/Platform/LicenseScanner.swift`, `DetailsScreen.swift`, iPhone only): reads the PDF417 barcode on the back (AAMVA). Sets license number and state, birth date, height, weight, eyes and hair; name and address only where empty.
+6. **Home Screen widget** (`native/SuitUpWidget/`, `native/project-widget.yml`, `native/SuitUp/Platform/WidgetShelf.swift`): "Continue: title · N left" opens the document (`suitup://open/<id>`); the medium size adds Scan (`suitup://scan`). It needs the App Group `group.com.blakew316.suitup`, so it builds only from its own spec (`SUITUP_SPEC=project-widget.yml`); the main build does not include it and cannot break on it.
+7. **`native/scripts/publish.sh`**: uploads `native/out/install` to the install site; on a rejected sign-in it runs `netlify login --new` and tries again, then opens the folder and the Deploys page for a drag.
+
+Not done from the nine: find more blanks (merge d1/d2/d3) and fillable PDFs' own fields (g2 + g3). They change detection and export, and the reference counts must be run once for them; his call.
 
 ## Done Dec 21: fill a part of the form per screen
 He said the UI never visibly changed and chose "Whole flow" (every screen from opening a PDF to sending, each on his phone as it is done). First screen redone: filling.
@@ -85,10 +97,10 @@ Checks:
 ## Not done
 1. **Detection still misses about half of all blanks.** Recall is 52% overall: 44% on fillable forms and 26% on scans. The work that improves this sits in five unmerged branches (see the next section), and none of it has been verified end to end.
 2. **Problems QA found that are still open:**
-   - TXR-2007's Yes/No steps are titled with lowercase fragments, and the question they answer is off screen.
+   - TXR-2007's Yes/No steps are titled with lowercase fragments, and the question they answer is off screen. Addressed Dec 21 evening (item 3), not checked on the form.
    - Running headers: on TXR-v18 the header is now asked once and its repeats are filled from it. Not rechecked on other forms. A name in a running header with nothing saved still costs one extra step.
    - The v22 emergency-contact block has no context.
-   - Lone checkboxes are titled "Sign" or "Has".
+   - Lone checkboxes are titled "Sign" or "Has". Addressed Dec 21 evening (item 3), not checked on the forms.
    - Back throws away text he typed.
    - On wide lines the ring runs past the right edge. On the lease's signature rows the date blank runs about 16 pt past the printed line.
    - Wide initials ink overhangs a short initials blank.
@@ -121,7 +133,7 @@ To run tests in a worktree, give it `node_modules` (`ln -s "$PWD/node_modules" .
 | g3 | One glide for the phone sheet and the docked card. 2 commits, +607/−155. | clean | Verified. |
 
 ## Next step
-**First:** he builds the Dec 21 details change on the Mac (11473c9 or later: 11473c9 binds the Details fields by key path, not closures) and checks the Details sheet sections, full-screen Step by step and the save checkbox; fix what the first Swift compile or his look turns up. Then ask whether the ghost tab is gone and what in the flow feels wrong. On Dec 21 he asked for the UI flow to be made much better. Do that before Stage 2, and get each fix onto his phone as it lands. The Mac steps are under Open threads.
+**First:** he builds 70ca568 or later on the Mac (main build, then `native/scripts/publish.sh`; the widget build is optional) and checks the Sign button, search, the license scan and a scan read by Apple's recognizer. Fix what the first Swift compile turns up. Then ask whether to do the two items left from the nine (find more blanks; fillable PDFs' own fields). The Mac steps are under Open threads.
 
 **Stage 2 (about 4 h):** store places for stored documents that have none (see Not done, 4) and ship that alone. Then merge d3; fix d1's defects (the Auto-fill one first), then merge it; merge d2. Ship.
 
@@ -167,7 +179,8 @@ Show him screenshots of real results before saying something is fixed.
   - Build with `SUITUP_SKIP_SELFTEST=1 native/scripts/build.sh https://suitup-app.netlify.app`. Output goes to `native/out/install`: ipa, manifest.plist, Suit-Up-mac.zip, version.json. Then deploy that folder to the install site: drop it on https://app.netlify.com/sites/2c508025-ed74-4994-9e05-fd6eefcc1377/deploys, or run `npx -y netlify-cli deploy --prod --dir native/out/install --site 2c508025-ed74-4994-9e05-fd6eefcc1377`. On Dec 21 a drop landed on the web app's site and replaced the web app until it was redeployed.
   - Never print or copy the App Store Connect key.
   - Right now the Mac sits detached at 861a04d, with Build 261221.1818 in `native/out/install`.
-  - The Netlify CLI on the Mac fails with "Unauthorized: could not retrieve project" (its saved sign-in is rejected; `login --new` was suggested but not confirmed run). Uploading worked by dragging `native/out/install` onto https://app.netlify.com/projects/suitup-app/deploys (open it with `open -R /Users/blake/Developer/formfilling/native/out/install && open https://app.netlify.com/projects/suitup-app/deploys`).
+  - The Netlify CLI on the Mac fails with "Unauthorized: could not retrieve project" (its saved sign-in is rejected). Uploading worked by dragging `native/out/install` onto https://app.netlify.com/projects/suitup-app/deploys. From 70ca568 on, `native/scripts/publish.sh` uploads it, signs in again once if the sign-in is rejected, and falls back to opening the folder and that page.
+  - Build and publish: `cd /Users/blake/Developer/formfilling && SUITUP_SKIP_SELFTEST=1 native/scripts/build.sh https://suitup-app.netlify.app && native/scripts/publish.sh`. With the widget: put `SUITUP_SPEC=project-widget.yml` before `SUITUP_SKIP_SELFTEST=1`.
   - Dec 21, library session: the only computer the cloud session was offered ran another macOS account without this repo, behind a sandbox, so he runs the build himself from one command line.
 - **GitHub:** use `gh api` REST only; GraphQL is refused. Push only to `claude/zealous-fermi-742kwk`. Use the commit trailers your own session gives you.
 
