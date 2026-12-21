@@ -742,6 +742,36 @@ describe('text typed loose over an empty blank', () => {
     const own: Content = { items: [loose('Name', 'Jordan Ellison', 'n')], formValues: {} };
     expect(shown(relayout(own, fields), fields)).toEqual({ Name: 'Jordan Ellison' });
   });
+
+  it('never counts for the line under the one it was typed on, where lines stand close', () => {
+    // "Name:" over "Address:", 12 points apart: the address line starts further right, and its box reaches up to
+    // two points under the name line.
+    const name = word('Name:', 36, 100);
+    const address = word('Address:', 36, 112);
+    const fields = detectFields([pageOf([name, address], [rule(endOf(name) + 6, 400, 101), rule(endOf(address) + 6, 400, 113)])]).fields;
+    const [nameF, addressF] = [byLabel(fields, 'Name'), byLabel(fields, 'Address')];
+    expect(addressF.rect.y).toBeLessThan(nameF.baseline + 4);
+    // Typed with the Text tool a little in from the label, the baseline 4 and 4.3 points under the name line's:
+    // where a tap on the rule puts it.
+    const typed = (base: number): Content => ({ items: [{ id: 'n', type: 'text', page: 0, x: nameF.rect.x + 30, y: base - 11 * 0.9, fontSize: 11, text: 'Avery Stone' }], formValues: {} });
+    for (const content of [typed(nameF.baseline + 4), withPlaces(typed(nameF.baseline + 4), fields)]) {
+      const open = relayout(content, fields);
+      expect(shown(open, fields)).toEqual({ Name: 'Avery Stone' });
+      expect(open1(fields, open)).toEqual(['Address']);
+    }
+    // Further under the name line than its box reaches: no blank's answer, so both are asked.
+    const open = relayout(typed(nameF.baseline + 4.3), fields);
+    expect(shown(open, fields)).toEqual({});
+    expect(open1(fields, open)).toEqual(['Name', 'Address']);
+  });
+
+  it('counts for the blank it starts at where two blanks on one line meet', () => {
+    const blank = (id: string, label: string, x: number, w: number): Field => ({ id, page: 0, rect: { x, y: 90, w, h: 12 }, baseline: 100, fontSize: 10, kind: 'unknown', label, confidence: 'none', source: 'line' });
+    const fields = [blank('p0-r0', 'City', 70, 130), blank('p0-r1', 'State', 196, 104)];
+    // Begun two points before the state blank, where the city blank's last points reach too.
+    const typed: Content = { items: [{ id: 's', type: 'text', page: 0, x: 194, y: 99 - 11 * 0.9, fontSize: 11, text: 'TX' }], formValues: {} };
+    expect(shown(relayout(typed, fields), fields)).toEqual({ State: 'TX' });
+  });
 });
 
 describe('a session that does not find a document’s blanks', () => {

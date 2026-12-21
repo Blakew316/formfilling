@@ -54,10 +54,16 @@ function baselineOf(item: TextItem): number {
   return item.y + item.fontSize * baselineRatio();
 }
 
+/** The text starts over the blank's width, where an answer written into it may start. */
+function startsOver(item: TextItem, field: Field): boolean {
+  const c = cellOf(field);
+  return item.page === field.page && item.x >= c.left && item.x <= c.right - 6;
+}
+
 function textInCell(item: TextItem, field: Field): boolean {
   const c = cellOf(field);
   const base = baselineOf(item);
-  return item.page === field.page && item.x >= c.left && item.x <= c.right - 6 && base >= c.top + 4 && base <= c.bottom;
+  return startsOver(item, field) && base >= c.top + 4 && base <= c.bottom;
 }
 
 /** An answer the app laid out and may lay out again: on one line, not moved or sized by hand. */
@@ -88,21 +94,30 @@ function areaCodeIn(it: TextItem, f: Field): boolean {
  * in the blank (textInCell) and ending in it. Typed with the Text or Date tool, or where no blank was found at
  * the time, it names no blank, so Step by step and the check before export would ask for a blank the page shows
  * filled, and Auto-fill and Batch would write over it. It stays exactly where it is and only takes the blank's
- * id; where it lies in two blanks, the one whose line it is closest to, and each blank takes one. The blank is no
- * longer left empty on purpose. Text that runs on past the blank's end stays loose: tied, it would count as an
- * answer too long for its blank and be written smaller (src/ui/fit.ts asPrinted). Returns `content` itself when
- * there is none.
+ * id, and each blank takes one. It is the answer of the blank whose line it is on: of the blanks it starts over,
+ * the one whose line is nearest its baseline. Where lines stand close, the box of the line under it reaches up to
+ * text typed on a line; that text is not the lower blank's, and stays loose where its own line does not take it.
+ * The blank is no longer left empty on purpose. Text that runs on past the blank's end stays loose: tied, it would
+ * count as an answer too long for its blank and be written smaller (src/ui/fit.ts asPrinted). Returns `content`
+ * itself when there is none.
  */
 function looseAnswers(content: Content, fields: Field[]): Content {
   const filled = filledIds(content.items);
-  const open = fields.filter((f) => f.kind !== 'check' && !filled.has(f.id));
+  const lines = fields.filter((f) => f.kind !== 'check');
   const fits: { index: number; field: Field; off: number }[] = [];
   content.items.forEach((it, index) => {
     if (it.fieldId || !laidOut(it)) return;
-    for (const f of open) {
-      if (!textInCell(it, f) || areaCodeIn(it, f) || textRight(it) > blankEnd(f)) continue;
-      fits.push({ index, field: f, off: Math.abs(baselineOf(it) - (f.baseline - 1)) + Math.abs(it.x - (f.rect.x + 2)) / 4 });
+    const base = baselineOf(it);
+    let field: Field | null = null;
+    let off = Infinity;
+    for (const f of lines) {
+      if (!startsOver(it, f)) continue;
+      // The nearest line; of two at one height, the blank that starts nearer the text.
+      const d = Math.abs(base - (f.baseline - 1)) + Math.abs(it.x - (f.rect.x + 2)) / 1000;
+      if (d < off) [field, off] = [f, d];
     }
+    if (!field || filled.has(field.id) || !textInCell(it, field) || areaCodeIn(it, field) || textRight(it) > blankEnd(field)) return;
+    fits.push({ index, field, off });
   });
   if (!fits.length) return content;
   fits.sort((a, b) => a.off - b.off || a.index - b.index);
