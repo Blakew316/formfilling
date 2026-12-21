@@ -615,9 +615,10 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   // detection), else the question printed by it. Any other blank is titled by its printed caption, or by the
   // words printed with it when detection named it nothing. Until those words are read the title waits, empty,
   // rather than showing "Yes or no" or "Blank" and then changing (the pages of the next steps are read ahead).
-  // A question printed as the end of a lead-in above ("been evicted?" under "Has Applicant ever:") is asked whole.
+  // A question printed as the end of a lead-in above ("been evicted?" under "Has Applicant ever:") is asked whole,
+  // as is one detection read whole over all its lines: either comes before the one line printed by the box.
   const fieldSection = field ? wholeSection(field, doc.fields) : '';
-  const asked = fieldSection.includes(' · ')
+  const asked = fieldSection.includes(' · ') || fieldSection.endsWith('?')
     ? upperFirst(calmSection(fieldSection))
     : printed.known
       ? (printed.question && !/^[a-z]/.test(printed.question) ? printed.question : '') || upperFirst(calmCaps(fieldSection))

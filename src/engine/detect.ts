@@ -14,6 +14,7 @@ import { ruleBlanks } from './ruleBlanks';
 import { runOn } from './runOn';
 import { rowPieces, tidyCaption, type Piece } from './rowText';
 import { glyphChecks, nameChecks } from './checkboxes';
+import { drawnChecks } from './drawnChecks';
 import { buildBlocks, inferFromLayout, setKind, type Fact } from './layout';
 import { markParties, type Party } from './parties';
 import { tellApart, type TitlePage } from './titles';
@@ -288,6 +289,7 @@ function detectPage(page: PageText, pageIndex: number): { fields: Candidate[]; f
   fields.splice(0, fields.length, ...kept, ...drawn);
   fields.push(...glyphChecks(glyphs, fields, pageIndex));
   fields.push(...detectGridFields(page.rules, segments, fields, pageIndex, n));
+  fields.splice(0, fields.length, ...drawnChecks(fields, page.rules, pieces, glyphs, pageIndex));
   nameChecks(fields, pieces);
   const images = page.images ?? [];
   const marks = [...images, ...(page.inks ?? [])];

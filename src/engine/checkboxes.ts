@@ -9,19 +9,34 @@
  * line above that ends in a colon ("Applicant was referred to Landlord by:").
  * Called by detect.ts: glyphChecks before grid.ts, nameChecks once every blank on the page is known.
  */
+import { besideTwoLines, captionGoesOn, columnHeading, pairStatement, questionGoesOn, questionNear, statement, tellTwinsApart, tickedBy } from './checkQuestions';
 import { captionLabel, lastPart } from './classify';
 import type { Candidate } from './detect';
+import { wordBy, YES_NO } from './drawnChecks';
+import { negatedChoice, optionText, restOf } from './optionWords';
 import { CONNECTOR, type Glyph, type Piece } from './rowText';
 import type { Rect } from './types';
 
-const same = (a: number, b: number) => Math.abs(a - b) < 3;
+// Still exported from here for the modules and tests that import it from this file.
+export { negatedChoice } from './optionWords';
 
-/** A checkbox for every printed box glyph that no blank found so far covers. */
+const same = (a: number, b: number) => Math.abs(a - b) < 3;
+/** An option set before its box has at most this many words ("Not sure ❑"). */
+const SHORT_OPTION = 4;
+
+/**
+ * A checkbox for every printed box glyph that no blank found so far covers. A glyph printed twice over itself
+ * (a bold effect, or a box and its shadow) is one checkbox.
+ */
 export function glyphChecks(glyphs: Glyph[], taken: Candidate[], pageIndex: number): Candidate[] {
   const out: Candidate[] = [];
+  const meets = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const overHalf = (a: Rect, b: Rect) =>
+    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) > Math.min(a.w, b.w) / 2 &&
+    Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) > Math.min(a.h, b.h) / 2;
   glyphs.forEach((g, i) => {
     const rect: Rect = { x: g.x, y: g.y, w: g.w, h: g.h };
-    if (taken.some((f) => f.rect.x < rect.x + rect.w && rect.x < f.rect.x + f.rect.w && f.rect.y < rect.y + rect.h && rect.y < f.rect.y + f.rect.h)) return;
+    if (taken.some((f) => meets(f.rect, rect)) || out.some((f) => overHalf(f.rect, rect))) return;
     out.push({
       id: `p${pageIndex}-c${i}`,
       page: pageIndex,
@@ -42,31 +57,6 @@ export function glyphChecks(glyphs: Glyph[], taken: Candidate[], pageIndex: numb
 }
 
 /**
- * Cuts an option's words where a new sentence or clause starts after it: "no If yes, co-applicant must…" is
- * "no", "in person that Applicant was" is "in person".
- */
-function optionText(text: string): string {
-  return text
-    .split(/\s+(?=(?:If|Note|Please|See)\b)|[.;:]\s|\s+(?=(?:that|which|who)\s)/)[0]
-    .replace(/[\s:,]+$/, '')
-    .trim();
-}
-
-/**
- * The second of two choices set in a sentence ends with its verb: after "❑ submits", "❑ will not submit an
- * application deposit" is the choice "will not submit"; after "❑ has", "❑ has not viewed the Property" is
- * "has not". The rest of the sentence is what both choices answer. Undefined when it is no such choice.
- */
-export function negatedChoice(text: string, prev: string | undefined): string | undefined {
-  const m = /^((?:\S+\s+){0,2}?not)\b\s*(\S+)?/i.exec(text.trim());
-  if (!m || !prev || prev.trim().split(/\s+/).length > 3) return undefined;
-  const stem = (w: string) => w.toLowerCase().replace(/(?:es|s|ed|ing)$/, '').slice(0, 5);
-  const verb = m[2]?.replace(/[.,;:]+$/, '') ?? '';
-  const last = prev.trim().split(/\s+/).pop() ?? '';
-  return verb && stem(verb) === stem(last) ? `${m[1]} ${verb}` : m[1];
-}
-
-/**
  * The words a negated choice's sentence goes on with ("viewed the Property in-person" after "has not"), without
  * a "$" or a word left hanging before the blank that follows ("an application deposit of $" is "an application
  * deposit"). Empty when nothing follows.
@@ -82,8 +72,6 @@ function sentenceRest(text: string, choice: string): string {
     .trim();
 }
 
-/** What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was"). */
-const restOf = (text: string) => text.slice(optionText(text).length).replace(/^[\s.;:,]+/, '').trim();
 
 /** Only a list number and a "$" before a blank ("(1) $ ________"): no words of a caption. */
 const MARKER_ONLY = /^(?:\(?\d{1,2}[.)]|\([a-z]\)|[a-z][.)])?\s*\$?$/i;
@@ -154,18 +142,142 @@ function questionRightOf(x: number, baseline: number, pieces: Piece[], boxes: Ca
   return text;
 }
 
+/** Where the words of `p` from character `a` to `b` (inclusive, in its text) are printed. */
+function wordsRect(p: Piece, a: number, b: number): Rect {
+  const x0 = p.seg.x0[p.start + a];
+  const x1 = p.seg.x1[p.start + b];
+  return { x: x0, y: p.baseline - p.fontSize * 0.8, w: x1 - x0, h: p.fontSize };
+}
+
+/**
+ * Boxes set after their options ("Yes ❑ No ❑"): every box on the row has words hard against its left, and
+ * the last box has nothing of its own right after it: what follows it is well apart, or a follow-up that opens
+ * with "if" ("YES ❑ NO ❑ ; if YES, please explain:"). Each box's option is the piece since the box before it,
+ * or for the first box the last word of the line it ends ("… seating positions? . . . Yes ❑").
+ */
+function trailingOptions(row: Candidate[], onRow: Piece[]): Map<Candidate, { text: string; rect: Rect; piece: Piece }> | undefined {
+  if (row.length < 2) return undefined;
+  const out = new Map<Candidate, { text: string; rect: Rect; piece: Piece }>();
+  let prev: Candidate | undefined;
+  let gap = 0;
+  for (const b of row) {
+    const from = prev ? prev.rect.x + prev.rect.w - 1 : -Infinity;
+    const left = onRow.filter((p) => p.x1 <= b.rect.x + 1 && p.x0 >= from).sort((p, q) => q.x1 - p.x1)[0];
+    gap = left ? b.rect.x - left.x1 : Infinity;
+    if (!left || gap > Math.max(3, left.fontSize * 0.6)) return undefined;
+    const text = left.text.trim();
+    const words = [...text.matchAll(/\S+/g)];
+    if (prev && words.length <= SHORT_OPTION) out.set(b, { text: optionText(text), rect: wordsRect(left, 0, left.text.length - 1), piece: left });
+    else {
+      const last = words[words.length - 1];
+      out.set(b, { text: last[0].replace(/[:,]+$/, ''), rect: wordsRect(left, last.index, last.index + last[0].length - 1), piece: left });
+    }
+    prev = b;
+  }
+  const end = prev!.rect.x + prev!.rect.w;
+  const tail = onRow.filter((p) => p.x0 >= end - 1).sort((p, q) => p.x0 - q.x0)[0];
+  const apart = !tail || tail.x0 - end > Math.max(gap * 2 + 4, tail.fontSize * 1.2);
+  return apart || /^[;,(]?\s*if\b/i.test(tail.text.trim()) ? out : undefined;
+}
+
+/**
+ * The boxes at the end of a row that each have words hard against their left ("… communications ☐ Check if
+ * new: Address ☐ Telephone No. ☐ Fax No. ☐" ends in three): the ones a row of options set before their boxes
+ * holds when a box before them stands apart.
+ */
+function tightRun(row: Candidate[], onRow: Piece[]): Candidate[] {
+  let from = row.length;
+  while (from > 0) {
+    const b = row[from - 1];
+    const left = onRow.filter((p) => p.x1 <= b.rect.x + 1).sort((p, q) => q.x1 - p.x1)[0];
+    if (!left || b.rect.x - left.x1 > Math.max(3, left.fontSize * 0.6)) break;
+    from--;
+  }
+  return row.slice(from);
+}
+
+/**
+ * What a row of boxes set after their options answers: the words before its first option, or the heading just
+ * above it, or else the question in the paragraph just above the row ("Have you … ever committed any fraud …?"
+ * over "YES ❑ NO ❑"), or the statement printed right over it ("I consent to being contacted …" over "Yes ❑
+ * No ❑"). Words before the options that wrap onto the next line read on to their question mark ("… natural
+ * cause or YES ❑ NO ❑" going on "declared disaster?"). `box` is the row's first box; `onRow` holds only the words
+ * since the boxes before them.
+ */
+function trailingSection(first: { text: string; piece: Piece }, box: Candidate, onRow: Piece[], pieces: Piece[], holdsBox: (q: Piece) => boolean): string {
+  const p = first.piece;
+  const rest = p.text.trim().slice(0, -first.text.length).replace(/[\s.:]+$/, '').trim();
+  const before = rest ? undefined : onRow.filter((q) => q.x1 <= p.x0 + 1).sort((a, b) => b.x1 - a.x1)[0];
+  const text = rest || before?.text.trim().replace(/[\s.:]+$/, '') || '';
+  const whole = text && !text.includes('?') ? questionGoesOn(before ?? { ...p, text: rest }, pieces, holdsBox) : undefined;
+  if (text) return lastPart(whole ?? text, /(?<=[.?!;])\s+(?=[A-Z(])/);
+  // A heading printed over the options, in the same cell ("Name Change" over "Yes ❑ No ❑").
+  const above = pieces
+    .filter((q) => q.baseline < p.baseline - 2 && p.baseline - q.baseline < p.fontSize * 2.2 && Math.abs(q.x0 - p.x0) < 8 && q.text.trim().split(/\s+/).length <= 5)
+    .sort((a, b) => b.baseline - a.baseline)[0];
+  if (above) return above.text.trim().replace(/:$/, '');
+  // Read from the first option on, so it is not taken for words before the boxes.
+  const asked = questionNear({ ...box.rect, x: p.x0 + 1 }, pieces);
+  if (asked) return asked;
+  const over = pieces
+    .filter((q) => q.baseline < box.rect.y + 1 && box.rect.y - q.baseline < q.fontSize * 1.6 && Math.abs(q.x0 - p.x0) < 8)
+    .sort((a, b) => b.baseline - a.baseline)[0];
+  return over ? lastPart(over.text.trim(), /(?<=[.?!;])\s+(?=[A-Z(])/).replace(/[\s.:]+$/, '') : '';
+}
+
+/**
+ * The boxes in `boxes` (one row's Yes / No boxes) that go with `box`: a row holding two questions' boxes ("Yes ❑
+ * No ❑      Yes ❑ No ❑") parts where two boxes stand much further apart than the closest two.
+ */
+function groupOf(box: Candidate, boxes: Candidate[]): Candidate[] {
+  const sorted = [...boxes].sort((a, b) => a.rect.x - b.rect.x);
+  const gaps = sorted.slice(1).map((b, i) => b.rect.x - sorted[i].rect.x);
+  const step = Math.min(...gaps);
+  const groups: Candidate[][] = [[sorted[0]]];
+  sorted.slice(1).forEach((b, i) => {
+    if (gaps[i] > Math.max(50, step * 1.8)) groups.push([b]);
+    else groups[groups.length - 1].push(b);
+  });
+  return groups.find((g) => g.includes(box)) ?? sorted;
+}
+
 /**
  * Names every checkbox on the page: caption, where it is printed, the question it answers (section) and a
  * short label. Boxes already named are left alone.
  */
 export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
   const boxes = fields.filter((f) => f.kind === 'check');
-  for (const box of boxes) {
-    if (box.caption !== undefined) continue;
+  const fresh = boxes.filter((b) => b.caption === undefined);
+  // Yes / No pairs set before the statement both their boxes answer, with that statement.
+  const stated: [Candidate, Candidate, string][] = [];
+  // A line holding a box is a row of its own, never the rest of words wrapped from the line above.
+  const holdsBox = (p: Piece) => boxes.some((b) => same(b.baseline, p.baseline));
+  for (const box of fresh) {
     const right = box.rect.x + box.rect.w;
     const row = boxes.filter((b) => same(b.baseline, box.baseline)).sort((a, b) => a.rect.x - b.rect.x);
     const nextBox = row.find((b) => b.rect.x > right - 1);
-    const onRow = pieces.filter((p) => same(p.baseline, box.baseline));
+    // Words level with the box or, starting hard after a box taller than they are, set within its height.
+    const within = (p: Piece) =>
+      p.fontSize < box.rect.h && p.baseline > box.rect.y + box.rect.h * 0.4 && p.baseline < box.rect.y + box.rect.h + 1 && p.x0 >= right - 1 && p.x0 - right < Math.max(6, p.fontSize * 1.3);
+    const onRow = pieces.filter((p) => same(p.baseline, box.baseline) || within(p));
+    const run = tightRun(row, onRow);
+    const trailing = trailingOptions(row, onRow) ?? (run.length < row.length ? trailingOptions(run, onRow) : undefined);
+    const own = trailing?.get(box);
+    if (trailing && own) {
+      box.caption = own.text;
+      box.captionRect = own.rect;
+      // A row of Yes / No pairs may ask more than one question: this box's group's own, from the words since
+      // the group before it.
+      const keys = [...trailing.keys()];
+      const pairs = keys.every((b) => YES_NO.test(trailing.get(b)!.text));
+      const firstBox = pairs ? groupOf(box, keys)[0] : keys[0];
+      const prev = keys[keys.indexOf(firstBox) - 1];
+      const since = prev ? onRow.filter((p) => p.x0 >= prev.rect.x + prev.rect.w - 1) : onRow;
+      const section = trailingSection(trailing.get(firstBox)!, firstBox, since, pieces, holdsBox);
+      if (section) box.section = section;
+      box.label = captionLabel(own.text);
+      continue;
+    }
     // Its words follow it within about an em (a box glyph is often set wide, with a space after it), or, in
     // justified prose that spreads the words of a line, within three ems with nothing else between.
     const near = (p: Piece, b: Candidate) => p.x0 >= b.rect.x + b.rect.w - 1 && p.x0 - (b.rect.x + b.rect.w) < Math.max(6, b.fontSize * 0.9, p.fontSize * 1.3);
@@ -188,6 +300,9 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     let caption = '';
     let at: Rect | undefined;
     const bare = row.length === 2 && !onRow.some((p) => p.x1 < row[1].rect.x && p.x0 > row[0].rect.x) && onRow.some((p) => p.x0 > row[1].rect.x && /\?/.test(p.text));
+    const lone = !onRow.some((p) => p.x0 >= right - 1);
+    const word = lone ? (wordBy(box.rect, pieces, 'below') ?? wordBy(box.rect, pieces, 'above')) : undefined;
+    const under = word && (YES_NO.test(word.text) || word.alone) ? word : undefined;
     if (negated) {
       caption = negated;
       at = rectOf(after);
@@ -197,9 +312,24 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     } else if (after) {
       caption = optionText(after.text);
       at = rectOf(after);
+      // Words that run to the end of their line and wrap onto the next read on to the end of their sentence.
+      const last = !onRow.some((p) => p !== after && p.x0 >= after.x1 - 1) && !row.some((b) => b.rect.x > after.x0);
+      const more = last && caption === after.text.trim() ? captionGoesOn(after, pieces, holdsBox) : undefined;
+      if (more) caption = `${caption} ${more}`;
+      // "❑ Yes ❑ No Within the past two (2) years, …": the No (or Yes) of a pair, before what both answer.
+      const said = prevBox && fresh.includes(prevBox) && !nextBox && !blank && YES_NO.test(optionText(prevOption?.text ?? '')) ? pairStatement(caption) : undefined;
+      if (said) {
+        caption = said.word;
+        at = wordsRect(after, after.text.indexOf(said.word), after.text.indexOf(said.word) + said.word.length - 1);
+        stated.push([prevBox!, box, said.statement]);
+      }
     } else if (bare) {
       // A bare pair before a question reads Yes, then No.
       caption = box === row[0] ? 'Yes' : 'No';
+    } else if (under) {
+      // A box with its word printed under (or over) it, alone on that line: the "YES" under a box in a table row.
+      caption = under.text;
+      at = under.rect;
     } else {
       // A column heading straight above the box, with nothing else printed between: close by, or over a
       // column of boxes that reaches down to this one. A word that names a blank on its own row is no heading.
@@ -213,6 +343,13 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
       if (head && !between && column && !names) {
         caption = wordAt(head, cx).replace(/[:?]+$/, '');
         at = rectOf(head);
+      } else if (lone) {
+        // Its words beside it over two lines, the box set between them.
+        const beside = besideTwoLines(box, pieces, boxes);
+        if (beside) {
+          caption = optionText(beside.text);
+          at = beside.rect;
+        }
       }
     }
     // The question or lead-in it answers: the nearest words before it that are no other box's option, or
@@ -221,7 +358,8 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     let section = '';
     let before: Piece | undefined;
     for (const p of onRow.filter((q) => q.x1 <= box.rect.x + 1).sort((p, q) => q.x1 - p.x1)) {
-      const text = isOption(p) ? restOf(p.text) : p.text.trim();
+      // Without the bracket the choices open with: "The condition ( ❑ has / ❑ has not)" answers "The condition".
+      const text = (isOption(p) ? restOf(p.text) : p.text.trim()).replace(/\s*\($/, '');
       if (!text) continue;
       // The last sentence only: "…reviewing this application. Applicant ❑ submits" answers "Applicant".
       section = lastPart(text, /(?<=[.?!;])\s+(?=[A-Z(])/).replace(/:$/, '');
@@ -235,14 +373,33 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
         .sort((p, q) => q.rect.x - p.rect.x)[0];
       if (prev?.section) section = `${prev.section} ${section}`;
     }
+    // A question that runs on under the line before its boxes reads on to its question mark.
+    if (before && !isOption(before) && !section.includes('?')) section = questionGoesOn(before, pieces, holdsBox) ?? section;
+    // A column of boxes under its own heading answers that, not words left of the heading on their rows that
+    // name a blank there ("ZIP CODE: ____  ❑ Business" under "TYPE (check one):") or lead into nothing of theirs.
+    const heading = YES_NO.test(caption) ? undefined : columnHeading(box, boxes, pieces);
+    const blankAfter = (p: Piece) => fields.some((f) => f.kind !== 'check' && f.rect.x >= p.x1 - 2 && f.rect.x < box.rect.x && f.rect.y < box.rect.y + box.rect.h && f.rect.y + f.rect.h > box.rect.y);
+    const leadIn = (p: Piece) => /:$/.test(p.text.trim()) && !blankAfter(p);
+    if (heading && (!before || (before.x1 < heading.x0 && !leadIn(before)))) section = heading.text.trim().replace(/:$/, '');
     if (!section && blank?.section) section = blank.section;
     if (!section && !after && !blank) section = questionRightOf(row[row.length - 1].rect.x + 4, box.baseline, pieces, boxes);
+    // No words before the boxes on their line: the question printed to their left over its lines, or above them.
+    if (!section && !before) section = questionNear(row[0].rect, pieces);
     if (!section) {
-      // A lead-in line ending in a colon, unless it only gives an instruction in brackets.
+      // A lead-in line ending in a colon, unless it only gives an instruction in brackets; of two on one line
+      // ("LICENSE NUMBER: ____  CURRENT LICENSE TYPE: ❑ LSW"), the one nearest before the boxes.
       const lead = pieces
         .filter((p) => p.baseline < box.baseline - 2 && box.baseline - p.baseline < 30 && p.x0 <= row[0].rect.x + 4 && /:$/.test(p.text.trim()) && /\w/.test(p.text.replace(/\([^)]*\)/g, '')))
-        .sort((p, q) => q.baseline - p.baseline)[0];
+        .sort((p, q) => q.baseline - p.baseline || q.x1 - p.x1)[0];
       if (lead) section = lead.text.trim().replace(/:$/, '');
+    }
+    // A lone box after words of its own ("Check if to be sent copies of notices ☐", "… business days . . . ☐")
+    // ticks what they say: what a "check here" there gives, the item that opens the paragraph, or the words.
+    if (!caption && before && !isOption(before) && !row.some((b) => b !== box && b.rect.x > before!.x1 && b.rect.x < box.rect.x)) {
+      const lead = tickedBy(before, pieces, (s) => boxes.some((b) => b !== box && same(b.baseline, s.baseline)));
+      caption = lead?.text ?? statement(section);
+      at = lead?.rect ?? rectOf(before);
+      section = '';
     }
     box.caption = caption;
     if (at) box.captionRect = at;
@@ -256,4 +413,6 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     const named = caption || section;
     if (named) box.label = captionLabel(named.split(/\s+/).length > 4 ? named.split(/\s+/).slice(0, 4).join(' ') : named);
   }
+  for (const [yes, no, said] of stated) yes.section = no.section = said;
+  tellTwinsApart(fresh, pieces);
 }
