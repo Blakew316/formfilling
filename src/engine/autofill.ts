@@ -7,6 +7,7 @@
  * is a worse outcome than an empty blank.
  */
 import { formatDateLike } from './dateHint';
+import { detailFor, detailOf, detailText, rememberedFor, type Detail, type SavedAnswers } from './details';
 import { formatDate, profileKeyFor, stateCode, valueFor, type Profile } from './profile';
 import { fitCells } from './template';
 import type { Field, FormWidget, SignatureBlock } from './types';
@@ -105,34 +106,78 @@ export interface AutofillInput {
   filled: Set<string>;
   hasSignature: boolean;
   hasInitials: boolean;
+  /** Answers remembered from forms filled before (src/engine/details.ts questionKey). */
+  answers?: SavedAnswers;
 }
 
-/** Lists the fills Auto-fill should make. Blanks the profile has no answer for are skipped, not filled with placeholders. */
+/**
+ * Lists the fills Auto-fill should make. Blanks the profile has no answer for are skipped, not filled with placeholders.
+ * A blank detection is unsure of is filled only from what was saved for it by name: the detail its caption asks
+ * for (an emergency contact's phone, a work address) or the answer given to the same question before.
+ */
 export function planAutofill(input: AutofillInput): FillAction[] {
   const actions: FillAction[] = [];
+  const more: SavedMore = { answers: input.answers, fields: input.fields };
   for (const field of input.fields) {
     // Blanks already written on in the PDF itself are never written over.
-    if (field.confidence !== 'auto' || field.filled || input.filled.has(field.id)) continue;
+    if (field.filled || input.filled.has(field.id)) continue;
+    if (field.confidence !== 'auto') {
+      if (field.kind === 'signature' || field.kind === 'initials' || field.kind === 'check' || field.shared) continue;
+      if (ownerOf(field, input.blocks, input.profile) !== 'me') continue;
+      const text = savedValueFor(field, input.profile, more);
+      if (text) actions.push({ type: 'text', field, text });
+      continue;
+    }
     if (ownerOf(field, input.blocks, input.profile) !== 'me') continue;
     if (field.kind === 'signature') {
       if (input.hasSignature) actions.push({ type: 'image', field, role: 'signature' });
     } else if (field.kind === 'initials') {
       if (input.hasInitials) actions.push({ type: 'image', field, role: 'initials' });
     } else {
-      const text = blankValueFor(field, input.profile, input.today);
+      const text = blankValueFor(field, input.profile, input.today, more);
       if (text) actions.push({ type: 'text', field, text });
     }
   }
   return actions;
 }
 
+/** What else a blank's value is read from: the answers remembered from forms filled before, and the blanks around it. */
+export interface SavedMore {
+  answers?: SavedAnswers;
+  /** The document's blanks, so a bare "Address" can tell whether its city has a blank of its own. */
+  fields?: readonly Field[];
+}
+
+const STATE_DETAILS: ReadonlySet<Detail> = new Set<Detail>(['state', 'workState', 'prevState', 'licenseState', 'vehicleState']);
+/** Details about another person, place or thing than the signer and their home. */
+const ELSEWHERE = /^(emergency|prev|landlord|supervisor|vehicle|makeModel|plateState|work(Street|City|State|Zip|Address|CityStateZip)$)/;
+
+/** The text of a saved detail, as a blank takes it: an "ST" box (`shortState`) gets the two-letter code. */
+function shaped(detail: Detail | undefined, profile: Profile, shortState = false): string {
+  if (!detail) return '';
+  const text = detailText(detail, profile);
+  return text && shortState && STATE_DETAILS.has(detail) ? (stateCode(text) ?? text) : text;
+}
+
+/**
+ * What was saved for this blank by name: the answer given to the same question on a form filled before, else
+ * the saved detail its caption and section ask for. '' for someone else's blank, a signature, initials or a tick.
+ */
+export function savedValueFor(field: Field, profile: Profile, more: SavedMore = {}): string {
+  if (field.otherParty) return '';
+  return rememberedFor(field, more.answers) || shaped(detailFor(field, more.fields), profile, field.shortState);
+}
+
 /**
  * What Auto-fill writes on a blank, and what one-click filling and Step by step start from, so all three
- * agree: the saved detail in the form the blank asks for. Laying it out (src/ui/fill.ts) words it to fit,
- * a state as its code or a date as numbers where the blank is too short. '' when nothing saved answers it,
- * or when the blank is marked as one no saved detail answers (confidence 'none').
+ * agree: what was saved for the blank by name (savedValueFor), else the saved detail of its kind in the form
+ * the blank asks for. Laying it out (src/ui/fill.ts) words it to fit, a state as its code or a date as numbers
+ * where the blank is too short. '' when nothing saved answers it, or when the blank is marked as one no saved
+ * detail of its kind answers (confidence 'none').
  */
-export function blankValueFor(field: Field, profile: Profile, today: Date): string {
+export function blankValueFor(field: Field, profile: Profile, today: Date, more: SavedMore = {}): string {
+  const saved = savedValueFor(field, profile, more);
+  if (saved) return saved;
   // Someone else's detail, or one the profile cannot know (a birth date, an SSN): no guess, even today's date.
   if (field.confidence === 'none') return '';
   if (field.kind === 'date') return dateFor(field, profile, today);
@@ -164,7 +209,7 @@ export function planFormFill(
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const w of widgets) {
-    if (w.type !== 'text' || w.readOnly || w.kind === 'unknown') continue;
+    if (w.type !== 'text' || w.readOnly) continue;
     if ((current[w.name] ?? w.value).trim()) continue;
     const value = formValueFor(w, profile, today);
     if (value) out[w.name] = value;
@@ -172,9 +217,14 @@ export function planFormFill(
   return out;
 }
 
-/** The value Auto-fill writes in one of the PDF's own text fields: the saved detail, in a form the field accepts. */
+/**
+ * The value Auto-fill writes in one of the PDF's own text fields: the saved detail its caption asks for, else
+ * the one of its kind, in a form the field accepts.
+ */
 export function formValueFor(w: FormWidget, profile: Profile, today: Date): string {
-  const text = valueFor(w.kind, profile, today);
+  const detail = detailOf({ kind: w.kind, caption: w.caption, label: w.label, section: w.section });
+  // The signer's own phone or address never stands in for a contact's, a previous home's or the workplace's.
+  const text = shaped(detail, profile) || (detail && ELSEWHERE.test(detail) ? '' : valueFor(w.kind, profile, today));
   return text && (w.maxLength ? shortForm(w, text, today) : text);
 }
 

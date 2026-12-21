@@ -8,6 +8,11 @@ import type { FieldKind } from './types';
 
 export type DateFormat = 'long' | 'us' | 'iso';
 
+/**
+ * The signer's saved details. Name, company, title, email, phone (their mobile) and the home address are the
+ * ones the first builds had; the rest (personal, home, work, previous address, emergency contact, vehicle) are
+ * listed by section in src/engine/details.ts, which also says which blanks ask for them. Every value is text.
+ */
 export interface Profile {
   fullName: string;
   company: string;
@@ -18,6 +23,52 @@ export interface Profile {
   city: string;
   state: string;
   zip: string;
+  dob: string;
+  ssn: string;
+  license: string;
+  licenseState: string;
+  maritalStatus: string;
+  height: string;
+  weight: string;
+  eyeColor: string;
+  hairColor: string;
+  homePhone: string;
+  unit: string;
+  moveIn: string;
+  rent: string;
+  landlord: string;
+  landlordPhone: string;
+  landlordEmail: string;
+  workPhone: string;
+  supervisor: string;
+  supervisorPhone: string;
+  workStart: string;
+  income: string;
+  workStreet: string;
+  workCity: string;
+  workState: string;
+  workZip: string;
+  prevStreet: string;
+  prevUnit: string;
+  prevCity: string;
+  prevState: string;
+  prevZip: string;
+  prevMoveIn: string;
+  prevMoveOut: string;
+  prevRent: string;
+  prevLandlord: string;
+  prevLandlordPhone: string;
+  emergencyName: string;
+  emergencyRelation: string;
+  emergencyPhone: string;
+  emergencyEmail: string;
+  emergencyAddress: string;
+  vehicleYear: string;
+  vehicleMake: string;
+  vehicleModel: string;
+  vehicleColor: string;
+  vehiclePlate: string;
+  vehicleState: string;
   dateFormat: DateFormat;
 }
 
@@ -31,6 +82,52 @@ export const EMPTY_PROFILE: Profile = {
   city: '',
   state: '',
   zip: '',
+  dob: '',
+  ssn: '',
+  license: '',
+  licenseState: '',
+  maritalStatus: '',
+  height: '',
+  weight: '',
+  eyeColor: '',
+  hairColor: '',
+  homePhone: '',
+  unit: '',
+  moveIn: '',
+  rent: '',
+  landlord: '',
+  landlordPhone: '',
+  landlordEmail: '',
+  workPhone: '',
+  supervisor: '',
+  supervisorPhone: '',
+  workStart: '',
+  income: '',
+  workStreet: '',
+  workCity: '',
+  workState: '',
+  workZip: '',
+  prevStreet: '',
+  prevUnit: '',
+  prevCity: '',
+  prevState: '',
+  prevZip: '',
+  prevMoveIn: '',
+  prevMoveOut: '',
+  prevRent: '',
+  prevLandlord: '',
+  prevLandlordPhone: '',
+  emergencyName: '',
+  emergencyRelation: '',
+  emergencyPhone: '',
+  emergencyEmail: '',
+  emergencyAddress: '',
+  vehicleYear: '',
+  vehicleMake: '',
+  vehicleModel: '',
+  vehicleColor: '',
+  vehiclePlate: '',
+  vehicleState: '',
   dateFormat: 'long',
 };
 

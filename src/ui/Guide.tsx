@@ -16,6 +16,10 @@
  * Opened by itself as a document opens, the sheet waits for the page to be drawn and then rises; opened from
  * a tap it is up at once. It rides on a phone's keyboard, follows a drag down on its top edge, and goes back
  * down when closed. It is a dialog that leaves the page usable, so it does not dim it.
+ *
+ * Full screen (the default, and remembered): the steps take the whole screen and the page is hidden, since each
+ * blank is asked for by name; the button beside Close shows the page above the sheet again. At the end of a pass
+ * the answers Auto-fill does not give yet are saved for it (src/ui/learn.ts) unless that is turned off there.
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
@@ -26,6 +30,7 @@ import { upperFirst } from '../engine/rowText';
 import type { Field, ImageItem, TextItem } from '../engine/types';
 import { useWorkspace } from './context';
 import { checkForField, formatContext, textsForField } from './fill';
+import { learnedFrom } from './learn';
 import { evenLines, isLong, spills } from './fit';
 import { GuideEnd } from './GuideEnd';
 import { NO_FOCUS, type GuideFocusStore } from './guideFocus';
@@ -65,6 +70,19 @@ interface Props {
   onClose: () => void;
   /** Download from the end of the pass; the guide goes down as it starts. */
   onDownload: () => void;
+  /** Says what was done (the answers saved for Auto-fill), as the workspace's toast. */
+  notify?: (text: string) => void;
+}
+
+const VIEW_KEY = 'suitup.guideView';
+
+/** Full screen unless the page was last asked to show. */
+function readFull(): boolean {
+  try {
+    return localStorage.getItem(VIEW_KEY) !== 'page';
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -78,8 +96,8 @@ interface Pass {
   from: string | null;
 }
 
-export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, onClose, onDownload }: Props) {
-  const { doc, state, dispatch, saved, fillField, requestInk } = useWorkspace();
+export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, onClose, onDownload, notify }: Props) {
+  const { doc, state, dispatch, saved, updateSaved, fillField, requestInk } = useWorkspace();
   const items = state.present.items;
   // Opened with nothing left but blanks skipped before: it goes through those.
   const [pass, setPass] = useState<Pass>(() => {
@@ -98,6 +116,12 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   const [phase, setPhase] = useState<'wait' | 'in' | 'out'>(auto ? 'wait' : 'in');
   /** Shown at once, from a tap, it still eases in, from a few pixels lower. */
   const [entered, setEntered] = useState(false);
+  /** The steps fill the screen and the page is hidden; off, the page shows above the sheet. */
+  const [full, setFull] = useState(readFull);
+  const fullNow = useRef(full);
+  fullNow.current = full;
+  /** At the end of the pass: save the answers for Auto-fill as the guide goes. */
+  const [saveOn, setSaveOn] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const stageArea = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -130,7 +154,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   const partner = field ? yesNoPartner(field, doc.fields) : null;
   const pageWidthOf = useCallback((page: number) => doc.pages[page]?.width ?? Infinity, [doc.pages]);
   const ctx = useMemo(() => formatContext(items, doc.fields, pageWidthOf), [items, doc.fields, pageWidthOf]);
-  const value = field && typed ? (draft?.id === field.id ? draft.value : prefill(field, items, saved.profile, new Date(), ctx)) : '';
+  const value =
+    field && typed ? (draft?.id === field.id ? draft.value : prefill(field, items, saved.profile, new Date(), ctx, { answers: saved.answers, fields: doc.fields })) : '';
   const pageWidth = field ? pageWidthOf(field.page) : Infinity;
   const long = !!field && typed && (warned?.id === field.id ? warned.value === value : existing?.type === 'text' && existing.text === value && isLong(existing, field, pageWidth));
   const keyboard = field && typed ? keyboardFor(field) : null;
@@ -176,7 +201,28 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
     const t = window.setTimeout(() => setRisen(true), 520);
     return () => window.clearTimeout(t);
   }, [phase]);
-  useSheetResize(sheet, phase === 'in' && risen);
+  useSheetResize(sheet, phase === 'in' && risen && !full);
+
+  // Back to the page view: the step's blank is brought into the stage, which full screen left unframed.
+  const wasFull = useRef(full);
+  useLayoutEffect(() => {
+    if (wasFull.current === full) return;
+    wasFull.current = full;
+    if (full) return;
+    const shown = focusStore.get();
+    focusStore.set(NO_FOCUS);
+    focusStore.set(shown);
+  }, [full, focusStore]);
+  const toggleView = useCallback(() => {
+    setFull((was) => {
+      try {
+        localStorage.setItem(VIEW_KEY, was ? 'page' : 'full');
+      } catch {
+        // Not remembered; the view still changes.
+      }
+      return !was;
+    });
+  }, []);
 
   /** Focus for the step now shown: its box, so the keyboard stays or comes up; otherwise its button, which puts the keyboard away. */
   const focusStep = useCallback(() => {
@@ -367,11 +413,30 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
     },
     [onLeave],
   );
+  /** The answers to save for Auto-fill, worked out at the end of the pass only. */
+  const learned = useMemo(
+    () =>
+      field
+        ? null
+        : learnedFrom({ fields: doc.fields, items, profile: saved.profile, answers: saved.answers, isOthers, today: new Date(), now: Date.now() }),
+    [field, doc.fields, items, saved.profile, saved.answers, isOthers],
+  );
+  const learnNow = useRef({ learned, saveOn });
+  learnNow.current = { learned, saveOn };
+  /** Leaving from the end of the pass: its answers are saved for Auto-fill, once, unless that was turned off. */
+  const keepLearned = useCallback(() => {
+    const { learned: l, saveOn: on } = learnNow.current;
+    if (!l || !on || !l.count) return;
+    learnNow.current = { learned: null, saveOn: false };
+    updateSaved({ profile: { ...saved.profile, ...l.profile }, answers: { ...saved.answers, ...l.answers } });
+    notify?.(`${l.count} answer${l.count === 1 ? '' : 's'} saved for Auto-fill`);
+  }, [notify, saved.answers, saved.profile, updateSaved]);
   const close = useCallback(() => {
     if (going.current) return;
     keepTyped();
+    keepLearned();
     leave(onClose);
-  }, [keepTyped, leave, onClose]);
+  }, [keepLearned, keepTyped, leave, onClose]);
   const removeInk = useCallback(() => {
     const had = now.current.existing;
     if (had) dispatch({ type: 'edit', select: null, update: (c) => ({ ...c, items: c.items.filter((it) => it.id !== had.id) }) });
@@ -379,7 +444,8 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
 
   const stage = useCallback(() => {
     const area = stageArea.current;
-    if (!area) return null;
+    // Full screen: no page to bring the blank into.
+    if (!area || fullNow.current) return null;
     // The dock covers what is visible (useVisibleArea), so its top is the visible area's; the stage is laid out inside it.
     const top = (window.visualViewport?.offsetTop ?? 0) + area.offsetTop;
     return { top, bottom: top + area.offsetHeight };
@@ -461,7 +527,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   const caption = !field ? '' : field.kind === 'check' ? (partner ? '' : printed.question) : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';
 
   return (
-    <div ref={root} className={`guide is-${phase}${entered ? ' is-entered' : ''}${auto ? ' is-auto' : ''}`}>
+    <div ref={root} className={`guide is-${phase}${entered ? ' is-entered' : ''}${auto ? ' is-auto' : ''}${full ? ' is-full' : ''}`}>
       <div className="guide-dock">
         {/* The page shows through here, above the sheet; useGuideStage brings each step's blank into it. */}
         <div ref={stageArea} className="guide-stage" />
@@ -472,6 +538,9 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
               {field ? `${spot.position} of ${spot.total}` : `${spot.total} of ${spot.total}`}
             </span>
             {field && <span className="guide-page">P{field.page + 1}</span>}
+            <button type="button" className={`icon-button guide-view${full ? '' : ' is-on'}`} aria-label="Show page" aria-pressed={!full} onClick={toggleView}>
+              <Icon name="pages" />
+            </button>
             <button type="button" className="icon-button guide-close" aria-label="Close" onClick={close}>
               <Icon name="close" />
             </button>
@@ -570,11 +639,16 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
               skipped={skippedLeft}
               onAgain={again}
               onDownload={() => {
+                keepLearned();
                 onDownload();
                 leave(onClose);
               }}
-              onClose={() => leave(onClose)}
+              onClose={() => {
+                keepLearned();
+                leave(onClose);
+              }}
               onBack={done.length > 0 ? back : undefined}
+              save={learned?.count ? { count: learned.count, on: saveOn, set: setSaveOn } : undefined}
             />
           )}
         </div>

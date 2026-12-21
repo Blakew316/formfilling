@@ -66,6 +66,10 @@
   color: var(--steel); box-shadow: inset 0 0 0 1px var(--hair-strong);
 }
 .guide-close { margin: 0 -8px 0 auto; width: 44px; height: 44px; color: var(--ink-2); }
+/* Show page: beside Close, lit while the page shows above the sheet. */
+.guide-view { margin-left: auto; width: 44px; height: 44px; color: var(--ink-2); }
+.guide-view.is-on { color: var(--reactor-ink); }
+.guide-view + .guide-close { margin-left: -4px; }
 .guide-bar { flex: none; height: 3px; margin-top: -4px; border-radius: 2px; background: var(--hair); overflow: hidden; }
 .guide-bar span { display: block; height: 100%; background: var(--reactor); box-shadow: 0 0 8px var(--glow); transform-origin: left; transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
 
@@ -121,6 +125,42 @@
 .guide-counts { margin-bottom: 12px; text-align: center; font-size: 17px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .guide-end-actions { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
 .guide-back { align-self: center; margin: 2px 0 0; padding: 8px 14px; font-size: 16px; }
+/* Save the answers for Auto-fill: a row with its box, on unless turned off. */
+.guide-save {
+  position: relative; align-self: stretch; display: flex; align-items: center; gap: 12px; min-height: 54px; margin-bottom: 12px; padding: 0 16px;
+  border-radius: 16px; background: var(--tint); box-shadow: inset 0 0 0 1px var(--hair-strong);
+  font-size: 17px; font-weight: 560; color: var(--ink); cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+.guide-save input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.guide-save-box {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+  border: 1.5px solid var(--hair-strong); color: transparent; transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.guide-save input:checked + .guide-save-box { background: var(--reactor); border-color: var(--reactor); color: #fff; box-shadow: 0 0 12px var(--glow); }
+.guide-save input:focus-visible + .guide-save-box { outline: 2px solid var(--reactor); outline-offset: 2px; }
+
+/* Full screen (the default): the steps take the screen over the app's own background and the page is hidden,
+   since each blank is asked for by name. The question sits at the top, Back, Skip and Next at the bottom for the
+   thumb (above the keyboard when it is up), and the end of the pass in the middle. */
+.guide.is-full::before { content: ''; position: absolute; inset: 0; background: var(--space); opacity: 0; transition: opacity 0.3s var(--ease); }
+.guide.is-full.is-in.is-entered::before { opacity: 1; }
+.guide.is-full.is-out::before { opacity: 0; transition-duration: 0.26s; }
+.guide.is-full:not(.is-out) { pointer-events: auto; }
+.guide.is-full .guide-stage { display: none; }
+.guide.is-full .guide-dock { padding-top: 0; }
+.guide.is-full .guide-sheet {
+  flex: 1 1 auto; max-height: none; padding-top: env(safe-area-inset-top); border-radius: 0; background: transparent; box-shadow: none;
+  transform: translateY(28px); opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.25s var(--ease);
+}
+.is-native .guide.is-full .guide-sheet { padding-top: max(env(safe-area-inset-top), var(--app-top) - 56px); }
+.guide.is-full.is-in.is-entered .guide-sheet { transform: translateY(var(--guide-drag)); opacity: 1; }
+.guide.is-full.is-out .guide-sheet { transform: translateY(28px); opacity: 0; transition-duration: 0.26s; }
+.guide.is-full .guide-step { margin-top: clamp(4px, 3vh, 32px); }
+.guide.is-full .guide-label { font-size: 32px; }
+.guide.is-full .guide-label.is-long { font-size: 26px; }
+.guide.is-full .guide-nav { margin-top: auto; }
+.guide.is-full .guide-end { margin: auto 0; }
 
 /* Wider screens: a card docked at the bottom of what is visible, under the pages and clear of the panels beside
    them (useGuideStage sets --guide-l and --guide-r), with the page above it. A phone on its side keeps the sheet. */
@@ -140,6 +180,18 @@
   .guide.is-keyboard .guide-sheet { padding-bottom: 22px; }
   .guide-top { touch-action: auto; cursor: default; }
   .guide-grip { display: none; }
+  /* Full screen there: the card in the middle of the window, over the app's background. */
+  .guide.is-full .guide-dock { justify-content: center; padding: 24px; }
+  .guide.is-full .guide-sheet {
+    flex: none; max-width: 560px; padding: 0 26px 26px; border-radius: 30px;
+    background: var(--glass-sheen), var(--glass-strong);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 1px var(--glass-rim), var(--glass-drop);
+    transform: translateY(12px) scale(0.98);
+  }
+  .guide.is-full.is-in.is-entered .guide-sheet { transform: none; }
+  .guide.is-full.is-out .guide-sheet { transform: translateY(12px) scale(0.98); }
+  .guide.is-full .guide-nav { margin-top: 12px; }
+  .guide.is-full .guide-end { margin: 0; }
 }
 
 /* In the app its own bars step aside while the guide is up (DocumentScreen), so the sheet has the screen. */
@@ -205,6 +257,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .guide-sheet, .guide.is-in:not(.is-auto) .guide-sheet, .guide.is-out .guide-sheet { transform: none; }
+  .guide.is-full .guide-sheet, .guide.is-full.is-out .guide-sheet { transform: none; }
   .guide.is-wait .guide-sheet, .guide.is-out .guide-sheet { opacity: 0; }
   .guide-spot { animation: none; }
 }

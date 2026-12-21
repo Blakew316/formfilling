@@ -1,6 +1,6 @@
 # Handoff: Suit Up
 
-_Updated 2026-12-21, after Stage 1. Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = bd9f056; the commit after it changes only this folder. Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
+_Updated 2026-12-21, after the sectioned-details change (see "Done Dec 21" below). Branch `claude/zealous-fermi-742kwk` (it is also the repo's default branch). App code = the commit "Sectioned saved details, full-screen Step by step, save answers at the finish". Draft PR https://github.com/Blakew316/formfilling/pull/1 into `main`. Leave the session link out of that PR's description: he asked for that._
 
 ## Goal
 Make the app work on **any PDF it gets**: fillable, printed or scanned. Every blank should be found and named by the words printed next to it, then filled from his saved details where that fits. Step by step should walk every blank, and each answer should land inside its own blank. His Dec 20 screenshots are the acceptance test: glowing rectangles titled "Blank", no way to tell where you are on the page, no way to tell what you are typing into or where it goes.
@@ -16,6 +16,15 @@ Make the app work on **any PDF it gets**: fillable, printed or scanned. Every bl
 - No review agents, workflows or mutation tests unless he asks for them.
 - Ask before any work he did not ask for.
 - Why: the Dec 20–21 session ran 11 hours and wrote about 15.7M output tokens, 80% of them in 37 review and verify agents (Ultracode made every task a multi-agent workflow). He stopped it.
+
+## Done Dec 21: sectioned details, full-screen Step by step, save answers at the finish
+He asked (Dec 21, screenshot of the native Auto-fill sheet) for many more saved details sorted by section, Step by step full screen with the PDF hidden, and a checkbox at the finish that saves the answers for Auto-fill "like Apple passwords".
+- `src/engine/details.ts`: `DETAIL_SECTIONS` (Personal, Contact, Home address, Work, Work address, Previous address, Emergency contact, Vehicle; 46 new keys in `src/engine/profile.ts`). `detailOf`/`detailFor` read a blank's caption and section (an emergency contact's phone, the employer's phone, a second vehicle gets nothing). `detailText` builds lines from several details. Answers remembered by question: `questionKey` (section|caption), `rememberedFor`, `cleanAnswers` (newest 600).
+- `src/engine/autofill.ts`: `savedValueFor` = remembered answer, else the saved detail; `blankValueFor` tries it first; `planAutofill` fills blanks detection was unsure of only from it; `formValueFor` uses `detailOf` for fillable PDFs and never puts the signer's own phone or address into someone else's (`ELSEWHERE`).
+- Store: `SignerProfile.answers`; `patchActive` now merges profile keys, so an older iPhone build that sends fewer keys clears nothing. Clear also clears answers.
+- Native: `Profile` is dictionary-backed (`BridgeTypes.swift`); `DetailsScreen.swift` `DetailCatalog` mirrors `DETAIL_SECTIONS`: keep the two lists in step. Swift is not compiled in the container, so the Mac build is its first compile.
+- `src/ui/Guide.tsx`: full screen by default (remembered in localStorage `suitup.guideView`), page-icon button beside Close shows the page again. `src/ui/GuideEnd.tsx` + `src/ui/learn.ts`: "Save N answers for Auto-fill", on by default, saved on Close, Download, X, Escape or a drag from the end screen. New details fill only empty keys; a different answer to a saved detail is remembered for that question instead.
+- Tests: `tests/details.test.ts`. Detection code was not touched, so detection counts cannot have moved.
 
 ## Done in Stage 1 (98f1368 → bd9f056)
 1. **Another signer's lines are no longer his steps.** Where a form prints several lines for one role ("Tenant / Tenant / Tenant / Tenant", "by Tenants: ____, ____"), the first open one is his. The others and the dates on them are left out of Step by step, Auto-fill, the batch sheet and the check before export, and Sign signs only his. They stay on the page, tappable, and are offered to a signing partner in Send.
@@ -96,7 +105,7 @@ To run tests in a worktree, give it `node_modules` (`ln -s "$PWD/node_modules" .
 | g3 | One glide for the phone sheet and the docked card. 2 commits, +607/−155. | clean | Verified. |
 
 ## Next step
-**First:** ask him whether the ghost tab is gone on Build 261221.0513 and what in the flow feels wrong. On Dec 21 he asked for the UI flow to be made much better. Do that before Stage 2, and get each fix onto his phone as it lands. The Mac steps are under Open threads.
+**First:** he builds the Dec 21 details change on the Mac and checks the Details sheet sections, full-screen Step by step and the save checkbox; fix what the first Swift compile or his look turns up. Then ask whether the ghost tab is gone and what in the flow feels wrong. On Dec 21 he asked for the UI flow to be made much better. Do that before Stage 2, and get each fix onto his phone as it lands. The Mac steps are under Open threads.
 
 **Stage 2 (about 4 h):** store places for stored documents that have none (see Not done, 4) and ship that alone. Then merge d3; fix d1's defects (the Auto-fill one first), then merge it; merge d2. Ship.
 

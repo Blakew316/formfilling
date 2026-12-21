@@ -25,22 +25,92 @@ struct Ink: Codable, Equatable, Sendable {
     var aspect: Double
 }
 
-/// Mirrors Profile in src/engine/profile.ts. The web always sends every key.
+/// Mirrors Profile in src/engine/profile.ts: every saved detail is text, kept by its key, so details the web
+/// adds later come through without a change here. DetailCatalog (Views/DetailsScreen.swift) lists the ones
+/// the Details form shows, by section.
 struct Profile: Codable, Equatable, Sendable {
-    var fullName = ""
-    var company = ""
-    var title = ""
-    var email = ""
-    var phone = ""
-    var street = ""
-    var city = ""
-    var state = ""
-    var zip = ""
+    private var values: [String: String] = [:]
+
+    init() {}
+
+    subscript(key: String) -> String {
+        get { values[key] ?? "" }
+        set { values[key] = newValue }
+    }
+
+    var fullName: String {
+        get { self["fullName"] }
+        set { self["fullName"] = newValue }
+    }
+    var company: String {
+        get { self["company"] }
+        set { self["company"] = newValue }
+    }
+    var title: String {
+        get { self["title"] }
+        set { self["title"] = newValue }
+    }
+    var email: String {
+        get { self["email"] }
+        set { self["email"] = newValue }
+    }
+    var phone: String {
+        get { self["phone"] }
+        set { self["phone"] = newValue }
+    }
+    var street: String {
+        get { self["street"] }
+        set { self["street"] = newValue }
+    }
+    var city: String {
+        get { self["city"] }
+        set { self["city"] = newValue }
+    }
+    var state: String {
+        get { self["state"] }
+        set { self["state"] = newValue }
+    }
+    var zip: String {
+        get { self["zip"] }
+        set { self["zip"] = newValue }
+    }
     /// "long", "us" or "iso".
-    var dateFormat = "long"
+    var dateFormat: String {
+        get { values["dateFormat"] ?? "long" }
+        set { values["dateFormat"] = newValue }
+    }
 
     var isEmpty: Bool {
-        [fullName, company, title, email, phone, street, city, state, zip].allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+        values.allSatisfy { $0.key == "dateFormat" || $0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+
+        init(stringValue: String) {
+            self.stringValue = stringValue
+        }
+
+        init?(intValue: Int) {
+            return nil
+        }
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Key.self)
+        for key in container.allKeys {
+            if let value = try? container.decode(String.self, forKey: key) {
+                values[key.stringValue] = value
+            }
+        }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: Key.self)
+        for (key, value) in values {
+            try container.encode(value, forKey: Key(stringValue: key))
+        }
     }
 }
 

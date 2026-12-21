@@ -8,7 +8,7 @@
  * (the order Tab takes, src/ui/tabOrder.ts). They are worked out again from the document after every
  * answer, so a blank an answer was copied into (one that repeats it) is never asked for.
  */
-import { blankValueFor } from '../engine/autofill';
+import { blankValueFor, type SavedMore } from '../engine/autofill';
 import { blankLabel, covered, coverBoxes, filledIds } from '../engine/blanks';
 import { calmCaps } from '../engine/classify';
 import { upperFirst } from '../engine/rowText';
@@ -183,10 +183,10 @@ export function answerOn(field: Pick<Field, 'id'>, items: readonly Item[]): Text
  * where the name will not fit, a date in the document's style, as numbers where written out it is too
  * long for the blank), so Next accepts it.
  */
-export function prefill(field: Field, items: readonly Item[], profile: Profile, today: Date, ctx: FormatContext = {}): string {
+export function prefill(field: Field, items: readonly Item[], profile: Profile, today: Date, ctx: FormatContext = {}, more: SavedMore = {}): string {
   const typed = answerOn(field, items);
   if (typed) return typed.text;
-  const value = blankValueFor(field, profile, today);
+  const value = blankValueFor(field, profile, today, more);
   return value ? textsForField(field, value, ctx)[0].text : '';
 }
 

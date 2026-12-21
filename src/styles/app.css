@@ -441,6 +441,18 @@ select.widget[multiple] option:checked { background: linear-gradient(rgba(22, 18
 .field { grid-column: span 2; display: block; }
 .field.is-half { grid-column: span 1; }
 .field span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 560; color: var(--ink-2); }
+/* Saved details by section (Sidebar): a row per section that opens to its fields. */
+.detail-group { border-top: 1px solid var(--hair); }
+.detail-group:last-of-type { border-bottom: 1px solid var(--hair); margin-bottom: 12px; }
+.detail-group > summary {
+  display: flex; align-items: center; gap: 8px; padding: 11px 2px; cursor: pointer; list-style: none;
+  font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.detail-group > summary::-webkit-details-marker { display: none; }
+.detail-group > summary::after { content: ''; width: 7px; height: 7px; margin: 0 4px 3px auto; border: solid var(--steel); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.15s; }
+.detail-group[open] > summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
+.detail-count { min-width: 18px; padding: 1px 6px; border-radius: 9px; background: var(--reactor-soft); color: var(--reactor-ink); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.detail-group > .details { padding: 2px 0 14px; }
 .notice { display: flex; gap: 10px; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-s); background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); font-size: 12.5px; line-height: 1.45; }
 .notice svg { flex: none; margin-top: 1px; }
 

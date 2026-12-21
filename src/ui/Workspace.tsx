@@ -453,7 +453,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
         return setDialog({ role, then: place, note: others ? 'Other party’s line' : undefined });
       }
       if (others) setToast('Other party’s line');
-      const text = blankValueFor(field, sv.profile, new Date());
+      const text = blankValueFor(field, sv.profile, new Date(), { answers: sv.answers, fields: doc.fields });
       const ctx = wording(s.present.items);
       const parts = text ? textsForField(field, text, ctx) : [textForField(field, text)];
       const item = parts[parts.length - 1];
@@ -466,7 +466,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       addItems([...parts, ...copies.items], item.id, text ? null : item.id);
       if (copies.items.length) setToast(filledNote(copies, 1));
     },
-    [addItems, dispatch, doc.blocks, doc.pages, laying, repeatsOf, wording],
+    [addItems, dispatch, doc.blocks, doc.fields, doc.pages, laying, repeatsOf, wording],
   );
 
   /**
@@ -646,6 +646,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
       filled: new Set(s.present.items.flatMap((it) => (it.fieldId ? [it.fieldId] : []))),
       hasSignature: !!sv.signature,
       hasInitials: !!sv.initials,
+      answers: sv.answers,
     });
     // A value too long for its blank even at the readable floor is written all the same, flagged and listed
     // in the check before export, where the person shortens it or keeps it inside its blank. It is measured
@@ -913,7 +914,7 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             onGuide={stepsLeft ? openGuide : undefined}
             onForget={() => {
               clearSaved();
-              updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null });
+              updateSaved({ profile: EMPTY_PROFILE, signature: null, initials: null, answers: undefined });
               setToast('Details cleared');
             }}
           />
@@ -953,7 +954,18 @@ export function Workspace({ doc: opened, initial, saved, updateSaved, onClose, f
             {toast}
           </div>
         )}
-        {guide && <Guide ref={guideRef} auto={guide === 'auto'} answer={answer} focus={guideFocus} onLeave={releaseGuide} onClose={() => setGuide(false)} onDownload={() => void output('download')} />}
+        {guide && (
+          <Guide
+            ref={guideRef}
+            auto={guide === 'auto'}
+            answer={answer}
+            focus={guideFocus}
+            onLeave={releaseGuide}
+            onClose={() => setGuide(false)}
+            onDownload={() => void output('download')}
+            notify={setToast}
+          />
+        )}
         {check && (
           <BlankCheck
             blanks={left}
