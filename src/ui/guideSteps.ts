@@ -135,14 +135,64 @@ export function stepLabel(field: Pick<Field, 'kind' | 'label'>): string {
  * short form ("Attn") is spelled out, and "Signed/Applicant" reads "Applicant signature".
  */
 export function stepTitle(field: Field, fields: readonly Field[]): string {
-  const bare = (f: Field) => !f.label.trim() && f.kind !== 'signature' && f.kind !== 'initials';
-  const name = (f: Field) => spelled(calmCaps(upperFirst(f.caption?.trim() || (bare(f) && f.section?.trim()) || stepLabel(f))));
-  const own = name(field);
-  const section = field.section?.trim() && calmSection(field.section.trim());
+  const own = ownName(field);
+  const whole = wholeSection(field, fields);
+  const section = whole && calmSection(whole);
   if (!section || own.toLowerCase() === section.toLowerCase()) return own;
   const word = answerWord(field);
   if (word) return `${upperFirst(section)} · ${word === 'yes' ? 'Yes' : 'No'}`;
-  return JOINER.test(own) || fields.some((o) => o !== field && name(o) === own) ? `${own} · ${section}` : own;
+  return JOINER.test(own) || fields.some((o) => o !== field && ownName(o) === own) ? `${own} · ${section}` : own;
+}
+
+/**
+ * The words a blank is named by before its section: its printed caption (a choice set in a sentence with the
+ * words the sentence goes on with: "Has not viewed the Property"), else for a blank with no label of its own, or
+ * a checkbox with no words of its own, what it answers (its section), else its label.
+ */
+export function ownName(f: Field): string {
+  const caption = f.caption?.trim();
+  const bare = (!f.label.trim() || (f.kind === 'check' && !caption && !answerWord(f))) && f.kind !== 'signature' && f.kind !== 'initials';
+  const named = caption ? (f.kind === 'check' && f.rest ? `${caption} ${f.rest}` : caption) : (bare && f.section?.trim()) || stepLabel(f);
+  return spelled(calmCaps(upperFirst(named)));
+}
+
+/** How far above a question the lead-in it finishes may be printed, in points: the rows of a list under it. */
+const LEAD_IN = 160;
+/** How far above, in points, a sentence carried onto the question's line may end: the line just over it. */
+const CARRIED = 24;
+
+/** A question printed as the end of a sentence begun above it: "been evicted?" under "Has Applicant ever:". */
+const tail = (part: string) => /^[a-z]/.test(part) && /\?$/.test(part);
+
+/**
+ * A blank's section, with a question printed as the end of a sentence begun on a line above read whole: "been
+ * evicted?" under "Has Applicant ever:" is "Has Applicant ever been evicted?", past the other questions of that
+ * list; "the military person's stay to one year or less?" under "If yes, is the military person serving under
+ * orders limiting" is the two lines together. Any other section as it is.
+ */
+export function wholeSection(field: Pick<Field, 'page' | 'baseline' | 'section'>, fields: readonly Field[]): string {
+  const section = field.section?.trim() ?? '';
+  const parts = section.split(' · ');
+  const last = parts[parts.length - 1];
+  if (!tail(last)) return section;
+  const above = fields
+    .filter((f) => f.page === field.page && f.section?.trim() && f.baseline < field.baseline - 3 && field.baseline - f.baseline <= LEAD_IN)
+    .sort((a, b) => b.baseline - a.baseline);
+  let list = false;
+  for (const f of above) {
+    const lead = f.section!.trim().split(' · ').pop()!.trim();
+    if (lead === last || tail(lead)) {
+      list = true;
+      continue;
+    }
+    const whole = /:$/.test(lead)
+      ? `${lead.replace(/:$/, '')} ${last}`
+      : !list && !/[.?!;]$/.test(lead) && field.baseline - f.baseline <= CARRIED
+        ? `${lead} ${last}`
+        : '';
+    return whole ? [...parts.slice(0, -1), whole].join(' · ') : section;
+  }
+  return section;
 }
 
 /**

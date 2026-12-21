@@ -66,6 +66,22 @@ export function negatedChoice(text: string, prev: string | undefined): string | 
   return verb && stem(verb) === stem(last) ? `${m[1]} ${verb}` : m[1];
 }
 
+/**
+ * The words a negated choice's sentence goes on with ("viewed the Property in-person" after "has not"), without
+ * a "$" or a word left hanging before the blank that follows ("an application deposit of $" is "an application
+ * deposit"). Empty when nothing follows.
+ */
+function sentenceRest(text: string, choice: string): string {
+  return text
+    .trim()
+    .split(/\s+/)
+    .slice(choice.trim().split(/\s+/).length)
+    .join(' ')
+    .replace(/[\s$:,.;]+$/, '')
+    .replace(/\s+(?:of|to|for|in|at|by|with|from|the|a|an)$/i, '')
+    .trim();
+}
+
 /** What is left of a piece after its option's words: the question for the boxes after it ("that Applicant was"). */
 const restOf = (text: string) => text.slice(optionText(text).length).replace(/^[\s.;:,]+/, '').trim();
 
@@ -231,6 +247,11 @@ export function nameChecks(fields: Candidate[], pieces: Piece[]): void {
     box.caption = caption;
     if (at) box.captionRect = at;
     if (section) box.section = section;
+    // "❑ has ❑ has not viewed the Property": both choices finish the same sentence.
+    if (negated && after) {
+      const rest = sentenceRest(optionText(after.text), negated);
+      if (rest) for (const b of [prevBox, box]) if (b) b.rest = rest;
+    }
     // A box with no words of its own (the write-in choice "❑ ________ notified") is named by what it answers.
     const named = caption || section;
     if (named) box.label = captionLabel(named.split(/\s+/).length > 4 ? named.split(/\s+/).slice(0, 4).join(' ') : named);

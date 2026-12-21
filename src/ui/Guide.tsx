@@ -40,7 +40,7 @@ import { guideScreens, type GuideScreen } from './guideScreens';
 import { NO_FOCUS, type GuideFocusStore } from './guideFocus';
 import { haptic, pageDrawn, useDragToClose, usePrinted, useVisibleArea } from './guideHooks';
 import { useSheetResize } from './useSheetResize';
-import { aheadFrom, answerOn, answerWord, calmSection, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepTitle, yesNoPartner } from './guideSteps';
+import { aheadFrom, answerOn, answerWord, calmSection, guideSpot, guideSteps, isTyped, keyboardFor, prefill, skippedSteps, stepTitle, wholeSection, yesNoPartner } from './guideSteps';
 import { Icon } from './Icons';
 import { withInk } from './inkColor';
 import { keepFocus } from './press';
@@ -615,11 +615,12 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   // detection), else the question printed by it. Any other blank is titled by its printed caption, or by the
   // words printed with it when detection named it nothing. Until those words are read the title waits, empty,
   // rather than showing "Yes or no" or "Blank" and then changing (the pages of the next steps are read ahead).
-  const fieldSection = field?.section?.trim() ?? '';
+  // A question printed as the end of a lead-in above ("been evicted?" under "Has Applicant ever:") is asked whole.
+  const fieldSection = field ? wholeSection(field, doc.fields) : '';
   const asked = fieldSection.includes(' · ')
     ? upperFirst(calmSection(fieldSection))
     : printed.known
-      ? printed.question || upperFirst(calmCaps(fieldSection))
+      ? (printed.question && !/^[a-z]/.test(printed.question) ? printed.question : '') || upperFirst(calmCaps(fieldSection))
       : '';
   const label = !field
     ? ''
@@ -630,7 +631,7 @@ export function Guide({ ref, auto = false, answer, focus: focusStore, onLeave, o
   // unless the title already says it, and its printed date format, or the words printed before it.
   const calmed = fieldSection && upperFirst(calmSection(fieldSection));
   const section = calmed && !partner && !label.toLowerCase().includes(calmed.toLowerCase()) ? calmed : '';
-  const caption = !field ? '' : field.kind === 'check' ? (partner ? '' : printed.question) : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';
+  const caption = !field ? '' : field.kind === 'check' ? (partner ? '' : printed.question || section) : [section, field.dateHint].filter(Boolean).join(' · ') || printed.name?.before || '';
 
   return (
     <div ref={root} className={`guide is-${phase}${entered ? ' is-entered' : ''}${auto ? ' is-auto' : ''}${full ? ' is-full' : ''}${screen ? ' is-list' : ''}`}>

@@ -147,10 +147,10 @@ export function GuideList({ ref, screen, dir, fields, byId, items, valueOf, long
           <section key={card.ids[0] ?? ci} className="glist-group">
             {card.heading && card.heading !== screen.title && <h3 className="glist-heading">{card.heading}</h3>}
             <div className="glist-card">
-              {card.ids.map((id) => {
+              {card.ids.map((id, k) => {
                 const f = byId.get(id);
                 if (!f) return null;
-                const label = rowLabel(f, fields, card.heading);
+                const label = rowLabel(f, fields, card.heading, k ? byId.get(card.ids[k - 1]) : undefined);
                 if (isTyped(f.kind)) {
                   const value = drafts[id] ?? valueOf(f);
                   const over = long.has(id) || (drafts[id] === undefined && longOf(f));

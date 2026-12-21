@@ -172,6 +172,12 @@ export interface Field {
   caption?: string;
   /** Where those printed words sit on the page, in the units of `rect`, so the guide can show them with the blank. */
   captionRect?: Rect;
+  /**
+   * For a checkbox that is one of the choices set in a sentence ("Applicant ❑ has ❑ has not viewed the Property"),
+   * the words the sentence goes on with after the last choice ("viewed the Property"), so the guide can say each
+   * choice whole ("Has not viewed the Property").
+   */
+  rest?: string;
   /** The heading or row the blank sits under ("Co-Applicant", "Previous Address"), told when its caption repeats. */
   section?: string;
 }

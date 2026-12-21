@@ -9,7 +9,7 @@
 import { blankLabel } from '../engine/blanks';
 import { upperFirst } from '../engine/rowText';
 import type { Field } from '../engine/types';
-import { answerWord, calmSection, stepTitle, yesNoPartner } from './guideSteps';
+import { answerWord, calmSection, ownName, stepTitle, wholeSection, yesNoPartner } from './guideSteps';
 
 export interface GuideCard {
   /** The part of the form its blanks sit under; empty for blanks under none. */
@@ -35,9 +35,12 @@ const NUMBERED = /^(.*\S)\s+(\d+)$/;
 
 const key = (s: string) => s.trim().toLowerCase();
 
-/** The parts of the heading a blank sits under, outermost or innermost first as printed, without line numbers. */
-function partsOf(field: Field): string[] {
-  const section = field.section?.trim();
+/**
+ * The parts of the heading a blank sits under, outermost or innermost first as printed, without line numbers; a
+ * question finished on its line from a lead-in above, whole.
+ */
+function partsOf(field: Field, fields: readonly Field[]): string[] {
+  const section = wholeSection(field, fields);
   if (!section) return [];
   return calmSection(section)
     .split(' · ')
@@ -48,9 +51,20 @@ function partsOf(field: Field): string[] {
 /** A printed Yes / No question, asked once under its first box. */
 const isQuestion = (field: Field, fields: readonly Field[]) => field.kind === 'check' && !!answerWord(field) && !!yesNoPartner(field, fields);
 
-/** The headings a blank shares a card by: its section's parts; a question's block, or Questions; a choice's own name too. */
+/** The printed Yes / No question asked on a blank's line: the Explanation blank beside its boxes is answered with it. */
+const questionOn = (field: Field, fields: readonly Field[]) =>
+  field.kind === 'check'
+    ? undefined
+    : fields.find((o) => o.kind === 'check' && o.page === field.page && Math.abs(o.baseline - field.baseline) <= 3 && o.section?.trim() === field.section?.trim() && isQuestion(o, fields));
+
+/**
+ * The headings a blank shares a card by: its section's parts; a question's block, or Questions (the blank beside a
+ * question's boxes, the question's); a choice's own name too.
+ */
 function tokensOf(field: Field, fields: readonly Field[]): string[] {
-  const parts = partsOf(field);
+  const asked = questionOn(field, fields);
+  if (asked) return tokensOf(asked, fields);
+  const parts = partsOf(field, fields);
   if (isQuestion(field, fields)) return parts.length > 1 ? parts.slice(0, -1) : [QUESTIONS];
   if (field.kind === 'check' && parts.length) return [...parts, upperFirst((field.caption ?? field.label).trim())].filter(Boolean);
   return parts;
@@ -97,14 +111,21 @@ function headingOf(card: Card): string {
 /** The blanks of a pass, in order, as cards of blanks under one heading. */
 function cardsOf(steps: readonly Field[], fields: readonly Field[]): Card[] {
   const out: Card[] = [];
+  const all = steps.map((f) => tokensOf(f, fields));
+  // A blank between two questions of one run on its page (the Explanation line beside "Has Applicant ever:") stays in the run.
+  steps.forEach((f, i) => {
+    const [a, b] = [steps[i - 1], steps[i + 1]];
+    if (f.kind === 'check' || !a || !b || a.page !== f.page || b.page !== f.page || !isQuestion(b, fields)) return;
+    if (all[i - 1].some((t) => all[i + 1].some((u) => key(t) === key(u)))) all[i] = all[i + 1];
+  });
   steps.forEach((field, i) => {
-    const tokens = tokensOf(field, fields);
+    const tokens = all[i];
     const last = out[out.length - 1];
     if (!tokens.length) {
       // A blank named as the next one's heading ("Applicant’s Current Address" before "Apt. No.") leads its card.
       const own = upperFirst((field.caption ?? field.label).trim());
       const next = steps[i + 1];
-      if (own && next && partsOf(next).some((p) => key(p) === key(own))) {
+      if (own && next && partsOf(next, fields).some((p) => key(p) === key(own))) {
         out.push(newCard(field, [own], own));
         return;
       }
@@ -205,17 +226,19 @@ export function guideScreens(steps: readonly Field[], fields: readonly Field[], 
 /**
  * What a row is called on its card: a Yes / No question by its question, else the blank's name with the parts of
  * its heading the card does not already say ("Day · Phone" under "Applicant’s Current Address"); under no
- * heading, its step title.
+ * heading, its step title. The blank beside a question's boxes, listed right after it (`prev`), only by its name
+ * ("Explanation").
  */
-export function rowLabel(field: Field, fields: readonly Field[], heading: string): string {
+export function rowLabel(field: Field, fields: readonly Field[], heading: string, prev?: Field): string {
   const drop = (parts: string[]) => {
     const seen = new Set([key(heading)]);
     return parts.filter((p) => p && !seen.has(key(p)) && seen.add(key(p))).join(' · ');
   };
   if (isQuestion(field, fields)) {
-    const parts = partsOf(field);
+    const parts = partsOf(field, fields);
     return upperFirst(drop(parts.length ? parts : [stepTitle(field, fields)])) || 'Yes or no';
   }
+  if (prev && questionOn(field, fields) === prev) return ownName(field);
   if (!heading) return stepTitle(field, fields);
-  return upperFirst(drop([...stepTitle(field, [field]).split(' · '), ...partsOf(field)])) || blankLabel({ kind: field.kind, label: '' });
+  return upperFirst(drop([...stepTitle(field, [field]).split(' · '), ...partsOf(field, fields)])) || blankLabel({ kind: field.kind, label: '' });
 }
