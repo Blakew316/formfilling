@@ -843,6 +843,27 @@ describe('how near an answer must be to a blank to be its answer', () => {
     expect(rebind(dragged, [square])).toBe(dragged);
   });
 
+  it('keeps a tick nudged a few points off a small checkbox with that checkbox, in a document stored before places were kept', () => {
+    // Boxes like the W-9's: 8 points, one under the other 13.3 points apart. A tick dragged 7 points down has its
+    // middle below its box, nearer the box under it than where the app puts a tick in either.
+    const small = (id: string, y: number): Field => ({ id, page: 0, rect: { x: 100, y, w: 8, h: 8 }, baseline: y + 8, fontSize: 8, kind: 'check', label: id, confidence: 'none', source: 'box' });
+    const upper = small('p0-c0', 200);
+    const lower = small('p0-c1', 213.3);
+    const tick = { ...checkForField(upper), id: 'tick' };
+    for (const [dx, dy] of [
+      [0, 7],
+      [0, -7],
+      [5, 7],
+    ]) {
+      const nudged: Content = { items: [{ ...tick, x: tick.x + dx, y: tick.y + dy }], formValues: {} };
+      expect(rebind(nudged, [upper])).toBe(nudged);
+      expect(rebind(nudged, [upper, lower])).toBe(nudged);
+    }
+    // Grown from its corner, its middle moves down and right off where the app puts it.
+    const grown: Content = { items: [{ ...tick, size: 22 }], formValues: {} };
+    expect(rebind(grown, [upper, lower])).toBe(grown);
+  });
+
   it('binds an answer stored without a place that starts a few points short of where its blank now does', () => {
     // Every blank now starts 11 points further right: each answer starts 3 points short of where its blank takes writing.
     const near = [name, phone].map((f) => ({ ...f, rect: { ...f.rect, x: f.rect.x + 11 } }));

@@ -225,10 +225,11 @@ export function rebind(content: Content, fields: readonly Field[], ratio: () => 
     if (bound.has(s.index)) continue;
     if (!s.moved) {
       // Written in place: a blank on the answer's own printed line, found a little to the side of where it was.
-      // A blank a line up or down is another blank, however close: its own is no longer found.
+      // A blank a line up or down is another blank, however close: its own is no longer found. A tick has no
+      // printed line, and one dragged or grown by hand is never marked so: the box it lies near.
       bind(
         s,
-        nearest(s, (f, g) => g <= REACH.placed && rise(s, f) <= ON_LINE),
+        nearest(s, (f, g) => g <= REACH.placed && (s.item.type === 'check' || rise(s, f) <= ON_LINE)),
         false,
       );
       continue;
