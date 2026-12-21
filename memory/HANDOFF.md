@@ -6,7 +6,7 @@ _Updated 2026-12-21, after the sectioned-details change (see "Done Dec 21" below
 Make the app work on **any PDF it gets**: fillable, printed or scanned. Every blank should be found and named by the words printed next to it, then filled from his saved details where that fits. Step by step should walk every blank, and each answer should land inside its own blank. His Dec 20 screenshots are the acceptance test: glowing rectangles titled "Blank", no way to tell where you are on the page, no way to tell what you are typing into or where it goes.
 
 ## Live now
-- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves bd9f056 (deploy `6b28c26d29a0189c8746e0a8`, Dec 21).
+- Web: https://formfill-hxd0.netlify.app (Netlify site `e8ff6eef-0863-4364-ab63-da2fd4f38e47`). Serves 103be85, the details change (deploy `6b28d15fb611de55a1d07a2c`, Dec 21).
 - iPhone: https://suitup-app.netlify.app (site `2c508025-ed74-4994-9e05-fd6eefcc1377`). Build 261221.0513 from bd9f056, built on his Mac on Dec 21 (deploy `6b28c25210d37ff1cd162cd0`). Mac: https://suitup-app.netlify.app/Suit-Up-mac.zip
 - The native app shows the web build inside a web view, so web changes reach his phone only through a new build on the Mac.
 
@@ -105,7 +105,7 @@ To run tests in a worktree, give it `node_modules` (`ln -s "$PWD/node_modules" .
 | g3 | One glide for the phone sheet and the docked card. 2 commits, +607/−155. | clean | Verified. |
 
 ## Next step
-**First:** he builds the Dec 21 details change on the Mac and checks the Details sheet sections, full-screen Step by step and the save checkbox; fix what the first Swift compile or his look turns up. Then ask whether the ghost tab is gone and what in the flow feels wrong. On Dec 21 he asked for the UI flow to be made much better. Do that before Stage 2, and get each fix onto his phone as it lands. The Mac steps are under Open threads.
+**First:** he builds the Dec 21 details change on the Mac (11473c9 or later: 11473c9 binds the Details fields by key path, not closures) and checks the Details sheet sections, full-screen Step by step and the save checkbox; fix what the first Swift compile or his look turns up. Then ask whether the ghost tab is gone and what in the flow feels wrong. On Dec 21 he asked for the UI flow to be made much better. Do that before Stage 2, and get each fix onto his phone as it lands. The Mac steps are under Open threads.
 
 **Stage 2 (about 4 h):** store places for stored documents that have none (see Not done, 4) and ship that alone. Then merge d3; fix d1's defects (the Auto-fill one first), then merge it; merge d2. Ship.
 
